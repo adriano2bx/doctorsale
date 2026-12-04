@@ -31,9 +31,9 @@
 - último_marco_confirmado: repositório privado criado e baseline enviado; mockup v2.6.1 e dois documentos funcionais importados byte a byte
 - evidência: commit inicial 835cdb1; `docs/references/manifest.json`; Orca repo `6e58f124-6b7f-4d3d-8e1d-987796a676c4`
 - branch: main
-- commit: atualização documental pendente de push nesta sessão
+- commit: dd945eba96b2763d036958f73ebe19c91943cea3 (documentação funcional e mockup importados)
 - pull_request: nenhum
-- última_validação: SHA-256 das cópias confere com os três arquivos de origem
+- última_validação: SHA-256 das cópias confere com as três origens; GitHub main aponta para dd945eba96b2763d036958f73ebe19c91943cea3; Orca read-back reconhece origin em adriano2bx/doctorsale
 
 ## Estrutura de diretórios
 - padrão: /home/adriano/portfolio/PROJECT_DIRECTORY_STANDARD.md
