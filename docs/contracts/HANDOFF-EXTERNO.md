@@ -1,29 +1,28 @@
-# Contrato de handoff externo — Doctorsale
+# Contrato de handoff externo — DoctorSale
 
-**Status:** modelo inicial, aguardando aprovação do responsável pelo projeto.
+**Status:** padrão operacional inicial para tarefas delegadas; revisão pelo owner de negócio/técnico pendente. Não constitui contrato comercial ou autorização de acesso a ambientes.
 
-## Identidade e autoridade
+## Fontes e precedência
 
-Todo handoff deve identificar o projeto Doctorsale, seu repositório/branch e a pessoa coordenadora autorizada. Empresa, organização GitHub e Jira permanecem pendentes de confirmação; não presumir que sejam os mesmos de Telefonia Fácil, Doctorbot ou outro projeto.
+Cada handoff aponta para a branch/commit de `adriano2bx/doctorsale` e para os documentos aplicáveis em `docs/product/`. O mockup `docs/references/DoctorSale_v2.6.1.html` é referência preservada. Em divergências, não substituir automaticamente requisitos aprovados por sugestões; apontar os IDs/trechos conflitantes e pedir decisão ao coordenador. O coordenador decide o escopo e registra alterações após aceite.
 
-## Escopo de cada solicitação
+## Escopo por tarefa
 
-A solicitação deve declarar objetivo, arquivos/áreas autorizados, entregável, critérios de aceite, prazo quando definido e ações proibidas. Trabalho fora do escopo requer retorno ao coordenador para decisão.
+Toda solicitação declara objetivo, responsável/coordenador, arquivos autorizados, entregável, critérios de aceite, validações e ações vedadas. O trabalho fora do escopo retorna ao coordenador. A entrega registra arquivos/diff, branch/commit/PR, resultados, limitações, riscos e próximo passo. O coordenador revisa evidências antes de aceitar.
 
-## Acesso e dados
+## Dados e acesso
 
-Conceder somente acesso necessário por mecanismo aprovado. Não compartilhar tokens, senhas, cookies, dados pessoais ou dados de clientes em prompts, logs ou artefatos. Segredos devem permanecer em armazenamento apropriado e fora do Git.
-
-## Entrega e evidência
-
-O colaborador devolve resumo, arquivos alterados, branch/commit/PR quando aplicável, validações executadas, limitações, riscos e próximo passo. O coordenador inspeciona as alterações e evidências antes do aceite; relato de conclusão isolado não encerra o trabalho.
+- Não usar dados reais de pacientes/clientes em prompts, código de demonstração, fixtures, logs, screenshots ou relatórios.
+- Aplicar minimização de dados e controles compatíveis com dados pessoais e de saúde. Usar somente dados sintéticos nos ambientes de desenvolvimento.
+- Não incluir credenciais, tokens, cookies ou segredos no Git, browser, prompt ou artefato. Acesso a ambientes depende de autorização específica e mecanismo aprovado.
+- Não presumir isolamento, autorização, residência de dados ou permissões de Saúde/Negócios sem decisão documentada.
 
 ## Ações externas
 
-Publicação, deploy, merge protegido, gasto, alteração de acesso, contato com terceiros ou compromisso comercial exigem autorização específica. Até a aprovação deste contrato e definição de empresa/contas, nenhum handoff externo está autorizado.
+Deploy, publicação, merge protegido, alteração de permissões, gasto, contato com terceiros, compromisso comercial ou uso de dados/serviços de produção precisam de autorização específica. Jira está dispensado por decisão da direção; GitHub e Orca continuam rastreadores aplicáveis.
 
 ## Aprovação
 
-- Responsável de negócio: pendente.
+- Responsável de negócio: Adriano Oliveira (direção; aprovação deste padrão ainda pendente).
 - Responsável técnico: pendente.
 - Data/versão aprovada: pendente.
