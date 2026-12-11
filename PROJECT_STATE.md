@@ -14,7 +14,7 @@
 - github: adriano2bx/doctorsale (private)
 - responsável: Adriano Oliveira (direção); responsável técnico a designar
 - criticidade: high
-- última_atualização: 2026-12-11T10:44:00-03:00
+- última_atualização: 2026-12-11T10:45:00-03:00
 - autor_da_atualização: Codex
 
 ## Briefing
@@ -26,6 +26,7 @@
 - restrições: diferenciar Saúde e Negócios; preservar estados de aprovado, proposta, divergência e pendência nos documentos; minimizar dados e proteger informação de saúde; não usar dados reais em fixtures/logs/prompts
 
 ## Estado verificado
+- **Organização GitHub publicada — 2026-12-11 10:45 BRT:** README, guias de contribuição/segurança, formulários de issue e PR foram enviados em `409446f`; `git ls-remote` confirmou o mesmo SHA em `origin/main`. Descrição, tópicos e label `needs-triage` foram lidos de volta do GitHub. Nenhuma permissão ou regra de branch foi alterada.
 - **Organização do GitHub — 2026-12-11 10:44 BRT:** README refeito como página de entrada e índice; adicionados `CONTRIBUTING.md`, `SECURITY.md`, formulários de issue para defeito/proposta, configuração sem issues em branco e template de PR. Metadados do repositório privado atualizados com descrição fiel e tópicos `healthcare`, `customer-service`, `sales`, `react`, `fastify`, `postgresql`, `easypanel`; criada label `needs-triage`. Read-back confirmou settings. Não alterei permissões, branch protection, visibilidade nem ações com custo.
 - **GitHub reconciliado — 2026-12-11 10:35 BRT:** commit `900603715dc4c60ef616b5fb7d0dd17c1b93acd4` enviado para `origin/main`; `git ls-remote` confirmou o mesmo SHA remoto. Pacote versionado como avaliação local, sem deploy. As linhas anteriores que registram o SHA prévio descrevem o estado no momento de suas respectivas atualizações.
 - **Atualização de empacotamento e QA — 2026-12-11 10:32 BRT:** repetição de `scripts/verify-local.sh` em stack QA exclusiva passou: db-checks 68/68; E2E 81/81 aprovados, 0 falhas e 2 skips; persistência 1/1; readiness 503→200; seed recusado em production; varredura sensível 0. Evidência resumida em `docs/qa/VERIFY-LOCAL-QA.md`, evidência bruta local `artifacts/qa/20261211T132836Z/`. Removida da interface a indicação do caminho do segredo local. Política B1 de auditoria Orca registrada em `docs/qa/EVIDENCIAS-LOCAIS.md`: relatórios QA completos continuam locais, resumos sanitizados são versionáveis. Scripts QA órfãos e harness conv12 não entram na allowlist; mockup permanece preservado. A checagem Orca desta sessão não trouxe mensagens novas; task de auditoria independente já concluiu e seu relatório está em `/tmp` (fora do Git). Validação do Compose do harness legado passou sintaticamente com valor sintético, mas o harness contém configuração incompatível com o migrator atual e está explicitamente excluído, não considerado funcional.

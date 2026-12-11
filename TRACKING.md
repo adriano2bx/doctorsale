@@ -5,7 +5,12 @@
 - README agora funciona como landing page com estado não-produção, caminhos de entrada, estrutura, QA e aviso para dados. `CONTRIBUTING.md` e `SECURITY.md` registram as regras locais.
 - Adicionados modelos de issue de defeito e proposta com proteção de dados, config para exigir modelos, e template de pull request com campos de escopo, validação e gates.
 - Repositório privado tem descrição/tópicos revisados e label `needs-triage`; issues habilitadas e wiki desabilitada foram mantidas. Não mexi em acesso, branch protection ou workflows pagos.
-- Validação local: três YAML dos modelos parseiam; links relativos do README existem; hash do mockup segue `beaf9f87514b13b221b534886a4855c9add21095c18bf81a8abf5027dc0351de`. Alterações ainda não commitadas/publicadas neste momento.
+- Validação local: três YAML dos modelos parseiam; links relativos do README existem; hash do mockup segue `beaf9f87514b13b221b534886a4855c9add21095c18bf81a8abf5027dc0351de`.
+
+## Read-back da organização GitHub · 2026-12-11 10:45 BRT
+
+- Commit `409446f` publicado em `origin/main`; README e os arquivos `.github/` versionados. Metadados remotos confirmados: repositório privado, branch `main`, descrição/tópicos configurados; label `needs-triage` criada.
+- Nenhuma issue ou PR aberta foi alterada; nenhuma permissão, regra de branch ou automação paga foi criada.
 
 ## GitHub read-back · 2026-12-11 10:35 BRT
 
