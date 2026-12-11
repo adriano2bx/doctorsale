@@ -1,0 +1,50 @@
+.related-flow-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 27, 34, .38);
+}
+.related-flow-dialog {
+  width: min(520px, 100%);
+  max-height: min(680px, calc(100dvh - 40px));
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.related-flow-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.related-flow-heading h2 { margin: 3px 0 6px; font-size: 20px; }
+.related-flow-heading p { max-width: 420px; line-height: 1.5; }
+.related-flow-form { display: grid; gap: 14px; }
+.related-flow-form input,
+.related-flow-form select { min-height: 38px; }
+.related-flow-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.related-flow-actions button { min-height: 36px; }
+.related-flow-dialog .notice { margin: 0; }
+.contact-flow-state { display: grid; justify-items: start; gap: 8px; }
+.contact-flows { display: grid; justify-items: start; gap: 8px; }
+.contact-flow-list { width: 100%; list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.contact-flow-list li { min-width: 0; display: grid; gap: 4px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); padding: 10px 12px; }
+.contact-flow-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.contact-flow-title strong { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .related-flow-backdrop { align-items: end; padding: 0; }
+  .related-flow-dialog {
+    width: 100%;
+    max-height: min(85dvh, 720px);
+    border-radius: 18px 18px 0 0;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+  }
+  .related-flow-heading { margin-bottom: 16px; }
+}

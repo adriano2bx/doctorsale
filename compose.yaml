@@ -1,0 +1,149 @@
+# DoctorSale · MVP local com dados sintéticos. Este Compose não é uma implantação de produção.
+# Projeto, volume e porta precisam ser declarados explicitamente para evitar reutilizar recursos existentes.
+# O verificador local configura valores QA isolados. Não executar contra o volume principal sem reconciliação.
+name: ${DOCTORSALE_COMPOSE_PROJECT:?Defina um nome de projeto Compose exclusivo}
+
+x-node-hardening: &node-hardening
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: doctorsale
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d doctorsale"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  migrate:
+    build:
+      context: ./backend
+    image: ${DOCTORSALE_API_IMAGE:?Defina a imagem local da API}
+    <<: *node-hardening
+    restart: "no"
+    environment:
+      NODE_ENV: development
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: doctorsale
+      DB_APP_USER: doctorsale_app
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      DB_MIGRATOR_PASSWORD_FILE: /run/secrets/db_migrator_password
+      DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+      SEED_PASSWORD_FILE: /run/secrets/seed_password
+      DOCTORSALE_SEED: "1"
+    command: ["sh", "-c", "node dist/migrate.js && node dist/seed.js"]
+    secrets:
+      - postgres_password
+      - db_migrator_password
+      - db_app_password
+      - seed_password
+    networks:
+      - backend
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ./backend
+    image: ${DOCTORSALE_API_IMAGE:?Defina a imagem local da API}
+    <<: *node-hardening
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: "3000"
+      PUBLIC_ORIGIN: http://127.0.0.1:${DOCTORSALE_WEB_PORT:?Defina uma porta local exclusiva}
+      SIMULATED_CHANNEL: "1"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: doctorsale
+      DB_APP_USER: doctorsale_app
+      DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+      LOGIN_THROTTLE_KEY_FILE: /run/secrets/login_throttle_key
+      PRODUCT_FILES_DIR: /var/lib/doctorsale/product-files
+    secrets:
+      - db_app_password
+      - login_throttle_key
+    volumes:
+      - product_files:/var/lib/doctorsale/product-files
+    networks:
+      - backend
+      - edge
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  web:
+    build:
+      context: ./frontend
+    image: ${DOCTORSALE_WEB_IMAGE:?Defina a imagem local do web}
+    # Sem read_only: a imagem nginx cria /var/cache/nginx na inicialização (fastcgi_temp).
+    # Mantém usuário 101, cap_drop ALL e no-new-privileges; o nginx grava temporários em /tmp.
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DOCTORSALE_WEB_PORT:?Defina uma porta local exclusiva}:8080"
+    networks:
+      - edge
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 3s
+
+volumes:
+  pgdata:
+    name: ${DOCTORSALE_PGDATA_VOLUME:?Defina um volume de dados exclusivo; o Compose não usa volume padrão}
+  product_files:
+    name: ${DOCTORSALE_PRODUCT_FILES_VOLUME:?Defina um volume exclusivo para arquivos sintéticos de Produtos}
+
+networks:
+  backend:
+    internal: true
+  edge: {}
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password.txt
+  db_migrator_password:
+    file: ./secrets/db_migrator_password.txt
+  db_app_password:
+    file: ./secrets/db_app_password.txt
+  seed_password:
+    file: ./secrets/seed_password.txt
+  login_throttle_key:
+    file: ./secrets/login_throttle_key.txt

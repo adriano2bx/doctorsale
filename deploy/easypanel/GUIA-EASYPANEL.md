@@ -1,0 +1,269 @@
+# Guia de instalação do DoctorSale no EasyPanel (pacote de avaliação)
+
+> **Escopo.** Este pacote instala a versão atualmente implementada do DoctorSale como *Compose Service* no EasyPanel, para **avaliação técnica**. Não é produção. Não há prontidão para dados reais de pacientes ou clientes, não há integração externa e o canal simulado fica desabilitado. Leia antes [`docs/readiness/2026-12-10-easypanel-package.md`](../../docs/readiness/2026-12-10-easypanel-package.md), que lista limites e bloqueios.
+>
+> **Uso restrito.** Esta configuração é somente para ambiente sintético de avaliação. Não a use com dados reais, não reaproveite segredos de outros ambientes e não rode seed em cada reinício. A única forma de criar a primeira conta é o bootstrap de avaliação da seção 9.1: uma conta `Master` em um tenant sintético, criada uma vez, com confirmação explícita e remoção posterior das variáveis.
+>
+> **Este guia não cria nada.** Ele descreve os passos para o operador. Nenhum deploy, domínio ou certificado foi configurado por esta entrega.
+
+## 1. Pré-requisitos (bloqueantes)
+
+1. **Versionamento.** Hoje `backend/` e `frontend/` aparecem como não versionados no repositório local. O EasyPanel instala a partir de um commit do Git. Antes do deploy, o coordenador precisa versionar o código e `deploy/easypanel/` em um commit e enviá-lo ao repositório privado. Este guia não faz commit.
+2. **Repositório com Git source.** O EasyPanel precisa ter acesso de leitura ao repositório privado (credencial configurada no próprio painel, não neste repositório).
+3. **Domínio e TLS no EasyPanel.** Um domínio HTTPS com certificado emitido pelo painel. A origem publicada deve bater exatamente com `PUBLIC_ORIGIN` (seção 4).
+4. **Geração de segredos fora do repositório.** Ver seção 5.
+
+## 2. Estrutura do pacote
+
+| Arquivo | Função |
+|---|---|
+| `deploy/easypanel/compose.yaml` | Compose para o EasyPanel: serviços `db`, `migrate`, `api`, `web` (e `bootstrap-admin`, só com o perfil `bootstrap`); volumes `pgdata` e `product_files`; redes `backend` (interna) e `edge`. |
+| `deploy/easypanel/.env.example` | Modelo de nomes de variáveis, com valores vazios. Não contém segredos. |
+| `deploy/easypanel/validate-compose.sh` | Validação sintática com valores sintéticos gerados em memória. Não sobe nada. |
+| `deploy/easypanel/GUIA-EASYPANEL.md` | Este guia. |
+
+O Compose de MVP local (`compose.yaml` na raiz) é um fluxo separado e não deve ser usado no EasyPanel.
+
+## 3. Criar o serviço no EasyPanel
+
+Os nomes de telas abaixo podem variar conforme a versão do EasyPanel. Estes passos **não foram executados nem verificados** no painel nesta entrega.
+
+1. Crie um projeto EasyPanel com nome exclusivo (por exemplo, `doctorsale-avaliacao`).
+2. Crie um serviço do tipo **Compose** com origem **Git**:
+   - repositório privado do DoctorSale e branch escolhida pelo coordenador;
+   - **Build Path: `/`** (raiz do repositório; no EasyPanel ele é a raiz do projeto Compose);
+   - **Compose File: `deploy/easypanel/compose.yaml`** (caminho relativo ao Build Path);
+   - os contextos de build são relativos ao arquivo Compose, não ao painel: `../../backend` (API e migração) resolve para `backend/` e `../../frontend` (web) para `frontend/`. Não altere esses caminhos.
+   - O `validate-compose.sh` (seção 12) valida este arquivo, com os contextos `../../backend` e `../../frontend` existentes ao lado dele. Ele **não** valida o Build Path nem o Compose File do painel, e a tela real do EasyPanel não foi aberta nesta entrega: confirme os dois campos antes do primeiro deploy.
+3. Na aba de variáveis de ambiente do serviço, preencha os nomes e valores das seções 4 e 5 diretamente no painel. Não dependa de importar `deploy/easypanel/.env.example` (ver seção 4).
+4. Não configure portas no painel: o Compose não publica porta alguma.
+5. Em **Domínios**, aponte o domínio para o serviço **`web`**, porta interna **`8080`**, com HTTPS. Nenhum outro serviço recebe domínio.
+6. Faça o primeiro deploy e acompanhe os logs do serviço `migrate` (seção 8).
+
+## 4. Variáveis de ambiente
+
+Valores fixados no `compose.yaml` (não precisam ser preenchidos e não devem ser alterados):
+
+| Variável | Valor | Motivo |
+|---|---|---|
+| `NODE_ENV` (api, migrate, bootstrap-admin) | `production` | Cookies `Secure`, validação de origem HTTPS e recusa de seed. |
+| `SIMULATED_CHANNEL` (api) | `0` | Canal simulado desabilitado. O código recusa canal simulado em produção. |
+
+**Como preencher.** O `deploy/easypanel/.env.example` não é lido pelo Compose nem importado pelo EasyPanel neste pacote: ele serve apenas como lista de nomes. Preencha os valores na aba Environment do serviço e, nos segredos, na aba secreta. O comportamento real do painel quanto a isso não foi verificado.
+
+**Interpolação `${…}` do Compose (não verificada no EasyPanel).** O Compose lê o `.env` do diretório do projeto. Por padrão, esse diretório é o do arquivo Compose, ou seja, `deploy/easypanel/.env`, e não a raiz do Build Path. Variável já presente no ambiente do processo do Compose tem precedência sobre o `.env`. Não sabemos se a aba Environment do EasyPanel entra nesse ambiente, nem onde a opção "Create .env file" grava o arquivo: a documentação pública consultada descreve gravação no Build Path, o que não verificamos no painel. Antes do primeiro deploy, confirme no painel real: (a) `PUBLIC_ORIGIN` chega à interpolação (se faltar, o Compose recusa com mensagem que cita a variável); (b) o serviço `bootstrap-admin` só aparece com `COMPOSE_PROFILES=bootstrap`. Se um `.env` for criado, ele contém segredos: o `.gitignore` ignora `.env` em qualquer diretório, mas o arquivo não deve ser copiado para outro lugar nem colado em chat.
+
+Variáveis que você preenche:
+
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `PUBLIC_ORIGIN` | Sim | Origem HTTPS exata publicada no domínio, por exemplo `https://avaliacao.exemplo.com`. Sem barra final, sem caminho, sem query e sem espaços; host em minúsculas e sem porta padrão explícita (`:443`). A API recusa qualquer outra forma, por exemplo `https://Avaliacao.exemplo.com` ou `https://avaliacao.exemplo.com:443`. Se não bater com o navegador, o login falha. |
+| `DOCTORSALE_POSTGRES_PASSWORD` | Sim | Senha do superusuário do banco (usada só pelo `db` e pelo `migrate`). |
+| `DOCTORSALE_DB_MIGRATOR_PASSWORD` | Sim | Senha do papel `doctorsale_migrator` (dono do schema). |
+| `DOCTORSALE_DB_APP_PASSWORD` | Sim | Senha do papel `doctorsale_app` (usado pela API). |
+| `DOCTORSALE_LOGIN_THROTTLE_KEY` | Sim | Chave HMAC do limite de login: exatamente 64 caracteres hexadecimais. |
+
+Variáveis **que não existem neste pacote**: `SEED_PASSWORD`, `DOCTORSALE_SEED`, `SEED_PASSWORD_FILE`. O seed é recusado com `NODE_ENV=production` (seção 9).
+
+Variáveis **do bootstrap da conta inicial** (seção 9.1). Só são usadas pelo perfil `bootstrap`, e devem ser **removidas** depois do sucesso:
+
+| Variável | Onde preencher | Descrição |
+|---|---|---|
+| `DOCTORSALE_BOOTSTRAP_PASSWORD` | **Aba secreta** do serviço | Senha da conta Master inicial. Mínimo de 24 caracteres. Montada como `/run/secrets/initial_admin_password`. |
+| `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL` | Environment | E-mail de login da conta Master inicial. Use um endereço sintético. |
+| `DOCTORSALE_BOOTSTRAP_CONFIRM` | Environment | Deve ser exatamente `CREATE_INITIAL_MASTER`. |
+| `COMPOSE_PROFILES` | Environment | Ative com `bootstrap` **somente** na primeira inicialização. Deixe vazio depois. |
+
+Se um segredo obrigatório estiver ausente, o Compose não recusa na renderização (ele aceita o valor vazio). A falha é **observável em tempo de execução**: o `db` ou o `migrate` param com `Segredo ausente: ...` no log, e a API não inicia. `PUBLIC_ORIGIN` ausente é recusado pelo Compose com mensagem explícita; isso foi verificado por `validate-compose.sh` com ambiente vazio, não no EasyPanel.
+
+## 5. Segredos
+
+Gere cada segredo em uma máquina de confiança, **um valor exclusivo por ambiente**. Não copie valores de outro ambiente, não grave em arquivo versionado e não cole em chat.
+
+```sh
+openssl rand -base64 48   # para cada senha (três valores)
+openssl rand -hex 32      # para DOCTORSALE_LOGIN_THROTTLE_KEY (64 caracteres hexadecimais)
+```
+
+Como o pacote lê segredos: o Compose monta cada valor como arquivo em `/run/secrets/<nome>` dentro do container, a partir da variável de ambiente indicada. Nenhum valor entra na imagem, no `compose.yaml` ou no log de build.
+
+**Rotação.** As senhas dos papéis `doctorsale_migrator` e `doctorsale_app` são reaplicadas pelo `migrate` a cada deploy. Trocar `DOCTORSALE_DB_APP_PASSWORD` e reimplantar atualiza o papel da API. A senha do superusuário `postgres` **não** é trocada por este fluxo: ela é fixada na inicialização do volume `pgdata`. Trocar `DOCTORSALE_POSTGRES_PASSWORD` depois da primeira inicialização faz o `migrate` falhar na autenticação como superusuário, enquanto o `db` segue com a senha original gravada no volume `pgdata`. Para trocá-la, altere primeiro a senha dentro do banco e só depois a variável, em janela aprovada. Trocar `DOCTORSALE_LOGIN_THROTTLE_KEY` invalida os contadores do limite de login em andamento; isso é aceitável em avaliação.
+
+## 6. Volumes e persistência
+
+| Volume | Montado em | Conteúdo | Perda |
+|---|---|---|---|
+| `pgdata` | `db:/var/lib/postgresql/data` | Banco PostgreSQL 16 (todos os dados e o histórico de migrações). | Perde todos os dados de avaliação. |
+| `product_files` | `api:/var/lib/doctorsale/product-files` | Bytes de arquivos anexados ao módulo de Produtos (sintéticos na avaliação). | Os anexos ficam órfãos sem o banco correspondente. |
+
+Os volumes não têm nome global: o EasyPanel prefixa o nome do projeto, assim vários projetos não se misturam. **Não** use `docker compose down -v`, `docker volume rm` ou a opção de apagar volumes ao remover o serviço sem backup verificado (seção 10).
+
+Faça backup dos dois volumes **juntos**, com a API parada, para manter o banco e os arquivos coerentes.
+
+## 7. Serviços, redes e portas internas
+
+| Serviço | Imagem | Portas internas | Redes | Recebe domínio? |
+|---|---|---|---|---|
+| `db` | `postgres:16-alpine` | 5432 | `backend` (interna) | Não |
+| `migrate` | build de `backend/` | — (sai após executar) | `backend` (interna) | Não |
+| `bootstrap-admin` | build de `backend/` (só com `COMPOSE_PROFILES=bootstrap`) | — (sai após executar) | `backend` (interna) | Não |
+| `api` | build de `backend/` | 3000 | **somente `backend` (interna)** | Não |
+| `web` | build de `frontend/` (nginx, usuário 101, `read_only`: escrita só em tmpfs `/tmp` e `/var/cache/nginx`) | 8080 (`expose`) | `edge` **e** `backend` | **Sim: único serviço público** |
+
+Nenhum `ports:` publicado. Topologia exata da rede, como o Compose renderiza:
+
+- `backend` (`internal: true`): `db`, `migrate`, `bootstrap-admin`, `api` e `web`. Por ser interna, não tem rota para fora do host do Docker. Dentro dela, `web` alcança a API pelo nome `api:3000`, e a API alcança o banco pelo nome `db:5432`.
+- `edge` (rede comum): **somente `web`**. Nenhum outro serviço entra em `edge`; o `validate-compose.sh` verifica isso.
+- `api` não participa de `edge`. Outro container na mesma rede de borda não consegue abrir conexão com a API, e a API não aparece na rede de entrada do domínio.
+- `web` faz proxy de `/api/` para `api:3000` pela rede `backend` e serve `/healthz`.
+
+**Limites de alcance (não verificados no EasyPanel real).** A validação desta seção prova só a renderização do arquivo (nomes de rede, participação por serviço, ausência de `ports:`). Ela não prova: que o EasyPanel publica o domínio apenas no `web:8080`; que o proxy do EasyPanel não exige alcance direto à `api` pela rede `edge`; que a resolução de nomes `api` e `db` funciona em tempo de execução; e que os containers recebem os endereços esperados. Antes do primeiro deploy, confirme no painel: (a) o domínio aponta para `web`, porta `8080`; (b) o acesso público a `https://<domínio>/api/health/live` responde pelo `web` (proxy), e não por um caminho direto à API. Se o painel exigir outra topologia, a mudança precisa ser decidida no coordenador e refeita no `compose.yaml`, não aplicada só no painel. Domínio, TLS e painel não foram testados nesta entrega.
+
+## 8. Health checks e verificação pós-deploy
+
+| Serviço | Verificação | Critério |
+|---|---|---|
+| `db` | `pg_isready -h 127.0.0.1 -p 5432 -U postgres -d doctorsale` | Conexão TCP local em `127.0.0.1:5432` aceita. Durante a inicialização do volume o servidor temporário do entrypoint não escuta TCP, então o serviço só fica saudável com o servidor final. |
+| `migrate` | Código de saída | `0` = migrações aplicadas. Log: `{"event":"migrate_ok","applied":[...]}`. Falha: `migrate_failed` e código `1`; a API não inicia. |
+| `api` | `GET /api/health/live` (interno) | `200 {"status":"ok"}`. |
+| `web` | `GET /healthz` (interno) | `200 ok`. |
+
+Verificação pelo domínio público, depois do deploy:
+
+1. `https://<domínio>/healthz` deve responder `ok`.
+2. `https://<domínio>/api/health/ready` deve responder `{"status":"ready","schema":"<última migração>"}`. Se responder `503` com `{"error":{"code":"unavailable","message":"Serviço indisponível"}}`, há uma de duas causas: o banco está indisponível (não conecta ou não responde em 3 s; verifique o serviço `db` e o log do `migrate`) ou o schema do banco não corresponde ao código (verifique se o `migrate` terminou com `migrate_ok`). A resposta é genérica por desenho e não informa qual das duas causas ocorreu.
+3. Login de avaliação: depois do bootstrap (seção 9.1), a conta Master inicial entra com o código de organização `doctorsale-avaliacao`, o e-mail e a senha definidos na aba secreta. Antes do bootstrap, não há usuário e o login é recusado.
+
+## 9. Limites que afetam a avaliação
+
+- **Sem seed de dados.** O seed existente (`backend/src/seed.ts`) continua recusando `NODE_ENV=production` e exige `DOCTORSALE_SEED=1`; este pacote não o executa e não carrega clientes, contatos, canais nem conversas de demonstração.
+- **Primeira conta por bootstrap, com risco de credencial Master.** A única forma de criar um usuário é o job de bootstrap da seção 9.1. Ele cria **uma** conta `Master` em **um** tenant sintético (`doctorsale-avaliacao`), somente em banco vazio. A senha inicial fica na aba secreta do EasyPanel e quem tiver acesso ao painel pode lê-la. A conta `Master` tem controle integral do tenant de avaliação. Por isso o procedimento exige confirmação, falha fechado e exige remover as variáveis depois. **Não há troca de senha pelo próprio usuário nem pela API nesta entrega**: qualquer rotação exige procedimento operacional separado, que não faz parte deste pacote.
+- **Limite da avaliação.** O tenant e a conta são sintéticos e servem só para avaliação técnica. Não cadastre dados reais de pacientes ou clientes. A conta criada pelo bootstrap não tem canal nem fila vinculados.
+- **Sem integração externa.** Canais, IA, ERP, calendário, pagamentos e envio de e-mail não estão configurados e não são chamados.
+- **Sem prontidão de produção.** Hosting, TLS real, identidade, política de senha, backups validados, observabilidade e gates pendentes estão listados em `docs/readiness/2026-12-10-easypanel-package.md`.
+
+### 9.1 Conta Master inicial de avaliação (bootstrap)
+
+Este procedimento cria a primeira conta para avaliação. Não há seed e não há outra forma de criar usuário neste pacote.
+
+**O que o job cria, e só isso:** uma organização sintética `DoctorSale Avaliação Sintética` (tipo Saúde, código `doctorsale-avaliacao`); os quatro perfis padrão; um usuário `Master` ligado ao perfil Master canônico; um evento de auditoria `bootstrap_initial_master` sem e-mail, nome ou senha. Não cria contatos, pacientes, canais, filas ou conversas, não altera perfis existentes e não altera a matriz de permissões.
+
+**Regras do job (`backend/dist/bootstrap-admin.js`, serviço `bootstrap-admin`):**
+
+- Roda só com `COMPOSE_PROFILES=bootstrap`. Não é rota HTTP, não publica porta e a API não depende dele.
+- Exige `DOCTORSALE_BOOTSTRAP_CONFIRM=CREATE_INITIAL_MASTER`. Sem essa confirmação exata, não lê a senha e não conecta ao banco.
+- Lê e valida o e-mail e a senha **somente** no ramo de banco vazio, depois da confirmação, da conexão, do bloqueio, da verificação de schema e da contagem de usuários e organizações. Senha mínima de 24 caracteres, máxima de 200 (o mesmo limite do endpoint de login). Com usuário presente, nem o e-mail nem o arquivo da senha são lidos, e nenhum hash é calculado. A mensagem de erro nunca mostra o valor recebido.
+- Usa o papel `doctorsale_migrator`, com as mesmas variáveis de banco do `migrate`. Não usa superusuário nem o segredo da API.
+- Adquire um bloqueio consultivo não bloqueante. Se outra execução estiver em andamento, falha sem alterar nada.
+- Se **qualquer usuário já existir**, sai com código `0` e evento `bootstrap_skipped`. Não altera nada e não lê nem redefine a credencial existente.
+- Se existir **organização sem usuário**, falha com código `1` e pede investigação. Não apague linhas manualmente sem aprovação do coordenador.
+- Cria tudo em **uma única transação**: ou tudo é criado, ou nada é.
+
+**Procedimento de primeira inicialização:**
+
+1. Confirme que o serviço `migrate` terminou com código `0` (seção 8) e que o `db` está saudável.
+2. Na **aba secreta** do serviço, defina `DOCTORSALE_BOOTSTRAP_PASSWORD` com uma senha exclusiva de 24 a 200 caracteres, gerada fora do repositório (por exemplo, `openssl rand -base64 36`). Não cole a senha em chat nem em arquivo versionado.
+3. Na aba **Environment**, defina `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL` (endereço sintético), `DOCTORSALE_BOOTSTRAP_CONFIRM=CREATE_INITIAL_MASTER` e `COMPOSE_PROFILES=bootstrap`.
+4. Faça o deploy. `db`, `migrate`, `api` e `web` sobem normalmente, e o job `bootstrap-admin` roda uma vez depois de `db` e `migrate`.
+5. **Verifique o job.** O log deve conter `{"event":"bootstrap_ok","state":"created","organization":"doctorsale-avaliacao"}` e o **código de saída deve ser `0`**. Se for `1`, leia a mensagem (ela não contém valores), corrija a causa e só então repita o deploy com o perfil ativo.
+6. **Desative o perfil:** remova `COMPOSE_PROFILES` da aba Environment (ou deixe-o vazio).
+7. **Remova as variáveis do bootstrap:** `DOCTORSALE_BOOTSTRAP_PASSWORD` (aba secreta), `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL` e `DOCTORSALE_BOOTSTRAP_CONFIRM` (Environment).
+8. Faça um novo deploy normal. O job não deve aparecer nem rodar.
+9. Teste o login pelo domínio: código da organização `doctorsale-avaliacao`, o e-mail do passo 3 e a senha do passo 2.
+
+O endpoint real `POST /api/auth/login` foi exercitado por teste focal com `buildApp`, banco PostgreSQL descartável, cookie Secure e senha de 200 caracteres (relatório r3 em `artifacts/qa/easypanel-package-20261210/bootstrap-report-20261210-r3.md`). Esse teste não abriu porta TCP e não substitui a validação no EasyPanel real.
+
+Se o job rodar de novo com a conta já criada, ele sai com código `0` e `bootstrap_skipped`, sem efeito. Por isso o passo 6 e o passo 7 são obrigatórios depois do sucesso, mesmo que o job seja inofensivo em reexecução.
+
+**Saídas possíveis do job** (nenhuma exibe senha ou e-mail):
+
+| Situação | Código | Evento ou mensagem | Efeito no banco |
+|---|---|---|---|
+| Criada a conta Master | `0` | `bootstrap_ok` | 1 organização, 1 Master, 4 perfis padrão, 0 contatos |
+| Já existe usuário (com ou sem e-mail e senha de bootstrap) | `0` | `bootstrap_skipped` | nenhum; nenhuma credencial lida |
+| Confirmação ausente ou diferente | `1` | `bootstrap_refused`: confirmação ausente ou inválida | nenhum |
+| E-mail ausente ou inválido (banco vazio) | `1` | `bootstrap_refused`: e-mail inicial ausente ou inválido | nenhum |
+| Senha fora de 24–200 caracteres, ou segredo ausente (banco vazio) | `1` | `bootstrap_refused`: senha inicial ausente ou fora do tamanho, ou segredo ilegível | nenhum (transação revertida) |
+| Organização sem usuário | `1` | `bootstrap_refused`: investigação necessária | nenhum |
+| Schema não migrado ou desatualizado | `1` | `bootstrap_refused`: execute o `migrate` | nenhum |
+| Outro bootstrap em andamento | `1` | `bootstrap_refused`: concorrente em andamento | nenhum |
+| Falha de banco | `1` | `bootstrap_failed` com o código SQL | nenhum (transação revertida) |
+
+**Riscos e pontos a confirmar no painel real:**
+
+- **Credencial Master.** A senha inicial fica na aba secreta. Quem administra o painel pode lê-la. A conta tem controle integral do tenant de avaliação. Trate-a como descartável: use senha exclusiva e encerre a avaliação com a remoção do projeto (seção 11).
+- **Sem troca de senha nesta entrega.** Nenhuma rota do produto altera a senha de um usuário. Qualquer rotação exige procedimento operacional separado.
+- **Interpolação do Compose (ponto a confirmar, seção 4).** Se o EasyPanel não repassar a aba Environment à interpolação do Compose, `COMPOSE_PROFILES` e `DOCTORSALE_BOOTSTRAP_CONFIRM` ficam vazios. O job não roda ou recusa com código `1`, sem criar nada. Confirme no painel antes do passo 4.
+- **Segredo montado.** Se o EasyPanel não repassar `DOCTORSALE_BOOTSTRAP_PASSWORD`, o arquivo `initial_admin_password` fica vazio. Em banco vazio, o job recusa com código `1`, sem criar nada. Em reexecução com usuário presente, o job sai com código `0`, porque não lê o segredo. Não há guarda de shell no serviço: a validação ocorre só no CLI.
+
+**Estado da verificação.** O comportamento do job foi verificado em PostgreSQL 16 descartável (testes de integração) e em containers `node:22-alpine` com o build compilado, com saídas `0` e `1` como descrito acima. O fluxo **não** foi executado no EasyPanel real. Relatórios e hashes estão em `artifacts/qa/easypanel-package-20261210/`.
+
+## 10. Atualização, backup, restore e rollback
+
+### 10.1 Atualização (deploy de nova versão)
+
+1. Faça backup (10.2) antes de qualquer deploy.
+2. Confirme o commit a implantar no repositório e a branch no painel.
+3. Dispare o deploy. O `migrate` roda antes da API: aplica apenas migrações ainda não registradas em `schema_migrations`, sob bloqueio consultivo (`pg_advisory_lock`), e sai com erro se alguma falhar.
+4. Verifique os logs de `migrate` (`migrate_ok` ou `migrate_failed`) e o `/api/health/ready`.
+
+As migrações são **somente para frente**: não há script de desfazer. Por isso o backup antes do deploy é obrigatório.
+
+### 10.2 Backup (somente leitura no banco)
+
+Dump lógico do banco (formato custom, com dono e grants), executado dentro do serviço `db`:
+
+```sh
+pg_dump -U postgres -d doctorsale -Fc
+```
+
+A saída deve ir para um **destino externo ao container e ao volume `pgdata`**. Gravar `doctorsale-<data>.dump` no diretório de trabalho do container não serve: o sistema de arquivos do container é efêmero e o arquivo some ao recriar o serviço. Um caminho possível é redirecionar a partir de um host de confiança do operador: `docker exec -i <container-do-db> pg_dump -U postgres -d doctorsale -Fc > doctorsale-<data>.dump`. **Não verificado no EasyPanel:** o acesso ao container, a autenticação local do `pg_dump` (padrão da imagem oficial) e o redirecionamento dependem do ambiente. Guarde o arquivo fora do host de trabalho, em local com acesso restrito. **O dump contém dados pessoais e de saúde (mesmo que sintéticos na avaliação). Trate-o como dado sensível.** O `.gitignore` ignora `*.dump`, mas isso não impede cópia manual.
+
+Backup dos arquivos de Produtos (com a API parada): copie o conteúdo do volume `product_files` (montado somente na API, em `/var/lib/doctorsale/product-files`) para destino externo, pelo mecanismo de backup de volume aprovado pelo operador. **Não validado no EasyPanel.** Faça o backup do banco e dos arquivos na mesma janela, com a API parada.
+
+### 10.3 Restore (teste em projeto separado, não validado)
+
+Não restaure por cima do banco em uso. Faça o teste em **outro projeto EasyPanel**, com volumes novos e segredos próprios. **Este procedimento não foi executado nesta entrega.** A sequência abaixo é uma proposta a validar no projeto de teste antes de qualquer uso real.
+
+Regras de integridade:
+
+- **Não use `--no-owner` nem `--no-acl`.** Eles descartam o dono dos objetos (`doctorsale_migrator`) e os grants para `doctorsale_app`. O `migrate` cria esses papéis, transfere o dono do banco e do schema e concede `CONNECT` ao papel da API (`backend/src/migrate.ts`); um restore sem dono e sem grants deixa o schema incompatível com o código.
+- **Os papéis precisam existir antes do `pg_restore`**, senão os `OWNER TO` e `GRANT` falham. O `migrate` cria os papéis, mas também aplica migrações. Por isso a ordem é o principal ponto a validar. Uma sequência candidata: (a) `db` com volume vazio; (b) `migrate` uma vez, criando papéis e schema; (c) `pg_restore --clean --if-exists --exit-on-error` com dono e grants do próprio dump. A opção `--clean` apaga objetos existentes do banco de teste, por isso só vale em projeto de teste vazio.
+- Restaure como superusuário `postgres`, sem `--no-owner`, com `--exit-on-error` para parar no primeiro erro. A autenticação local do container é padrão da imagem oficial e não foi verificada aqui.
+- O arquivo de dump deve estar **fora do container**: por exemplo, enviado a partir do host de confiança com `docker exec -i <container-do-db> pg_restore ... < doctorsale-<data>.dump`. Não copie o dump para o volume `pgdata` nem para o sistema de arquivos do container.
+
+Verificação obrigatória antes de qualquer uso:
+
+1. Compare dono e grants do banco restaurado com a origem (`\dn+`, `\dt+` e `\dp` no `psql`). Registre a comparação sem colar dados em chat.
+2. Rode `migrate` de novo: deve sair com código `0` e não reaplicar migrações já registradas em `schema_migrations`.
+3. `/api/health/ready` deve responder com a última migração do código.
+4. Só depois de validado, decida em janela aprovada se o restore substitui o ambiente original.
+
+Não há RPO/RTO definidos.
+
+### 10.4 Rollback
+
+- **Código:** volte o serviço para o commit anterior no EasyPanel e redeploy.
+- **Banco:** como as migrações não têm reversão, um rollback de código que já aplicou migração nova **exige restaurar o backup feito antes do deploy** (10.3, procedimento não validado). Código antigo sobre schema novo não é garantido.
+- Se o `migrate` falhar, a API não sobe. Corrija a causa (segredo, conectividade, migração) e redeploy; migrações já aplicadas não são repetidas.
+
+## 11. Remoção segura
+
+1. Faça backup completo (10.2 e arquivos) e guarde-o.
+2. Pare o serviço `web` e a `api` primeiro, para bloquear escrita.
+3. Remova o domínio do serviço `web` no EasyPanel.
+4. Remova o serviço Compose. **Antes de apagar volumes**, confirme com o coordenador: apagar `pgdata` e `product_files` é irreversível.
+5. Só depois da confirmação, remova os volumes do projeto (`pgdata`, `product_files`) pelo painel, e não por comando amplo.
+6. Revogue o acesso do EasyPanel ao repositório privado, se ele for descontinuado.
+
+Remover o projeto sem backup perde os dados de avaliação.
+
+## 12. Validação sintática deste pacote
+
+```sh
+sh deploy/easypanel/validate-compose.sh [caminho-do-compose]
+```
+
+O script valida o `compose.yaml` com valores sintéticos gerados em memória, sem gravar em disco e sem criar containers, redes ou volumes. Ele checa o caso feliz, a ausência de `PUBLIC_ORIGIN` (que precisa aparecer na mensagem do Compose), as regras estáticas e o healthcheck TCP do `db`. Também lê, sem criar nada, os serviços e perfis renderizados (`bootstrap-admin` só com `COMPOSE_PROFILES=bootstrap`) e os volumes `pgdata` e `product_files`. Por fim, confere a topologia de rede no render com perfil `bootstrap`: `api` só em `backend`; `web` em `edge` e `backend`; só `web` em `edge`; `backend` com `internal: true`. Requer o Docker Compose v2 e o `openssl` locais. Recusa com código 1 se o `openssl` estiver ausente ou não gerar os valores sintéticos, e se os Dockerfiles de `backend/` e `frontend/` não existirem ao lado do arquivo, porque o `config` os renderiza mesmo inexistentes. Não testa a interpolação do EasyPanel. Os guardas de QA (`scripts/verify-local.sh` e `backend/scripts/init-qa-db.js`) têm testes negativos isolados em `sh scripts/test-release-guards.sh`. Cada falha é registrada e o código de saída é 1; o script não depende de `set -e`. O argumento opcional serve apenas para testes de falha forçada, com cópias fora do repositório.
+
+O script não prova build, execução, migração, deploy no EasyPanel, nem prontidão de produção. Os resultados estão em `artifacts/qa/easypanel-package-20261210/` (relatório de follow-up em `followup-20261210.md`; evidência anterior preservada).

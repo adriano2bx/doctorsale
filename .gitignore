@@ -7,3 +7,37 @@ dist/
 build/
 coverage/
 artifacts/qa/*
+!artifacts/qa/2026-12-07-config-distribution-visual/
+!artifacts/qa/2026-12-07-config-distribution-visual/**
+!artifacts/qa/2026-12-07-tags-visual/
+!artifacts/qa/2026-12-07-tags-visual/**
+!artifacts/qa/2026-12-07-pause-timer-visual/
+!artifacts/qa/2026-12-07-pause-timer-visual/**
+!artifacts/qa/2026-12-07-contact-tags-visual/
+!artifacts/qa/2026-12-07-contact-tags-visual/**
+# Segredos locais gerados (nunca versionar). Os .env.example continuam versionáveis (!.env.example acima).
+secrets/
+**/secrets/
+*.pem
+*.key
+
+# Logs, backups e dumps locais (resultados brutos descartáveis; não são evidência formal).
+*.log
+*.bak
+*.dump
+*.pgdump
+*.sqldump
+
+# Specs de coordenação do Orca (relatórios em reviews/ permanecem fora desta regra).
+artifacts/coordination/production-loop-*/specs/
+
+# Scripts antigos de QA sem guarda, substituídos pelos utilitários em scripts/ e backend/scripts/.
+/backend/setup-qa-final.js
+/backend/scripts/run-migrations-qa.js
+/scripts/run-migrations-qa.js
+/backend/scripts/setup-qa-db.js
+/docker-compose.conv12-test.yml
+
+# Execuções descartáveis do Orca e logs de flakiness; manter localmente para histórico.
+/artifacts/coordination/production-loop-*/receipts/
+/artifacts/coordination/production-loop-*/reviews/lst05-flake-runs/

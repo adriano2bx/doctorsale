@@ -1,0 +1,439 @@
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { ApiError, SESSION_EXPIRED_EVENT, api, can, type Me } from './api';
+import { Flows } from './Flows';
+import { Atendimento } from './Atendimento';
+import { Contatos } from './Contatos';
+import Products, { ProductStockSettingsPanel } from './Products';
+import { Acesso } from './Acesso';
+import { SobreEmpresa } from './SobreEmpresa';
+import { CanaisAtendimento } from './CanaisAtendimento';
+import { Tags } from './Tags';
+import { ContactQualificationSettings } from './ContactQualificationSettings';
+import { ActivityTypeSettings } from './ActivityTypeSettings';
+import { Icon, ModuleInProgress, Sidebar, moduleByKey, type IconName, type ModuleKey } from './shell';
+import { ActivityNotifications } from './ActivityNotifications';
+import { CentralDisparos, ListasInteligentes } from './Dispatches';
+import { InternalChat } from './InternalChat';
+import { Dashboards } from './Dashboards';
+import { MeusEmails } from './EmailQueue';
+
+// Abaixo desta largura o menu inicia recolhido, para preservar a área de trabalho.
+const COLLAPSE_BELOW_PX = 1100;
+
+type LogoutDisposition = 'manter' | 'devolver_fila';
+interface LogoutChoice { openConversations: number; otherActiveSessions: number }
+
+// CONV-01: escolha obrigatória ao sair com conversas abertas. "Cancelar" mantém a sessão; Escape também cancela.
+// Não há opção de envio para pendentes (CONV-12 ainda não existe). O foco inicia em "Cancelar" e não sai do diálogo.
+function LogoutDispositionDialog({ choice, error, busy, onCancel, onConfirm }: {
+  choice: LogoutChoice;
+  error: string | null;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: (disposition: LogoutDisposition) => void;
+}) {
+  const [returnFocus] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const plural = choice.openConversations === 1 ? 'conversa aberta' : 'conversas abertas';
+
+  useEffect(() => {
+    cancelRef.current?.focus();
+    return () => { returnFocus?.focus?.(); };
+  }, [returnFocus]);
+
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onCancel();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const items = Array.from(dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <div ref={dialogRef} className="card modal logout-disposition-modal" role="dialog" aria-modal="true"
+        aria-labelledby="logout-disposition-title" aria-describedby="logout-disposition-desc" aria-busy={busy || undefined} onKeyDown={onKeyDown}>
+        <h2 id="logout-disposition-title">Sair com conversas abertas</h2>
+        <p id="logout-disposition-desc">
+          Você tem {choice.openConversations} {plural} atribuída{choice.openConversations === 1 ? '' : 's'} a você.
+          Escolha o que acontece com elas antes de sair.
+        </p>
+        {choice.otherActiveSessions > 0 && (
+          <p className="muted small">
+            Você tem outra sessão ativa, que continua conectada. As conversas pertencem ao seu usuário, então a escolha vale para todas elas.
+          </p>
+        )}
+        <div style={{ display: 'grid', gap: 8, margin: '12px 0' }}>
+          <button type="button" className="secondary-action" disabled={busy} onClick={() => onConfirm('manter')}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', gap: 2 }}>
+            <b>Manter com o agente</b>
+            <span className="muted small">As conversas continuam atribuídas a você quando entrar de novo.</span>
+          </button>
+          <button type="button" className="secondary-action" disabled={busy} onClick={() => onConfirm('devolver_fila')}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', gap: 2 }}>
+            <b>Devolver à fila</b>
+            <span className="muted small">As conversas voltam para a fila, sem responsável, e mantêm a fila de origem.</span>
+          </button>
+        </div>
+        {error && <p className="notice error" role="alert">{error}</p>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+          <button ref={cancelRef} type="button" className="ghost" disabled={busy} onClick={onCancel}>Cancelar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function App() {
+  const [me, setMe] = useState<Me | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [moduleKey, setModuleKey] = useState<ModuleKey>('atendimento');
+  // Página do Chat interno, fora da lista de módulos. Ao sair, o componente é desmontado e seu estado local é descartado.
+  const [chatOpen, setChatOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth < COLLAPSE_BELOW_PX);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  // CONV-01: diálogo de destino das conversas abertas (contagem vinda do servidor).
+  const [logoutChoice, setLogoutChoice] = useState<LogoutChoice | null>(null);
+  const [logoutChoiceError, setLogoutChoiceError] = useState<string | null>(null);
+  const [logoutBusy, setLogoutBusy] = useState(false);
+  const [conversationToOpen, setConversationToOpen] = useState<string | null>(null);
+  // FLW-12: flow a abrir ao voltar de Atendimento ("Abrir flow").
+  const [flowToOpen, setFlowToOpen] = useState<string | null>(null);
+
+  // Encerra a sessão local: volta ao login e descarta o chat interno, diálogos de saída, erros, conversa e flow abertos.
+  // O módulo ativo (moduleKey) não é redefinido aqui. Usa apenas setters de estado, por isso é seguro chamar de listeners registrados uma única vez.
+  const endSession = () => {
+    setChatOpen(false);
+    setMe(null);
+    setLogoutChoice(null);
+    setLogoutChoiceError(null);
+    setLogoutError(null);
+    setLogoutBusy(false);
+    setConversationToOpen(null);
+    setFlowToOpen(null);
+  };
+
+  useEffect(() => {
+    api<Me>('GET', '/api/me')
+      .then(setMe)
+      .catch(() => setMe(null))
+      .finally(() => setChecked(true));
+  }, []);
+
+  // 401 em chamada feita por api() ou authFetch() (exceto /api/auth/login) encerra a sessão local, em qualquer tela que use esses helpers.
+  // Chamadas com fetch direto, fora desses helpers, não emitem este sinal.
+  useEffect(() => {
+    const onExpired = () => endSession();
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
+
+  if (!checked) return <div className="center muted">Carregando…</div>;
+  if (!me) return <Login onLogin={setMe} />;
+
+  // Recarrega a sessão no servidor: alterações de perfil e escopo aparecem sem novo login.
+  const refreshMe = async () => {
+    setMe(await api<Me>('GET', '/api/me'));
+  };
+
+  // CONV-01: primeiro pedido sem destino; o servidor responde 409 com a contagem de conversas abertas quando há alguma.
+  const logout = async () => {
+    setLogoutError(null);
+    try {
+      await api('POST', '/api/auth/logout', {});
+      endSession();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409 && err.code === 'logout_disposition_required') {
+        setLogoutChoice({
+          openConversations: Number(err.details?.openConversations ?? 0),
+          otherActiveSessions: Number(err.details?.otherActiveSessions ?? 0),
+        });
+        return;
+      }
+      // Sessão já expirada ou revogada: o estado local pode ser limpo.
+      if (err instanceof ApiError && err.status === 401) {
+        endSession();
+        return;
+      }
+      // Falha transitória: mantém o estado e oferece nova tentativa. Não simula logout.
+      setLogoutError('Não foi possível encerrar a sessão agora. Tente novamente.');
+    }
+  };
+
+  // Só 'manter' ou 'devolver_fila'. Falha antes do commit mantém a sessão e o diálogo, com erro visível.
+  const confirmLogout = async (disposition: LogoutDisposition) => {
+    setLogoutBusy(true);
+    setLogoutChoiceError(null);
+    try {
+      await api('POST', '/api/auth/logout', { disposition });
+      setLogoutChoice(null);
+      endSession();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setLogoutChoice(null);
+        endSession();
+        return;
+      }
+      setLogoutChoiceError('Não foi possível encerrar a sessão agora. Tente novamente.');
+    } finally {
+      setLogoutBusy(false);
+    }
+  };
+
+  // conv.chat controla o item e a montagem do componente; sem a permissão, a área do chat não aparece mesmo se estava aberta.
+  const chatAvailable = me.permissions.includes('conv.chat');
+  const chatVisible = chatOpen && chatAvailable;
+  const current = moduleByKey(moduleKey);
+  const initials = me.user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+  const renderModule = () => {
+    if (moduleKey === 'atendimento') return <Atendimento me={me} initialConversationId={conversationToOpen} onInitialConversationOpened={() => setConversationToOpen(null)} onOpenFlow={(id) => { setFlowToOpen(id); setModuleKey('flows'); }} />;
+    if (moduleKey === 'contatos') return <Contatos me={me} onOpenConversation={(id)=>{setConversationToOpen(id);setModuleKey('atendimento')}} />;
+    if (moduleKey === 'produtos') return <Products />;
+    if (moduleKey === 'emails') return <MeusEmails me={me} />;
+    if (moduleKey === 'listas') return <ListasInteligentes me={me} />;
+    if (moduleKey === 'disparos') return <CentralDisparos me={me} />;
+    if (moduleKey === 'dashboards') {
+      if (me.org.orgType !== 'negocios' || !can(me, 'dashboard.view')) return null;
+      return <Dashboards me={me} />;
+    }
+    // Flows trata a própria negação (flow.view ausente): mostra "Sem permissão" e não carrega dados.
+    if (moduleKey === 'flows') return <Flows key="flows" me={me} initialFlowId={flowToOpen} onInitialFlowOpened={() => setFlowToOpen(null)} onOpenConversation={(id) => { setConversationToOpen(id); setModuleKey('atendimento'); }} />;
+    if (moduleKey === 'tasks') return <Flows key="tasks" me={me} taskOnly />;
+    if (moduleKey === 'config') return <Configuracoes me={me} onMeChanged={refreshMe} />;
+    return <ModuleInProgress module={current} />;
+  };
+
+  return (
+    <div className={moduleKey === 'dashboards' ? 'shell dashboard-shell' : 'shell'}>
+      <Sidebar
+        active={chatVisible ? null : moduleKey}
+        onSelect={(key) => {
+          setChatOpen(false);
+          setModuleKey(key);
+        }}
+        collapsed={collapsed}
+        onToggle={() => setCollapsed((v) => !v)}
+        can={(perm) => can(me, perm)}
+        orgType={me.org.orgType}
+        chat={chatAvailable ? { active: chatVisible, onSelect: () => setChatOpen(true) } : undefined}
+      />
+      {/* Área principal: topbar própria ao lado do menu, como na referência. */}
+      <div className="main">
+        <header className="topbar">
+          <span className="crumb">{chatVisible ? 'Chat interno' : current.label}</span>
+          <span className="env-badge">AMBIENTE LOCAL · DADOS FICTÍCIOS</span>
+          <div className="grow" />
+          <span className="muted small org-name">{me.org.name}</span>
+          <ActivityNotifications me={me} />
+          {me.permissions.includes('conv.message') && <AgentPresence />}
+          <div className="me">
+            <span className="av" aria-hidden="true">{initials}</span>
+            <span className="user">{me.user.name}</span>
+          </div>
+          <button className="ghost" onClick={logout}>Sair</button>
+        </header>
+        {logoutError && (
+          <p className="notice error" role="alert">
+            {logoutError} <button className="ghost" onClick={logout}>Tentar de novo</button>
+          </p>
+        )}
+        {logoutChoice && (
+          <LogoutDispositionDialog
+            choice={logoutChoice}
+            error={logoutChoiceError}
+            busy={logoutBusy}
+            onCancel={() => { if (!logoutBusy) { setLogoutChoice(null); setLogoutChoiceError(null); } }}
+            onConfirm={(disposition) => void confirmLogout(disposition)}
+          />
+        )}
+        <main className="view" aria-label={chatVisible ? 'Chat interno' : current.label}>
+          {chatVisible ? (
+            <div className="chat-host">
+              <InternalChat me={me} onSessionExpired={endSession} />
+            </div>
+          ) : renderModule()}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+type PresenceState = { availability: 'available' | 'paused' | 'offline'; pause_reason: string | null; pause_started_at: string | null };
+
+function AgentPresence() {
+  const [state, setState] = useState<PresenceState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [pauseDraft, setPauseDraft] = useState<string | null>(null);
+  const [clock, setClock] = useState(Date.now());
+  useEffect(() => { api<PresenceState>('GET', '/api/me/presence').then(setState).catch(() => setError('Disponibilidade indisponível')); }, []);
+  useEffect(() => {
+    if (state?.availability !== 'paused' || !state.pause_started_at) return;
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [state?.availability, state?.pause_started_at]);
+  const change = async (availability: 'available' | 'paused', pauseReason?: string) => {
+    setBusy(true); setError('');
+    try {
+      const next = await api<PresenceState>('PUT', '/api/me/presence', { availability, ...(pauseReason !== undefined ? { pauseReason } : {}) });
+      setState(next); setPauseDraft(null);
+    } catch (e) { setError(e instanceof ApiError ? e.message : 'Não foi possível alterar a disponibilidade.'); }
+    finally { setBusy(false); }
+  };
+  const pauseSeconds = state?.availability === 'paused' && state.pause_started_at
+    ? Math.max(0, Math.floor((clock - Date.parse(state.pause_started_at)) / 1000)) : null;
+  const pauseClock = pauseSeconds === null ? '' : `${String(Math.floor(pauseSeconds / 3600)).padStart(2, '0')}:${String(Math.floor((pauseSeconds % 3600) / 60)).padStart(2, '0')}:${String(pauseSeconds % 60).padStart(2, '0')}`;
+  return <div className="presence-wrap" title={state?.pause_reason || 'Disponibilidade para distribuição'}>
+    <label className="presence-control"><span className={`presence-dot ${state?.availability ?? 'offline'}`} aria-hidden="true" />
+      <select aria-label="Disponibilidade" value={state?.availability ?? 'offline'} disabled={busy || !state || state.availability === 'offline'}
+        onChange={e => e.target.value === 'paused' ? setPauseDraft('') : void change('available')}>
+        <option value="available">Disponível</option><option value="paused">Em pausa</option><option value="offline">Offline</option>
+      </select>
+    </label>
+    {pauseClock && <span className="pause-timer" aria-label={`Tempo em pausa ${pauseClock}`} title={state?.pause_reason ?? undefined}>Pausa · {pauseClock}</span>}
+    {pauseDraft !== null && <form className="presence-pause" onSubmit={e => { e.preventDefault(); if (pauseDraft.trim().length >= 3) void change('paused', pauseDraft.trim()); }}>
+      <label>Motivo da pausa<input autoFocus minLength={3} maxLength={80} required value={pauseDraft} onChange={e => setPauseDraft(e.target.value)} /></label>
+      {error && <span className="error small" role="alert">{error}</span>}
+      <div className="row"><button type="button" className="ghost" onClick={() => { setPauseDraft(null); setError(''); }}>Cancelar</button><button className="primary" disabled={busy || pauseDraft.trim().length < 3}>Confirmar pausa</button></div>
+    </form>}
+    {error && pauseDraft === null && <span className="sr-only" role="status">{error}</span>}
+  </div>;
+}
+
+type ConfigSection = 'empresa' | 'acesso' | 'canais' | 'tags' | 'contactLists' | 'activityTypes' | 'produtosEstoque';
+
+interface ConfigNavItem {
+  id: string;
+  label: string;
+  icon: IconName;
+  section?: ConfigSection;
+  progress: 'in-progress' | 'pending';
+  stateLabel: string;
+}
+
+const CONFIG_GROUPS: Array<{ label: string; items: ConfigNavItem[] }> = [
+  { label: 'Começar', items: [{ id: 'start', label: 'Primeiros passos', icon: 'spark', progress: 'pending', stateLabel: 'Pendente' }] },
+  { label: 'Organização', items: [
+    { id: 'empresa', label: 'Sobre a Empresa', icon: 'box', section: 'empresa', progress: 'in-progress', stateLabel: 'Em andamento; decisão sobre unidade pendente' },
+    { id: 'acesso', label: 'Usuários e Acesso', icon: 'contact', section: 'acesso', progress: 'in-progress', stateLabel: 'Parcial; identidade e acesso ainda pendentes' },
+  ] },
+    { label: 'Canais e atendimento', items: [
+    { id: 'canais', label: 'Canais', icon: 'mail', section: 'canais', progress: 'in-progress', stateLabel: 'Configuração local simulada; provedores externos desconectados' },
+    { id: 'atendimento', label: 'Atendimento', icon: 'msgs', progress: 'in-progress', stateLabel: 'Filas, distribuição e horários locais' },
+    { id: 'templates', label: 'Templates e mensagens', icon: 'mail', progress: 'pending', stateLabel: 'Em construção' },
+    { id: 'tags', label: 'Tags', icon: 'spark', section: 'tags', progress: 'in-progress', stateLabel: 'Catálogo local; aplicação por tipo pendente' },
+  ] },
+  { label: 'Cadastros', items: [
+    { id: 'contactLists', label: 'Listas de contatos', icon: 'contact', section: 'contactLists', progress: 'in-progress', stateLabel: 'Listas por organização; prazo automático de status pendente' },
+    { id: 'contatos', label: 'Contatos e Empresas', icon: 'contact', progress: 'pending', stateLabel: 'Em construção' },
+    { id: 'produtosEstoque', label: 'Produtos e Serviços', icon: 'box', section: 'produtosEstoque', progress: 'in-progress', stateLabel: 'Estoque e vagas configuráveis local; baixa automática por pedido e ERP pendente' },
+    { id: 'activityTypes', label: 'Atividades', icon: 'flows', section: 'activityTypes', progress: 'in-progress', stateLabel: 'Catálogo local; execução e agenda em construção' },
+    { id: 'requisicao', label: 'Requisição e Orçamento', icon: 'chart', progress: 'pending', stateLabel: 'Em construção' },
+  ] },
+  { label: 'Vendas e agenda', items: [
+    { id: 'flows', label: 'Flows', icon: 'flows', progress: 'in-progress', stateLabel: 'Parcial; interface local e lacunas documentadas' },
+    { id: 'agendas', label: 'Agendas', icon: 'cal', progress: 'pending', stateLabel: 'Em construção' },
+    { id: 'disparos', label: 'Central de Disparos', icon: 'mega', progress: 'pending', stateLabel: 'Tela local disponível no menu principal; configurações de disparo pendentes' },
+  ] },
+  { label: 'Avançado', items: [
+    { id: 'copilot', label: 'Copilot e IA', icon: 'spark', progress: 'pending', stateLabel: 'Em construção' },
+    { id: 'integracoes', label: 'Integrações', icon: 'gear', progress: 'pending', stateLabel: 'Em construção' },
+    { id: 'seguranca', label: 'Segurança e auditoria', icon: 'contact', progress: 'pending', stateLabel: 'Em construção' },
+  ] },
+];
+
+/** Configurações: telas locais disponíveis incluem Empresa, Acesso, Canais e catálogos; módulos sem seção continuam em construção. */
+function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise<void> }) {
+  const [section, setSection] = useState<ConfigSection>('empresa');
+  return (
+    <div className="cfg">
+      <nav className="cfg-nav" aria-label="Seções de Configurações">
+        {CONFIG_GROUPS.map((group) => (
+          <div className="cfg-group-wrap" key={group.label}>
+            <h2 className="cfg-group">{group.label}</h2>
+            {group.items.map((item) => (
+              <button key={item.id} className={section === item.section ? 'cfg-item active' : 'cfg-item'}
+                aria-current={section === item.section ? 'page' : undefined}
+                aria-label={`${item.label} · ${item.stateLabel}`} title={item.stateLabel}
+                disabled={!item.section} onClick={() => item.section && setSection(item.section)}>
+                <Icon name={item.icon} size={16} />
+                <span className="cfg-label">{item.label}</span>
+                <span className={`cfg-dot ${item.progress}`} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <div className="cfg-body">
+        <header className="cfg-page-head">
+          <span className="cfg-page-icon"><Icon name="gear" size={20} /></span>
+          <div>
+            <h1>Configurações</h1>
+            <p>As seções seguem a ordem do produto. Itens desabilitados ainda estão em construção.</p>
+          </div>
+        </header>
+        {section === 'empresa' && <SobreEmpresa me={me} onMeChanged={onMeChanged} />}
+        {section === 'acesso' && <Acesso me={me} onMeChanged={onMeChanged} />}
+        {section === 'canais' && <CanaisAtendimento me={me} />}
+        {section === 'tags' && <Tags me={me} />}
+        {section === 'contactLists' && <ContactQualificationSettings me={me} />}
+        {section === 'activityTypes' && <ActivityTypeSettings me={me} />}
+        {section === 'produtosEstoque' && <ProductStockSettingsPanel permissions={me.permissions} />}
+      </div>
+    </div>
+  );
+}
+
+function Login({ onLogin }: { onLogin: (me: Me) => void }) {
+  const [orgSlug, setOrgSlug] = useState('clinica-demo');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api('POST', '/api/auth/login', { orgSlug, email, password });
+      setPassword('');
+      // Confirma a sessão consultando /api/me, a mesma forma usada no carregamento inicial.
+      onLogin(await api<Me>('GET', '/api/me'));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível entrar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="login-wrap">
+      <form className="card login" onSubmit={submit}>
+        <div className="brand big">DoctorSale</div>
+        <p className="env-badge">AMBIENTE LOCAL · DADOS FICTÍCIOS</p>
+        <label>Código da organização
+          <input value={orgSlug} onChange={(e) => setOrgSlug(e.target.value)} autoComplete="organization" required />
+        </label>
+        <label>E-mail
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
+        </label>
+        <label>Senha
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
+        <p className="muted small">Acesso de demonstração disponível somente no ambiente local.</p>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,38 @@
+/* CONV-12 · Pendentes. Usa as variáveis de styles.css; responsivo (390 px sem overflow horizontal). */
+.cp-pendentes { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 12px; min-height: 0; flex: 1; }
+.cp-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 4px; }
+.cp-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 99px; background: var(--surface-3); }
+.cp-seg-btn { min-height: 32px; padding: 0 11px; border: 0; border-radius: 99px; background: transparent; color: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.cp-seg-btn:focus-visible, .cp-item:focus-visible, .cp-opt input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.cp-seg-btn.on { background: var(--primary-soft); color: var(--primary-ink); font-weight: 600; }
+.cp-hint { margin: 0 4px; }
+.cp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; overflow: auto; min-height: 0; }
+.cp-item { width: 100%; display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: inherit; cursor: pointer; min-height: 44px; }
+.cp-item:hover { background: var(--surface-3); }
+.cp-item.on { border-color: var(--primary); background: var(--primary-soft); }
+.cp-mid { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.cp-mid .nm, .cp-mid .sub { overflow-wrap: anywhere; }
+.cp-tags { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+.cp-choice { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.cp-choice legend { font-weight: 600; margin-bottom: 4px; }
+.cp-opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; min-height: 44px; }
+.cp-opt { flex-direction: row; align-items: flex-start; }
+.cp-opt input[type="radio"] { width: 16px; height: 16px; flex: none; margin: 3px 0 0; padding: 0; border: 0; accent-color: var(--primary); }
+.cp-opt span { flex: 1; min-width: 0; }
+.cp-opt span { display: flex; flex-direction: column; gap: 2px; }
+.cp-count { margin: 0; }
+.cp-bar { margin: 0 16px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.cp-bar-h { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cp-note { margin: 0; overflow-wrap: anywhere; }
+.cp-gate { margin: 0; }
+.cp-bar-a { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cp-bar-a .accept { min-height: 44px; }
+.cp-modal { width: min(440px, calc(100vw - 32px)); }
+.cp-modal textarea { width: 100%; box-sizing: border-box; }
+@media (max-width: 560px) {
+  .cp-tags { align-items: flex-start; }
+  .cp-item { flex-wrap: wrap; }
+  .cp-bar { margin: 0 10px 10px; }
+}
+/* Abas de Atendimento (4 visões): quebram linha no painel estreito de filas, para a aba Pendentes ficar visível. */
+.cv .q-tabs { flex-wrap: wrap; overflow: visible; }

@@ -1,0 +1,25 @@
+# Contexto raiz (usado pelo docker-compose.conv12-test.yml): nada de segredos, dependências, evidências, logs, backups ou Git entra na imagem.
+.git
+**/.git
+secrets
+**/secrets
+artifacts
+**/artifacts
+docs
+**/docs
+tests
+**/tests
+**/test
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/.env
+**/.env.*
+**/*.log
+**/*.bak
+**/*.dump
+**/*.pgdump
+**/*.sqldump
+**/*.pem
+**/*.key

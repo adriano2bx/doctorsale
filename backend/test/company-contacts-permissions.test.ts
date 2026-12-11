@@ -1,0 +1,101 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import Fastify, { type FastifyInstance } from 'fastify';
+import type pg from 'pg';
+import { HttpError } from '../src/db.ts';
+import { registerContactCompanyRoutes } from '../src/contact-companies.ts';
+import type { Permission } from '../src/permissions.ts';
+import type { Principal } from '../src/app.ts';
+
+// Dados totalmente sintéticos: nenhum banco, rede, fixture persistida ou dado real.
+const ORG_ID = '11111111-1111-4111-8111-111111111111';
+const USER_ID = '33333333-3333-4333-8333-333333333333';
+const COMPANY_ID = '22222222-2222-4222-8222-222222222222';
+const CURSOR = Buffer.from(COMPANY_ID, 'utf8').toString('base64url'); // 48 caracteres, formato canônico
+
+function principal(permissions: Permission[]): Principal {
+  return {
+    sessionId: 'sessao-sintetica',
+    orgId: ORG_ID,
+    orgName: 'Organização sintética',
+    orgSlug: 'organizacao-sintetica',
+    orgType: 'negocios',
+    userId: USER_ID,
+    userName: 'Usuário sintético',
+    profile: { id: 'perfil-sintetico', name: 'Perfil sintético', isMaster: false },
+    conversationView: 'none',
+    permissions: new Set(permissions),
+    channelIds: [],
+    queueIds: [],
+    scope: { channels: [], queues: [] },
+  } as unknown as Principal;
+}
+
+// Mesmo contrato de app.ts: falta de permissão lança HttpError 403.
+function need(p: Principal, perm: Permission): void {
+  if (!p.permissions.has(perm)) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+}
+
+// Pool falso: qualquer tentativa de leitura (connect ou query) é registrada e falha.
+function guardedPool() {
+  const reached: string[] = [];
+  const refuse = (op: string) => async () => {
+    reached.push(op);
+    throw new Error('consulta alcançada');
+  };
+  const pool = { connect: refuse('connect'), query: refuse('query') } as unknown as pg.Pool;
+  return { pool, reached };
+}
+
+async function buildApp(p: Principal, pool: pg.Pool): Promise<FastifyInstance> {
+  const app = Fastify({ logger: false });
+  // Mesmo mapeamento de HttpError usado em app.ts (status + código), sem detalhes internos.
+  app.setErrorHandler((err, _req, reply) => {
+    if (err instanceof HttpError) {
+      return reply.code(err.status).send({ error: { code: err.code, message: err.message } });
+    }
+    return reply.code(500).send({ error: { code: 'internal_error', message: 'Erro interno' } });
+  });
+  registerContactCompanyRoutes(app, { pool, requireAuth: async () => p, need });
+  await app.ready();
+  return app;
+}
+
+test('GET /api/companies/:id nega com 403 sem contact.read antes de qualquer leitura', async () => {
+  const { pool, reached } = guardedPool();
+  const app = await buildApp(principal(['access.view']), pool);
+  try {
+    const res = await app.inject({ method: 'GET', url: `/api/companies/${COMPANY_ID}` });
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.json().error.code, 'forbidden');
+    assert.deepEqual(reached, [], 'nenhuma consulta pode ser alcançada sem permissão');
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /api/companies/:id/contacts nega com 403 sem contact.read, mesmo com cursor válido', async () => {
+  const { pool, reached } = guardedPool();
+  const app = await buildApp(principal([]), pool);
+  try {
+    // Cursor válido: um 400 indicaria que o cursor foi decodificado antes da autorização.
+    const res = await app.inject({ method: 'GET', url: `/api/companies/${COMPANY_ID}/contacts?cursor=${CURSOR}` });
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.json().error.code, 'forbidden');
+    assert.deepEqual(reached, [], 'nenhuma consulta pode ser alcançada sem permissão');
+  } finally {
+    await app.close();
+  }
+});
+
+test('controle: com contact.read a rota alcança o pool, provando que a sonda funciona', async () => {
+  const { pool, reached } = guardedPool();
+  const app = await buildApp(principal(['contact.read']), pool);
+  try {
+    const res = await app.inject({ method: 'GET', url: `/api/companies/${COMPANY_ID}/contacts?cursor=${CURSOR}` });
+    assert.equal(res.statusCode, 500);
+    assert.deepEqual(reached, ['connect'], 'com permissão, a leitura deve ser tentada e bloqueada pela sonda');
+  } finally {
+    await app.close();
+  }
+});

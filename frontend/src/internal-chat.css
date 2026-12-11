@@ -1,0 +1,206 @@
+/* Chat interno (CHT-01). Estilos isolados: todas as classes usam o prefixo ic-. Tokens usam fallback para não depender de styles.css. */
+
+.ic {
+  --ic-text: var(--text, #0F1B22);
+  --ic-muted: var(--muted, #56676F);
+  --ic-surface: var(--surface, #FFFFFF);
+  --ic-surface-2: var(--surface-2, #F7F9FA);
+  --ic-border: var(--border, #E3E8EC);
+  --ic-border-2: var(--border-2, #CED7DD);
+  --ic-primary: var(--primary, #0F766E);
+  --ic-primary-h: var(--primary-h, #0B5F58);
+  --ic-primary-soft: var(--primary-soft, #E4F3F0);
+  --ic-bubble-out: var(--bubble-out, #DDF1ED);
+  --ic-bad: var(--bad, #B91C1C);
+  --ic-bad-soft: var(--bad-soft, #FDECEC);
+  --ic-warn: var(--warn, #B45309);
+  --ic-warn-soft: var(--warn-soft, #FEF4DC);
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  color: var(--ic-text);
+  font: 13px/1.4 Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+
+.ic :focus-visible {
+  outline: 2px solid var(--ic-primary);
+  outline-offset: 2px;
+}
+
+.ic-head { display: flex; flex-direction: column; gap: 6px; }
+.ic-title { font-size: 16px; font-weight: 600; margin: 0; }
+.ic-h3 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
+.ic-muted { color: var(--ic-muted); margin: 0; }
+.ic-help { font-size: 12px; }
+.ic-placeholder { padding: 24px 8px; text-align: center; }
+
+.ic-notice {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ic-warn-soft);
+  color: var(--ic-warn);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ic-state {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--ic-border-2);
+  border-radius: 10px;
+  background: var(--ic-surface-2);
+  color: var(--ic-muted);
+}
+
+.ic-body {
+  display: grid;
+  grid-template-columns: minmax(160px, 240px) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 420px;
+  min-width: 0;
+}
+
+.ic-people,
+.ic-thread {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ic-border);
+  border-radius: 12px;
+  background: var(--ic-surface);
+}
+
+.ic-people-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+
+.ic-person {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ic-text);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ic-person:hover { background: var(--ic-surface-2); }
+.ic-person[aria-pressed='true'] {
+  background: var(--ic-primary-soft);
+  border-color: var(--ic-primary);
+  color: var(--ic-primary-h);
+  font-weight: 600;
+}
+
+.ic-thread { display: flex; flex-direction: column; gap: 10px; }
+
+.ic-alert {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ic-bad-soft);
+  color: var(--ic-bad);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ic-alert p { margin: 0; }
+
+.ic-log {
+  min-height: 220px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--ic-border);
+  border-radius: 10px;
+  background: var(--ic-surface-2);
+}
+
+.ic-messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ic-msg { display: flex; justify-content: flex-start; }
+.ic-msg--own { justify-content: flex-end; }
+
+.ic-bubble {
+  max-width: min(78%, 520px);
+  padding: 8px 10px;
+  border: 1px solid var(--ic-border);
+  border-radius: 10px;
+  background: var(--ic-surface);
+  min-width: 0;
+}
+.ic-msg--own .ic-bubble { background: var(--ic-bubble-out); border-color: transparent; }
+.ic-msg--pending .ic-bubble { border-style: dashed; border-color: var(--ic-border-2); }
+
+.ic-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ic-meta { margin: 4px 0 0; font-size: 11px; color: var(--ic-muted); }
+
+.ic-empty { margin: 16px 0; text-align: center; color: var(--ic-muted); }
+.ic-more { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+
+.ic-form { display: flex; flex-direction: column; gap: 6px; }
+.ic-label { font-size: 12px; font-weight: 600; color: var(--ic-text); }
+
+.ic-textarea {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 1px solid var(--ic-border-2);
+  border-radius: 8px;
+  background: var(--ic-surface);
+  color: var(--ic-text);
+  font: inherit;
+}
+.ic-textarea:disabled { background: var(--ic-surface-2); color: var(--ic-muted); }
+.ic-textarea[aria-invalid='true'] { border-color: var(--ic-bad); }
+
+.ic-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ic-foot .ic-help { flex: 1 1 200px; }
+.ic-counter { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--ic-muted); }
+.ic-counter--over { color: var(--ic-bad); font-weight: 700; }
+
+.ic-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.ic-btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--ic-border-2);
+  border-radius: 8px;
+  background: var(--ic-surface);
+  color: var(--ic-text);
+  font: inherit;
+  cursor: pointer;
+}
+.ic-btn:hover:not(:disabled) { background: var(--ic-surface-2); }
+.ic-btn:disabled { opacity: .5; cursor: not-allowed; }
+.ic-btn--primary { background: var(--ic-primary); border-color: var(--ic-primary); color: #FFFFFF; font-weight: 600; }
+.ic-btn--primary:hover:not(:disabled) { background: var(--ic-primary-h); }
+
+.ic-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Compacto (390 px): participantes acima, conversa abaixo, sem rolagem horizontal. */
+@media (max-width: 720px) {
+  .ic-body { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .ic-people-list { flex-direction: row; flex-wrap: wrap; }
+  .ic-person { width: auto; }
+  .ic-bubble { max-width: 92%; }
+  .ic-log { min-height: 180px; }
+  .ic-foot .ic-counter { margin-left: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ic * { scroll-behavior: auto !important; transition: none !important; }
+}

@@ -1,0 +1,29 @@
+# Contexto da API: negação por padrão. Somente manifests, tsconfig, src e migrations entram no build.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!src
+!src/**
+!migrations
+!migrations/*.sql
+
+# Exclusões explícitas (regras posteriores vencem as reinclusões acima).
+**/.git
+**/node_modules
+**/dist
+**/test
+**/tests
+**/artifacts
+**/docs
+**/logs
+**/secrets
+**/.env
+**/.env.*
+**/*.log
+**/*.bak
+**/*.dump
+**/*.pgdump
+**/*.sqldump
+**/*.pem
+**/*.key

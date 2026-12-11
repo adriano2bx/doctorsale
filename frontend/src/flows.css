@@ -1,0 +1,180 @@
+/* Flows: layout próprio do módulo, sobre as variáveis e padrões de styles.css. Sem recursos externos. */
+.fl { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 24px; min-height: 100%; box-sizing: border-box; }
+.fl h1 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.fl-head { display: flex; align-items: flex-start; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
+.fl-head p { margin-top: 4px; }
+.fl-head-actions { display: flex; gap: 8px; align-items: center; }
+.fl-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.fl-tabs .qt { border-color: var(--border); background: var(--surface); }
+.fl-tabs .qt.on { border-color: color-mix(in srgb, var(--primary) 30%, transparent); }
+
+.fl-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+.fl-filters label { min-width: 150px; flex: 1 1 150px; }
+.fl-filters button { align-self: end; }
+
+.fl-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 14px; align-items: start; min-height: 0; }
+.fl-main, .fl-side { min-width: 0; }
+.fl-side { position: sticky; top: 0; }
+.fl-empty-side, .fl-detail, .fl-denied, .fl-config, .fl-panel, .fl-board-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.fl-empty-side { padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+.fl-empty-side h2 { font-size: 15px; font-weight: 700; }
+.fl-denied { padding: 18px; display: flex; flex-direction: column; gap: 8px; max-width: 720px; }
+.fl-denied h2 { font-size: 18px; font-weight: 700; }
+.fl-panel, .fl-board-wrap { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.fl-panel-head { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+.fl-panel-head h2 { font-size: 14px; font-weight: 700; }
+.fl-empty { padding: 18px 4px; }
+.fl-note { font-style: italic; }
+.fl-more { align-self: center; }
+
+/* Lista */
+.fl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fl-row { width: 100%; display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; text-align: left; padding: 11px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+.fl-row:hover { background: var(--surface-2); }
+.fl-row.on { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 30%, transparent); }
+.fl-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fl-row-main strong { overflow-wrap: anywhere; }
+.fl-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+
+/* Quadro */
+.fl-board { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; align-items: flex-start; }
+.fl-col { flex: 0 0 236px; min-width: 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.fl-col-head { display: flex; flex-direction: column; gap: 2px; }
+.fl-col-empty { padding: 6px 2px; }
+.fl-col-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fl-card { width: 100%; display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 9px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
+.fl-card:hover { background: var(--surface-2); }
+.fl-card.on { border-color: var(--primary); background: var(--primary-soft); }
+.fl-card strong { overflow-wrap: anywhere; font-size: 13px; }
+.fl-card-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+
+/* Detalhe e formulários */
+.fl-detail { padding: 14px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 170px); overflow: auto; }
+.fl-detail-head { display: flex; align-items: flex-start; gap: 10px; justify-content: space-between; }
+.fl-detail-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fl-detail-title h2 { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.fl-detail-title h2:focus { outline: none; }
+.fl-detail-title h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 4px; }
+.fl-detail-actions { display: flex; gap: 6px; align-items: center; flex: none; }
+.fl-sec { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.fl-sec h3 { font-size: 13px; font-weight: 700; color: var(--text-2); }
+.fl-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13px; }
+.fl-kv dt { color: var(--muted); }
+.fl-kv dd { margin: 0; overflow-wrap: anywhere; }
+.fl-pre { white-space: pre-wrap; }
+.fl-form { display: flex; flex-direction: column; gap: 10px; }
+.fl-form-inline { flex-direction: row; flex-wrap: wrap; align-items: end; }
+.fl-form-inline label { flex: 1 1 160px; }
+.fl-form textarea { width: 100%; resize: vertical; border: 1px solid var(--border-2); border-radius: 9px; padding: 6px 9px; background: #fff; }
+.fl-check-inline { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+.fl-check-inline input { width: auto; }
+.fl-choice { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fl-choice legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+.fl-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fl-check li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 7px 9px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.fl-check-label { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.fl-tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fl-tl li { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 2px solid var(--border-2); }
+
+/* FLW-21: as mesmas tarefas e filtros podem ser vistos em cards, lista ou calendário. */
+.fl-task-views { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 12px 0; }
+.fl-task-cards, .fl-task-list { list-style: none; margin: 0; padding: 0; }
+.fl-task-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.fl-task-cards article { height: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.fl-task-card-head { width: 100%; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.fl-task-card-head strong, .fl-task-list strong { min-width: 0; overflow-wrap: anywhere; }
+.fl-task-cards article > button { margin-top: auto; }
+.fl-task-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.fl-task-list li { display: grid; grid-template-columns: minmax(150px, 2fr) minmax(120px, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.fl-task-list li:last-child { border-bottom: 0; }
+.fl-task-list li > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fl-calendar-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fl-calendar-head { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.fl-calendar-head h3 { min-width: 190px; text-align: center; text-transform: capitalize; }
+.fl-calendar-scroll { width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.fl-calendar { width: 100%; min-width: 560px; border-collapse: collapse; table-layout: fixed; }
+.fl-calendar th { padding: 8px 4px; background: var(--surface-2); color: var(--text-2); font-size: 12px; text-align: center; }
+.fl-calendar td { height: 72px; padding: 6px; vertical-align: top; border-top: 1px solid var(--border); border-right: 1px solid var(--border); }
+.fl-calendar td:last-child { border-right: 0; }
+.fl-calendar-day time { display: block; font-size: 12px; font-weight: 700; }
+.fl-calendar-count { color: var(--text-2); font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
+.fl-calendar-day.outside { background: var(--surface-2); }
+.fl-calendar-tasks-title { margin: 4px 0 0; font-size: 13px; text-transform: capitalize; }
+
+/* Configuração */
+.fl-config { display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; }
+.fl-config-wrap { min-width: 0; }
+.fl-config > .card, .fl-config section.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.fl-config h2 { font-size: 14px; font-weight: 700; }
+.fl-config h3, .fl-cfg-sub { font-size: 13px; font-weight: 700; }
+.fl-config h4 { font-size: 12.5px; font-weight: 700; color: var(--text-2); }
+.fl-cfg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fl-cfg-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.fl-cfg-name { flex: 1 1 220px; }
+.fl-stage-row { align-items: end; }
+.fl-stage-main { flex: 1 1 100%; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fl-stage-row label { flex: 0 1 120px; }
+.fl-stage-row label:first-of-type { flex: 1 1 180px; }
+.fl-cfg-check { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--border-2); border-radius: 12px; }
+.fl-cfg-check .fl-check li { background: var(--surface); }
+.fl-config .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+/* FLW-18: automações entre flows (regras, prévia e ativação). Cada regra é um bloco vertical. */
+.fl-rule { flex-direction: column; align-items: stretch; gap: 10px; }
+.fl-rule-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fl-rule-main strong { overflow-wrap: anywhere; }
+.fl-rule-actions, .fl-rule-retarget { align-items: center; }
+.fl-rule-retarget label { flex: 1 1 220px; min-width: 0; }
+.fl-rule-preview { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.fl-rule-preview .fl-kv { margin: 0; }
+.fl-rule-runs { margin: 0; }
+.fl-rule-runs li { justify-content: space-between; }
+@media (max-width: 720px) {
+  .fl-rule-actions button, .fl-rule-retarget button { width: 100%; }
+  .fl-rule-retarget label { flex-basis: 100%; }
+}
+
+/* Responsividade: abaixo de 980 px o detalhe desce abaixo da lista; no celular, filtros em coluna. */
+@media (max-width: 980px) {
+  .fl-split { grid-template-columns: minmax(0, 1fr); }
+  .fl-side { position: static; }
+  .fl-detail { max-height: none; overflow: visible; }
+}
+@media (max-width: 720px) {
+  .fl { padding: 12px 10px 20px; }
+  .fl-filters label { flex: 1 1 100%; min-width: 0; }
+  .fl-filters button { width: 100%; }
+  .fl-form-inline label { flex: 1 1 100%; }
+  .fl-kv { grid-template-columns: minmax(0, 1fr); }
+  .fl-kv dt { margin-top: 4px; }
+  .fl-col { flex-basis: 84vw; }
+  .fl-row { flex-direction: column; }
+  .fl-row-side { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .fl-head-actions { width: 100%; }
+  .fl-head-actions button { width: 100%; }
+  .fl-task-views { align-items: flex-start; }
+  .fl-task-views .qt { flex: 1 1 auto; }
+  .fl-task-list li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 10px; }
+  .fl-task-list li > div { grid-column: 1 / -1; }
+  .fl-task-list li > .badge { justify-self: start; }
+  .fl-calendar { min-width: 0; }
+  .fl-calendar td { height: 54px; padding: 4px 2px; }
+  .fl-calendar th { padding: 6px 1px; font-size: 10px; }
+  .fl-calendar-count { font-size: 9px; line-height: 1.1; }
+}
+
+/* FLW-12 · iniciar conversa a partir do flow (FlowConversationStart.tsx) e origem em Atendimento. */
+.fl-conv-modal { width: min(560px, calc(100vw - 32px)); max-height: 90vh; overflow: auto; padding: 20px; display: grid; gap: 12px; }
+.fl-conv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fl-conv-head h2 { margin: 0; font-size: 1.125rem; }
+.fl-conv-form, .fl-conv-block, .fl-conv-result { display: grid; gap: 10px; }
+.fl-conv-form label { display: grid; gap: 4px; font-size: .875rem; }
+.fl-conv-form select { min-height: 40px; }
+.fl-conv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ch-origin { padding-left: 52px; margin: 0; }
+.ch-origin .link-button { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.ch-origin .link-button:focus-visible, .fl-conv-modal button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .fl-conv-modal { width: 100%; max-height: 92vh; border-radius: 14px 14px 0 0; align-self: end; }
+  .fl-conv-actions button { flex: 1 1 100%; min-height: 44px; }
+}

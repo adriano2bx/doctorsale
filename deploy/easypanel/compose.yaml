@@ -1,0 +1,233 @@
+# DoctorSale · pacote de AVALIAÇÃO para EasyPanel (Compose Service a partir de fonte Git).
+# Não é implantação de produção: não há prontidão clínica/comercial. Ver GUIA-EASYPANEL.md e
+# docs/readiness/2026-12-10-easypanel-package.md antes de qualquer uso.
+#
+# Decisões deste arquivo:
+# - Sem `ports:`: nenhum serviço publica porta no host. Só o `web` expõe 8080 interna; o domínio,
+#   o proxy e o certificado são configurados no EasyPanel, fora deste arquivo.
+# - Sem `container_name` e sem `name:` em volumes: o EasyPanel nomeia projeto, containers e volumes.
+# - Segredos vêm de variáveis de ambiente do serviço no EasyPanel (bloco `secrets.environment`).
+#   Nenhum valor de segredo existe neste repositório.
+# - NODE_ENV=production e SIMULATED_CHANNEL=0 fixos. O seed de dados sintéticos é recusado em
+#   production pelo código atual; por isso este pacote não executa seed (ver guia).
+# - Migrações: serviço `migrate` executa uma vez por deploy (restart: "no"); a API só inicia se ele
+#   terminar com sucesso (service_completed_successfully). Falha vira erro observável no log.
+# - Conta Master inicial de AVALIAÇÃO: serviço `bootstrap-admin` com profiles: [bootstrap]. Só roda com
+#   COMPOSE_PROFILES=bootstrap, exige confirmação literal e cria apenas um tenant sintético em banco vazio.
+#   Não é rota HTTP, não publica porta e a API não depende dele. Procedimento completo: GUIA-EASYPANEL.md, seção 9.1.
+
+# Sem `read_only: true` em db, migrate, api e bootstrap-admin: segredos declarados com `environment:` (Compose
+# 2.26.1) entram no contêiner por cópia de arquivo, e o Docker 26.1.5 recusa essa cópia em rootfs somente leitura
+# ("container rootfs is marked read-only"), inclusive com tmpfs em /run ou /run/secrets. Reprodução e evidências:
+# artifacts/qa/easypanel-rootfs-hardening-20261211/REPORT.md. Somente `web` (sem segredos) usa read_only.
+x-hardening: &hardening
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    # Banco interno. Sem porta publicada e sem exposição ao domínio do painel.
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint:
+      - sh
+      - -c
+      - 'test -s /run/secrets/postgres_password || { echo "Segredo ausente: DOCTORSALE_POSTGRES_PASSWORD" >&2; exit 1; }; exec docker-entrypoint.sh postgres'
+    environment:
+      POSTGRES_DB: doctorsale
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - backend
+    logging: *logging
+    healthcheck:
+      # TCP explícito na própria instância (127.0.0.1:5432). Durante a inicialização do volume, o
+      # servidor temporário do entrypoint não escuta TCP, então "saudável" só vale após o servidor final.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d doctorsale"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  migrate:
+    # Bootstrap de papéis e migrações versionadas. Não executa seed. Sai com código 0 ou 1.
+    build:
+      context: ../../backend
+    image: doctorsale-easypanel-api:avaliacao
+    <<: *hardening
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: doctorsale
+      DB_APP_USER: doctorsale_app
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      DB_MIGRATOR_PASSWORD_FILE: /run/secrets/db_migrator_password
+      DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+    command:
+      - sh
+      - -c
+      - 'for s in postgres_password db_migrator_password db_app_password; do test -s "/run/secrets/$$s" || { echo "Segredo ausente: $$s" >&2; exit 1; }; done; exec node dist/migrate.js'
+    secrets:
+      - postgres_password
+      - db_migrator_password
+      - db_app_password
+    networks:
+      - backend
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+
+  bootstrap-admin:
+    # Job one-shot de AVALIAÇÃO: cria a conta Master sintética inicial somente em banco vazio.
+    # Fica fora do deploy normal: só existe quando COMPOSE_PROFILES=bootstrap. Não é rota HTTP, não tem
+    # domínio nem porta, e a API não depende dele. Sai com código 0 em sucesso ou em "já existe usuário".
+    # Usa somente o papel doctorsale_migrator (sem superusuário e sem segredo do app).
+    # Ver GUIA-EASYPANEL.md, seção 9.1, para a ordem de ativação e a remoção das variáveis.
+    profiles:
+      - bootstrap
+    build:
+      context: ../../backend
+    image: doctorsale-easypanel-api:avaliacao
+    <<: *hardening
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: doctorsale
+      DB_APP_USER: doctorsale_app
+      DB_MIGRATOR_PASSWORD_FILE: /run/secrets/db_migrator_password
+      # Confirmação literal exigida pelo CLI (CREATE_INITIAL_MASTER) e e-mail da conta inicial.
+      # Vazios por padrão: sem eles o CLI recusa antes de qualquer leitura de senha ou conexão.
+      DOCTORSALE_BOOTSTRAP_CONFIRM: ${DOCTORSALE_BOOTSTRAP_CONFIRM:-}
+      DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL: ${DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL:-}
+    # Sem guarda de shell: a senha só é validada pelo CLI no ramo de banco vazio. Com usuário presente,
+    # o rerun sai com 0 mesmo se o segredo tiver sido removido.
+    command: ["node", "dist/bootstrap-admin.js"]
+    secrets:
+      - db_migrator_password
+      - initial_admin_password
+    networks:
+      - backend
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    # API interna. Não recebe domínio do painel: o tráfego público passa pelo web.
+    build:
+      context: ../../backend
+    image: doctorsale-easypanel-api:avaliacao
+    <<: *hardening
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Obrigatório: deve ser exatamente a origem HTTPS publicada no EasyPanel, sem barra final.
+      PUBLIC_ORIGIN: '${PUBLIC_ORIGIN:?Defina PUBLIC_ORIGIN com a origem HTTPS publicada, por exemplo https://host.exemplo, sem barra final}'
+      SIMULATED_CHANNEL: "0"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: doctorsale
+      DB_APP_USER: doctorsale_app
+      DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+      LOGIN_THROTTLE_KEY_FILE: /run/secrets/login_throttle_key
+      PRODUCT_FILES_DIR: /var/lib/doctorsale/product-files
+    secrets:
+      - db_app_password
+      - login_throttle_key
+    volumes:
+      - product_files:/var/lib/doctorsale/product-files
+    # Somente na rede interna `backend`: a API não participa de `edge` e não é alcançável pela rede de borda.
+    networks:
+      - backend
+    logging: *logging
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  web:
+    # Único serviço HTTP. Porta interna 8080; o EasyPanel aponta o domínio para web:8080.
+    build:
+      context: ../../frontend
+    image: doctorsale-easypanel-web:avaliacao
+    # read_only: rootfs imutável. As únicas áreas graváveis são tmpfs explícitos com limite de tamanho:
+    # /tmp (pid, corpos temporários do proxy) e /var/cache/nginx (dono 101, usuário sem root do nginx).
+    # Não há volume persistente neste serviço. Ver artifacts/qa/easypanel-rootfs-hardening-20261211/REPORT.md.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/cache/nginx:size=32m,uid=101,gid=101,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    expose:
+      - "8080"
+    # `edge` recebe o tráfego público; `backend` é a única rota para `api:3000` (proxy de /api/).
+    networks:
+      - edge
+      - backend
+    logging: *logging
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 3s
+
+volumes:
+  # Volumes com nome local ao projeto (o EasyPanel prefixa o nome do projeto). Dados persistentes.
+  pgdata: {}
+  product_files: {}
+
+networks:
+  # Rede interna: db, migrate, bootstrap-admin, api e web (proxy para api:3000). Sem acesso externo.
+  backend:
+    internal: true
+  # Rede de borda: somente o serviço `web` (único público). Nenhum outro serviço deve entrar aqui.
+  edge: {}
+
+secrets:
+  # Valores vêm do ambiente do serviço no EasyPanel. Ausente ou vazio: o serviço falha com mensagem.
+  postgres_password:
+    environment: DOCTORSALE_POSTGRES_PASSWORD
+  db_migrator_password:
+    environment: DOCTORSALE_DB_MIGRATOR_PASSWORD
+  db_app_password:
+    environment: DOCTORSALE_DB_APP_PASSWORD
+  login_throttle_key:
+    environment: DOCTORSALE_LOGIN_THROTTLE_KEY
+  # Senha da conta Master inicial de avaliação. Usada somente pelo perfil `bootstrap`; ver GUIA-EASYPANEL.md, seção 9.1.
+  initial_admin_password:
+    environment: DOCTORSALE_BOOTSTRAP_PASSWORD

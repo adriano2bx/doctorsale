@@ -1,0 +1,17 @@
+import { useEffect, useState } from 'react';
+import { ApiError, api, type Me } from './api';
+
+type Filter='all'|'scheduled'|'realized'|'collected';
+type Item={id:string;kind:string;occurredAt:string;label:string;description?:string|null;actorName?:string|null;source:string;state?:string;conversationId?:string;status?:string;reminderOffsetMinutes?:number|null};
+const FILTERS:Array<[Filter,string]>=[['all','Todas'],['scheduled','Programadas'],['realized','Realizadas'],['collected','Coletadas dos módulos']];
+
+export function ContactTimeline({contactId,me,onOpenConversation}:{contactId:string;me:Me;onOpenConversation:(id:string)=>void}){
+ const [filter,setFilter]=useState<Filter>('all'),[items,setItems]=useState<Item[]>([]),[unavailable,setUnavailable]=useState<string[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[reload,setReload]=useState(0);
+ useEffect(()=>{let live=true;setLoading(true);api<{items:Item[];unavailableSources:string[]}>('GET',`/api/contacts/${contactId}/timeline?filter=${filter}`).then(data=>{if(live){setItems(data.items);setUnavailable(data.unavailableSources);setError('')}}).catch(e=>{if(live)setError(e instanceof ApiError?e.message:'Não foi possível carregar a linha do tempo.')}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[contactId,filter,reload]);
+ if(!me.permissions.includes('contact.read'))return null;
+ return <section className="contact-timeline" aria-label="Linha do tempo do contato"><div className="contact-timeline-head"><div><h3>Linha do tempo</h3><p className="muted small">Eventos disponíveis dos módulos do contato, do mais recente ao mais antigo.</p></div><label className="contact-timeline-filter">Filtro<select aria-label="Filtrar linha do tempo" value={filter} onChange={e=>setFilter(e.target.value as Filter)}>{FILTERS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></div>
+ {error&&<p className="notice error" role="alert">{error}<button type="button" className="ghost" onClick={()=>setReload(value=>value+1)}>Tentar novamente</button></p>}
+ {loading?<p className="muted small" role="status">Carregando linha do tempo…</p>:!error&&items.length===0?<p className="muted small">Nenhum evento para este filtro.</p>:<ol className="contact-timeline-list">{items.map(item=><li key={item.id}><div className="contact-timeline-marker" aria-hidden="true"/><article><header><strong>{item.label}</strong><span className="badge">{item.state==='scheduled'?'Programada':item.kind==='activity'?'Realizada':item.kind==='conversation'?`Conversa · ${item.status==='fila'?'Na fila':item.status==='em_atendimento'?'Em atendimento':'Encerrada'}`:item.source}</span></header>{item.kind==='conversation'&&<p>{item.description??'Sem mensagens registradas.'}</p>}{item.kind==='activity'&&item.description&&<p>{item.description}</p>}{item.kind==='status'&&<p>{item.description}</p>}<small className="muted">{item.actorName?`${item.actorName} · `:''}Fonte: {item.kind==='activity'?'Lançada manualmente':`Coletada de ${item.source}`}</small>{item.kind==='conversation'&&item.conversationId&&<button className="ghost small" type="button" onClick={()=>onOpenConversation(item.conversationId!)}>Abrir conversa</button>}</article><time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleString('pt-BR')}</time></li>)}</ol>}
+ {unavailable.length>0&&<p className="muted tiny">Ainda sem eventos integrados: {unavailable.join(', ')}.</p>}
+ </section>;
+}
