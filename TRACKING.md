@@ -8,6 +8,11 @@
 - Evidência: `docs/readiness/2026-12-11-easypanel-github-validation.md`. Build web gerou bundle JS 685,4 kB (182,65 kB gzip), com aviso de chunk acima de 500 kB. Projeto/volumes/rede/override do teste foram removidos.
 - EasyPanel real e passagem de variáveis à interpolação continuam dependentes da configuração da sua instância. Pacote adequado para avaliação sintética controlada, não para produção ou dados reais.
 
+## Publicação da validação · 2026-12-11 10:59 BRT
+
+- Guia corrigido e relatório `docs/readiness/2026-12-11-easypanel-github-validation.md` publicados em `dc57efc8e8213bd3ab9f33fd6f3b0499137ecf11`; `git ls-remote` e GitHub Contents API confirmaram o read-back.
+- O repositório local está limpo. Produção continua não aprovada; EasyPanel real, TLS, variáveis do painel, backups/restores, LGPD e integrações permanecem gates.
+
 ## Organização do GitHub · 2026-12-11 10:44 BRT
 
 - README agora funciona como landing page com estado não-produção, caminhos de entrada, estrutura, QA e aviso para dados. `CONTRIBUTING.md` e `SECURITY.md` registram as regras locais.

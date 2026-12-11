@@ -14,7 +14,7 @@
 - github: adriano2bx/doctorsale (private)
 - responsável: Adriano Oliveira (direção); responsável técnico a designar
 - criticidade: high
-- última_atualização: 2026-12-11T10:57:00-03:00
+- última_atualização: 2026-12-11T10:59:00-03:00
 - autor_da_atualização: Codex
 
 ## Briefing
@@ -26,6 +26,7 @@
 - restrições: diferenciar Saúde e Negócios; preservar estados de aprovado, proposta, divergência e pendência nos documentos; minimizar dados e proteger informação de saúde; não usar dados reais em fixtures/logs/prompts
 
 ## Estado verificado
+- **Read-back da validação publicada — 2026-12-11 10:59 BRT:** guia, relatório e reconciliação enviados no commit `dc57efc8e8213bd3ab9f33fd6f3b0499137ecf11`; `git ls-remote origin/main` confirma o mesmo SHA. GitHub Contents API confirmou que o relatório de validação existe no branch. Diretório local sem alterações pendentes.
 - **Validação do caminho GitHub → Docker → Compose — 2026-12-11 10:57 BRT:** clone limpo de `main` no commit `5f05a84fc9ee71346d3ba4f529ca8cc705aed3a5`; 28/28 guardas do Compose; Docker builds backend e frontend passaram (`npm ci` reportou 0 vulnerabilidades durante cada instalação); smoke no Compose EasyPanel passou com DB saudável, migrations e bootstrap saída 0, API/web healthy, `/healthz`, readiness e login sintético em 200; repetir `up` sem profile bootstrap manteve login/readiness 200. Evidência sanitizada em `docs/readiness/2026-12-11-easypanel-github-validation.md`. Alerta Vite: chunk JS 685 kB (182,65 kB gzip). Recursos de validação foram removidos. Isso valida Docker Compose local e GitHub clone, não a integração EasyPanel real; confirmar Build Path, Compose File e interpolação de variáveis no painel. Pacote é avaliativo, sem prontidão para dados reais.
 - **Organização GitHub publicada — 2026-12-11 10:45 BRT:** README, guias de contribuição/segurança, formulários de issue e PR foram enviados em `409446f`; `git ls-remote` confirmou o mesmo SHA em `origin/main`. Descrição, tópicos e label `needs-triage` foram lidos de volta do GitHub. Nenhuma permissão ou regra de branch foi alterada.
 - **Organização do GitHub — 2026-12-11 10:44 BRT:** README refeito como página de entrada e índice; adicionados `CONTRIBUTING.md`, `SECURITY.md`, formulários de issue para defeito/proposta, configuração sem issues em branco e template de PR. Metadados do repositório privado atualizados com descrição fiel e tópicos `healthcare`, `customer-service`, `sales`, `react`, `fastify`, `postgresql`, `easypanel`; criada label `needs-triage`. Read-back confirmou settings. Não alterei permissões, branch protection, visibilidade nem ações com custo.
