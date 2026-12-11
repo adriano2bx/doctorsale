@@ -1,0 +1,50 @@
+name: Relatar defeito
+description: Reporte um defeito reproduzível usando somente dados sintéticos.
+title: "bug: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Não inclua dados de pacientes/clientes, credenciais, cookies ou logs sem sanitização.
+        Para vulnerabilidades, use o canal privado indicado em SECURITY.md.
+  - type: input
+    id: area
+    attributes:
+      label: Módulo ou fluxo
+      placeholder: "Ex.: Produtos, fila de conversas, acesso"
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit ou versão
+      placeholder: SHA curto do commit ou versão do ambiente
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      description: Use uma organização e dados fictícios.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Resultado observado
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacidade
+      options:
+        - label: Confirmei que não incluí dados reais, segredos, tokens ou cookies.
+          required: true

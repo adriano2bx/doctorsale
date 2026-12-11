@@ -1,0 +1,47 @@
+name: Propor melhoria
+description: Registre uma proposta sem convertê-la automaticamente em requisito aprovado.
+title: "proposta: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Uma proposta não altera os requisitos aprovados. Consulte os documentos de produto e indique
+        se a ideia afeta Saúde, Negócios ou ambos. Não inclua dados reais.
+  - type: input
+    id: area
+    attributes:
+      label: Módulo
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Escopo de produto
+      options:
+        - Saúde
+        - Negócios
+        - Ambos
+        - A confirmar
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema ou necessidade
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta
+      description: Descreva alternativas e impactos, sem pressupor aprovação.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacidade
+      options:
+        - label: Confirmei que não incluí dados reais, segredos, tokens ou cookies.
+          required: true

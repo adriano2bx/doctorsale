@@ -1,11 +1,18 @@
 # Tracking — DoctorSale
 
-## GitHub read-back · 2026-12-11 13:35 BRT
+## Organização do GitHub · 2026-12-11 10:44 BRT
+
+- README agora funciona como landing page com estado não-produção, caminhos de entrada, estrutura, QA e aviso para dados. `CONTRIBUTING.md` e `SECURITY.md` registram as regras locais.
+- Adicionados modelos de issue de defeito e proposta com proteção de dados, config para exigir modelos, e template de pull request com campos de escopo, validação e gates.
+- Repositório privado tem descrição/tópicos revisados e label `needs-triage`; issues habilitadas e wiki desabilitada foram mantidas. Não mexi em acesso, branch protection ou workflows pagos.
+- Validação local: três YAML dos modelos parseiam; links relativos do README existem; hash do mockup segue `beaf9f87514b13b221b534886a4855c9add21095c18bf81a8abf5027dc0351de`. Alterações ainda não commitadas/publicadas neste momento.
+
+## GitHub read-back · 2026-12-11 10:35 BRT
 
 - Bundle de avaliação autorizado publicado em `origin/main`: commit `900603715dc4c60ef616b5fb7d0dd17c1b93acd4`; `git ls-remote origin refs/heads/main` confirmou o mesmo SHA. Nenhum deploy foi feito.
 - Produção segue **não pronta**: EasyPanel real, TLS/domínio, integração de segredos, npm audit, backup/restore, LGPD, storage/antimalware e provedores reais não validados; os módulos com status parcial/ausente/gated permanecem descritos no mapa. Esta publicação não é aceite operacional.
 
-## Fechamento do empacotamento local · 2026-12-11 13:32 BRT
+## Fechamento do empacotamento local · 2026-12-11 10:32 BRT
 
 - Reexecução de `scripts/verify-local.sh` em stack QA isolada após ajustes: serviços saudáveis; db-checks 68/68; E2E 81 pass, 0 fail, 2 skips; persistência 1/1; readiness 503→200; seed negado em production; logs sem ocorrências sensíveis. Evidência `artifacts/qa/20261211T132836Z/`, resumo em `docs/qa/VERIFY-LOCAL-QA.md`.
 - Removido do login o texto que apontava para `secrets/seed_password.txt`. A verificação do bundle não foi repetida depois dessa mudança isolada; permanece tarefa de fechamento antes de publicação.

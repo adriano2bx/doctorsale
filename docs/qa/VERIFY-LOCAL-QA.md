@@ -44,7 +44,7 @@ O script direto conserva os dois skips porque não prepara o container especial 
 - Os logs/configuração brutos desse run permanecem ignorados pelo Git; apenas este resumo e hashes foram registrados. Nenhuma migration foi aplicada ao Compose principal e nenhum volume existente foi removido.
 - Limites: Compose local com dados sintéticos; EasyPanel real, TLS, provedores externos, backups/restores, credenciais de produção e operação com clientes não foram verificados. O aceite global segue **parcial**; os dois skips estão cobertos pela execução suplementar histórica descrita acima.
 
-### Reexecução após ajustes de empacotamento · 2026-12-11 13:28 BRT
+### Reexecução após ajustes de empacotamento · 2026-12-11 10:28 BRT
 
 - O mesmo script foi executado de novo no stack QA exclusivo. Resultado: API/banco/web healthy; db-checks 68/68; E2E 83 testes, 81 pass, 0 fail, 2 skips; persistência pós-restart 1/1; seed recusado em production; readiness 503 com DB parado e 200 após retorno; 0 ocorrências sensíveis nos logs. Evidência bruta: `artifacts/qa/20261211T132836Z/`.
 - A rodada não removeu volumes nem migrou o Compose principal. O teste foi feito depois de remover da interface a referência ao caminho do arquivo de senha. O harness conv12 legado foi avaliado, segue sem uso, foi excluído do pacote Git e não é declarado funcional.
