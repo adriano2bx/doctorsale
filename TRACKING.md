@@ -1,5 +1,13 @@
 # Tracking — DoctorSale
 
+## Validação GitHub → Docker → Compose · 2026-12-11 10:57 BRT
+
+- Clone limpo do `main` (`5f05a84fc9ee71346d3ba4f529ca8cc705aed3a5`): validador do Compose 28/28; Docker build dos dois Dockerfiles passou; `npm ci` reportou zero vulnerabilidades nas dependências instaladas.
+- Smoke do Compose EasyPanel com segredos fictícios e override temporário limitado a loopback: banco healthy, migrate e bootstrap saíram 0, API e web healthy, `/healthz`, readiness e login 200. Perfil foi desligado e `up` normal permaneceu saudável.
+- O container `bootstrap-admin` não some automaticamente quando profile é desligado; fica parado com exit 0. A limpeza no Docker local exigiu remover somente esse container one-shot. O guia agora pede remover somente esse container pelo painel, sem tocar nos volumes.
+- Evidência: `docs/readiness/2026-12-11-easypanel-github-validation.md`. Build web gerou bundle JS 685,4 kB (182,65 kB gzip), com aviso de chunk acima de 500 kB. Projeto/volumes/rede/override do teste foram removidos.
+- EasyPanel real e passagem de variáveis à interpolação continuam dependentes da configuração da sua instância. Pacote adequado para avaliação sintética controlada, não para produção ou dados reais.
+
 ## Organização do GitHub · 2026-12-11 10:44 BRT
 
 - README agora funciona como landing page com estado não-produção, caminhos de entrada, estrutura, QA e aviso para dados. `CONTRIBUTING.md` e `SECURITY.md` registram as regras locais.

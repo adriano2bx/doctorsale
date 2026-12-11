@@ -121,3 +121,9 @@ A auditoria independente `task_01a9ad4f462b` verificou esses scripts e os classi
 A política de evidências foi decidida: relatórios brutos `artifacts/qa/` ficam locais; resumos sanitizados versionados ficam em `docs/qa/` e `docs/readiness/`. Ver `docs/qa/EVIDENCIAS-LOCAIS.md`. Essa decisão resolve o gate de versionamento do relatório, sem tornar os links para arquivos brutos reproduzíveis em clones.
 
 Os bloqueios operacionais do painel EasyPanel, domínio/TLS, segredos no painel, backup/restore, LGPD, integrações externas e dependências ainda não foram verificados. Este registro não declara prontidão de produção.
+
+## Atualização: build e Compose a partir do GitHub · 2026-12-11
+
+O código e o pacote foram versionados desde as notas históricas acima. Validação em clone limpo de `main` (commit `5f05a84fc9ee71346d3ba4f529ca8cc705aed3a5`): validador Compose 28/28; builds oficiais backend/frontend concluídos; smoke do compose EasyPanel local concluiu migrations, bootstrap sintético, healthchecks e login. Resultados detalhados em [`2026-12-11-easypanel-github-validation.md`](2026-12-11-easypanel-github-validation.md).
+
+Isso supera o gate histórico de código não versionado e prova que os contextos/Dockerfiles compilam e que o Compose inicia em Docker local. Não valida EasyPanel real, roteamento/TLS, backups/restores, LGPD, integrações ou operação clínica/comercial. O pacote continua apenas para avaliação com dados sintéticos.

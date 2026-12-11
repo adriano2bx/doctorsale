@@ -8,7 +8,7 @@
 
 ## 1. Pré-requisitos (bloqueantes)
 
-1. **Versionamento.** Hoje `backend/` e `frontend/` aparecem como não versionados no repositório local. O EasyPanel instala a partir de um commit do Git. Antes do deploy, o coordenador precisa versionar o código e `deploy/easypanel/` em um commit e enviá-lo ao repositório privado. Este guia não faz commit.
+1. **Versionamento.** O código e `deploy/easypanel/` estão no repositório privado `adriano2bx/doctorsale`, branch `main`. Selecione `main` no Git source do EasyPanel; para uma atualização reproduzível, registre o SHA que o painel implantou. O pacote e os dois Dockerfiles foram validados localmente a partir de um clone limpo do GitHub; isso não valida a integração do painel em sua instância.
 2. **Repositório com Git source.** O EasyPanel precisa ter acesso de leitura ao repositório privado (credencial configurada no próprio painel, não neste repositório).
 3. **Domínio e TLS no EasyPanel.** Um domínio HTTPS com certificado emitido pelo painel. A origem publicada deve bater exatamente com `PUBLIC_ORIGIN` (seção 4).
 4. **Geração de segredos fora do repositório.** Ver seção 5.
@@ -30,11 +30,11 @@ Os nomes de telas abaixo podem variar conforme a versão do EasyPanel. Estes pas
 
 1. Crie um projeto EasyPanel com nome exclusivo (por exemplo, `doctorsale-avaliacao`).
 2. Crie um serviço do tipo **Compose** com origem **Git**:
-   - repositório privado do DoctorSale e branch escolhida pelo coordenador;
+   - repositório privado `adriano2bx/doctorsale` e branch `main`;
    - **Build Path: `/`** (raiz do repositório; no EasyPanel ele é a raiz do projeto Compose);
    - **Compose File: `deploy/easypanel/compose.yaml`** (caminho relativo ao Build Path);
    - os contextos de build são relativos ao arquivo Compose, não ao painel: `../../backend` (API e migração) resolve para `backend/` e `../../frontend` (web) para `frontend/`. Não altere esses caminhos.
-   - O `validate-compose.sh` (seção 12) valida este arquivo, com os contextos `../../backend` e `../../frontend` existentes ao lado dele. Ele **não** valida o Build Path nem o Compose File do painel, e a tela real do EasyPanel não foi aberta nesta entrega: confirme os dois campos antes do primeiro deploy.
+   - O `validate-compose.sh` (seção 12) valida este arquivo e os contextos `../../backend` e `../../frontend`. Os Dockerfiles foram construídos a partir de um clone limpo do GitHub; o compose completo também foi iniciado localmente com valores sintéticos, incluindo migrations e bootstrap. Essas verificações **não** validam o Build Path, Compose File ou interpolação da sua instância EasyPanel. Confirme os dois campos e a entrega das variáveis antes de iniciar.
 3. Na aba de variáveis de ambiente do serviço, preencha os nomes e valores das seções 4 e 5 diretamente no painel. Não dependa de importar `deploy/easypanel/.env.example` (ver seção 4).
 4. Não configure portas no painel: o Compose não publica porta alguma.
 5. Em **Domínios**, aponte o domínio para o serviço **`web`**, porta interna **`8080`**, com HTTPS. Nenhum outro serviço recebe domínio.
@@ -168,6 +168,9 @@ Este procedimento cria a primeira conta para avaliação. Não há seed e não h
 5. **Verifique o job.** O log deve conter `{"event":"bootstrap_ok","state":"created","organization":"doctorsale-avaliacao"}` e o **código de saída deve ser `0`**. Se for `1`, leia a mensagem (ela não contém valores), corrija a causa e só então repita o deploy com o perfil ativo.
 6. **Desative o perfil:** remova `COMPOSE_PROFILES` da aba Environment (ou deixe-o vazio).
 7. **Remova as variáveis do bootstrap:** `DOCTORSALE_BOOTSTRAP_PASSWORD` (aba secreta), `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL` e `DOCTORSALE_BOOTSTRAP_CONFIRM` (Environment).
+8. **Container one-shot:** em Compose local, desligar `COMPOSE_PROFILES` e redeployar manteve o container `bootstrap-admin` parado com saída `0`; o Compose não o removeu automaticamente. Se o EasyPanel o mantiver listado, remova somente o container parado desse serviço pelo painel. Não remova o projeto nem os volumes. Se a interface não permitir remover um container isolado, deixá-lo parado não impede a operação normal.
+
+**Verificação local do fluxo publicado.** No clone limpo do commit `5f05a84`, a execução Compose com override temporário limitado a `127.0.0.1` confirmou `db`, `migrate`, `bootstrap-admin`, `api` e `web`: migrations concluídas, bootstrap saída `0`, health/readiness `200` e login sintético `200`. O perfil foi desativado e login/readiness continuaram `200`. Os containers, redes e volumes temporários foram removidos depois. Isso prova o Compose no Docker local, não a configuração do EasyPanel real.
 8. Faça um novo deploy normal. O job não deve aparecer nem rodar.
 9. Teste o login pelo domínio: código da organização `doctorsale-avaliacao`, o e-mail do passo 3 e a senha do passo 2.
 
@@ -266,4 +269,4 @@ sh deploy/easypanel/validate-compose.sh [caminho-do-compose]
 
 O script valida o `compose.yaml` com valores sintéticos gerados em memória, sem gravar em disco e sem criar containers, redes ou volumes. Ele checa o caso feliz, a ausência de `PUBLIC_ORIGIN` (que precisa aparecer na mensagem do Compose), as regras estáticas e o healthcheck TCP do `db`. Também lê, sem criar nada, os serviços e perfis renderizados (`bootstrap-admin` só com `COMPOSE_PROFILES=bootstrap`) e os volumes `pgdata` e `product_files`. Por fim, confere a topologia de rede no render com perfil `bootstrap`: `api` só em `backend`; `web` em `edge` e `backend`; só `web` em `edge`; `backend` com `internal: true`. Requer o Docker Compose v2 e o `openssl` locais. Recusa com código 1 se o `openssl` estiver ausente ou não gerar os valores sintéticos, e se os Dockerfiles de `backend/` e `frontend/` não existirem ao lado do arquivo, porque o `config` os renderiza mesmo inexistentes. Não testa a interpolação do EasyPanel. Os guardas de QA (`scripts/verify-local.sh` e `backend/scripts/init-qa-db.js`) têm testes negativos isolados em `sh scripts/test-release-guards.sh`. Cada falha é registrada e o código de saída é 1; o script não depende de `set -e`. O argumento opcional serve apenas para testes de falha forçada, com cópias fora do repositório.
 
-O script não prova build, execução, migração, deploy no EasyPanel, nem prontidão de produção. Os resultados estão em `artifacts/qa/easypanel-package-20261210/` (relatório de follow-up em `followup-20261210.md`; evidência anterior preservada).
+O script isoladamente não prova build, execução, migração, deploy no EasyPanel, nem prontidão de produção. Build oficial e smoke de execução local foram verificados separadamente e registrados em [`2026-12-11-easypanel-github-validation.md`](../../docs/readiness/2026-12-11-easypanel-github-validation.md). O painel EasyPanel real continua sem teste.

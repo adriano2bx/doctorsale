@@ -12,7 +12,8 @@ DoctorSale é uma plataforma em desenvolvimento para vendas e atendimento em Sa�
 4. [Mapa de lacunas por módulo](docs/qa/PRODUCTION-READINESS-GAP-MAP.md)
 5. [Guia do pacote de avaliação EasyPanel](deploy/easypanel/GUIA-EASYPANEL.md)
 6. [Limites e resultados de verificação do pacote EasyPanel](docs/readiness/2026-12-10-easypanel-package.md)
-7. [Índice das evidências locais de QA](docs/qa/EVIDENCIAS-LOCAIS.md)
+7. [Validação do caminho GitHub → Docker → Compose](docs/readiness/2026-12-11-easypanel-github-validation.md)
+8. [Índice das evidências locais de QA](docs/qa/EVIDENCIAS-LOCAIS.md)
 
 Os documentos normativos de produto são [`recursos-e-configuracoes.md`](docs/product/recursos-e-configuracoes.md) e [`proposta-configuracoes-e-permissoes.md`](docs/product/proposta-configuracoes-e-permissoes.md). O arquivo [`DoctorSale_v2.6.1.html`](docs/references/DoctorSale_v2.6.1.html) é o mockup de referência preservado byte a byte; não é a aplicação implantada.
 
