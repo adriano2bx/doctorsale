@@ -1,5 +1,10 @@
 # Tracking — DoctorSale
 
+## GitHub read-back · 2026-12-11 13:35 BRT
+
+- Bundle de avaliação autorizado publicado em `origin/main`: commit `900603715dc4c60ef616b5fb7d0dd17c1b93acd4`; `git ls-remote origin refs/heads/main` confirmou o mesmo SHA. Nenhum deploy foi feito.
+- Produção segue **não pronta**: EasyPanel real, TLS/domínio, integração de segredos, npm audit, backup/restore, LGPD, storage/antimalware e provedores reais não validados; os módulos com status parcial/ausente/gated permanecem descritos no mapa. Esta publicação não é aceite operacional.
+
 ## Fechamento do empacotamento local · 2026-12-11 13:32 BRT
 
 - Reexecução de `scripts/verify-local.sh` em stack QA isolada após ajustes: serviços saudáveis; db-checks 68/68; E2E 81 pass, 0 fail, 2 skips; persistência 1/1; readiness 503→200; seed negado em production; logs sem ocorrências sensíveis. Evidência `artifacts/qa/20261211T132836Z/`, resumo em `docs/qa/VERIFY-LOCAL-QA.md`.
