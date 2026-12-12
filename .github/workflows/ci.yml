@@ -48,8 +48,21 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
+      postgres-bootstrap:
+        image: postgres:16.16-alpine@sha256:5d522d0586817f1c679d9ae2c1952fc2989fefe65d48738982b48501c558f6ee
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-bootstrap-password
+          POSTGRES_DB: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
     env:
-      DOCTORSALE_BOOTSTRAP_TEST_PG_URL: postgres://postgres:ci-only-synthetic-password@127.0.0.1:5432/postgres
+      DOCTORSALE_BOOTSTRAP_TEST_PG_URL: postgres://postgres:ci-only-bootstrap-password@127.0.0.1:5433/postgres
       DATABASE_URL: postgresql://postgres:ci-only-synthetic-password@127.0.0.1:5432/doctorsale
       DATABASE_APP_URL: postgresql://doctorsale_app:ci-only-synthetic-app-password@127.0.0.1:5432/doctorsale
     steps:
