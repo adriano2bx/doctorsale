@@ -191,10 +191,15 @@ services:
     restart: unless-stopped
     expose:
       - "8080"
-    # `edge` recebe o tráfego público; `backend` é a única rota para `api:3000` (proxy de /api/).
+    # O Traefik do EasyPanel está na rede overlay `easypanel` e encaminha para
+    # hermes_doctorsale_web:8080. Só `web` entra nessa rede; `api` e `db` seguem isolados.
+    # `backend` é a rota interna para api:3000 (proxy de /api/).
     networks:
-      - edge
-      - backend
+      edge: {}
+      backend: {}
+      easypanel:
+        aliases:
+          - hermes_doctorsale_web
     logging: *logging
     depends_on:
       api:
@@ -217,6 +222,9 @@ networks:
     internal: true
   # Rede de borda: somente o serviço `web` (único público). Nenhum outro serviço deve entrar aqui.
   edge: {}
+  # Rede overlay já criada pelo EasyPanel (attachable). Não é criada nem gerida por este Compose.
+  easypanel:
+    external: true
 
 secrets:
   # Valores vêm do ambiente do serviço no EasyPanel. Ausente ou vazio: o serviço falha com mensagem.

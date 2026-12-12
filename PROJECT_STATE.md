@@ -11,21 +11,22 @@
 - caminho_local: /media/adriano/Projetos/Doctorsale
 - projeto_orca: repo:6e58f124-6b7f-4d3d-8e1d-987796a676c4
 - projeto_jira: N/A — direção decidiu seguir sem Jira
-- github: adriano2bx/doctorsale (private)
-- responsável: Adriano Oliveira (direção); responsável técnico a designar
+- github: adriano2bx/doctorsale (public; confirmado em 2026-12-12)
+- responsável: Adriano Oliveira (direção e responsável técnico, confirmado em 2026-12-12); responsável operacional a designar
 - criticidade: high
-- última_atualização: 2026-12-11T10:59:00-03:00
+- última_atualização: 2026-12-12T11:36:00-03:00
 - autor_da_atualização: Codex
 
 ## Briefing
 - objetivo: plataforma de vendas e atendimento para clínicas/hospitais e empresas B2C/B2B
 - usuários: agentes de atendimento, supervisores, administradores, profissionais e clientes finais, conforme módulos do produto
 - problema: unificar atendimento omnichannel, contatos, vendas, agenda, requisições, flows e apoio de IA; validar detalhes de produto nos documentos normativos
-- escopo_atual: MVP local do fluxo de atendimento em Saúde, com dados sintéticos, canal simulado e Docker Compose
-- fora_do_escopo: integrações reais, dados reais, deploy e publicação
+- escopo_atual: MVP local do fluxo de atendimento em Saúde e avaliação sintética publicada no EasyPanel; plano para produto completo em produção real em preparação
+- fora_do_escopo: dados reais, integrações externas e go-live de produção até os respectivos gates e autorizações
 - restrições: diferenciar Saúde e Negócios; preservar estados de aprovado, proposta, divergência e pendência nos documentos; minimizar dados e proteger informação de saúde; não usar dados reais em fixtures/logs/prompts
 
 ## Estado verificado
+- **Direção de produção completa — 2026-12-12:** a direção confirmou nesta conversa o alvo de produto completo, transferiu as decisões técnicas ao coordenador e confirmou Adriano Oliveira como responsável técnico. Plano e decisões abertas em `docs/readiness/2026-12-12-full-production-plan/`. Responsável operacional a designar. O serviço público e `/api/health/ready` responderam 200; sessão Master sintética observada no Orca. É avaliação, não go-live nem autorização para dados reais. GitHub `adriano2bx/doctorsale` é **PUBLIC**. O roteamento do `web` depende de conexão manual à rede `easypanel`; correção em `deploy/easypanel/` local e não publicada. `origin/main` segue em `d0c70577d3ba5b5a7ac9af1dc278663ed1369baf`. Interface de avaliação corrigida localmente e build passou. Credenciais expostas anteriormente exigem rotação controlada. Nenhum dado real, integração externa, nova implantação ou alteração de credencial nesta rodada.
 - **Read-back da validação publicada — 2026-12-11 10:59 BRT:** guia, relatório e reconciliação enviados no commit `dc57efc8e8213bd3ab9f33fd6f3b0499137ecf11`; `git ls-remote origin/main` confirma o mesmo SHA. GitHub Contents API confirmou que o relatório de validação existe no branch. Diretório local sem alterações pendentes.
 - **Validação do caminho GitHub → Docker → Compose — 2026-12-11 10:57 BRT:** clone limpo de `main` no commit `5f05a84fc9ee71346d3ba4f529ca8cc705aed3a5`; 28/28 guardas do Compose; Docker builds backend e frontend passaram (`npm ci` reportou 0 vulnerabilidades durante cada instalação); smoke no Compose EasyPanel passou com DB saudável, migrations e bootstrap saída 0, API/web healthy, `/healthz`, readiness e login sintético em 200; repetir `up` sem profile bootstrap manteve login/readiness 200. Evidência sanitizada em `docs/readiness/2026-12-11-easypanel-github-validation.md`. Alerta Vite: chunk JS 685 kB (182,65 kB gzip). Recursos de validação foram removidos. Isso valida Docker Compose local e GitHub clone, não a integração EasyPanel real; confirmar Build Path, Compose File e interpolação de variáveis no painel. Pacote é avaliativo, sem prontidão para dados reais.
 - **Organização GitHub publicada — 2026-12-11 10:45 BRT:** README, guias de contribuição/segurança, formulários de issue e PR foram enviados em `409446f`; `git ls-remote` confirmou o mesmo SHA em `origin/main`. Descrição, tópicos e label `needs-triage` foram lidos de volta do GitHub. Nenhuma permissão ou regra de branch foi alterada.

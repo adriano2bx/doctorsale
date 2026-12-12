@@ -230,7 +230,7 @@ export function App() {
       <div className="main">
         <header className="topbar">
           <span className="crumb">{chatVisible ? 'Chat interno' : current.label}</span>
-          <span className="env-badge">AMBIENTE LOCAL · DADOS FICTÍCIOS</span>
+          <span className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</span>
           <div className="grow" />
           <span className="muted small org-name">{me.org.name}</span>
           <ActivityNotifications me={me} />
@@ -394,7 +394,7 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
 }
 
 function Login({ onLogin }: { onLogin: (me: Me) => void }) {
-  const [orgSlug, setOrgSlug] = useState('clinica-demo');
+  const [orgSlug, setOrgSlug] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -420,7 +420,7 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
     <div className="login-wrap">
       <form className="card login" onSubmit={submit}>
         <div className="brand big">DoctorSale</div>
-        <p className="env-badge">AMBIENTE LOCAL · DADOS FICTÍCIOS</p>
+        <p className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</p>
         <label>Código da organização
           <input value={orgSlug} onChange={(e) => setOrgSlug(e.target.value)} autoComplete="organization" required />
         </label>
@@ -432,7 +432,7 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
-        <p className="muted small">Acesso de demonstração disponível somente no ambiente local.</p>
+        <p className="muted small">Use somente dados fictícios nesta avaliação.</p>
       </form>
     </div>
   );

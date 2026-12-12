@@ -49,6 +49,13 @@ net_internal() { # $1 = YAML renderizado, $2 = rede; imprime "yes" se a rede top
     top && /^  [^ ]/ { cur = $0; sub(/^  /, "", cur); sub(/:.*/, "", cur) }
     top && cur == want && /^    internal: true/ { print "yes"; exit }'
 }
+net_external() { # $1 = YAML renderizado, $2 = rede
+  printf '%s\n' "$1" | awk -v want="$2" '
+    /^networks:/ { top = 1; next }
+    /^[^ ]/ { top = 0; cur = "" }
+    top && /^  [^ ]/ { cur = $0; sub(/^  /, "", cur); sub(/:.*/, "", cur) }
+    top && cur == want && /^    external: true/ { print "yes"; exit }'
+}
 
 # 0. Arquivo precisa existir; sem ele as checagens abaixo seriam falsas aprovações.
 if [ ! -f "$file" ]; then
@@ -175,7 +182,7 @@ fi
 
 # 7. Topologia de rede renderizada (só leitura do config). Requisitos:
 #    (a) api participa somente de `backend` (interna);
-#    (b) web participa de `edge` e de `backend`;
+#    (b) web participa de `edge`, `backend` e `easypanel`;
 #    (c) nenhum serviço que não seja web participa de `edge`; `backend` é internal: true.
 #    Prova a renderização, não o alcance em tempo de execução nem o roteamento do EasyPanel.
 #    Usa COMPOSE_PROFILES=bootstrap para incluir bootstrap-admin, que também não pode entrar em edge.
@@ -196,10 +203,10 @@ else
   web_nets=$(svc_nets "$net_out" web)
 
   if [ "$api_nets" = "backend" ]; then check "(a) api conectada apenas à rede backend" 0; else check "(a) api conectada apenas à rede backend" 1; detail "redes da api: $(printf '%s' "$api_nets" | tr '\n' ' ')"; fi
-  if printf '%s\n' "$web_nets" | grep -qx edge && printf '%s\n' "$web_nets" | grep -qx backend; then
-    check "(b) web conectado a edge e backend" 0
+  if printf '%s\n' "$web_nets" | grep -qx edge && printf '%s\n' "$web_nets" | grep -qx backend && printf '%s\n' "$web_nets" | grep -qx easypanel; then
+    check "(b) web conectado a edge, backend e easypanel" 0
   else
-    check "(b) web conectado a edge e backend" 1
+    check "(b) web conectado a edge, backend e easypanel" 1
     detail "redes do web: $(printf '%s' "$web_nets" | tr '\n' ' ')"
   fi
 
@@ -215,6 +222,8 @@ else
   fi
 
   if [ "$(net_internal "$net_out" backend)" = "yes" ]; then check "rede backend renderizada com internal: true" 0; else check "rede backend renderizada com internal: true" 1; fi
+  if [ "$(net_external "$net_out" easypanel)" = "yes" ]; then check "rede easypanel externa no render" 0; else check "rede easypanel externa no render" 1; fi
+  if printf '%s\n' "$net_out" | grep -Fq 'hermes_doctorsale_web'; then check "alias do web corresponde ao destino do EasyPanel" 0; else check "alias do web corresponde ao destino do EasyPanel" 1; fi
 fi
 
 unset syn_pg syn_mig syn_app syn_key good_env missing_origin_env out rendered lout lst opt

@@ -108,7 +108,7 @@ Faça backup dos dois volumes **juntos**, com a API parada, para manter o banco 
 | `migrate` | build de `backend/` | — (sai após executar) | `backend` (interna) | Não |
 | `bootstrap-admin` | build de `backend/` (só com `COMPOSE_PROFILES=bootstrap`) | — (sai após executar) | `backend` (interna) | Não |
 | `api` | build de `backend/` | 3000 | **somente `backend` (interna)** | Não |
-| `web` | build de `frontend/` (nginx, usuário 101, `read_only`: escrita só em tmpfs `/tmp` e `/var/cache/nginx`) | 8080 (`expose`) | `edge` **e** `backend` | **Sim: único serviço público** |
+| `web` | build de `frontend/` (nginx, usuário 101, `read_only`: escrita só em tmpfs `/tmp` e `/var/cache/nginx`) | 8080 (`expose`) | `edge`, `backend` e rede externa `easypanel` | **Sim: único serviço público** |
 
 Nenhum `ports:` publicado. Topologia exata da rede, como o Compose renderiza:
 
@@ -116,6 +116,7 @@ Nenhum `ports:` publicado. Topologia exata da rede, como o Compose renderiza:
 - `edge` (rede comum): **somente `web`**. Nenhum outro serviço entra em `edge`; o `validate-compose.sh` verifica isso.
 - `api` não participa de `edge`. Outro container na mesma rede de borda não consegue abrir conexão com a API, e a API não aparece na rede de entrada do domínio.
 - `web` faz proxy de `/api/` para `api:3000` pela rede `backend` e serve `/healthz`.
+- O proxy Traefik do EasyPanel nesta instalação usa a rede overlay `easypanel` e o destino `hermes_doctorsale_web:8080`. O `web` entra nessa rede com esse alias; `api` e `db` não entram. A rede overlay precisa existir e ser `attachable` antes do deploy. A ausência dessa ligação causou HTTP 502 no domínio apesar de `/healthz` responder dentro do container, confirmado no servidor em 2026-12-12. A ligação manual feita para diagnóstico não persiste quando o container é recriado; o Compose versionado mantém a ligação.
 
 **Limites de alcance (não verificados no EasyPanel real).** A validação desta seção prova só a renderização do arquivo (nomes de rede, participação por serviço, ausência de `ports:`). Ela não prova: que o EasyPanel publica o domínio apenas no `web:8080`; que o proxy do EasyPanel não exige alcance direto à `api` pela rede `edge`; que a resolução de nomes `api` e `db` funciona em tempo de execução; e que os containers recebem os endereços esperados. Antes do primeiro deploy, confirme no painel: (a) o domínio aponta para `web`, porta `8080`; (b) o acesso público a `https://<domínio>/api/health/live` responde pelo `web` (proxy), e não por um caminho direto à API. Se o painel exigir outra topologia, a mudança precisa ser decidida no coordenador e refeita no `compose.yaml`, não aplicada só no painel. Domínio, TLS e painel não foram testados nesta entrega.
 
