@@ -34,7 +34,9 @@
 
 - [x] Branch de trabalho publicada: `codex/prod-readiness-local`, commit `3de0ba33606d9ce35fbaf394fc90aa4c3e502409`.
 - [x] Workflow `CI`, run `48996276752`: todos os cinco jobs passaram — secret scanning, backend com PostgreSQL 16, frontend, Compose guards e imagens OCI com SBOM/proveniência.
-- [x] Regressão backend completa local: 837 testes, 830 pass, 0 fail, 7 skips declarados. Workflow atualizado para aplicar as migrations num PostgreSQL descartável e rodar a suíte total; aguardando resultado remoto deste novo commit.
+- [x] Regressão backend completa local: 837 testes, 830 pass, 0 fail, 7 skips declarados. Workflow aplica as migrations e roda a suíte total no PostgreSQL isolado; read-back remoto consta logo abaixo.
+- [x] CI remoto final `48997729050`, commit `5bda244173f736a03c705ff019fbe19be9497181`: cinco jobs aprovados. Backend executou a suíte total com duas instâncias PostgreSQL isoladas e terminou sem falhas/cancelamentos.
+- [x] A primeira tentativa do workflow total (`48997455703`) falhou porque o teste de bootstrap recusou usar o mesmo cluster que já continha os papéis `doctorsale_*`; serviço PostgreSQL separado adicionado. `main` permaneceu em `d5cd61570f767356c6ba91e914e8f789c7cc897e` e servidor permaneceu intocado.
 - [ ] Programa de produto completo continua bloqueado por 84 requisitos `PARCIAL`, 32 `AUSENTE`, 69 `GATED`, 19 `PENDENTE` e decisões/autorizações da direção. Contagem histórica, não reexecutada nesta rodada.
 - Sem merge para `main`, sem deploy e sem acesso ao servidor, preservando a instrução explícita de não o alterar. O CI verde não constitui aceite de produção nem autorização para receber dados de cliente.
 
