@@ -141,7 +141,7 @@ else
 fi
 
 # 6. Serviços, perfis e volumes do modelo. Usa apenas leituras do Compose (--services, --profiles, --volumes):
-#    não cria containers, redes nem volumes e não toca dados. Sem COMPOSE_PROFILES, bootstrap-admin não existe.
+#    não cria containers, redes nem volumes e não toca dados. Sem COMPOSE_PROFILES, os jobs one-shot não existem.
 list() { # $1 = opção de leitura do config; demais argumentos = variáveis extras de ambiente
   opt="$1"; shift
   lout=$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" "$@" \
@@ -156,6 +156,7 @@ if [ "$lst" -eq 0 ]; then
     if has_line "$s"; then check "serviço $s renderizado no deploy normal" 0; else check "serviço $s renderizado no deploy normal" 1; fi
   done
   if has_line bootstrap-admin; then check "bootstrap-admin ausente sem COMPOSE_PROFILES" 1; else check "bootstrap-admin ausente sem COMPOSE_PROFILES" 0; fi
+  if has_line reset-master-password; then check "reset-master-password ausente sem COMPOSE_PROFILES" 1; else check "reset-master-password ausente sem COMPOSE_PROFILES" 0; fi
 else
   check "listagem de serviços (config --services) sem erro" 1
   detail "$lout"
@@ -169,8 +170,16 @@ else
   detail "$lout"
 fi
 
+list --services COMPOSE_PROFILES=account-recovery $good_env
+if [ "$lst" -eq 0 ] && has_line reset-master-password; then
+  check "reset-master-password renderizado somente com COMPOSE_PROFILES=account-recovery" 0
+else
+  check "reset-master-password renderizado somente com COMPOSE_PROFILES=account-recovery" 1
+  detail "$lout"
+fi
+
 list --profiles $good_env
-if [ "$lst" -eq 0 ] && has_line bootstrap; then check "perfil bootstrap declarado" 0; else check "perfil bootstrap declarado" 1; fi
+if [ "$lst" -eq 0 ] && has_line bootstrap && has_line account-recovery; then check "perfis bootstrap e account-recovery declarados" 0; else check "perfis bootstrap e account-recovery declarados" 1; fi
 
 list --volumes $good_env
 if [ "$lst" -eq 0 ] && has_line pgdata && has_line product_files && [ "$(printf '%s\n' "$lout" | grep -c .)" -eq 2 ]; then
@@ -186,7 +195,7 @@ fi
 #    (c) nenhum serviço que não seja web participa de `edge`; `backend` é internal: true.
 #    Prova a renderização, não o alcance em tempo de execução nem o roteamento do EasyPanel.
 #    Usa COMPOSE_PROFILES=bootstrap para incluir bootstrap-admin, que também não pode entrar em edge.
-run $good_env COMPOSE_PROFILES=bootstrap
+run $good_env COMPOSE_PROFILES=bootstrap,account-recovery
 if [ "$st" -ne 0 ]; then
   check "topologia de rede: config renderizado sem erro" 1
   detail "$out"
@@ -203,6 +212,13 @@ else
   web_nets=$(svc_nets "$net_out" web)
 
   if [ "$api_nets" = "backend" ]; then check "(a) api conectada apenas à rede backend" 0; else check "(a) api conectada apenas à rede backend" 1; detail "redes da api: $(printf '%s' "$api_nets" | tr '\n' ' ')"; fi
+  recovery_nets=$(svc_nets "$net_out" reset-master-password)
+  if printf '%s\n' "$names" | grep -qx reset-master-password && [ "$recovery_nets" = "backend" ]; then
+    check "reset-master-password somente na rede backend" 0
+  else
+    check "reset-master-password somente na rede backend" 1
+    detail "redes do reset-master-password: $(printf '%s' "$recovery_nets" | tr '\n' ' ')"
+  fi
   if printf '%s\n' "$web_nets" | grep -qx edge && printf '%s\n' "$web_nets" | grep -qx backend && printf '%s\n' "$web_nets" | grep -qx easypanel; then
     check "(b) web conectado a edge, backend e easypanel" 0
   else
@@ -227,7 +243,7 @@ else
 fi
 
 unset syn_pg syn_mig syn_app syn_key good_env missing_origin_env out rendered lout lst opt
-unset net_out names api_nets web_nets edge_members
+unset net_out names api_nets web_nets recovery_nets edge_members
 if [ "$fail" -ne 0 ]; then
   echo "RESULTADO: falhou"
   exit 1

@@ -212,8 +212,8 @@ export async function runDbChecks(): Promise<void> {
     results['notification_mark_read_allowed'] = await scalar<{ ok: boolean }>("SELECT has_column_privilege('public.contact_activity_notifications','read_at','UPDATE') AS ok").then(x=>x.ok);
     results['notification_other_columns_not_updateable'] = !(await scalar<{ ok: boolean }>("SELECT has_column_privilege('public.contact_activity_notifications','recipient_user_id','UPDATE') AS ok").then(x=>x.ok));
 
-    // A-05 e A-07.1: o runtime não lê hashes e não altera sessões diretamente; as colunas de autenticação
-    // e do contador de sessões continuam legíveis. Autenticação usa auth_find_user, resolução session_resolve e revogação session_revoke.
+    // A-05 e A-07.1: o runtime não lê hashes nem escreve sessões diretamente; criação/revogação usam funções
+    // SECURITY DEFINER com guardas. As colunas de identidade e contadores continuam legíveis.
     const colPriv = async (table: string, col: string, p: string) => (await scalar<{ ok: boolean }>(
       'SELECT has_column_privilege($1, $2, $3) AS ok', [table, col, p])).ok;
     results['users_password_hash_not_selectable'] = !(await colPriv('public.users', 'password_hash', 'SELECT'));
@@ -221,7 +221,7 @@ export async function runDbChecks(): Promise<void> {
     results['users_identity_columns_selectable'] = (await Promise.all(usersIdentityCols.map((c) => colPriv('public.users', c, 'SELECT')))).every(Boolean);
     results['sessions_token_hash_not_selectable'] = !(await colPriv('public.sessions', 'token_hash', 'SELECT'));
     results['sessions_update_denied'] = !(await scalar<{ ok: boolean }>("SELECT has_any_column_privilege('public.sessions','UPDATE') AS ok").then(x => x.ok));
-    results['sessions_insert_allowed'] = await priv('public.sessions', 'INSERT');
+    results['sessions_insert_denied'] = !(await priv('public.sessions', 'INSERT'));
     const sessionsCounterCols = ['user_id', 'revoked_at', 'expires_at'];
     results['sessions_counter_columns_selectable'] = (await Promise.all(sessionsCounterCols.map((c) => colPriv('public.sessions', c, 'SELECT')))).every(Boolean);
 

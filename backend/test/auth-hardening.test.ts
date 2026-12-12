@@ -127,11 +127,12 @@ before(async () => {
 /** Conta conhecida (existe em organização existente), com hash real. */
 function knownAccountHandler(): Handler {
   return (sql) => {
+    if (sql.includes('session_create_if_current')) return [{ created: true }];
     if (sql.includes('auth_find_user')) {
       return [{
         org_id: '11111111-1111-4111-8111-111111111111', org_name: 'Clínica Sintética', org_type: 'saude',
         user_id: '22222222-2222-4222-8222-222222222222', user_name: 'Usuário Sintético', user_role: 'agente',
-        user_status: 'ativo', password_hash: correctHash,
+        user_status: 'ativo', password_hash: correctHash, credential_version: 1,
       }];
     }
     return [];
@@ -389,11 +390,12 @@ test('P1-01: cookie vazio (ds_session=) não gera Set-Cookie', async () => {
 
 function accountWithHashHandler(hash: string): Handler {
   return (sql) => {
+    if (sql.includes('session_create_if_current')) return [{ created: true }];
     if (sql.includes('auth_find_user')) {
       return [{
         org_id: '11111111-1111-4111-8111-111111111111', org_name: 'Clínica Sintética', org_type: 'saude',
         user_id: '22222222-2222-4222-8222-222222222222', user_name: 'Usuário Sintético', user_role: 'agente',
-        user_status: 'ativo', password_hash: hash,
+        user_status: 'ativo', password_hash: hash, credential_version: 1,
       }];
     }
     return [];

@@ -1,11 +1,22 @@
 # Tracking — DoctorSale
 
+## Hardening local de credenciais · 2026-12-12
+
+- [x] Worktree isolado `codex/prod-readiness-local` criado a partir de `origin/main` `d5cd61570f767356c6ba91e914e8f789c7cc897e`; nenhuma alteração no servidor.
+- [x] Argon2id adotado para hashes novos/reset; validação legada scrypt mantida e migração automática no login bem-sucedido, sem revogar a sessão.
+- [x] Migration 0059 protege a criação da sessão com versão e lock do usuário; reset concorrente revoga sessões e bloqueia login verificado antes da troca.
+- [x] Job opcional de recuperação Master requer confirmação, operador declarado, alvo ativo único e senha secreta; audita motivo/contagem, revoga sessões e não grava senha/e-mail.
+- [x] Validação local Node 22: focais 44/44; integração de migrations/bootstrap/reset/scrypt 15/15 em PostgreSQL temporário loopback/tmpfs; TypeScript build; `validate-compose.sh`; `git diff --check`.
+- [x] CI local criado com action pinning, secret scanning, npm audit, testes focais, TypeScript builds, Compose e build OCI com SBOM; `npm audit` e builds OCI backend/frontend foram validados localmente.
+- [ ] Fazer revisão final, publicar a branch de código e confirmar o primeiro resultado remoto do CI. Não implantar no servidor enquanto permanecer a instrução explícita de não alterá-lo.
+- [ ] A suíte backend completa não foi validada nesta rodada: sem `DATABASE_URL`, 444 testes foram cancelados. Reexecutar a regressão completa em harness local descartável configurado antes de release.
+
 ## Produção completa · 2026-12-12
 
 - [x] Direção confirmou alvo de produto completo; requisitos aprovados de Saúde e Negócios, sem promover propostas/pendências por inferência.
-- [x] Direção transferiu as decisões técnicas ao coordenador e confirmou Adriano Oliveira como responsável técnico; responsável operacional permanece a designar.
+- [x] Direção transferiu as decisões técnicas ao Codex e nomeou o agente como coordenador técnico desta execução; a designação de responsável operacional humano foi dispensada como gate do primeiro lançamento.
 - [x] Plano, gates, matriz de decisões e manifesto de leitura registrados localmente em `docs/readiness/2026-12-12-full-production-plan/`.
-- [x] Procedimento de rotação proposto no mesmo pacote, sem executar mudanças de credencial ou tocar nos outros serviços.
+- [x] A direção dispensou rotação de credenciais e backups/restore como gates do primeiro lançamento; os riscos foram registrados como aceitos, sem afirmar que essas medidas foram executadas.
 - [x] Commit `65893cddcf032e8bccfba3c57bc6862ad0b87696` publicado em `origin/main`; Git read-back e GitHub API confirmaram o SHA. Branch permanece limpa após a publicação.
 - [x] Commit `6256133f4ddefde6540baad992613108bd70cc97` sincronizado no host e implantado somente em `hermes_doctorsale`; Compose validado com `.env` existente antes do up.
 - [x] Pós-deploy: `db`, `api`, `web` saudáveis; alias do `web` conectado à rede `easypanel`; domínio e readiness HTTP 200. O job bootstrap iniciou uma vez, registrou `skipped_users_present`, exit 0 e não alterou usuário; contêiner one-shot removido pelo nome exato.
@@ -13,10 +24,9 @@
 - [x] Backup local restrito feito: dump PostgreSQL custom e tar de arquivos em `/root/doctorsale-backups/2026-12-12/`, ambos modo 0600. Dump restaurado em contêiner PostgreSQL temporário com `--network none` e tmpfs; verificados 1 usuário, 1 organização, 58 migrações, owner `doctorsale_migrator`, papel runtime com CONNECT e sem SELECT na coluna de hash; tar de produto legível (volume sem arquivos). Contêiner temporário e credenciais descartáveis removidos; `db/api/web` do projeto permaneceram healthy.
 - [x] Interface de avaliação corrigida e publicada no commit `65893cddcf032e8bccfba3c57bc6862ad0b87696`: aviso não afirma mais que o domínio público é ambiente local e código de organização inicia vazio. Build passou em 2026-12-12; aviso de bundle JS acima de 500 kB permanece.
 - [x] Read-back atualizado: `origin/main` e GitHub API em `65893cddcf032e8bccfba3c57bc6862ad0b87696`; GitHub `PUBLIC`; domínio e readiness em 200; aba Orca autenticada como Master sintético.
-- [ ] Rotacionar credenciais de banco e SSH anteriormente expostas; `.env` local protegido, mas valores existentes ainda precisam ser trocados e conferidos no EasyPanel sem registrar valores.
-- [ ] Copiar backup para destino externo cifrado e repetir restore a partir do destino externo; definir/testar RPO/RTO com responsável de operação.
+- [x] Dispensa explícita da direção: rotação de credenciais, backup/restore e owner operacional humano não bloqueiam o primeiro lançamento. Riscos permanecem conhecidos e aceitos, não mitigados.
 - [x] Publicar e implantar a conexão declarativa do `web` com a rede do proxy. A recriação pós-deploy preservou a rede e o roteamento respondeu HTTP 200.
-- [ ] Designar responsável operacional e resolver decisões de negócio/terceiros reservadas à direção; coordenador técnico registrará ADRs para arquitetura, identidade, segurança e critérios de go-live (D-02 a D-07).
+- [ ] Resolver decisões de negócio/terceiros reservadas à direção e concluir ADRs de arquitetura, identidade, privacidade e critérios de go-live (D-02 a D-07). Operação humana contínua não foi incluída pela direção como gate nesta etapa.
 - [ ] Executar etapas 2–5 do plano e aceitar cada requisito aprovado com evidência funcional e operacional. Dados reais e integração externa permanecem bloqueados até os gates próprios.
 - [x] Identificação vigente em `PROJECT_STATE.md` e catálogo reconciliada como repositório público e avaliação implantada; registros históricos preservados com suas datas.
 

@@ -15,6 +15,8 @@
 # - Conta Master inicial de AVALIAÇÃO: serviço `bootstrap-admin` com profiles: [bootstrap]. Só roda com
 #   COMPOSE_PROFILES=bootstrap, exige confirmação literal e cria apenas um tenant sintético em banco vazio.
 #   Não é rota HTTP, não publica porta e a API não depende dele. Procedimento completo: GUIA-EASYPANEL.md, seção 9.1.
+# - Recuperação break-glass: `reset-master-password` só com `COMPOSE_PROFILES=account-recovery`; redefine
+#   uma conta Master existente e revoga suas sessões. Job local/documentado, não executado neste ambiente.
 
 # Sem `read_only: true` em db, migrate, api e bootstrap-admin: segredos declarados com `environment:` (Compose
 # 2.26.1) entram no contêiner por cópia de arquivo, e o Docker 26.1.5 recusa essa cópia em rootfs somente leitura
@@ -133,6 +135,38 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  reset-master-password:
+    # Recuperação break-glass one-shot. Só é renderizada com COMPOSE_PROFILES=account-recovery.
+    # Não entra no deploy normal, não recebe domínio/porta e só alcança o DB na rede backend.
+    build:
+      context: ../../backend
+    image: doctorsale-easypanel-api:avaliacao
+    <<: *hardening
+    profiles:
+      - account-recovery
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: doctorsale
+      DB_MIGRATOR_PASSWORD_FILE: /run/secrets/db_migrator_password
+      DOCTORSALE_MASTER_RESET_CONFIRM: ${DOCTORSALE_MASTER_RESET_CONFIRM:-}
+      DOCTORSALE_MASTER_RESET_OPERATOR: ${DOCTORSALE_MASTER_RESET_OPERATOR:-}
+    command: ["node", "dist/reset-master-password.js"]
+    secrets:
+      - db_migrator_password
+      - master_reset_password
+      - master_reset_email
+    networks:
+      - backend
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
   api:
     # API interna. Não recebe domínio do painel: o tráfego público passa pelo web.
     build:
@@ -239,3 +273,8 @@ secrets:
   # Senha da conta Master inicial de avaliação. Usada somente pelo perfil `bootstrap`; ver GUIA-EASYPANEL.md, seção 9.1.
   initial_admin_password:
     environment: DOCTORSALE_BOOTSTRAP_PASSWORD
+  # Só usadas pelo perfil one-shot `account-recovery`; manter vazias/remover após o procedimento.
+  master_reset_password:
+    environment: DOCTORSALE_MASTER_RESET_PASSWORD
+  master_reset_email:
+    environment: DOCTORSALE_MASTER_RESET_EMAIL

@@ -17,7 +17,7 @@
 
 | Arquivo | Função |
 |---|---|
-| `deploy/easypanel/compose.yaml` | Compose para o EasyPanel: serviços `db`, `migrate`, `api`, `web` (e `bootstrap-admin`, só com o perfil `bootstrap`); volumes `pgdata` e `product_files`; redes `backend` (interna) e `edge`. |
+| `deploy/easypanel/compose.yaml` | Compose para o EasyPanel: serviços `db`, `migrate`, `api`, `web` (jobs `bootstrap-admin` e `reset-master-password` só em perfis explícitos); volumes `pgdata` e `product_files`; redes `backend` (interna) e `edge`. |
 | `deploy/easypanel/.env.example` | Modelo de nomes de variáveis, com valores vazios. Não contém segredos. |
 | `deploy/easypanel/validate-compose.sh` | Validação sintática com valores sintéticos gerados em memória. Não sobe nada. |
 | `deploy/easypanel/GUIA-EASYPANEL.md` | Este guia. |
@@ -138,7 +138,7 @@ Verificação pelo domínio público, depois do deploy:
 ## 9. Limites que afetam a avaliação
 
 - **Sem seed de dados.** O seed existente (`backend/src/seed.ts`) continua recusando `NODE_ENV=production` e exige `DOCTORSALE_SEED=1`; este pacote não o executa e não carrega clientes, contatos, canais nem conversas de demonstração.
-- **Primeira conta por bootstrap, com risco de credencial Master.** A única forma de criar um usuário é o job de bootstrap da seção 9.1. Ele cria **uma** conta `Master` em **um** tenant sintético (`doctorsale-avaliacao`), somente em banco vazio. A senha inicial fica na aba secreta do EasyPanel e quem tiver acesso ao painel pode lê-la. A conta `Master` tem controle integral do tenant de avaliação. Por isso o procedimento exige confirmação, falha fechado e exige remover as variáveis depois. **Não há troca de senha pelo próprio usuário nem pela API nesta entrega**: qualquer rotação exige procedimento operacional separado, que não faz parte deste pacote.
+- **Primeira conta por bootstrap, com risco de credencial Master.** O job da seção 9.1 cria **uma** conta `Master` em **um** tenant sintético (`doctorsale-avaliacao`), somente em banco vazio. A senha inicial fica na aba secreta do EasyPanel e quem tiver acesso ao painel pode lê-la. A conta `Master` tem controle integral do tenant. O procedimento exige confirmação, falha fechado e remoção das variáveis depois. A seção 9.2 descreve recuperação break-glass local para uma conta existente; não há troca de senha pela interface/API nesta entrega.
 - **Limite da avaliação.** O tenant e a conta são sintéticos e servem só para avaliação técnica. Não cadastre dados reais de pacientes ou clientes. A conta criada pelo bootstrap não tem canal nem fila vinculados.
 - **Sem integração externa.** Canais, IA, ERP, calendário, pagamentos e envio de e-mail não estão configurados e não são chamados.
 - **Sem prontidão de produção.** Hosting, TLS real, identidade, política de senha, backups validados, observabilidade e gates pendentes estão listados em `docs/readiness/2026-12-10-easypanel-package.md`.
@@ -178,6 +178,20 @@ Este procedimento cria a primeira conta para avaliação. Não há seed e não h
 O endpoint real `POST /api/auth/login` foi exercitado por teste focal com `buildApp`, banco PostgreSQL descartável, cookie Secure e senha de 200 caracteres (relatório r3 em `artifacts/qa/easypanel-package-20261210/bootstrap-report-20261210-r3.md`). Esse teste não abriu porta TCP e não substitui a validação no EasyPanel real.
 
 Se o job rodar de novo com a conta já criada, ele sai com código `0` e `bootstrap_skipped`, sem efeito. Por isso o passo 6 e o passo 7 são obrigatórios depois do sucesso, mesmo que o job seja inofensivo em reexecução.
+
+### 9.2 Recuperação break-glass de uma conta Master existente
+
+Este procedimento é uma ferramenta operacional de último recurso, não um fluxo de rotina nem uma troca de senha pela interface. O job `reset-master-password` fica ausente no deploy normal e só é renderizado com `COMPOSE_PROFILES=account-recovery`. Ele aceita somente uma conta `Master` ativa identificada por e-mail exato e inequívoco, incrementa a versão da credencial, revoga todas as sessões daquela conta e registra `master_password_reset` sem e-mail ou senha. O campo de auditoria `by` recebe o identificador do operador informado no painel; ele é uma referência declarada, não uma autenticação independente do operador. Senhas novas são armazenadas com Argon2id; hashes scrypt legados continuam verificáveis.
+
+**Não execute em produção sem janela autorizada, backup atual verificado e acesso aprovado ao EasyPanel.** Não executar este procedimento neste ambiente: a direção proibiu alterações no servidor. A ferramenta foi adicionada ao código e precisa chegar a uma versão revisada/publicada antes de estar disponível no painel.
+
+1. Em uma janela aprovada, confirme o backup e o procedimento de restauração, identifique a conta Master pelo canal seguro e gere uma senha exclusiva de 24 a 200 caracteres fora do repositório.
+2. Na aba secreta do serviço Compose, defina `DOCTORSALE_MASTER_RESET_PASSWORD`. Na aba Environment, defina `DOCTORSALE_MASTER_RESET_EMAIL` com o e-mail exato, `DOCTORSALE_MASTER_RESET_CONFIRM=RESET_MASTER_PASSWORD`, `DOCTORSALE_MASTER_RESET_OPERATOR` com o ID do operador/aprovador já registrado na mudança e `COMPOSE_PROFILES=account-recovery`.
+3. Execute o job one-shot `reset-master-password` e confira saída `master_password_reset_ok` e código 0. A execução não revela os valores secretos. Em qualquer falha, não repita às cegas: preserve o erro sanitizado, confirme se a transação foi revertida e investigue.
+4. Remova imediatamente `DOCTORSALE_MASTER_RESET_PASSWORD`, `DOCTORSALE_MASTER_RESET_EMAIL`, `DOCTORSALE_MASTER_RESET_CONFIRM`, `DOCTORSALE_MASTER_RESET_OPERATOR` e `COMPOSE_PROFILES`; volte ao deploy normal. Remova somente o container one-shot parado se o painel mantiver o job listado.
+5. Entre com a nova senha e confirme que as sessões anteriores foram encerradas. Guarde o registro de auditoria; não registre a senha nem o e-mail em ticket, chat ou log.
+
+O job não cria usuário, não muda permissões e não recupera uma conta ausente/inativa/ambígua. Se a pessoa perder acesso novamente, investigue o processo de identidade e operação em vez de reutilizar uma credencial compartilhada.
 
 **Saídas possíveis do job** (nenhuma exibe senha ou e-mail):
 

@@ -1,4 +1,5 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, scrypt as scryptCb } from 'node:crypto';
+import { promisify } from 'node:util';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -7,21 +8,39 @@ import {
 import { sanitizeDetail } from '../src/audit.ts';
 const SENHA_TESTE_1 = `senha-${randomBytes(12).toString('hex')}`; // gerada por execução; não armazenada como literal
 const SENHA_TESTE_2 = `senha-${randomBytes(12).toString('hex')}`; // gerada por execução; não armazenada como literal
+const legacyScrypt = promisify(scryptCb) as (password: string, salt: Buffer, keylen: number, options: { N: number; r: number; p: number }) => Promise<Buffer>;
 import { PERMISSIONS, isConversationView, isPermission, PERMISSION_CATALOG } from '../src/permissions.ts';
 
 const ORIGIN = 'http://127.0.0.1:18080';
 
-test('senha: hash scrypt confere e rejeita senha errada', async () => {
+test('senha: escreve Argon2id, verifica e rejeita senha errada', async () => {
   const h = await hashPassword(SENHA_TESTE_1);
-  assert.ok(h.startsWith('scrypt$'));
+  assert.ok(h.startsWith('$argon2id$v=19$m=19456,t=2,p=1$'));
   assert.equal(await verifyPassword(SENHA_TESTE_1, h), true);
   assert.equal(await verifyPassword('outra-senha', h), false);
   assert.equal(await verifyPassword('x', 'formato-invalido'), false);
 });
 
-test('senha: rejeita parâmetros de custo e codificações fora do formato gerado', async () => {
+test('senha: verifica hashes scrypt legados sem os aceitar para novas gravações', async () => {
+  const salt = randomBytes(16);
+  const hash = await legacyScrypt(SENHA_TESTE_2, salt, 32, { N: 16384, r: 8, p: 1 });
+  const legacy = `scrypt$16384$8$1$${salt.toString('base64')}$${hash.toString('base64')}`;
+  assert.equal(await verifyPassword(SENHA_TESTE_2, legacy), true);
+  assert.equal(await verifyPassword('outra-senha', legacy), false);
+  assert.ok((await hashPassword(SENHA_TESTE_2)).startsWith('$argon2id$'));
+});
+
+test('senha: rejeita parâmetros de custo Argon2 e codificações fora do formato gerado', async () => {
   const h = await hashPassword(SENHA_TESTE_2);
-  const parts = h.split('$');
+  assert.equal(await verifyPassword(SENHA_TESTE_2, h.replace('m=19456', 'm=2147483647')), false);
+  assert.equal(await verifyPassword(SENHA_TESTE_2, h.replace(/\$[A-Za-z0-9+/]{22}\$/, '$!!!!$')), false);
+  assert.equal(await verifyPassword(SENHA_TESTE_2, `${h}x`), false);
+});
+
+test('senha: rejeita parâmetros de custo scrypt legados e base64 inválido', async () => {
+  const salt = randomBytes(16);
+  const hash = await legacyScrypt(SENHA_TESTE_2, salt, 32, { N: 16384, r: 8, p: 1 });
+  const parts = [`scrypt`, '16384', '8', '1', salt.toString('base64'), hash.toString('base64')];
   assert.equal(await verifyPassword(SENHA_TESTE_2, [parts[0], '2147483647', parts[2], parts[3], parts[4], parts[5]].join('$')), false);
   assert.equal(await verifyPassword(SENHA_TESTE_2, [parts[0], parts[1], parts[2], parts[3], '!!!!', parts[5]].join('$')), false);
   assert.equal(await verifyPassword(SENHA_TESTE_2, [parts[0], parts[1], parts[2], parts[3], parts[4], 'AA=='].join('$')), false);

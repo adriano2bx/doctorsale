@@ -25,4 +25,12 @@
 - Os demais serviços do host mantêm os mesmos estados e não receberam mudanças.
 - Backup e restore de teste permanecem íntegros; plano de retorno é conhecido.
 
-**Bloqueio atual:** não há procedimento administrativo de redefinição de senha implementado/aprovado, nem restore testado ou janela autorizada. Este documento é uma proposta para revisão; não autoriza a execução.
+**Bloqueio anterior:** este runbook registrava que não havia procedimento administrativo de redefinição. A implementação local descrita abaixo ainda precisa de revisão e publicação; não há restore testado nem janela autorizada. Este documento não autoriza execução.
+
+## Recuperação break-glass da conta Master
+
+O Compose agora contém o job opcional `reset-master-password` (`COMPOSE_PROFILES=account-recovery`). Em execução, ele troca a senha de uma conta Master ativa e inequívoca, aumenta `credential_version`, revoga as sessões existentes e grava evento de auditoria sem e-mail/senha. Senhas novas usam Argon2id; hashes scrypt preexistentes continuam aceitos no login.
+
+**Estado desta mudança:** implementada somente no worktree local `codex/prod-readiness-local`; ainda não revisada, publicada ou implantada. Nenhum servidor foi alterado. Não ativar até revisão, publicação, backup restaurável comprovado e janela de manutenção autorizada.
+
+Procedimento após esses gates: seguir `deploy/easypanel/GUIA-EASYPANEL.md`, seção 9.2. O job exige `DOCTORSALE_MASTER_RESET_CONFIRM=RESET_MASTER_PASSWORD`, `DOCTORSALE_MASTER_RESET_EMAIL`, `DOCTORSALE_MASTER_RESET_OPERATOR` (ID do operador/aprovador ligado ao registro de mudança) e `DOCTORSALE_MASTER_RESET_PASSWORD` como segredo. A referência do operador é declarativa, não autentica quem operou o painel. Apagar esses valores e desativar o perfil imediatamente após sucesso. Nunca colocar credenciais reais em arquivos, comandos registrados, chat ou evidências.

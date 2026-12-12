@@ -37,7 +37,7 @@ import { registerPersonalQuickReplyRoutes } from './personal-quick-replies.js';
 import { registerCompanyQuickReplyRoutes } from './company-quick-replies.js';
 import { distributeInbound } from './distribution.js';
 import {
-  checkMutationOrigin, escapeLike, hashPassword, hashToken, maskPhone, newSessionToken,
+  checkMutationOrigin, escapeLike, hashPassword, hashToken, maskPhone, needsPasswordRehash, newSessionToken,
   normalizeDigits, normalizeEmail, verifyPassword,
 } from './security.js';
 
@@ -235,7 +235,7 @@ const LOG_REDACT = {
 /** Conta retornada por auth_find_user (senha só para verificação, nunca em log ou resposta). */
 interface LoginAccount {
   org_id: string; org_name: string; org_type: string; user_id: string; user_name: string;
-  user_role: string; user_status: string; password_hash: string;
+  user_role: string; user_status: string; password_hash: string; credential_version: number;
 }
 
 /**
@@ -513,12 +513,13 @@ export function buildApp(
 
     const token = newSessionToken();
     const ttlSeconds = cfg.sessionTtlHours * 3600;
-    await withTenant(pool, found.org_id, async (c) => {
-      await c.query(
-        `INSERT INTO public.sessions (organization_id, user_id, token_hash, expires_at)
-         VALUES ($1, $2, $3, now() + ($4 || ' seconds')::interval)`,
-        [found.org_id, found.user_id, hashToken(token), String(ttlSeconds)],
+    const replacementPasswordHash = needsPasswordRehash(found.password_hash) ? await hashPassword(password) : null;
+    const sessionCreated = await withTenant(pool, found.org_id, async (c) => {
+      const created = await c.query<{ created: boolean }>(
+        `SELECT public.session_create_if_current($1, $2, $3, $4, $5, $6) AS created`,
+        [found.org_id, found.user_id, found.credential_version, hashToken(token), ttlSeconds, replacementPasswordHash],
       );
+      if (!created.rows[0]?.created) return false;
       await c.query(
         `INSERT INTO public.agent_presence (organization_id,user_id,availability)
          VALUES ($1,$2,'available')
@@ -526,7 +527,12 @@ export function buildApp(
            SET availability='available',pause_reason=NULL,pause_started_at=NULL,updated_at=now()`,
         [found.org_id, found.user_id],
       );
+      return true;
     });
+    if (!sessionCreated) {
+      await audit(pool, { orgId: found.org_id, actorId: found.user_id, action: 'login_fail', objectType: 'user', objectId: found.user_id });
+      throw new HttpError(401, 'invalid_credentials', 'Dados de acesso inválidos');
+    }
     await audit(pool, { orgId: found.org_id, actorId: found.user_id, action: 'login_ok', objectType: 'user', objectId: found.user_id });
     reply.header('set-cookie', sessionCookie(token, ttlSeconds, cfg.cookieSecure));
     const p = await loadPrincipal(found.org_id, found.user_id, '');
