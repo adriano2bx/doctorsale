@@ -365,8 +365,14 @@ export function buildApp(
     if (err.statusCode === 413) {
       return reply.code(413).send({ error: { code: 'validation_error', message: 'Corpo muito grande' } });
     }
-    // Sem stack, sem corpo e sem cookies: apenas o código e um identificador genérico.
-    app.log.error({ route: req.routeOptions.url, errName: err.name }, 'internal_error');
+    // Sem stack, mensagem, SQL, corpo ou cookies. O código curto de classe ajuda a
+    // separar falha de banco/rede de erro interno sem registrar valores sensíveis.
+    const errCode = (err as Error & { code?: unknown }).code;
+    app.log.error({
+      route: req.routeOptions.url,
+      errName: err.name,
+      ...(typeof errCode === 'string' && /^[A-Z0-9]{2,10}$/.test(errCode) ? { errCode } : {}),
+    }, 'internal_error');
     return reply.code(500).send({ error: { code: 'internal_error', message: 'Erro interno' } });
   });
 

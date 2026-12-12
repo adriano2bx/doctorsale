@@ -86,7 +86,9 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
 
   async function createProduct(actor: Actor, name: string, valueCents: number): Promise<string> {
     const cat = await api(actor, 'POST', '/api/products/categories', { name: `Categoria ${name}`, description: 'sintética' });
+    assert.equal(cat.statusCode, 201, `criação da categoria de ${name}: ${cat.body}`);
     const fam = await api(actor, 'POST', '/api/products/families', { categoryId: cat.json().id, name: `Família ${name}`, description: 'sintética' });
+    assert.equal(fam.statusCode, 201, `criação da família de ${name}: ${fam.body}`);
     const res = await api(actor, 'POST', '/api/products', {
       type: 'service', categoryId: cat.json().id, familyId: fam.json().id, name, sku: `SVC${randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`, defaultValueCents: valueCents, capacityUnits: 10,
     });

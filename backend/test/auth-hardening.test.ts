@@ -314,6 +314,7 @@ test('DEF-03: logs registram método, rota parametrizada e status, e não contê
     assert.deepEqual(Object.keys(line).filter((k) => !['level', 'time', 'msg', 'pid', 'hostname', 'method', 'route', 'status'].includes(k)), []);
   }
   assert.ok(lines.some((l) => l.msg === 'internal_error' && l.route === '/api/auth/login' && l.errName === 'Error'));
+  assert.ok(lines.every((l) => !('errCode' in l) || /^[A-Z0-9]{2,10}$/.test(l.errCode)), 'código de erro logado deve ser curto e técnico');
 
   // Nenhum canário, nenhuma stack e nenhuma URL com query string.
   for (const value of CANARY_VALUES) {
