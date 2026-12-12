@@ -22,7 +22,7 @@ const BACKEND_DIR = fileURLToPath(new URL('..', import.meta.url));
 const ADMIN_URL = process.env.RUNTIME_CONFIG_TEST_ADMIN_URL;
 const DB_ENABLED = Boolean(ADMIN_URL) && process.env.RUNTIME_CONFIG_TEST_DISPOSABLE === '1';
 
-const SYNTHETIC_THROTTLE_KEY = '0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0';
+const SYNTHETIC_THROTTLE_KEY = 'ab'.repeat(32);
 const ROLE_APP = 'doctorsale_app';
 const ROLE_SUPER = 'ds_rtcfg_super';
 const ROLE_BYPASS = 'ds_rtcfg_bypass';

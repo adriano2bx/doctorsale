@@ -10,7 +10,7 @@ const CANARY_ORIGIN = 'canario-origem-5a1d9e';
 const SYNTHETIC_DB_SECRET = 'segredo-sintetico-config-3b7c';
 
 // Chave sintética de 32 bytes (64 hexadecimais) para o limite de login. Não é segredo real.
-const SYNTHETIC_THROTTLE_KEY = '0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0';
+const SYNTHETIC_THROTTLE_KEY = 'ab'.repeat(32);
 
 let dir = '';
 let secretFile = '';
