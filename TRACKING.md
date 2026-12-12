@@ -16,6 +16,7 @@
 - [x] Typecheck backend; testes focais sem DB 23/23; 60 migrations aplicadas em PostgreSQL 16 temporário; testes de integração focais com PostgreSQL 12/12 passaram, incluindo colisão de nome e preservação do perfil customizado. Recursos temporários removidos. Suíte total ainda sem execução válida com ambiente completo; Node 20 é incompatível (requisito Node >=22) e suítes DB precisam `DATABASE_URL`.
 - [x] Compilação TypeScript para `/tmp` aprovada; build padrão falha ao gravar `backend/dist` por EACCES em arquivos locais pré-existentes, sem alterações de permissões. Hash do mockup verificado e inalterado; `git diff --check` sem erros.
 - [ ] PERM-02/BL-01 seguem parciais: decisão não atribui matriz pronta a Admin/Gerente/Profissional de agenda/Analista/Financeiro; Master precisa configurar permissões no onboarding aprovado. Sem deploy/servidor; `main` permanece inalterado.
+- [x] Commit `841bf0b629e51c19bd3a059f9597b2cef38277b` publicado e confirmado por `git ls-remote` em `codex/prod-readiness-local`; `main` continua `d5cd61570f767356c6ba91e914e8f789c7cc897e`. CI deste commit ainda pendente de read-back. Orca `run_8c06d8510992` verificado sem task ativa; não houve delegação. Servidor intocado.
 
 
 ## Regressão total e diagnóstico seguro · 2026-12-12 14:03 BRT

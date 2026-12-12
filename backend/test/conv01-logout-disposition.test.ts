@@ -183,7 +183,7 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
     assert.equal(trail.reason, 'logout_manter');
     assert.equal(trail.count, '1');
     assert.equal(await returnEvents([c1]), 0, 'manter não cria evento na linha do tempo');
-    const supervisor = await makeAgent(orgA, slugA, 'Supervisão');
+    const supervisor = await makeAgent(orgA, slugA, 'Supervisor');
     const tl = await timeline(supervisor.cookie, c1);
     assert.equal(tl.statusCode, 200);
     assert.equal((tl.json() as any).items.filter((i: any) => i.kind === 'logout_returned_to_queue').length, 0, 'linha do tempo sem devolução');
@@ -192,8 +192,8 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
   it('muitas conversas com "devolver à fila": todas vão para fila, sem responsável, queue_id preservado, auditoria por conversa', async () => {
     const a = await makeAgent(orgA, slugA);
     const other = await makeAgent(orgA, slugA);
-    const sup = await makeAgent(orgA, slugA, 'Supervisão');
-    const supB = await makeAgent(orgB, slugB, 'Supervisão');
+    const sup = await makeAgent(orgA, slugA, 'Supervisor');
+    const supB = await makeAgent(orgB, slugB, 'Supervisor');
     const mine = [
       await conversation(orgA, fila, 'em_atendimento', a.userId),
       await conversation(orgA, filaOutra, 'em_atendimento', a.userId),
@@ -343,7 +343,7 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
     const r = await logout(a.cookie);
     assert.equal(r.statusCode, 409);
     assert.equal(await returnEvents([c]), 0, 'nenhum evento em resposta 409');
-    const sup = await makeAgent(orgA, slugA, 'Supervisão');
+    const sup = await makeAgent(orgA, slugA, 'Supervisor');
     const tl = await timeline(sup.cookie, c);
     assert.equal(tl.statusCode, 200);
     assert.equal((tl.json() as any).items.filter((i: any) => i.kind === 'logout_returned_to_queue').length, 0, 'timeline sem devolução');
@@ -397,7 +397,7 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
         WHERE organization_id = $1 AND name = 'Transferência CONV-01'`, [orgA]);
     for (let i = 0; i < 10; i += 1) {
       const a = await makeAgent(orgA, slugA, 'Transferência CONV-01');
-      const target = await makeAgent(orgA, slugA, 'Supervisão');
+      const target = await makeAgent(orgA, slugA, 'Supervisor');
       const c = await conversation(orgA, fila, 'em_atendimento', a.userId);
       const [lo, tr] = await Promise.all([
         logout(a.cookie, { disposition: 'devolver_fila' }),

@@ -55,7 +55,7 @@ const UUID_INEXISTENTE = '00000000-0000-4000-8000-000000000055';
 
 // Permissões exatas dos perfis padrão, conforme o corpo de access_create_default_profiles após 0055
 // (Agente, Agente (consulta) e Supervisão). Master contém a lista da função de 0040 mais conv.transfer.
-const AGENTE = ['contact.read', 'contact.sensitive.read', 'contact.write', 'conv.accept', 'conv.close', 'conv.message',
+const AGENTE = ['contact.read', 'contact.write', 'conv.accept', 'conv.close', 'conv.message',
   'conv.simulate', 'conv.transfer', 'conv.view', 'requisition.read', 'requisition.write'];
 const CONSULTA = ['contact.read', 'conv.view', 'requisition.read'];
 const SUPERVISAO = ['contact.read', 'conv.transfer', 'conv.view', 'queues.view_all', 'requisition.read'];
@@ -179,7 +179,7 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
     const uMaster = await makeUser(await profileId('Master'), 'master');
     const uAgente = await makeUser(await profileId('Agente'), 'agente');
     const uAgente2 = await makeUser(await profileId('Agente'), 'agente2');
-    const uSup = await makeUser(await profileId('Supervisão'), 'supervisao');
+    const uSup = await makeUser(await profileId('Supervisor'), 'supervisao');
     const uConsulta = await makeUser(await profileId('Agente (consulta)'), 'consulta');
     const uSemGrant = await makeUser(pSemGrant, 'semgrant');
     const uOptIn = await makeUser(pOptIn, 'optin');
@@ -209,7 +209,7 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
   it('catálogo: novas organizações recebem conv.transfer em Master, Agente e Supervisão; Agente (consulta) não', async () => {
     assert.deepEqual(await perms('Agente'), AGENTE);
     assert.deepEqual(await perms('Agente (consulta)'), CONSULTA);
-    assert.deepEqual(await perms('Supervisão'), SUPERVISAO);
+    assert.deepEqual(await perms('Supervisor'), SUPERVISAO);
     const m = new Set(await perms('Master'));
     for (const p of MASTER_MINIMO) assert.ok(m.has(p), `Master sem ${p}`);
     assert.ok(m.has('conv.transfer'), 'Master sem conv.transfer');
@@ -221,8 +221,8 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
     assert.equal(map['Master'], 'all');
     assert.equal(map['Agente'], 'scope');
     assert.equal(map['Agente (consulta)'], 'scope');
-    assert.equal(map['Supervisão'], 'all');
-    for (const name of ['Agente', 'Agente (consulta)', 'Supervisão']) {
+    assert.equal(map['Supervisor'], 'all');
+    for (const name of ['Agente', 'Agente (consulta)', 'Supervisor']) {
       const p = await perms(name);
       for (const bad of AMPLIACOES_PROIBIDAS) assert.ok(!p.includes(bad), `${name} recebeu ${bad}`);
     }
@@ -242,12 +242,12 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
 
     // Identificadores estáveis das organizações criadas após 0056: Master, Agente, Supervisão marcados; consulta não.
     const kinds = await admin.query(`SELECT name, canonical_profile_kind FROM access_profiles
-      WHERE organization_id = $1 AND name IN ('Master', 'Agente', 'Agente (consulta)', 'Supervisão') ORDER BY name`, [orgId]);
+      WHERE organization_id = $1 AND name IN ('Master', 'Agente', 'Agente (consulta)', 'Supervisor') ORDER BY name`, [orgId]);
     assert.deepEqual(kinds.rows, [
       { name: 'Agente', canonical_profile_kind: 'agent' },
       { name: 'Agente (consulta)', canonical_profile_kind: null },
       { name: 'Master', canonical_profile_kind: 'master' },
-      { name: 'Supervisão', canonical_profile_kind: 'supervision' },
+      { name: 'Supervisor', canonical_profile_kind: 'supervision' },
     ]);
 
     // Fail-closed para Agente e Supervisão ambíguos (aditivo de 2026-12-10, que prevalece sobre a tabela de 2026-12-08).
@@ -283,7 +283,7 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
   });
 
   it('autorização: Master, Agente e Supervisão passam do 403 em /transfer-targets (404 para conversa inexistente)', async () => {
-    for (const [label, a] of [['Master', master], ['Agente', agente], ['Supervisão', supervisao]] as const) {
+    for (const [label, a] of [['Master', master], ['Agente', agente], ['Supervisor', supervisao]] as const) {
       const res = await api(a, 'GET', `/api/conversations/${UUID_INEXISTENTE}/transfer-targets`);
       assert.equal(res.statusCode, 404, `${label}: esperado 404 (autorizado), veio ${res.statusCode}`);
     }

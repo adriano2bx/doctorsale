@@ -38,7 +38,7 @@ describe('Chat interno (CHT-01) · autorização, par elegível, idempotência, 
   let chat2: Actor; // conv.chat
   let chat3: Actor; // conv.chat
   let chatRev: Actor; // conv.chat, perfil próprio (revogação ao final)
-  let supA: Actor; // Supervisão, sem conv.chat
+  let supA: Actor; // Supervisor, sem conv.chat
   let agenteA: Actor; // Agente, sem conv.chat
   let inactiveA: Actor; // conv.chat, usuário inativo
   let inactiveProfileA: Actor; // conv.chat, perfil inativo
@@ -162,7 +162,7 @@ describe('Chat interno (CHT-01) · autorização, par elegível, idempotência, 
     const chatProfileB = await customProfile(orgB, 'Chat sintético B', ['conv.chat']);
     const revProfileA = await customProfile(orgA, 'Chat revogável', ['conv.chat']);
     const inactiveProfileRow = await customProfile(orgA, 'Chat perfil inativo', ['conv.chat'], false);
-    const supProfileA = await profileId(orgA, 'Supervisão');
+    const supProfileA = await profileId(orgA, 'Supervisor');
     const agenteProfileA = await profileId(orgA, 'Agente');
 
     const idMaster = await makeUser(orgA, masterProfileA, 'master', 'master-a');
@@ -241,7 +241,7 @@ describe('Chat interno (CHT-01) · autorização, par elegível, idempotência, 
       }
     });
 
-    it('Master recebe conv.chat em novas organizações e Agente/Supervisão não', async () => {
+    it('Master recebe conv.chat em novas organizações e Agente/Supervisor não', async () => {
       const perms = async (orgId: string, name: string) => (await admin.query(
         `SELECT coalesce(array_agg(ap.permission ORDER BY ap.permission), '{}') AS p FROM access_profiles p
          LEFT JOIN access_profile_permissions ap ON ap.profile_id = p.id WHERE p.organization_id = $1 AND p.name = $2 GROUP BY p.id`,
@@ -249,7 +249,7 @@ describe('Chat interno (CHT-01) · autorização, par elegível, idempotência, 
       assert.ok((await perms(orgA, 'Master')).includes('conv.chat'));
       assert.ok((await perms(orgB, 'Master')).includes('conv.chat'));
       assert.ok(!(await perms(orgA, 'Agente')).includes('conv.chat'));
-      assert.ok(!(await perms(orgA, 'Supervisão')).includes('conv.chat'));
+      assert.ok(!(await perms(orgA, 'Supervisor')).includes('conv.chat'));
     });
   });
 

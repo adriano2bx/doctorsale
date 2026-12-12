@@ -248,7 +248,7 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     const after = await snapshot(db.database);
     assert.equal(after.organizations, 1);
     assert.equal(after.users, 1);
-    assert.equal(after.access_profiles, 4, 'perfis padrão via access_create_default_profiles');
+    assert.equal(after.access_profiles, 9, 'perfis padrão via access_create_default_profiles');
     assert.equal(after.contacts, 0);
     assert.equal(after.channels, 0);
     assert.equal(after.queues, 0);
