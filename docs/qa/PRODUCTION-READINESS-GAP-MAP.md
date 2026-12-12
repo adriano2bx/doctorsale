@@ -442,7 +442,7 @@ PROP §1 (ordem) e §2 (conteúdo) repetem os blocos de REC §9. Os itens com �
 
 ### 5.3 Catálogo de permissões (REC §11.4; PROP §3.5)
 
-**Medida objetiva:** `backend/src/permissions.ts:7-19` tem **19 chaves**: `conv.view`, `conv.accept`, `conv.message`, `conv.close`, `conv.simulate`, `conv.transfer`, `contact.read`, `contact.write`, `contact.sensitive.read`, `requisition.read`, `requisition.write`, `queues.view_all`, `channels.view_all`, `access.view`, `access.manage`, `channels.manage`, `queues.manage`, `org.view`, `org.manage`.
+**Medida objetiva:** `backend/src/permissions.ts:7-21` tem **59 chaves no snapshot 2026-12-12**; os nomes e rótulos atuais estão em `backend/src/permissions.ts` e a enumeração não representa uma matriz completa por perfil.
 
 | Módulo (REC §11.4) | Chaves ausentes (exemplos da fonte) | Classificação | Gate |
 |---|---|---|---|
@@ -498,7 +498,7 @@ Observação de fonte: REC §11.4 usa termos como "Ver Global", "Ver custo e mar
 | ID | Divergência | Fontes | Efeito na prontidão |
 |---|---|---|---|
 | DV-01 | Unidade de negócio: "fora da primeira versão" versus "unidades de negócio" na configuração "Sobre a Empresa" | REC §1 (Unidade de negócio fora da primeira versão), REC §6 (2026-11-26), MK-40; REC §9 item 1; PROP §2 item 1 ✔ | Sobre a Empresa já grava unidades (`company.ts`, `org_business_units`). Escopo por unidade fica em aberto. BL-04. |
-| DV-02 | Perfis padrão: 9 perfis no §11.2 versus 4 criados pela migration 0004 (com "Supervisão" em vez de "Supervisor") | REC §11.2; PROP §3.3; `0004_usuarios_acesso.sql:119-125` | Não há base para afirmar qual lista é a aprovada. BL-01. |
+| DV-02 | Perfis padrão: REC §11.2 traz nove nomes; migration 0004 criava quatro. | REC §11.2; PROP §3.3; `0004_usuarios_acesso.sql:119-125` | Decisão local DV-02 documentada em 2026-12-12: aplicar os nove nomes em migration 0060, sem conceder capacidades pelos nomes. A matriz funcional de BL-01 permanece parcial. |
 | DV-03 | Status de aprovação das regras PRM-R5 a R11: REC §11.3 apresenta sem marcador; PROP §3.4 marca ➕ (sugestão) | REC §11.3; PROP §3.4 | Não tratadas como aprovadas até confirmação. |
 | DV-04 | Catálogo de permissões: REC §11.4 não marca ✔/➕; PROP §3.5 marca parte como ➕ | REC §11.4; PROP §3.5 | Chaves de permissão podem ser parcialmente sugestão. BL-01. |
 | DV-05 | Checklist sem prazo por item (D-02) versus "prazo por item do checklist" (texto do usuário em PROP §2, item 11) | REC §10 D-02; PROP §2 item 11 ⚠ | Resolvida na fonte por C-05 (mantido D-02). Não é divergência aberta. |
@@ -696,3 +696,12 @@ Esta atualização corrige afirmações que ficaram desatualizadas após impleme
 - O REPORT de 2026-12-10 ainda descreve o defeito de fuso da série de Atendimento (§4), contrariando a árvore atual. O REPORT histórico não foi alterado. O contrato `LOCAL-DASHBOARDS.md` não descreve esse defeito (§6.4.2 já registra 78/78 nos dois fusos); sua revisão de G2 e F-D2 foi feita em 2026-12-11 com a mesma data.
 
 **Fim do mapa.** O mockup continua preservado; conferir seu hash na seção 1.
+
+
+### Aditivo · perfis padrão e CI · 2026-12-12
+
+- Migration `0060_default_access_profiles.sql` implementa os nove nomes de REC §11.2 para organizações existentes e novas. Cinco perfis adicionais são criados sem grants e com `conversation_view=none`; `Supervisor` é renomeado somente quando o identificador estável `canonical_profile_kind='supervision'` permite identificar o perfil. Colisões e perfis ambíguos são preservados.
+- Para novas organizações, `Agente` não recebe `contact.sensitive.read`. Grants em organizações existentes são mantidos porque não é possível distinguir uma concessão padrão de uma decisão administrativa explícita; revisão por organização é necessária antes de dados reais.
+- CI `49014285024` aprovado no código `a29683fc8258947af8bb0254a2983acf0866511f`: backend 846/853 testes aprovados (7 skips, 0 falhas), frontend, secret scan, Compose e imagens OCI/SBOM verdes.
+- DV-02 está resolvida como interpretação de implementação, sem alteração do rótulo da fonte. BL-01 e PERM-02 continuam **PARCIAIS**: o catálogo tem 59 chaves implementadas, mas a matriz para todos os papéis/módulos e regras de visão não está completa. Os cinco perfis novos ficam fechados até Master configurar grants explicitamente. Contagens da seção 10.3 são a linha-base anterior e não foram recalculadas para todas as mudanças posteriores.
+- O produto não está certificado para dados reais nem pronto para primeiro cliente. Privacidade/base legal/finalidade, aceite empresarial, contratos/custos/credenciais e observabilidade continuam pendentes; deploy/servidor não foram tocados. Mockup preservado.
