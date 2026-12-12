@@ -1,5 +1,11 @@
 # Tracking — DoctorSale
 
+## Reconciliação de produção · 2026-12-12 16:14 BRT
+- [x] CI run `49014285024` passou nos cinco jobs para `a29683fc8258947af8bb0254a2983acf0866511f`; backend 846/853 (sete skips), nenhum teste falhou.
+- [x] Branch de trabalho atualizada e confirmada remotamente no commit `9cdb93d25e34a755f391fdc13c96a92ed45e82fa`; `main` permanece em `d5cd61570f767356c6ba91e914e8f789c7cc897e`. Catálogo do portfólio validado.
+- [ ] Próxima fatia local: completar PERM-02/BL-01 somente para capacidades já implementadas, com matriz de autorização baseada em requisitos aprovados e regressão em banco descartável. Não iniciar uso de dados reais nem deploy.
+- [ ] Produto ainda não está pronto para primeira empresa: aprovação de privacidade/base legal/finalidade, aceite de onboarding da empresa, contratos/custos/credenciais dos provedores e verificação de observabilidade permanecem gates. Servidor continua intocado por instrução explícita.
+
 ## Decisões delegadas pela direção · 2026-12-12 15:38 BRT
 
 - [x] Registradas em `docs/readiness/2026-12-12-full-production-plan/coordinator-decisions.md`: TOTP (ainda não implementado), perfis REC §11.2 e negação por padrão, interpretação conservadora das divergências DV-01–19, critérios internos de ensaio e escolhas técnicas de provedores.
