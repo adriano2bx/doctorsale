@@ -7,15 +7,18 @@
 - [x] Plano, gates, matriz de decisões e manifesto de leitura registrados localmente em `docs/readiness/2026-12-12-full-production-plan/`.
 - [x] Procedimento de rotação proposto no mesmo pacote, sem executar mudanças de credencial ou tocar nos outros serviços.
 - [x] Commit `65893cddcf032e8bccfba3c57bc6862ad0b87696` publicado em `origin/main`; Git read-back e GitHub API confirmaram o SHA. Branch permanece limpa após a publicação.
+- [x] Commit `6256133f4ddefde6540baad992613108bd70cc97` sincronizado no host e implantado somente em `hermes_doctorsale`; Compose validado com `.env` existente antes do up.
+- [x] Pós-deploy: `db`, `api`, `web` saudáveis; alias do `web` conectado à rede `easypanel`; domínio e readiness HTTP 200. O job bootstrap iniciou uma vez, registrou `skipped_users_present`, exit 0 e não alterou usuário; contêiner one-shot removido pelo nome exato.
+- [x] Ambiente do projeto corrigido: `.env` modo 0600; perfil e variáveis one-shot de bootstrap removidos; Compose normal lista apenas db/migrate/api/web. Sem `docker system prune`, `down -v` ou operação nos outros projetos.
 - [x] Interface de avaliação corrigida e publicada no commit `65893cddcf032e8bccfba3c57bc6862ad0b87696`: aviso não afirma mais que o domínio público é ambiente local e código de organização inicia vazio. Build passou em 2026-12-12; aviso de bundle JS acima de 500 kB permanece.
 - [x] Read-back atualizado: `origin/main` e GitHub API em `65893cddcf032e8bccfba3c57bc6862ad0b87696`; GitHub `PUBLIC`; domínio e readiness em 200; aba Orca autenticada como Master sintético.
-- [ ] Rotacionar credenciais anteriormente expostas, com procedimento e janela aprovados; não registrar valores em Git/chat.
-- [ ] Publicar e implantar a correção de rede do `web` após revisão e autorização específica. Alterações locais em `deploy/easypanel/` ainda não commitadas; recriação do contêiner pode fazer o 502 voltar.
+- [ ] Rotacionar credenciais de banco e SSH anteriormente expostas; `.env` local protegido, mas valores existentes ainda precisam ser trocados e conferidos no EasyPanel sem registrar valores.
+- [x] Publicar e implantar a conexão declarativa do `web` com a rede do proxy. A recriação pós-deploy preservou a rede e o roteamento respondeu HTTP 200.
 - [ ] Designar responsável operacional e resolver decisões de negócio/terceiros reservadas à direção; coordenador técnico registrará ADRs para arquitetura, identidade, segurança e critérios de go-live (D-02 a D-07).
 - [ ] Executar etapas 2–5 do plano e aceitar cada requisito aprovado com evidência funcional e operacional. Dados reais e integração externa permanecem bloqueados até os gates próprios.
 - [x] Identificação vigente em `PROJECT_STATE.md` e catálogo reconciliada como repositório público e avaliação implantada; registros históricos preservados com suas datas.
 
-Jira N/A por decisão da direção. A publicação de código/documentação foi feita para o repositório GitHub público. Não houve deploy nem alteração no servidor/credenciais.
+Jira N/A por decisão da direção. Houve publicação do código/documentação e deploy restrito ao projeto DoctorSale. Credenciais ainda não foram rotacionadas.
 
 ## Validação GitHub → Docker → Compose · 2026-12-11 10:57 BRT
 
