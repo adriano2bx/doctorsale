@@ -8,8 +8,8 @@
 - [x] Job opcional de recuperação Master requer confirmação, operador declarado, alvo ativo único e senha secreta; audita motivo/contagem, revoga sessões e não grava senha/e-mail.
 - [x] Validação local Node 22: focais 44/44; integração de migrations/bootstrap/reset/scrypt 15/15 em PostgreSQL temporário loopback/tmpfs; TypeScript build; `validate-compose.sh`; `git diff --check`.
 - [x] CI local criado com action pinning, secret scanning, npm audit, testes focais, TypeScript builds, Compose e build OCI com SBOM; `npm audit` e builds OCI backend/frontend foram validados localmente.
-- [ ] Fazer revisão final, publicar a branch de código e confirmar o primeiro resultado remoto do CI. Não implantar no servidor enquanto permanecer a instrução explícita de não alterá-lo.
-- [ ] A suíte backend completa não foi validada nesta rodada: sem `DATABASE_URL`, 444 testes foram cancelados. Reexecutar a regressão completa em harness local descartável configurado antes de release.
+- [x] Revisão inicial concluída; branch `codex/prod-readiness-local` publicada no commit `3de0ba33606d9ce35fbaf394fc90aa4c3e502409`. CI GitHub run `48996276752` passou em secret scan, backend/PostgreSQL, frontend, Compose e builds OCI/SBOM. Nenhum deploy foi acionado.
+- [x] Suíte backend completa executada em Node 22.23.4/PostgreSQL 16 descartável em tmpfs após aplicar 0001–0059: 837 testes, 830 pass, 0 fail, 7 skips declarados. A rodada identificou e corrigiu expectativa de migration mais recente desatualizada; as URLs `postgres://` agora são aceitas pelo helper de teste.
 
 ## Produção completa · 2026-12-12
 
@@ -29,6 +29,14 @@
 - [ ] Resolver decisões de negócio/terceiros reservadas à direção e concluir ADRs de arquitetura, identidade, privacidade e critérios de go-live (D-02 a D-07). Operação humana contínua não foi incluída pela direção como gate nesta etapa.
 - [ ] Executar etapas 2–5 do plano e aceitar cada requisito aprovado com evidência funcional e operacional. Dados reais e integração externa permanecem bloqueados até os gates próprios.
 - [x] Identificação vigente em `PROJECT_STATE.md` e catálogo reconciliada como repositório público e avaliação implantada; registros históricos preservados com suas datas.
+
+## Read-back CI remoto · 2026-12-12
+
+- [x] Branch de trabalho publicada: `codex/prod-readiness-local`, commit `3de0ba33606d9ce35fbaf394fc90aa4c3e502409`.
+- [x] Workflow `CI`, run `48996276752`: todos os cinco jobs passaram — secret scanning, backend com PostgreSQL 16, frontend, Compose guards e imagens OCI com SBOM/proveniência.
+- [x] Regressão backend completa local: 837 testes, 830 pass, 0 fail, 7 skips declarados. Workflow atualizado para aplicar as migrations num PostgreSQL descartável e rodar a suíte total; aguardando resultado remoto deste novo commit.
+- [ ] Programa de produto completo continua bloqueado por 84 requisitos `PARCIAL`, 32 `AUSENTE`, 69 `GATED`, 19 `PENDENTE` e decisões/autorizações da direção. Contagem histórica, não reexecutada nesta rodada.
+- Sem merge para `main`, sem deploy e sem acesso ao servidor, preservando a instrução explícita de não o alterar. O CI verde não constitui aceite de produção nem autorização para receber dados de cliente.
 
 Jira N/A por decisão da direção. Houve publicação do código/documentação e deploy restrito ao projeto DoctorSale. Credenciais ainda não foram rotacionadas.
 

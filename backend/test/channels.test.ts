@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import { HttpError } from '../src/db.js';
 import { validateHoursConfig, validateQueueCapacity } from '../src/channels.js';
 import { buildApp } from '../src/app.js';
+import { latestMigrationVersion } from '../src/migrations.js';
 import type { AppConfig } from '../src/config.js';
 import { hashPassword } from '../src/security.js';
 
@@ -35,7 +36,7 @@ const DB_ENV = Boolean(process.env.DATABASE_URL && process.env.DATABASE_APP_URL)
 const ORIGIN = 'http://127.0.0.1:18080';
 const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
 const STAMP = randomUUID().slice(0, 8);
-const LATEST = '0058_dsp_campaign_permanent_gate';
+const LATEST = latestMigrationVersion();
 
 type Owner = 'user_id' | 'group_id';
 const sorted = (xs: string[]) => [...xs].sort();

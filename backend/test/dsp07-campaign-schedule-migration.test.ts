@@ -38,12 +38,12 @@ describe('DSP-07 · migração 0057: esquema, catálogo e gatilho', {
     await admin?.end();
   });
 
-  it('0057 e 0058 estão registradas e 0058 é a versão mais recente do código', async () => {
+  it('0057 e 0058 estão registradas e o código informa a versão mais recente', async () => {
     for (const v of [MIGRATION, GATE]) {
       const r = await admin.query('SELECT count(*)::int AS n FROM public.schema_migrations WHERE version = $1', [v]);
       assert.equal(r.rows[0].n, 1, v);
     }
-    assert.equal(latestMigrationVersion(), GATE);
+    assert.ok(latestMigrationVersion() > GATE, 'uma migration posterior a 0058 deve estar registrada no código');
   });
 
   it('0058: check nomeado de barreira existe e recusa permanente em toda a tabela', async () => {

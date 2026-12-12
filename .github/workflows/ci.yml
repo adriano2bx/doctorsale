@@ -40,16 +40,18 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci-only-synthetic-password
-          POSTGRES_DB: postgres
+          POSTGRES_DB: doctorsale
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-cmd "pg_isready -U postgres -d doctorsale"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
     env:
       DOCTORSALE_BOOTSTRAP_TEST_PG_URL: postgres://postgres:ci-only-synthetic-password@127.0.0.1:5432/postgres
+      DATABASE_URL: postgresql://postgres:ci-only-synthetic-password@127.0.0.1:5432/doctorsale
+      DATABASE_APP_URL: postgresql://doctorsale_app:ci-only-synthetic-app-password@127.0.0.1:5432/doctorsale
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,14 +70,24 @@ jobs:
       - name: Typecheck and build
         working-directory: backend
         run: npm run typecheck && npm run build
-      - name: Authentication and credential recovery tests
+      - name: Initialize disposable integration database
         working-directory: backend
-        run: >-
-          node --import tsx --test --test-concurrency=1
-          test/security.test.ts
-          test/auth-hardening.test.ts
-          test/reset-master-password.test.ts
-          test/bootstrap-admin.test.ts
+        run: |
+          set -eu
+          secrets_dir="$(mktemp -d)"
+          trap 'rm -rf "$secrets_dir"' EXIT
+          umask 077
+          printf '%s' 'ci-only-synthetic-password' > "$secrets_dir/postgres"
+          printf '%s' 'ci-only-synthetic-migrator-password' > "$secrets_dir/migrator"
+          printf '%s' 'ci-only-synthetic-app-password' > "$secrets_dir/app"
+          DB_HOST=127.0.0.1 DB_PORT=5432 DB_NAME=doctorsale DB_APP_USER=doctorsale_app \
+            POSTGRES_PASSWORD_FILE="$secrets_dir/postgres" \
+            DB_MIGRATOR_PASSWORD_FILE="$secrets_dir/migrator" \
+            DB_APP_PASSWORD_FILE="$secrets_dir/app" \
+            node dist/migrate.js
+      - name: Full backend regression with PostgreSQL
+        working-directory: backend
+        run: npm test
 
   frontend:
     name: Frontend · Node 22

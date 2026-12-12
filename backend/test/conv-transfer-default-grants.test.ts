@@ -29,7 +29,7 @@ const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
 
 // Parse DATABASE_APP_URL to derive db config
 function parseDbUrl(url: string): { host: string; port: number; database: string; user: string; password: string } {
-  const match = url.match(/postgresql:\/\/([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)/);
+  const match = url.match(/postgres(?:ql)?:\/\/([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)/);
   if (!match) throw new Error('Invalid DATABASE_APP_URL format');
   return {
     user: match[1],
