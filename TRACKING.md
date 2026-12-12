@@ -6,15 +6,16 @@
 - [x] Direção transferiu as decisões técnicas ao coordenador e confirmou Adriano Oliveira como responsável técnico; responsável operacional permanece a designar.
 - [x] Plano, gates, matriz de decisões e manifesto de leitura registrados localmente em `docs/readiness/2026-12-12-full-production-plan/`.
 - [x] Procedimento de rotação proposto no mesmo pacote, sem executar mudanças de credencial ou tocar nos outros serviços.
-- [x] Interface de avaliação corrigida localmente: aviso deixa de afirmar que o domínio público é ambiente local; código de organização não é mais preenchido com a organização errada. `frontend/npm run build` passou em 2026-12-12; aviso de bundle JS acima de 500 kB permanece. Não publicado.
-- [x] Read-back: `origin/main` em `d0c70577d3ba5b5a7ac9af1dc278663ed1369baf`; GitHub `PUBLIC`; domínio e readiness em 200; aba Orca autenticada como Master sintético.
+- [x] Commit `65893cddcf032e8bccfba3c57bc6862ad0b87696` publicado em `origin/main`; Git read-back e GitHub API confirmaram o SHA. Branch permanece limpa após a publicação.
+- [x] Interface de avaliação corrigida e publicada no commit `65893cddcf032e8bccfba3c57bc6862ad0b87696`: aviso não afirma mais que o domínio público é ambiente local e código de organização inicia vazio. Build passou em 2026-12-12; aviso de bundle JS acima de 500 kB permanece.
+- [x] Read-back atualizado: `origin/main` e GitHub API em `65893cddcf032e8bccfba3c57bc6862ad0b87696`; GitHub `PUBLIC`; domínio e readiness em 200; aba Orca autenticada como Master sintético.
 - [ ] Rotacionar credenciais anteriormente expostas, com procedimento e janela aprovados; não registrar valores em Git/chat.
 - [ ] Publicar e implantar a correção de rede do `web` após revisão e autorização específica. Alterações locais em `deploy/easypanel/` ainda não commitadas; recriação do contêiner pode fazer o 502 voltar.
 - [ ] Designar responsável operacional e resolver decisões de negócio/terceiros reservadas à direção; coordenador técnico registrará ADRs para arquitetura, identidade, segurança e critérios de go-live (D-02 a D-07).
 - [ ] Executar etapas 2–5 do plano e aceitar cada requisito aprovado com evidência funcional e operacional. Dados reais e integração externa permanecem bloqueados até os gates próprios.
 - [x] Identificação vigente em `PROJECT_STATE.md` e catálogo reconciliada como repositório público e avaliação implantada; registros históricos preservados com suas datas.
 
-Jira N/A por decisão da direção. Nenhum commit, push, deploy ou alteração no servidor nesta rodada.
+Jira N/A por decisão da direção. A publicação de código/documentação foi feita para o repositório GitHub público. Não houve deploy nem alteração no servidor/credenciais.
 
 ## Validação GitHub → Docker → Compose · 2026-12-11 10:57 BRT
 
