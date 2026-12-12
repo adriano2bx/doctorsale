@@ -123,6 +123,9 @@ jobs:
       - name: Typecheck and production build
         working-directory: frontend
         run: npm run build
+      - name: Frontend wiring regression
+        working-directory: frontend
+        run: node --test --test-concurrency=1 ../tests/frontend/*.test.mjs
 
   compose:
     name: EasyPanel Compose static guards
