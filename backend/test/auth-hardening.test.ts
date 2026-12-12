@@ -315,6 +315,7 @@ test('DEF-03: logs registram método, rota parametrizada e status, e não contê
   }
   assert.ok(lines.some((l) => l.msg === 'internal_error' && l.route === '/api/auth/login' && l.errName === 'Error'));
   assert.ok(lines.every((l) => !('errCode' in l) || /^[A-Z0-9]{2,10}$/.test(l.errCode)), 'código de erro logado deve ser curto e técnico');
+  assert.ok(lines.every((l) => !('errConstraint' in l) || /^[A-Za-z0-9_]{1,100}$/.test(l.errConstraint)), 'constraint logada deve ser só identificador técnico');
 
   // Nenhum canário, nenhuma stack e nenhuma URL com query string.
   for (const value of CANARY_VALUES) {
