@@ -1,5 +1,13 @@
 # Tracking — DoctorSale
 
+## Regressão total e diagnóstico seguro · 2026-12-12 13:55 BRT
+
+- [x] CI GitHub run `49000259243` passou nos cinco jobs no commit `5c90f8ec076623c8158d863883b9cb7e0fd78958`: backend 845/845 aprovados, 0 falhas, 7 skips declarados (852 total); frontend 14/14; secret scan, audit/build, Compose e imagens OCI/SBOM aprovados.
+- [x] A regressão LST/DSP isolada passou 131/131. Duas regressões de CI anteriores expuseram erro SQLSTATE `23503` ao inserir família no fixture e o helper não conferia a resposta da rota de família. Agora verifica cada etapa; logs de erro interno podem carregar somente SQLSTATE e nome de constraint sob formato restrito, sem mensagem, SQL, stack ou valores.
+- [x] Estabilidade parcial confirmada: runs totais `48999617087` e `49000259243` passaram após duas falhas intermitentes em fixtures DSP; manter observabilidade do teste nas próximas execuções. Run dispatch `48999870603` falhou somente no secret scan completo por quatro falsos positivos históricos (dois IDs Orca e duas chaves sintéticas); `5c90f8e` substituiu literais de teste por valores construídos e adicionou allowlist estrita para IDs prefixados; execução por push passou.
+- [x] Git read-back: feature branch remota em `5c90f8ec076623c8158d863883b9cb7e0fd78958`; `origin/main` continua `d5cd61570f767356c6ba91e914e8f789c7cc897e`. Nenhuma alteração no servidor, deploy ou acesso aos outros serviços.
+- [ ] Produto ainda não pronto para empresa cliente: o mapa histórico registra 84 PARCIAL, 32 AUSENTE e 69 GATED; gates de privacidade/dados reais, provedores/contratos, aceite funcional, operação/observabilidade e release continuam abertos. Contagens não foram reexecutadas requisito a requisito nesta rodada. Rotação e backup/restore continuam riscos aceitos e não mitigados por dispensa da direção.
+
 ## Hardening local de credenciais · 2026-12-12
 
 - [x] Worktree isolado `codex/prod-readiness-local` criado a partir de `origin/main` `d5cd61570f767356c6ba91e914e8f789c7cc897e`; nenhuma alteração no servidor.
