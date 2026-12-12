@@ -15,7 +15,7 @@ const PROFILE_BY_ROLE: Record<string, string> = {
   master: 'Master',
   agente: 'Agente',
   consulta: 'Agente (consulta)',
-  supervisao: 'Supervisão',
+  supervisao: 'Supervisor',
 };
 
 interface OrgSpec {

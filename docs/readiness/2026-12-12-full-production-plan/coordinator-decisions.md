@@ -15,6 +15,7 @@
 - Decisão operacional imediata: apenas dados sintéticos até que exista autorização formal para a empresa, finalidade documentada, base legal confirmada, retenção/eliminação definida e procedimento de incidente aceito.
 - Minimizar campos; Saúde e Negócios permanecem separados por tenant e tipo. Dados clínicos, documentos, peso/altura, credenciais e conteúdos de mensagens nunca entram em logs, analytics ou prompts de IA por padrão.
 - Dados sensíveis exigem permissão própria e ficam fora de exportações e visões gerais por padrão. Sem permissão, a resposta deve omitir o campo, não mascará-lo como se o acesso estivesse liberado.
+- Na criação de uma nova organização, o perfil padrão Agente não recebe `contact.sensitive.read`; o Master pode concedê-la explicitamente quando houver finalidade e autorização aprovadas. Grants de organizações já existentes não são revogados automaticamente, pois podem refletir configuração do cliente; exigem revisão de acesso antes de usar dados reais.
 - Não decido nem afirmo base legal, consentimento, retenção legal ou conformidade jurídica em nome da direção. Esses itens continuam bloqueando dados reais; a decisão técnica acima é negar processamento até a aprovação correspondente.
 
 ## D-05 · Integrações e provedores
@@ -33,7 +34,7 @@ As decisões abaixo orientam implementação e teste; as linhas normativas origi
 | Divergência | Decisão do coordenador | Limite mantido |
 |---|---|---|
 | DV-01 · Unidade de negócio | Unidades podem permanecer como metadado administrativo. Conversas, filas, permissões e dashboards v1 são da organização, sem particionamento por unidade; segue a instrução específica MK-40. | Não remover cadastros existentes nem declarar resolvida a divergência da fonte. |
-| DV-02 · Perfis | Adotar os nove nomes de REC §11.2: Master, Administrador, Gerente, Supervisor, Agente, Agente (consulta), Profissional de agenda, Analista e Financeiro. Master é imutável. | Perfis não concedem capacidades implícitas; negar por padrão e conceder somente chaves implementadas e explicitamente configuradas. Não acrescentar “Cobrança”. |
+| DV-02 · Perfis | Adotar os nove nomes de REC §11.2: Master, Administrador, Gerente, Supervisor, Agente, Agente (consulta), Profissional de agenda, Analista e Financeiro. Master é imutável. Implementado localmente na migration 0060; os cinco perfis adicionais nascem sem permissões e com visão `none`. | Perfis não concedem capacidades implícitas; negar por padrão e conceder somente chaves implementadas e explicitamente configuradas. Não acrescentar “Cobrança”. Perfis customizados ambíguos não são renomeados automaticamente. |
 | DV-03/04 · Regras e catálogo | Não promover regras ou permissões marcadas como sugestão. Manter controles de segurança já necessários (negação por padrão, isolamento, proteção de dados sensíveis e auditoria) como invariantes técnicas. | Novas permissões de ação exigem requisito de origem aprovado; não inferir acesso pelo nome do perfil. |
 | DV-05 · Checklist | Sem prazo individual por item; alerta no prazo da etapa, conforme C-05. | Não implementar a sugestão conflitante. |
 | DV-06 · Pausa | Sem aprovação de pausa e sem duração máxima automática na primeira versão. Motivos e alertas existentes não concedem poderes de supervisor. | Parâmetros administrativos ficam fora até requisito aprovado. |

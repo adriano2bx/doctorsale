@@ -8,6 +8,15 @@
 - [ ] Próximo trabalho local deve iniciar pelo gate F0→F1 no mapa, limitado a requisitos aprovados. Inventário 84 PARCIAL, 32 AUSENTE e 69 GATED é histórico, não reavaliado requisito a requisito.
 - [x] Reconciliação registrada: Orca `run_8c06d8510992`, sem task ativa no projeto; Jira N/A; `origin/main` `d5cd61570f767356c6ba91e914e8f789c7cc897e`; branch `9659151023601cdea3965ffa32cd47f565c313ec` publicada e confirmada por `git ls-remote`; CI verde no código `4711abfd961cfc19b689d4b812659690f924c676`. Sem merge/deploy.
 
+## F1 · Perfis padrão · 2026-12-12 15:52 BRT
+
+- [x] Migration `0060_default_access_profiles.sql` cria os nove nomes da REC §11.2 para organizações atuais e futuras. Os perfis sem matriz explícita ficam em `conversation_view=none` e sem grants; sem permissões inferidas pelo nome.
+- [x] Apenas perfil `supervision` estável pode ser renomeado a `Supervisor`; colisões e perfis ambíguos são preservados. Seed sintético ajustado para o novo rótulo.
+- [x] Novas organizações não concedem `contact.sensitive.read` ao perfil Agente. Grants existentes não são revogados automaticamente; a revisão por empresa continua obrigatória antes de dados reais.
+- [x] Typecheck backend; testes focais sem DB 23/23; 60 migrations aplicadas em PostgreSQL 16 temporário; testes de integração focais com PostgreSQL 12/12 passaram, incluindo colisão de nome e preservação do perfil customizado. Recursos temporários removidos. Suíte total ainda sem execução válida com ambiente completo; Node 20 é incompatível (requisito Node >=22) e suítes DB precisam `DATABASE_URL`.
+- [x] Compilação TypeScript para `/tmp` aprovada; build padrão falha ao gravar `backend/dist` por EACCES em arquivos locais pré-existentes, sem alterações de permissões. Hash do mockup verificado e inalterado; `git diff --check` sem erros.
+- [ ] PERM-02/BL-01 seguem parciais: decisão não atribui matriz pronta a Admin/Gerente/Profissional de agenda/Analista/Financeiro; Master precisa configurar permissões no onboarding aprovado. Sem deploy/servidor; `main` permanece inalterado.
+
 
 ## Regressão total e diagnóstico seguro · 2026-12-12 14:03 BRT
 

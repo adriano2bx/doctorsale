@@ -30,6 +30,7 @@ describe('0056 · identificação estável de perfis canônicos (organizações 
   let admin: pg.Pool;
   let novaOrg = '';
   let customOrg = '';
+  let collisionOrg = '';
 
   async function criarOrg(label: string): Promise<string> {
     const r = await admin.query(
@@ -42,7 +43,12 @@ describe('0056 · identificação estável de perfis canônicos (organizações 
     admin = new pg.Pool({ connectionString: process.env.DATABASE_URL });
     novaOrg = await criarOrg('nova');
     customOrg = await criarOrg('custom');
+    collisionOrg = await criarOrg('collision');
     await admin.query('SELECT public.access_create_default_profiles($1::uuid)', [novaOrg]);
+    await admin.query(
+      `INSERT INTO access_profiles(organization_id,name,conversation_view,canonical_profile_kind)
+       VALUES($1,'Supervisão','all','supervision'),($1,'Supervisor','none',NULL)`, [collisionOrg]);
+    await admin.query('SELECT public.access_seed_named_default_profiles($1::uuid)', [collisionOrg]);
     // Organização de custom: sem perfis padrão (a função criaria 'Agente' e violaria o nome único da org).
     // Perfil customizado com nome canônico, criado depois, sem identificador
     const custom = await admin.query(
@@ -62,7 +68,7 @@ describe('0056 · identificação estável de perfis canônicos (organizações 
 
   after(async () => {
     // Limpeza segura: apenas organizações sintéticas deste teste, perfis e grants filhos primeiro (ordem por FK).
-    for (const org of [novaOrg, customOrg]) {
+    for (const org of [novaOrg, customOrg, collisionOrg]) {
       if (!org) continue;
       await admin.query('DELETE FROM access_profile_permissions WHERE organization_id = $1', [org]);
       await admin.query('DELETE FROM access_profiles WHERE organization_id = $1', [org]);
@@ -87,17 +93,28 @@ describe('0056 · identificação estável de perfis canônicos (organizações 
     assert.equal(r.rows[0].grants, 1, 'Master sem conv.transfer');
   });
 
-  it('nova organização: Agente e Supervisão marcados com grant; Agente (consulta) sem marcador e sem grant', async () => {
+  it('nova organização: cria os nove perfis padrão e preserva grants mínimos sem inferir permissões', async () => {
     const r = await admin.query(`
-      SELECT ap.name, ap.canonical_profile_kind,
+      SELECT ap.name, ap.canonical_profile_kind, ap.conversation_view,
+             (SELECT count(*)::int FROM access_profile_permissions pp WHERE pp.profile_id = ap.id) AS permissions_count,
+             EXISTS (SELECT 1 FROM access_profile_permissions pp WHERE pp.profile_id = ap.id AND pp.permission = 'contact.sensitive.read') AS sensitive_grant,
              (SELECT count(*)::int FROM access_profile_permissions pp WHERE pp.profile_id = ap.id AND pp.permission = 'conv.transfer') AS grants
       FROM access_profiles ap WHERE ap.organization_id = $1 ORDER BY ap.name`, [novaOrg]);
     const map = Object.fromEntries(r.rows.map((x) => [x.name, x]));
-    assert.deepEqual(Object.keys(map).sort(), ['Agente', 'Agente (consulta)', 'Master', 'Supervisão']);
+    assert.deepEqual(Object.keys(map).sort(), [
+      'Administrador', 'Agente', 'Agente (consulta)', 'Analista', 'Financeiro', 'Gerente',
+      'Master', 'Profissional de agenda', 'Supervisor',
+    ]);
     assert.deepEqual({ kind: map['Agente'].canonical_profile_kind, grants: map['Agente'].grants }, { kind: 'agent', grants: 1 });
-    assert.deepEqual({ kind: map['Supervisão'].canonical_profile_kind, grants: map['Supervisão'].grants }, { kind: 'supervision', grants: 1 });
+    assert.deepEqual({ kind: map['Supervisor'].canonical_profile_kind, grants: map['Supervisor'].grants }, { kind: 'supervision', grants: 1 });
     assert.deepEqual({ kind: map['Agente (consulta)'].canonical_profile_kind, grants: map['Agente (consulta)'].grants },
       { kind: null, grants: 0 });
+    assert.equal(map['Agente'].sensitive_grant, false, 'Agente recebeu acesso sensível por padrão');
+    assert.equal(map['Master'].sensitive_grant, true, 'Master perdeu a permissão sensível necessária para configuração');
+    for (const name of ['Administrador', 'Gerente', 'Profissional de agenda', 'Analista', 'Financeiro']) {
+      assert.equal(map[name].permissions_count, 0, `${name} recebeu permissões implícitas`);
+      assert.equal(map[name].conversation_view, 'none', `${name} recebeu nível de visão implícito`);
+    }
   });
 
   it('custom com nome canônico: sem identificador canônico e sem conv.transfer automático', async () => {
@@ -115,5 +132,15 @@ describe('0056 · identificação estável de perfis canônicos (organizações 
       JOIN access_profiles ap ON ap.id = pp.profile_id
       WHERE ap.organization_id = $1 AND ap.name = 'Transferência opt-in' AND pp.permission = 'conv.transfer'`, [customOrg]);
     assert.equal(r.rows[0].n, 1, 'grant explícito de conv.transfer foi removido');
+  });
+
+  it('perfil customizado com nome Supervisor não é renomeado nem substituído pelo perfil canônico', async () => {
+    const r = await admin.query(`
+      SELECT name, canonical_profile_kind FROM access_profiles
+      WHERE organization_id = $1 AND name IN ('Supervisão','Supervisor')`, [collisionOrg]);
+    assert.deepEqual(Object.fromEntries(r.rows.map((row) => [row.name, row.canonical_profile_kind])), {
+      Supervisor: null,
+      'Supervisão': 'supervision',
+    });
   });
 });
