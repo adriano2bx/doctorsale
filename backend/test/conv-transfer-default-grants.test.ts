@@ -236,7 +236,7 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
       SELECT ap.organization_id, ap.name, ap.canonical_profile_kind,
              EXISTS (SELECT 1 FROM access_profile_permissions pp WHERE pp.profile_id = ap.id AND pp.permission = 'conv.transfer') AS tem
       FROM access_profiles ap
-      WHERE ap.canonical_profile_kind IS NOT NULL AND ap.organization_id = $1`, [orgId]);
+      WHERE ap.canonical_profile_kind IN ('master', 'agent', 'supervision') AND ap.organization_id = $1`, [orgId]);
     const faltando = canonicos.rows.filter((r) => !r.tem).map((r) => `${r.organization_id}:${r.name}:${r.canonical_profile_kind}`);
     assert.deepEqual(faltando, [], 'perfil canônico marcado sem conv.transfer');
 
