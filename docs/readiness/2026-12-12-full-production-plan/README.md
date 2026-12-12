@@ -6,7 +6,7 @@
 
 ## Alvo
 
-Entregar e operar todos os requisitos **aprovados** de Saúde e Negócios no inventário de produto, com as integrações reais exigidas por esses fluxos, segurança, recuperação, observabilidade e aceite operacional. Itens `Aplicado` no mockup, `Em validação`, `Sugestão`, `Proposta` e `Pendente` exigem decisão explícita antes de integrar o alvo. `COB-01` permanece fora do escopo documentado. As decisões de engenharia transferidas ao coordenador estão em [technical-decisions.md](technical-decisions.md); decisões comerciais e de privacidade reservadas à direção estão enumeradas em [decisions.md](decisions.md).
+Entregar e operar todos os requisitos **aprovados** de Saúde e Negócios no inventário de produto, com as integrações reais exigidas por esses fluxos, segurança, recuperação, observabilidade e aceite operacional. Itens `Aplicado` no mockup, `Em validação`, `Sugestão`, `Proposta` e `Pendente` exigem decisão explícita antes de integrar o alvo. `COB-01` permanece fora do escopo documentado. As decisões técnicas e interpretações delegadas estão em [technical-decisions.md](technical-decisions.md) e na [matriz de decisões do coordenador](coordinator-decisions.md); autorizações comerciais, legais e de privacidade reservadas à direção continuam em [decisions.md](decisions.md).
 
 O marco final exige evidência por requisito: comportamento em interface e API, autorização no servidor, persistência, erro e recuperação, acessibilidade aplicável, teste com dados sintéticos, integração real em ambiente controlado e aceite de produto. Build verde e HTTP 200 isolados não bastam.
 
@@ -31,9 +31,11 @@ O marco final exige evidência por requisito: comportamento em interface e API, 
 6. Integrações reais só são ativadas após contratos, credenciais, limites, falhas, custos e autorização definidos.
 7. Versão, migrações, rollback, monitoramento e resposta a incidente têm procedimento registrado; responsável operacional humano foi dispensado como gate pela direção.
 
-## Primeiras decisões da direção
+## Decisões delegadas e próximas dependências
 
-Ver [decisions.md](decisions.md) para as dispensas e a [proposta de rotação](rotation-runbook.md), preservada sem execução. Permanecem os gates de privacidade/dados de saúde, provedores/contratos, divergências de produto, CI remoto e autorização de operação real. Não há estimativa confiável de prazo/custo sem provedores, decisões de produto e critérios de qualidade aprovados.
+Em 2026-12-12, o coordenador registrou escolhas para TOTP, perfis e negação por padrão, placeholders, unidade administrativa, transferências, horários, conversão, agenda e provedores técnicos. Ver [coordinator-decisions.md](coordinator-decisions.md). Os rótulos normativos continuam inalterados. Essas escolhas permitem preparar fatias técnicas; não aprovam requisitos ainda rotulados como Proposta/Sugestão/Pendente, não ativam provedores e não autorizam dados reais.
+
+A próxima execução técnica deve seguir a ordem de dependência do mapa F0→F1, começando por autorização/perfis e revisão de acesso, limitada aos requisitos aprovados. Privacidade/base legal e autorização da empresa, contratos/custos/credenciais, aceite da primeira empresa e operação/observabilidade continuam gates para qualquer uso real. A restrição explícita de não alterar o servidor continua vigente. A proposta de rotação em [rotation-runbook.md](rotation-runbook.md) permanece sem execução e dispensada como gate.
 
 ## Evidência e limites
 

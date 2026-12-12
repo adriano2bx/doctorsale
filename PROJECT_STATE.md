@@ -14,7 +14,7 @@
 - github: adriano2bx/doctorsale (public; confirmado em 2026-12-12)
 - responsável: Adriano Oliveira (direção/produto); coordenação técnica desta execução: Codex por delegação explícita da direção em 2026-12-12; gate de responsável operacional humano dispensado pela direção para o primeiro lançamento
 - criticidade: high
-- última_atualização: 2026-12-12T14:03:00-03:00
+- última_atualização: 2026-12-12T15:38:00-03:00
 - autor_da_atualização: Codex
 - worktree_ativo: /home/adriano/orca/workspaces/Doctorsale/prod-readiness-local (branch codex/prod-readiness-local, base origin/main d5cd61570f767356c6ba91e914e8f789c7cc897e; trabalho publicado na branch, sem merge)
 
@@ -25,6 +25,11 @@
 - escopo_atual: MVP local do fluxo de atendimento em Saúde e avaliação sintética publicada no EasyPanel; plano para produto completo em produção real em preparação
 - fora_do_escopo: dados reais, integrações externas e go-live de produção até os respectivos gates e autorizações
 - restrições: diferenciar Saúde e Negócios; preservar estados de aprovado, proposta, divergência e pendência nos documentos; minimizar dados e proteger informação de saúde; não usar dados reais em fixtures/logs/prompts
+
+## Marco de decisões técnicas · 2026-12-12 15:38 BRT
+- A direção delegou ao coordenador as decisões técnicas/produto pendentes; matriz em `docs/readiness/2026-12-12-full-production-plan/coordinator-decisions.md`. TOTP para contas privilegiadas, perfis REC §11.2, negação por padrão, sem conversão inferida, protocolo público em respostas rápidas, storage privado S3-compatible e escolha técnica de Meta Cloud/Zernio foram registrados. Rótulos das fontes mantidos.
+- Esta decisão não autoriza dados reais, provedores/contratos/custos, mensagens externas, merge/deploy ou qualquer alteração do servidor. Privacidade/base legal, aceite da primeira empresa, contratos/credenciais e observabilidade seguem gates. Próximo trabalho local: F0→F1 do mapa de prontidão, somente requisitos aprovados.
+- Estado de reconciliação: Git branch ainda em `45d4f361aa3450043b2fecddb876360370828a4c`; estas alterações documentais estão locais e ainda não publicadas. CI verde permanece no commit de código `4711abfd961cfc19b689d4b812659690f924c676`; main `d5cd61570f767356c6ba91e914e8f789c7cc897e`; Orca run `run_8c06d8510992`, sem task ativa neste projeto; Jira N/A. Nenhuma alteração no servidor.
 
 ## Estado verificado
 - **CI total reconciliada — 2026-12-12 14:03 BRT:** run `49001269507` passou nos cinco jobs no commit `4711abfd961cfc19b689d4b812659690f924c676`; backend 852 testes (845 aprovados, 0 falhas, 7 skips declarados), frontend 14/14, secret scan, audit/build, Compose e OCI/SBOM aprovados. Runs `49000941288` e `49001269507` passaram consecutivamente após duas falhas intermitentes na fixture DSP com FK `23503`. O scan completo não encontrou segredos reais; `.gitleaks.toml` permite somente IDs Orca prefixados em Markdown e as chaves sintéticas são construídas sem literais de alta entropia. `main` permanece `d5cd61570f767356c6ba91e914e8f789c7cc897e`; servidor não acessado nem alterado.

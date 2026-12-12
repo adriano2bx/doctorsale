@@ -1,5 +1,14 @@
 # Tracking — DoctorSale
 
+## Decisões delegadas pela direção · 2026-12-12 15:38 BRT
+
+- [x] Registradas em `docs/readiness/2026-12-12-full-production-plan/coordinator-decisions.md`: TOTP (ainda não implementado), perfis REC §11.2 e negação por padrão, interpretação conservadora das divergências DV-01–19, critérios internos de ensaio e escolhas técnicas de provedores.
+- [x] Preservados os rótulos `Proposta`, `Sugestão`, `Pendente` e divergências normativas. Fontes atuais de Meta e Zernio foram consultadas para capacidades, preço e tratamento de conteúdo; nenhum serviço foi conectado ou contratado.
+- [ ] Continuam gates para dados reais: aprovação de privacidade/base legal/finalidade/retencão, aceite da primeira empresa, contratos/custos/credenciais, implementação e verificação de autorização/observabilidade e autorização específica de go-live. Rotação/backup e owner humano seguem dispensados com risco aceito. Ordem explícita de não alterar o servidor mantida.
+- [ ] Próximo trabalho local deve iniciar pelo gate F0→F1 no mapa, limitado a requisitos aprovados. Inventário 84 PARCIAL, 32 AUSENTE e 69 GATED é histórico, não reavaliado requisito a requisito.
+- [x] Reconciliação registrada: Orca `run_8c06d8510992`, sem task ativa no projeto; Jira N/A; `origin/main` `d5cd61570f767356c6ba91e914e8f789c7cc897e`; branch HEAD antes destas alterações `45d4f361aa3450043b2fecddb876360370828a4c`; CI verde no código `4711abfd961cfc19b689d4b812659690f924c676`. Alterações documentais atuais ainda locais, sem commit/push/merge/deploy.
+
+
 ## Regressão total e diagnóstico seguro · 2026-12-12 14:03 BRT
 
 - [x] CI GitHub run `49001269507` passou nos cinco jobs no commit `4711abfd961cfc19b689d4b812659690f924c676`: backend 845/845 aprovados, 0 falhas, 7 skips declarados (852 total); frontend 14/14; secret scan, audit/build, Compose e imagens OCI/SBOM aprovados.
