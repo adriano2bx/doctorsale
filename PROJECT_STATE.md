@@ -3,7 +3,7 @@
 > Jira está dispensado por decisão da direção. GitHub, Orca, este estado e o catálogo são as fontes a reconciliar.
 
 ## Reconciliação produção · 2026-12-12 16:14 BRT
-- CI completo `49014285024` aprovado no código `a29683fc8258947af8bb0254a2983acf0866511f`: backend 846/853 (7 skips), sem falhas; os demais jobs também verdes. HEAD da branch `9cdb93d25e34a755f391fdc13c96a92ed45e82fa`, confirmado remotamente; `main` permanece `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
+- CI completo `49014285024` aprovado no código `a29683fc8258947af8bb0254a2983acf0866511f`: backend 846/853 (7 skips), sem falhas; os demais jobs também verdes. Branch de trabalho publicada, com código validado em `a29683fc8258947af8bb0254a2983acf0866511f`; `main` permanece `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
 - Migration 0060 materializa os perfis padrão com negação por padrão. PERM-02/BL-01 continuam incompletos. Produção para cliente não está liberada: privacidade/base legal/dados reais, aceite da empresa, provedores/contratos/credenciais e observabilidade seguem em aberto. Rotação e backup foram dispensados com risco aceito. Servidor de produção intocado, sem deploy.
 - Orca `run_8c06d8510992`: sem task ativa criada/delegada nesta retomada; Jira N/A. Catálogo do portfólio sincronizado e YAML validado.
 
