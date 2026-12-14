@@ -1723,3 +1723,12 @@ PRM-R10: busca paginada comum deixa de juntar/referenciar tabela sensível sem g
 ### Errata CI · PRM-R10 · 2026-12-14
 
 Run 49316694325 do commit de código foi cancelado por supersessão; run 49316920314 no HEAD `06d6945be2006f46afb7816cbc88b2c0b2b20821` passou todos os cinco jobs (backend/PostgreSQL, frontend, secret scan, OCI/SBOM, Compose). O código corrigido está incluído nesse HEAD e no CI verde. Primeiro cliente permanece não liberado.
+
+### CI final da branch de prontidão · 2026-12-14
+
+- [x] Run 49317956361 success no HEAD `b7a388daa4ad3c8872e59632e33f10e3c37fcb44`; backend 960/960, frontend, secret scan, OCI/SBOM e Compose guards.
+- [ ] Sem PR/merge/deploy. `main` d5cd615. Gates de primeiro cliente continuam abertos; produção intocada.
+
+### Fechamento CI · 2026-12-14
+
+Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960/960). Reconciliados GitHub/Orca/portfólio; `main` continua d5cd615 e este trabalho permanece branch sem PR/merge/deploy. Produção/EasyPanel/serviços existentes não tocados. Primeiro cliente não liberado.

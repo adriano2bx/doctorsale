@@ -1221,3 +1221,11 @@ Corrigidos dois defeitos de SQL introduzidos pela minimização de dados: o ramo
 ### Errata CI · verificação da correção PRM-R10 · 2026-12-14
 
 O run 49316694325 do commit de código `6e878c0f52aa299592ee0a8408510fc5d324fae7` foi cancelado porque o GitHub iniciou o run do commit documental posterior. O run 49316920314 passou os cinco jobs no HEAD `06d6945be2006f46afb7816cbc88b2c0b2b20821`, incluindo o mesmo código: backend Node 22/PostgreSQL 16, frontend, secret scan, builds OCI/SBOM e guards Compose. Portanto CI está verde para código e documentação registrados. Main continua d5cd615; sem PR/merge/deploy. Primeiro cliente continua NÃO LIBERADO pelos gates funcionais, semânticos, legais/privacidade, provedores, aceite e go-live abertos.
+
+### CI final · HEAD de prontidão · 2026-12-14
+
+GitHub Actions run 49317956361 concluiu success no HEAD `b7a388daa4ad3c8872e59632e33f10e3c37fcb44`; os cinco jobs passaram: backend Node 22/PostgreSQL 16 (960/960), frontend, secret scan, imagens OCI/SBOM e Compose guards. `origin/main` continua d5cd615; a branch segue sem PR/merge/deploy. Resultado confirma qualidade do commit e evidências QA, não liberação do primeiro cliente. Gates de produto, semântica global, privacidade, fornecedores, aceite e go-live permanecem abertos; produção/EasyPanel/serviços intocados.
+
+### CI completo da reconciliação final · 2026-12-14
+
+Run 49317956361 passou no commit `b7a388daa4ad3c8872e59632e33f10e3c37fcb44`: backend Node22/PostgreSQL16 960/960 e frontend, secret scan, OCI/SBOM e Compose guards verdes. Esta é a última ponta de CI pendente desta rodada. Nenhuma integração a `main`, PR, deploy ou alteração no servidor. Cliente inicial segue bloqueado pelos gates explicitados no gap map.

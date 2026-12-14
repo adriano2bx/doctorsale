@@ -15,3 +15,7 @@ A consulta textual autorizada por CPF precisava manter o parâmetro booleano de 
 ## Limites
 
 Isto valida os fluxos locais cobertos e não conclui PRM-R10 global, auditoria semântica de todas as rotas, homologação de provedores externos, privacidade/legal, aceite do cliente ou go-live. Primeiro cliente permanece NÃO LIBERADO. Sem merge, deploy ou mudança em EasyPanel/servidor.
+
+### CI final da branch
+
+O commit de relatório `b7a388daa4ad3c8872e59632e33f10e3c37fcb44` passou no GitHub Actions run 49317956361: cinco jobs verdes; backend Node 22/PostgreSQL 16 960/960, frontend, secret scan, OCI/SBOM e Compose guards. O relatório está reconciliado com esse resultado.
