@@ -73,8 +73,9 @@ test('busca: curingas do LIKE são escapados', () => {
 });
 
 test('auditoria: só chaves permitidas e valores curtos', () => {
-  const out = sanitizeDetail({ count: 2, by: 'name', channel: 'whatsapp', behavior: 'Ligação', body: 'texto de mensagem', cpf: '00000000001', reasonId: 'abc' });
-  assert.deepEqual(out, { count: 2, by: 'name', channel: 'whatsapp', behavior: 'Ligação', reasonId: 'abc' });
+  const out = sanitizeDetail({ count: 2, by: 'name', channel: 'whatsapp', behavior: 'Ligação', revokedSessions: 3,
+    body: 'texto de mensagem', cpf: '00000000001', reasonId: 'abc' });
+  assert.deepEqual(out, { count: 2, by: 'name', channel: 'whatsapp', behavior: 'Ligação', revokedSessions: 3, reasonId: 'abc' });
   const long = sanitizeDetail({ by: 'x'.repeat(200) });
   assert.equal((long.by as string).length, 64);
 });
