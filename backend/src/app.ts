@@ -2136,7 +2136,7 @@ export function buildApp(
   }
 
   app.post('/api/contacts/similar',async(req)=>{
-    const p=await requireAuth(req);need(p,'contact.write');
+    const p=await requireAuth(req);need(p,'contact.write');need(p,'contact.read');
     const b=(req.body??{}) as Record<string,unknown>;
     const v=validateContactBody(b,true);
     if(SENSITIVE_KEYS.some((k) => b[k] !== undefined && b[k] !== null && b[k] !== '')) need(p,'contact.sensitive.read');

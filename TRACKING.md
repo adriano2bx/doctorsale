@@ -29,9 +29,9 @@
 # Tracking — DoctorSale
 
 ## Revisão focal de prévia de similaridade de contatos · 2026-12-14
-- [x] Leitura estática confirmou tenant + `contact_view`; CPF só é consultado com `contact.sensitive.read`; IDs/nome/telefone ficam omitidos sem `contact.read`.
-- [ ] Perfil com `contact.write` sem `contact.read` ainda recebe razões/quantidade que indicam registro semelhante. O contrato local documenta o sinal; testes não exercitam write-only. É uma divulgação limitada e uma decisão de privacidade pendente frente à proposta PRM-R5 (`➕`), não uma regra aprovada. Não promover a proposta; alinhar requisito/contrato/UI/teste após decisão. Relatório `docs/qa/CONTACT-SIMILARITY-AUTHORIZATION-REVIEW-20261214.md`.
-- [ ] Auditoria semântica global e primeiro cliente seguem não liberados. Nenhum código, teste ou produção alterado nesta revisão.
+- [x] Perfil write-only recebia razões/quantidade mesmo sem `contact.read`; rota agora exige ambos os grants antes da consulta. Contrato atualizado e teste negativo prova 403 sem query/eco.
+- [x] Node 22 isolado: `contact-search.test.ts` 32/32 e typecheck passaram. Node 20 do host deu SIGSEGV no runner; CI oficial do novo commit ainda pendente.
+- [ ] PRM-R5 segue sugestão `➕` e permanece parcial em outras superfícies; auditoria semântica global e primeiro cliente seguem não liberados. Relatório `docs/qa/CONTACT-SIMILARITY-AUTHORIZATION-REVIEW-20261214.md`.
 
 ## Auditoria focal de distribuição/inbound · 2026-12-14
 - [x] Revisão estática confirmou `conv.simulate`, fila/tenant e critérios de distribuição; configuração de production rejeita simulação e EasyPanel fixa `SIMULATED_CHANNEL=0`. Sem bypass cross-tenant/fila observado. Relatório `docs/qa/CONVERSATION-DISTRIBUTION-AUTHORIZATION-REVIEW-20261214.md`.

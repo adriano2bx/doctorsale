@@ -95,9 +95,9 @@
 
 ## Revisão estática de autorização · prévia de similaridade de contatos · 2026-12-14
 
-- `POST /api/contacts/similar` limita candidatos ao tenant e `contact_view`; CPF exige `contact.sensitive.read` e valores não voltam. Porém, um perfil write-only é possível e recebe motivos/quantidade de candidatos, embora ID, nome e telefone sejam omitidos. O contrato local documenta esse indicador protegido; testes não cobrem o perfil write-only.
-- Isto é uma divulgação de existência limitada, com finalidade de preflight, e uma questão de política ainda não resolvida. Pode ser comparada à proposta PRM-R5 (`➕`), sem promover a proposta nem declarar violação de requisito aprovado. Decisão explícita de privacidade e revisão das demais rotas continuam pendentes. Relatório `docs/qa/CONTACT-SIMILARITY-AUTHORIZATION-REVIEW-20261214.md`.
-- Nenhum teste ou código foi alterado nesta leitura. Auditoria global `semantic_authorization_reviewed:false`; primeiro cliente segue NÃO LIBERADO.
+- A revisão encontrou que perfil com `contact.write` sem `contact.read` recebia motivos/quantidade de candidatos; identidade e valores eram omitidos. A rota foi endurecida para exigir ambos os grants antes de qualquer consulta, o contrato atualizado e teste negativo adicionado.
+- Node 22 isolado: `contact-search.test.ts` 32/32 e typecheck passaram. Node 20 do host deu `SIGSEGV` no runner, não usado como evidência de aprovação. Relatório `docs/qa/CONTACT-SIMILARITY-AUTHORIZATION-REVIEW-20261214.md`.
+- PRM-R5 permanece sugestão (`➕`); o hardening não promoveu a proposta. A revisão cobre só uma rota; PRM-R5 e auditoria global continuam incompletos (`semantic_authorization_reviewed:false`), primeiro cliente NÃO LIBERADO.
 
 ## CTT-21 · consistência entre resposta 201 e commit · 2026-12-14
 

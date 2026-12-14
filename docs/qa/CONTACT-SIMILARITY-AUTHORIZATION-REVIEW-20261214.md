@@ -2,19 +2,18 @@
 
 ## Escopo e método
 
-Leitura estática de `POST /api/contacts/similar`, `findSimilarContacts`, `presentSimilarContacts`, `profileInput`, `validatePermissionGrant`, dos testes em `backend/test/contact-search.test.ts` e do contrato `docs/contracts/MVP-LOCAL-HTTP.md` §4. Nenhum código ou teste foi alterado/executado nesta revisão.
+Leitura de `POST /api/contacts/similar`, `findSimilarContacts`, `presentSimilarContacts`, `profileInput`, `validatePermissionGrant`, dos testes em `backend/test/contact-search.test.ts` e do contrato `docs/contracts/MVP-LOCAL-HTTP.md` §4; depois foi aplicado hardening focal.
 
-## Controles observados
+## Controles observados e correção
 
-- A rota exige sessão e `contact.write`. Os grants `contact.read` e `contact.write` são independentes no catálogo; o formulário de perfil aceita a lista fornecida sem dependência entre eles e a validação de delegação só limita os grants aos que o ator pode conceder. Portanto, um perfil write-only é tecnicamente possível.
-- A consulta limita os candidatos por tenant e `contact_view`. CPF só entra no predicado/join quando foi fornecido e o ator possui `contact.sensitive.read`; e-mail coletivo não participa. Valores pesquisados não voltam no corpo.
-- Sem `contact.read`, `presentSimilarContacts` omite ID, nome e telefone mascarado, mas continua retornando `reasons` para cada candidato. A quantidade e o motivo podem confirmar que existe registro semelhante visível ao ator. O contrato local documenta expressamente esse comportamento como “cadastro protegido”.
-- Os testes existentes cobrem prévia com `contact.read`, com/sem `contact.sensitive.read` e isolamento de tenant; não há caso write-only que verifique a informação de existência/motivo.
+- Os grants `contact.read` e `contact.write` são independentes; um perfil write-only é tecnicamente possível.
+- A consulta limita os candidatos por tenant e `contact_view`. CPF só entra no predicado/join quando foi fornecido e o ator possui `contact.sensitive.read`; e-mail coletivo não participa. Valores pesquisados nunca voltam no corpo.
+- Antes da correção, sem `contact.read`, a resposta omitia ID, nome e telefone mascarado, mas retornava `reasons` por candidato, confirmando existência e tipo de semelhança.
+- A rota agora exige `contact.write` e `contact.read` antes de validar/consultar candidatos. O contrato documenta `403` sem `contact.read` e ausência de consulta/indicação.
+- Novo teste focal usa somente `contact.write`, confirma `403` antes da consulta e verifica que termo/telefone não são ecoados. Em Node 22, `backend/test/contact-search.test.ts` passou 32/32 e `npm run typecheck` passou. O Node 20 instalado no host deu `SIGSEGV` ao iniciar a suíte; a aprovação foi obtida no Node 22 isolado, compatível com o CI.
 
-## Classificação e pendência
+## Classificação e limites
 
-Não encontrei bypass de tenant ou de `contact_view`, nem retorno dos valores comparados. Há, porém, uma divulgação deliberada e limitada da existência/tipo de semelhança a quem pode criar/editar contatos, mesmo sem permissão de leitura. Ela serve ao preflight de duplicidade e está descrita no contrato atual.
+Não encontrei bypass de tenant ou de `contact_view`; a divulgação a perfis sem leitura foi removida na rota. A restrição é hardening técnico local, não promoção da proposta PRM-R5 (`➕`) a requisito aprovado. Código, teste e contrato foram alinhados.
 
-O comportamento merece uma decisão explícita de privacidade antes de encerrar a revisão global: REC/PROP §3.4 lista PRM-R5 (ocultar também contagens/totais em todos os lugares) como sugestão `➕`, não como requisito aprovado. A prévia pode ser avaliada contra essa proposta, mas não a converto em requisito nem classifico automaticamente o contrato como violação aprovada. Para liberar o caso, a decisão deve dizer se o indicador genérico é aceitável para perfil write-only ou se a rota/resultado deve exigir `contact.read`/ser indistinguível de ausência. A documentação de produto, contrato, UI e teste negativo precisam ficar coerentes com essa decisão.
-
-Até essa decisão e a revisão das demais famílias, `semantic_authorization_reviewed:false` permanece correto e este recorte não libera primeiro cliente. Nenhuma alteração de produção, EasyPanel ou servidor.
+O alcance é uma única rota: não fecha PRM-R5 (relatórios, contadores, exportações e Copilot seguem ausentes/incompletos), nem a revisão semântica global. `semantic_authorization_reviewed:false` continua correto e o primeiro cliente segue não liberado. Nenhuma alteração de produção, EasyPanel ou servidor.

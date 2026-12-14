@@ -242,6 +242,24 @@ test('verificação de similaridade sem CPF não consulta contact_sensitive', as
   }
 });
 
+test('verificação de similaridade exige leitura e nega perfil apenas de escrita antes da consulta', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.write'] });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({
+      method: 'POST', url: '/api/contacts/similar', headers: AUTH_HEADERS,
+      payload: { fullName: `Contato ${CANARY.term}`, phone: CANARY.phone },
+    });
+    assert.equal(res.statusCode, 403, res.body);
+    assert.ok(!searchCalls(calls).some((c) => c.sql.includes('contact_similarity_normalize')),
+      'a negação precisa ocorrer antes da consulta de candidatos');
+    assert.ok(!res.body.includes(CANARY.term));
+    assert.ok(!res.body.includes(CANARY.phone));
+  } finally {
+    await app.close();
+  }
+});
+
 test('verificação de similaridade com CPF mantém a consulta protegida por grant', async () => {
   const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.write', 'contact.read', 'contact.sensitive.read'] });
   const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
