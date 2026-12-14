@@ -1389,3 +1389,9 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 - `backend/test/auth-hardening.test.ts` focal passou 17/17 em Node 22; cobre flags do cookie seguro, leitura/expiração do prefixo e recusa de cookie não prefixado. Typecheck passou. Relatório `docs/qa/HOST-COOKIE-T06-QA-20261214.md`.
 - Impacto de migração: cookies `ds_session` existentes não autenticarão sob a nova configuração segura; no lançamento haverá novo login. T-06 segue parcial: TLS/HSTS/headers do proxy, exposição de portas e verificação externa dependem de servidor/proxy, que permanecem intocados.
 - Fixtures de bootstrap e Flow alinhadas ao nome do cookie seguro; CI completo do commit `85372df` passou nos runs push `49376981963` e PR `49376997403` (cinco jobs cada). T-06 permanece parcial até validação de TLS/proxy no domínio; nenhum servidor foi alterado.
+## CPB-27 / ORC-01–02 · configuração local · 2026-12-14
+
+- Migration 0089, API e tela locais permitem configurar categorias de requisição, funis de oportunidade e designs de orçamento por organização de Negócios; backend exige `flow.config.manage`, RLS/constraints mantêm o escopo da organização, e auditoria não grava texto de apresentação.
+- Typechecks backend e frontend passaram. Teste de integração PostgreSQL está adicionado e aguarda CI descartável; não foram usados bancos/containers de outras aplicações.
+- O mapa foi reclassificado mecanicamente: 31 PRONTO, 121 PARCIAL, 21 AUSENTE e 75 GATED em 273 linhas. CPB-27/ORC-01/02 e Config §9 item 10 seguem PARCIAL. Geração/envio de orçamento, PDF, landpage, Copilot, notificação e integração comercial seguem ausentes/gated.
+- Primeiro cliente continua NÃO LIBERADO pelos gates globais de produto, privacidade/aceite, homologação e go-live. Nenhuma mudança em servidor/EasyPanel/produção/outros serviços. Evidência: `docs/qa/REQUISITION-QUOTE-CATEGORIES-QA-20261214.md`.

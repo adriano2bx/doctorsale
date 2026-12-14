@@ -1955,3 +1955,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [ ] Deploy/relogin não executados. TLS/HSTS/headers/portas e validação pelo domínio externo seguem pendentes; sem alteração no servidor/EasyPanel.
 - [x] Regressões de bootstrap e Flow alinhadas ao cookie `__Host-` quando `cookieSecure=true`; fixture de desenvolvimento mantém `ds_session`.
 - [x] CI do HEAD `85372df` passou nos cinco jobs tanto no push `49376981963` quanto na PR `49376997403`, incluindo regressão completa Node 22/PostgreSQL 16.
+### CPB-27 / ORC-01–02 · configuração local · 2026-12-14
+- [x] Criar categorias de requisição ligadas a funil de oportunidade e categoria de orçamento, com CRUD tenant-scoped e defaults neutros editáveis.
+- [x] Proteger API com `flow.config.manage` + Business; limitar o funil ao tipo `opportunity`; limitar cores, validade, valores padrão e inativação de itens em uso.
+- [x] Conectar tela de Configurações somente para Negócios.
+- [x] Typecheck backend/frontend passou; atualizar mapa e QA sem promover itens gated.
+- [ ] Aguardar CI descartável PostgreSQL para o teste de integração novo. Criação/envio de orçamento, PDF, landpage, Copilot e notificação não fazem parte desta entrega.
+- [ ] Primeiro cliente segue NÃO LIBERADO pelos gates globais. Sem alteração em EasyPanel/servidor/produção/outros serviços.

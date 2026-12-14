@@ -1148,4 +1148,55 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     // Reativar com token antigo é recusado: a ativação exige prévia nova.
     await denied(master, 'POST', `/api/flow-automations/${auto.rule}/activate`, 409, 'review_stale', { reviewToken: auto.token1 });
   });
+
+  it('CPB-27 / ORC-02 · categorias ligam funil de oportunidade e design de orçamento, com isolamento e gate', async () => {
+    const initial = await ok(master, 'GET', '/api/settings/requisition-categories');
+    assert.equal(initial.categories.length, 1);
+    assert.equal(initial.categories[0].name, 'Padrão');
+    assert.equal(initial.categories[0].isDefault, true);
+    assert.equal(initial.categories[0].flowDefinitionId, null);
+    assert.equal(initial.quoteCategories[0].name, 'Padrão');
+    assert.equal(initial.quoteCategories[0].validityDays, 7);
+    assert.ok(initial.quoteCategories[0].titleColor.startsWith('#'));
+    assert.ok(initial.funnels.some((f: any) => f.id === defOpp && f.active));
+
+    await denied(semFlow, 'GET', '/api/settings/requisition-categories', 403, 'forbidden');
+    const tenantB = await ok(masterB, 'GET', '/api/settings/requisition-categories');
+    assert.equal(tenantB.categories.length, 1);
+    assert.ok(!tenantB.categories.some((c: any) => c.id === initial.categories[0].id));
+
+    const design = await ok(master, 'POST', '/api/settings/quote-design-categories', {
+      name: 'Oferta Clínica Sintética', title: 'Proposta de serviços', presentationMessage: 'Condição válida para avaliação.',
+      titleStyle: 'gradient', titleBackgroundStart: '#123456', titleBackgroundEnd: '#654321',
+      titleColor: '#FFFFFF', totalBandColor: '#112233', actionColor: '#116655', validityDays: 30,
+    }, 201);
+    const category = await ok(master, 'POST', '/api/settings/requisition-categories', {
+      name: 'Serviços Sintéticos', flowDefinitionId: defOpp, quoteDesignCategoryId: design.id,
+    }, 201);
+    const configured = await ok(master, 'GET', '/api/settings/requisition-categories');
+    const selected = configured.categories.find((c: any) => c.id === category.id);
+    assert.equal(selected.flowName, (await admin.query('SELECT name FROM flow_definitions WHERE id=$1', [defOpp])).rows[0].name);
+    assert.equal(selected.quoteDesignName, 'Oferta Clínica Sintética');
+    assert.equal(configured.quoteCategories.find((q: any) => q.id === design.id).validityDays, 30);
+
+    await denied(master, 'POST', '/api/settings/requisition-categories', {
+      name: 'Funil de Processo Inválido', flowDefinitionId: defProc, quoteDesignCategoryId: design.id,
+    }, 404, 'opportunity_funnel_not_found');
+    await denied(master, 'POST', '/api/settings/quote-design-categories', {
+      name: 'Design Inválido', title: 'Título', presentationMessage: '', titleStyle: 'gradient',
+      titleBackgroundStart: 'red', titleBackgroundEnd: '#654321', titleColor: '#FFFFFF',
+      totalBandColor: '#112233', actionColor: '#116655', validityDays: 30,
+    }, 400, 'validation_error');
+    await denied(master, 'PATCH', `/api/settings/requisition-categories/${initial.categories[0].id}`, { active: false }, 409, 'default_category_required');
+    await denied(master, 'PATCH', `/api/settings/quote-design-categories/${design.id}`, { active: false }, 409, 'quote_design_in_use');
+
+    const runtimeRead = await withTenant(pool, orgA, (c) => c.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM public.requisition_categories'));
+    assert.equal(runtimeRead.rows[0].n, 2);
+    const otherTenantRead = await withTenant(pool, orgB, (c) => c.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM public.requisition_categories'));
+    assert.equal(otherTenantRead.rows[0].n, 0);
+    await assert.rejects(withTenant(pool, orgA, (c) => c.query('DELETE FROM public.requisition_categories')),
+      (err: any) => err.code === '42501');
+  });
 });

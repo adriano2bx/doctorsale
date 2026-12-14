@@ -17,6 +17,7 @@ const Tags = lazy(() => import('./Tags').then((m) => ({ default: m.Tags })));
 const ContactQualificationSettings = lazy(() => import('./ContactQualificationSettings').then((m) => ({ default: m.ContactQualificationSettings })));
 const ActivityTypeSettings = lazy(() => import('./ActivityTypeSettings').then((m) => ({ default: m.ActivityTypeSettings })));
 const CloseReasonSettings = lazy(() => import('./CloseReasonSettings').then((m) => ({ default: m.CloseReasonSettings })));
+const RequisitionSettings = lazy(() => import('./RequisitionSettings').then((m) => ({ default: m.RequisitionSettings })));
 const CentralDisparos = lazy(() => import('./Dispatches').then((m) => ({ default: m.CentralDisparos })));
 const ListasInteligentes = lazy(() => import('./Dispatches').then((m) => ({ default: m.ListasInteligentes })));
 const InternalChat = lazy(() => import('./InternalChat').then((m) => ({ default: m.InternalChat })));
@@ -341,7 +342,7 @@ function AgentPresence() {
   </div>;
 }
 
-type ConfigSection = 'empresa' | 'acesso' | 'canais' | 'tags' | 'contactLists' | 'activityTypes' | 'produtosEstoque' | 'paymentRules' | 'closeReasons';
+type ConfigSection = 'empresa' | 'acesso' | 'canais' | 'tags' | 'contactLists' | 'activityTypes' | 'produtosEstoque' | 'paymentRules' | 'closeReasons' | 'requisicao';
 
 interface ConfigNavItem {
   id: string;
@@ -372,7 +373,7 @@ const CONFIG_GROUPS: Array<{ label: string; items: ConfigNavItem[] }> = [
     { id: 'produtosEstoque', label: 'Produtos e Serviços', icon: 'box', section: 'produtosEstoque', progress: 'in-progress', stateLabel: 'Estoque e vagas configuráveis local; baixa automática por pedido e ERP pendente' },
     { id: 'paymentRules', label: 'Regras de pagamento', icon: 'box', section: 'paymentRules', requires: 'products.payment.manage', progress: 'in-progress', stateLabel: 'Regras locais; sem cobrança ou integração externa' },
     { id: 'activityTypes', label: 'Atividades', icon: 'flows', section: 'activityTypes', progress: 'in-progress', stateLabel: 'Catálogo local; execução e agenda em construção' },
-    { id: 'requisicao', label: 'Requisição e Orçamento', icon: 'chart', progress: 'pending', stateLabel: 'Em construção' },
+    { id: 'requisicao', label: 'Requisição e Orçamento', icon: 'chart', section: 'requisicao', requires: 'flow.config.manage', progress: 'in-progress', stateLabel: 'Categorias locais; criação e envio de orçamento pendentes' },
   ] },
   { label: 'Vendas e agenda', items: [
     { id: 'flows', label: 'Flows', icon: 'flows', progress: 'in-progress', stateLabel: 'Parcial; interface local e lacunas documentadas' },
@@ -395,7 +396,7 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
         {CONFIG_GROUPS.map((group) => (
           <div className="cfg-group-wrap" key={group.label}>
             <h2 className="cfg-group">{group.label}</h2>
-            {group.items.map((item) => (
+            {group.items.filter((item) => item.id !== 'requisicao' || me.org.orgType === 'negocios').map((item) => (
               <button key={item.id} className={section === item.section ? 'cfg-item active' : 'cfg-item'}
                 aria-current={section === item.section ? 'page' : undefined}
                 aria-label={`${item.label} · ${item.stateLabel}`} title={item.stateLabel}
@@ -425,6 +426,7 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
         {section === 'closeReasons' && <CloseReasonSettings me={me} />}
         {section === 'produtosEstoque' && <ProductStockSettingsPanel permissions={me.permissions} />}
         {section === 'paymentRules' && <PaymentRulesSettingsPanel />}
+        {section === 'requisicao' && <RequisitionSettings me={me} />}
       </div>
     </div>
   );

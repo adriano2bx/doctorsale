@@ -41,6 +41,7 @@ import { createContactStatusScheduler, registerContactStatusAutomationRoutes } f
 import { createActivityReminderScheduler, registerActivityReminderRoutes } from './contact-activity-reminders.js';
 import { registerPersonalQuickReplyRoutes } from './personal-quick-replies.js';
 import { registerCompanyQuickReplyRoutes } from './company-quick-replies.js';
+import { registerRequisitionSettingsRoutes } from './requisition-settings.js';
 import { distributeInbound } from './distribution.js';
 import {
   checkMutationOrigin, escapeLike, hashPassword, hashToken, maskPhone, needsPasswordRehash, newSessionToken,
@@ -517,6 +518,7 @@ export function buildApp(
   registerConvPendingRoutes(app, { pool, requireAuth, need });
   registerEmailQueueRoutes(app, { pool, requireAuth, need });
   registerFlowRoutes(app, { pool, requireAuth, need, visibility });
+  registerRequisitionSettingsRoutes(app, { pool, requireAuth, need });
   registerDashboardRoutes(app, { pool, requireAuth, need, visibility });
 
   // ---------- Saúde ----------
