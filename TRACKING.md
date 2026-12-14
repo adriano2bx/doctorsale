@@ -2015,3 +2015,4 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Leitura estática das rotas, catálogo e contrato; nenhuma falha de autorização/tenant identificada nesta fatia. Audiência/candidatos mantêm `contact_view`; destinatários exigem grants e mascaram telefone.
 - [x] Permissões ➕ permanecem fail-closed; publicação/simulação local não são envio externo. Parecer `docs/qa/DSP-LST-AUTHORIZATION-REVIEW-20261214.md`; inventário atualizado.
 - [ ] Revisão global permanece incompleta (`semantic_authorization_reviewed:false`); LST/DSP e primeiro cliente seguem sem homologação. Sem testes novos ou alteração de produção.
+- [x] CI oficial no commit focal `7eac6d1`: push `49420097202` e PR `49420106302`, ambos 5/5 jobs (backend Node22/PostgreSQL16, frontend, secret scan, Compose guards, OCI/SBOM).
