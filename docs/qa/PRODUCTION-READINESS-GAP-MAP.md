@@ -819,3 +819,6 @@ Recheck: IDs de fila padrão fora do escopo agora são omitidos, e save parcial 
 
 
 **Aditivo PERM-04 · escrita da timeline de contato · 2026-12-14:** revisão da criação de atividades encontrou janela entre autorização de contato e resposta do `INSERT RETURNING`. A rota agora mantém bloqueio da linha durante a transação e relê a atividade sob `contact_view`; a perda de escopo resulta em 404 e rollback. Teste integrado sintético com trigger verificou a negação. `scripts/verify-local.sh` passou no projeto isolado: DB 102/102, E2E 115 pass/0 fail/2 skips, readiness 503→200 e log scan sensível 0; focais incluídos. Relatório `docs/qa/CONTACT-ACTIVITY-SCOPE-RACE-QA-20261214.md`. O trigger não prova concorrência multi-transação; PERM-04 permanece PARCIAL, revisão semântica global continua incompleta e primeiro cliente NÃO LIBERADO. Nenhum servidor/EasyPanel/serviço foi tocado.
+
+
+**CI oficial · run 24 · 2026-12-14:** commit `3876bc09e210921e672c30334f0aa94458f6683c` passou todos os cinco jobs: backend Node 22/PostgreSQL 16 944/944, frontend wiring 14/14, secret scan, build OCI/SBOM e guardas Compose. A CI confirma o commit na branch `codex/prod-readiness-local`, não integração ou deploy. A ressalva de concorrência multi-transação e a classificação PARCIAL de PERM-04 permanecem; primeiro cliente NÃO LIBERADO.
