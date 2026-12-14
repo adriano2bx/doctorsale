@@ -16,7 +16,7 @@ const makeCnpj = (seed) => {
   return `${base}${a}${b}`;
 };
 const UUID_ANY = '00000000-0000-4000-8000-000000000001';
-const CARD_KEYS = ['fullName', 'id', 'jobTitle', 'phone', 'status'];
+const CARD_KEYS = ['fullName', 'id', 'jobTitle', 'phoneMasked', 'status'];
 const ALPHA = 'abcdefghijklmnopqrstuvwxyz';
 const letters3 = (n) => ALPHA[Math.floor(n / 676) % 26] + ALPHA[Math.floor(n / 26) % 26] + ALPHA[n % 26];
 
@@ -99,11 +99,12 @@ test('cobertura exata: 0, 3, 100, 101 e 205 contatos, em ordem (lower(nome), id)
     if (n === 101) { assert.equal(pages, 2); assert.equal(card.contacts.length, 100); assert.ok(card.contactsNextCursor); }
     if (n === 205) { assert.equal(pages, 3); assert.equal(card.contacts.length, 100); }
     if (n === 205 || n === 101) assert.equal(card.contactsNextCursor === null, false);
-    // Campos completos da linha: telefone integral (mesmo do cartão de contato) e cargo.
+    // Resumo da empresa mantém o telefone mascarado; o cargo continua visível.
     if (n > 0) {
       const first = items[0];
       const stored = s.created.find((x) => x.id === first.id);
-      assert.equal(first.phone, stored.phone);
+      assert.match(first.phoneMasked, /^\*+\d{2}$/);
+      assert.ok(!JSON.stringify(card).includes(stored.phone));
       assert.equal(first.jobTitle, stored.jobTitle);
       assert.equal(first.status, 'Ativo');
     }

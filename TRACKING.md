@@ -28,6 +28,11 @@
 
 # Tracking — DoctorSale
 
+## CTT-23 · minimização de telefone no card da empresa · 2026-12-14
+- [x] `GET /api/companies/:id` passou a retornar `phoneMasked` nos contatos vinculados; UI e contrato alinhados. Teste focal backend Node 22: 8/8; frontend typecheck código 0; `git diff --check` limpo.
+- [ ] E2E de paginação foi atualizado, não executado nesta revisão; CI oficial pendente. CTT-23 e prontidão global permanecem PARCIAIS/NÃO LIBERADOS; nenhum acesso ou alteração de produção/EasyPanel.
+- [ ] Relatório `docs/qa/COMPANY-CONTACT-PHONE-MINIMIZATION-REVIEW-20261214.md`.
+
 ## Revisão focal de prévia de similaridade de contatos · 2026-12-14
 - [x] Perfil write-only recebia razões/quantidade mesmo sem `contact.read`; rota agora exige ambos os grants antes da consulta. Contrato atualizado e teste negativo prova 403 sem query/eco.
 - [x] Node 22 isolado: `contact-search.test.ts` 32/32 e typecheck passaram. Node 20 do host deu SIGSEGV no runner; CI oficial do novo commit ainda pendente.

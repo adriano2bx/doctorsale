@@ -87,6 +87,13 @@
 
 # Estado do Projeto — DoctorSale
 
+## CTT-23 · minimização de telefone no card da empresa · 2026-12-14
+
+- Encontrada exceção: `GET /api/companies/:id` expunha `phone_digits` completo na seção de contatos vinculados, embora listas e cards de contato usem máscara e o helper de segurança diga que listas nunca mostram o número completo.
+- Corrigido backend, tipo/renderização da UI, contrato HTTP e E2E de paginação para `phoneMasked`; teste focal confirma máscara e ausência do valor integral na resposta.
+- Backend focal Node 22: 8/8; frontend `npm run typecheck` código 0; `git diff --check` limpo. E2E de paginação atualizado, mas não executado nesta revisão; CI oficial ainda será registrada quando confirmada.
+- Relatório `docs/qa/COMPANY-CONTACT-PHONE-MINIMIZATION-REVIEW-20261214.md`. CTT-23 continua PARCIAL pelos itens já mapeados; revisão semântica global continua `false`, primeiro cliente NÃO LIBERADO. Sem mudança em produção/EasyPanel/servidor.
+
 ## Revisão estática de autorização · Requisição e Orçamento · 2026-12-14
 
 - Conferidas as cinco rotas de `requisition-settings.ts`: sessão + `flow.config.manage` + organização Negócios; consultas/mutações tenant-scoped; vínculos limitados a funil/design ativo do mesmo tenant. Nenhum bypass de tenant ou dado sensível observado neste recorte.

@@ -4,6 +4,7 @@ import type pg from 'pg';
 import { HttpError, withTenant } from './db.js';
 import { audit } from './audit.js';
 import { contactVisibilitySql } from './access-scope.js';
+import { maskPhone } from './security.js';
 import type { Permission } from './permissions.js';
 import type { Principal } from './app.js';
 
@@ -99,7 +100,7 @@ function decodeContactCursor(raw:string|undefined):string{
 }
 // Uma página de contatos da empresa após a âncora (ou a primeira, se afterId for null).
 // Âncora precisa ser contato vinculado a esta empresa nesta organização; caso contrário, 400 genérico.
-async function companyContactsPage(c:pg.PoolClient,orgId:string,userId:string,view:Principal['contactView'],companyId:string,afterId:string|null):Promise<{items:Array<{id:string;fullName:string;jobTitle:string|null;phone:string;status:string}>;nextCursor:string|null}>{
+async function companyContactsPage(c:pg.PoolClient,orgId:string,userId:string,view:Principal['contactView'],companyId:string,afterId:string|null):Promise<{items:Array<{id:string;fullName:string;jobTitle:string|null;phoneMasked:string;status:string}>;nextCursor:string|null}>{
   const visibleAnchor=contactVisibilitySql('ct',view,4,5);
   const visiblePage=contactVisibilitySql('ct',view,7,8);
   let afterName:string|null=null;
@@ -113,7 +114,7 @@ async function companyContactsPage(c:pg.PoolClient,orgId:string,userId:string,vi
     [orgId,companyId,afterId===null,afterName,afterId,CONTACT_PAGE+1,orgId,userId])).rows;
   const hasMore=rows.length>CONTACT_PAGE;
   const page=rows.slice(0,CONTACT_PAGE);
-  return {items:page.map(r=>({id:r.id,fullName:r.full_name,jobTitle:r.job_title??null,phone:r.phone_digits,status:r.status})),nextCursor:hasMore?encodeContactCursor(page[page.length-1].id):null};
+  return {items:page.map(r=>({id:r.id,fullName:r.full_name,jobTitle:r.job_title??null,phoneMasked:maskPhone(r.phone_digits),status:r.status})),nextCursor:hasMore?encodeContactCursor(page[page.length-1].id):null};
 }
 
 export function registerContactCompanyRoutes(app:FastifyInstance,{pool,requireAuth,need}:Deps):void {

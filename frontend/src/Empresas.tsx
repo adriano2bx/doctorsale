@@ -3,11 +3,10 @@ import { ApiError, api, can, type Me } from './api';
 import { CrmDocuments } from './CrmDocuments';
 
 type Company={id:string;name:string;legalName:string;cnpj:string;stateRegistration:string|null;municipalRegistration:string|null;companySize:string|null;phone:string|null;email:string|null;emailType:'Individual'|'Coletivo';address:string|null;website:string|null;linkedin:string|null;instagram:string|null;facebook:string|null;status:'Ativa'|'Inativa';relationship:string;accountManager:{id:string;name:string}|null;contacts?:CompanyContact[];contactsNextCursor?:string|null};
-type CompanyContact={id:string;fullName:string;jobTitle:string|null;phone:string;status:string};
+type CompanyContact={id:string;fullName:string;jobTitle:string|null;phoneMasked:string;status:string};
 type Manager={id:string;name:string};
-// CTT-23: iniciais e celular legível (mesmo critério de Contatos). Telefone completo só na tela, nunca em logs.
+// CTT-23: iniciais e telefone mascarado no resumo de contatos vinculados.
 const initialsOf=(name:string)=>{const parts=name.trim().split(/\s+/).filter(Boolean);const text=(parts[0]?.[0]??'')+(parts.length>1?parts[parts.length-1][0]:'');return text.toUpperCase()||'?'};
-const formatPhone=(d:string)=>{const m=/^(55)?(\d{2})(\d{4,5})(\d{4})$/.exec(d);return m?`${m[1]?'+55 ':''}(${m[2]}) ${m[3]}-${m[4]}`:d};
 type CompanyActivity={id:string;contactId:string;contactName:string;type:string;description:string|null;occurredAt:string;state:'realized'|'scheduled'|'completed';responsibleName:string;reminderOffsetMinutes:number|null};
 type CompanyFlow={id:string;kind:'opportunity'|'process';title:string;status:'open'|'won'|'lost'|'finished'|'finished_pending'|'cancelled';definition:{name:string};stage:{name:string};responsible:{name:string};pendingChecklistItems:number};
 const EMPTY={name:'',legalName:'',cnpj:'',stateRegistration:'',municipalRegistration:'',companySize:'',phone:'',email:'',emailType:'Individual',address:'',website:'',linkedin:'',instagram:'',facebook:'',status:'Ativa',relationship:'Cliente potencial',accountManagerId:''};
@@ -59,7 +58,7 @@ function CompanyContacts({companyId,initialItems,initialCursor,onOpenContact}:{c
    finally{if(mine===seq.current)setLoadingMore(false)}
  };
  return <>{error&&<p className="notice error" role="alert">{error}<button type="button" className="ghost" onClick={()=>void loadMore()}>Tentar novamente</button></p>}
-  {items.length===0?<p className="muted small">Nenhum contato vinculado a esta empresa.</p>:<ul className="company-contacts-list" aria-label="Lista de contatos da empresa">{items.map(c=><li className="company-contact-row" key={c.id}><span className="ct-avatar company-contact-avatar" aria-hidden="true">{initialsOf(c.fullName)}</span><span className="company-contact-main"><strong>{c.fullName}</strong><span className="muted small">{c.jobTitle??'—'} · {formatPhone(c.phone)}</span></span><span className="badge">{c.status}</span><button type="button" className="ghost small" onClick={()=>onOpenContact(c.id)}>Ver card<span className="sr-only"> de {c.fullName}</span></button></li>)}</ul>}
+  {items.length===0?<p className="muted small">Nenhum contato vinculado a esta empresa.</p>:<ul className="company-contacts-list" aria-label="Lista de contatos da empresa">{items.map(c=><li className="company-contact-row" key={c.id}><span className="ct-avatar company-contact-avatar" aria-hidden="true">{initialsOf(c.fullName)}</span><span className="company-contact-main"><strong>{c.fullName}</strong><span className="muted small">{c.jobTitle??'—'} · {c.phoneMasked}</span></span><span className="badge">{c.status}</span><button type="button" className="ghost small" onClick={()=>onOpenContact(c.id)}>Ver card<span className="sr-only"> de {c.fullName}</span></button></li>)}</ul>}
   {loadingMore&&<p className="muted small" role="status">Carregando contatos…</p>}
   {nextCursor&&!loadingMore&&<button type="button" className="ghost" onClick={()=>void loadMore()}>Carregar mais contatos</button>}
  </>;

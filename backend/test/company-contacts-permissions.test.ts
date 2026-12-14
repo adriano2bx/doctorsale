@@ -89,6 +89,39 @@ test('GET /api/companies/:id/contacts nega com 403 sem contact.read, mesmo com c
   }
 });
 
+test('card da empresa mascara telefone dos contatos vinculados', async () => {
+  const fullPhone = '11987654321';
+  const client = {
+    query: async (sql: string) => {
+      if (sql.startsWith('SELECT co.*,u.full_name AS manager_name')) return { rows: [{
+        id: COMPANY_ID, name: 'Empresa sintética', legal_name: 'Empresa sintética LTDA', cnpj_digits: '87654321000195',
+        state_registration: null, municipal_registration: null, company_size: null, phone_digits: null,
+        email_norm: null, email_type: 'Individual', address: null, website: null, linkedin: null,
+        instagram: null, facebook: null, status: 'Ativa', relationship: 'Cliente', account_manager_id: null,
+        manager_name: null, created_at: new Date('2026-01-01T00:00:00Z'), updated_at: new Date('2026-01-01T00:00:00Z'),
+      }], rowCount: 1 };
+      if (sql.startsWith('SELECT ct.id,ct.full_name,cp.job_title,ct.phone_digits,ct.status')) return { rows: [{
+        id: '44444444-4444-4444-8444-444444444444', full_name: 'Contato sintético', job_title: null,
+        phone_digits: fullPhone, status: 'Ativo',
+      }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined,
+  };
+  const pool = { connect: async () => client } as unknown as pg.Pool;
+  const app = await buildApp(principal(['contact.read']), pool);
+  try {
+    const res = await app.inject({ method: 'GET', url: `/api/companies/${COMPANY_ID}` });
+    assert.equal(res.statusCode, 200, res.body);
+    const body = res.json();
+    assert.equal(body.contacts[0].phoneMasked, '*********21');
+    assert.equal(Object.hasOwn(body.contacts[0], 'phone'), false);
+    assert.equal(res.body.includes(fullPhone), false);
+  } finally {
+    await app.close();
+  }
+});
+
 test('controle: com contact.read a rota alcança o pool, provando que a sonda funciona', async () => {
   const { pool, reached } = guardedPool();
   const app = await buildApp(principal(['contact.read']), pool);
