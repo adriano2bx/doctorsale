@@ -1257,3 +1257,7 @@ A revisão encontrou que o GET de Requisição selecionava convênio/plano do ba
 ### CI da minimização de Requisição · 2026-12-14
 
 O HEAD `786f55a3136634327ea6a068f989ff9ed171c796` passou ambos os workflows: runs 49324904456 e 49324925376; backend Node 22/PostgreSQL 16, frontend, secret scan, OCI/SBOM e Compose guards verdes. A regressão focal 2/2 e backend typecheck também passaram. PR #1 segue draft, sem merge/deploy. Dado real e primeiro cliente continuam bloqueados por decisões reservadas de privacidade/negócio, demais requisitos aprovados, integração e aceite.
+
+### Correção PRM-R6 · escopo de contatos via Equipe · 2026-12-14
+
+Encontrado bypass no `PUT /api/access/users/:id`: gestor com `contact_view=group` podia atribuir usuário a Equipe fora da visão do gestor, ampliando os contatos visíveis ao destinatário. Corrigido com validação da visão efetiva, grupos atuais e status; regressão PostgreSQL sintética nega associação externa sem efeito e permite associação à própria Equipe. Backend typecheck Node 22 passou; integração espera CI. Evidência `docs/qa/ACCESS-TEAM-CONTACT-SCOPE-QA-20261214.md`. PRM-R6/global authorization e gates do primeiro cliente seguem abertos; nenhum servidor tocado.

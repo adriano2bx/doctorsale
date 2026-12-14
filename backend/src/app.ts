@@ -3515,8 +3515,8 @@ export function buildApp(
         "SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || $1::text, 0))",
         [p.orgId],
       );
-      const cur = (await c.query<{ profile_id: string; status: string; is_master: boolean; profile_name: string }>(
-        `SELECT u.profile_id, u.status, pr.is_master, pr.name AS profile_name
+      const cur = (await c.query<{ profile_id: string; status: string; is_master: boolean; profile_name: string; contact_view: ContactView }>(
+        `SELECT u.profile_id, u.status, pr.is_master, pr.name AS profile_name, pr.contact_view
          FROM public.users u JOIN public.access_profiles pr ON pr.id = u.profile_id WHERE u.id = $1 FOR UPDATE OF u`, [id])).rows[0];
       if (!cur) throw new HttpError(404, 'not_found', 'Usuário não encontrado');
       const target = (await c.query<{ name: string; is_master: boolean; active: boolean; grants_manage: boolean; grants_view: boolean;
@@ -3562,6 +3562,22 @@ export function buildApp(
         const currentChannels = (await c.query<{ id: string }>('SELECT channel_id AS id FROM public.user_channels WHERE user_id = $1', [id])).rows.map(r => r.id);
         const currentQueues = (await c.query<{ id: string }>('SELECT queue_id AS id FROM public.user_queues WHERE user_id = $1', [id])).rows.map(r => r.id);
         const currentGroupIds = (await c.query<{ id: string }>('SELECT group_id AS id FROM public.group_members WHERE user_id = $1', [id])).rows.map(r => r.id);
+        // contact_view=group makes active Equipe membership an authorization grant over
+        // every member's contacts. An access manager with narrower contact visibility
+        // cannot add a user to a team outside their own visible group scope.
+        if (target.contact_view === 'group' && status === 'ativo' && p.contactView !== 'all') {
+          const outsideTeamGroups = (await c.query<{ id: string }>(
+            `SELECT g.id FROM public.access_groups g
+             WHERE g.organization_id = $1 AND g.id = ANY($2::uuid[]) AND g.active AND g.is_equipe
+               AND ($3::text <> 'group' OR NOT EXISTS (
+                 SELECT 1 FROM public.group_members gm
+                  WHERE gm.organization_id = g.organization_id AND gm.group_id = g.id AND gm.user_id = $4
+               ))`, [p.orgId, groupIds, p.contactView, p.userId])).rows.map(r => r.id);
+          const targetAlreadyHadGroupView = cur.status === 'ativo' && cur.contact_view === 'group';
+          if (outsideTeamGroups.some(groupId => !targetAlreadyHadGroupView || !currentGroupIds.includes(groupId))) {
+            throw new HttpError(403, 'forbidden', 'Não é possível conceder visão de contatos por uma Equipe fora do seu próprio escopo');
+          }
+        }
         validateScopeAssignment(channelIds, currentChannels, p.channelIds, p.permissions.has('channels.view_all'), 'canais');
         validateScopeAssignment(queueIds, currentQueues, p.queueIds, p.permissions.has('queues.view_all'), 'filas');
 

@@ -843,3 +843,7 @@ Recheck: IDs de fila padrão fora do escopo agora são omitidos, e save parcial 
 ### Errata PRM-R10 · leitura da Requisição · 2026-12-14
 
 `GET /api/conversations/:id/requisition` agora não seleciona convênio/plano sem `contact.sensitive.read` e não lê itens TUSS nesse caso; a resposta mantém metadados/versionamento e campos mascarados. Regressão synthetic fake-pool Node 22 2/2 e typecheck aprovados. Relatório `docs/qa/REQUISITION-SENSITIVE-READ-QA-20261214.md`. CONV-35 permanece PARCIAL pelas demais lacunas funcionais; primeiro cliente NÃO LIBERADO.
+
+### Errata PRM-R6 · atribuição de usuário a Equipe · 2026-12-14
+
+Correção de escopo no `PUT /api/access/users/:id`: associação ativa a Equipe altera a visão de contatos de perfis `contact_view=group`, então gestor limitado não pode ampliar o escopo do destinatário para equipe que ele não vê. Master/all mantém gestão global; expansão negada sem efeito e atribuição dentro da própria Equipe permitida. Teste PostgreSQL sintético adicionado à suíte de integração; typecheck Node 22 passou; CI pendente. Relatório `docs/qa/ACCESS-TEAM-CONTACT-SCOPE-QA-20261214.md`. BL-01/PRM-R6 e revisão global continuam parciais.

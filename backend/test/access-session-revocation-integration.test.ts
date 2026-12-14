@@ -398,6 +398,50 @@ describe('PRM-R6/R8/R9 · acesso, revogação, redistribuição e onboarding (Po
     assert.equal(unchanged.member_count, 0);
   });
 
+  it('PRM-R6: gestor com visão de grupo não pode incluir usuário em Equipe fora de seu próprio escopo', async () => {
+    const groupProfile = (await admin.query<{ id: string }>(
+      `INSERT INTO public.access_profiles (organization_id,name,conversation_view,contact_view)
+       VALUES ($1,$2,'mine','group') RETURNING id`, [orgA, `Visão de grupo limitada ${TAG}`])).rows[0].id;
+    await admin.query(
+      `INSERT INTO public.access_profile_permissions (organization_id,profile_id,permission)
+       SELECT $1,$2,unnest($3::text[])`, [orgA, groupProfile, ['access.view', 'access.manage', 'contact.read']]);
+    const scopedManagerId = await createUser(orgA, groupProfile, `Gestor Equipe A ${TAG}`, 'agente');
+    const scopedTargetId = await createUser(orgA, groupProfile, `Destino Equipe ${TAG}`, 'agente');
+    const defaultAgentProfileId = (await admin.query<{ profile_id: string }>(
+      'SELECT profile_id FROM public.users WHERE id=$1', [targetId])).rows[0].profile_id;
+    const teamBMemberId = await createUser(orgA, defaultAgentProfileId, `Membro Equipe B ${TAG}`, 'agente');
+    const scopedToken = randomUUID();
+    await createSession(orgA, scopedManagerId, scopedToken, new Date(Date.now() + 60_000).toISOString());
+    const teamA = (await admin.query<{ id: string }>(
+      `INSERT INTO public.access_groups (organization_id,name,is_equipe,active) VALUES ($1,$2,true,true) RETURNING id`,
+      [orgA, `Equipe A ${TAG}`])).rows[0].id;
+    const teamB = (await admin.query<{ id: string }>(
+      `INSERT INTO public.access_groups (organization_id,name,is_equipe,active) VALUES ($1,$2,true,true) RETURNING id`,
+      [orgA, `Equipe B ${TAG}`])).rows[0].id;
+    await admin.query('INSERT INTO public.group_members (organization_id,group_id,user_id) VALUES ($1,$2,$3)', [orgA, teamA, scopedManagerId]);
+    await admin.query('INSERT INTO public.group_members (organization_id,group_id,user_id) VALUES ($1,$2,$3)', [orgA, teamB, teamBMemberId]);
+
+    const headers = { origin: ORIGIN, cookie: `ds_session=${scopedToken}` };
+    const outside = await app.inject({
+      method: 'PUT', url: `/api/access/users/${scopedTargetId}`, headers,
+      payload: { profileId: groupProfile, status: 'ativo', groupIds: [teamB], channelIds: [], queueIds: [] },
+    });
+    assert.equal(outside.statusCode, 403);
+    assert.equal(outside.json().error.code, 'forbidden');
+    assert.equal((await admin.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM public.group_members WHERE organization_id=$1 AND group_id=$2 AND user_id=$3',
+      [orgA, teamB, scopedTargetId])).rows[0].n, 0);
+
+    const inside = await app.inject({
+      method: 'PUT', url: `/api/access/users/${scopedTargetId}`, headers,
+      payload: { profileId: groupProfile, status: 'ativo', groupIds: [teamA], channelIds: [], queueIds: [] },
+    });
+    assert.equal(inside.statusCode, 200, inside.body);
+    assert.equal((await admin.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM public.group_members WHERE organization_id=$1 AND group_id=$2 AND user_id=$3',
+      [orgA, teamA, scopedTargetId])).rows[0].n, 1);
+  });
+
   it('PRM-R6: gestor não altera usuário Master nem troca seu perfil', async () => {
     const before = (await admin.query<{ profile_id: string; status: string }>(
       'SELECT profile_id,status FROM public.users WHERE id=$1', [masterId])).rows[0];

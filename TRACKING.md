@@ -1780,3 +1780,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Runs 49324904456 e 49324925376 passaram os cinco jobs no HEAD 786f55a.
 - [x] Regressão Node22 2/2 e typecheck backend aprovados antes do push.
 - [ ] Gates de produto, privacidade/dados reais, provedores, aceite e go-live continuam; nenhum deploy ou operação no servidor.
+
+### PRM-R6 · associação de usuários a Equipes · 2026-12-14
+
+- [x] Corrigir expansão de `contact_view=group` por associação fora do escopo do gestor.
+- [x] Adicionar regressão de integração PostgreSQL: negação sem gravação e controle permitido no próprio grupo.
+- [x] Backend typecheck Node 22 passou em container isolado read-only.
+- [ ] CI do commit e integração PostgreSQL remota ainda pendentes; auditoria semântica global e release gates continuam abertos.
