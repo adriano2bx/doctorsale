@@ -11,7 +11,8 @@ O hook de rota `preParsing` agora valida sessão, grants, visibilidade do propri
 - `backend/test/contact-documents-storage-failure.test.ts`: 5/5 passaram em Node 22; casos novos provam que sessão ausente retorna 401, proprietário fora da visão 404 e tipo inativo 400 antes do parser, scanner ou storage.
 - Testes existentes de falha parcial de upload S3 e inativação concorrente do tipo continuam passando (2 cenários).
 - Backend typecheck Node 22 passou.
-- Typecheck passou antes do último ajuste de `preParsing`; deve ser repetido no commit final. CI PostgreSQL oficial ainda precisa validar a regressão integrada do commit final.
+- Typecheck passou após o hook (`tsc --noEmit`, Node 22).
+- CI push `49368027161` e PR `49368044434` passaram os cinco jobs no commit `bcb74ec2d4432c1cd6afaaabfd0bdead9d1a045d`, incluindo build/typecheck e regressão completa Node 22/PostgreSQL 16.
 
 ## Limites
 

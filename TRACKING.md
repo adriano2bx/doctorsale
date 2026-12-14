@@ -1,7 +1,7 @@
 ## CTT-22 · autorização antes da varredura de documentos · 2026-12-14
 - [x] `preParsing` valida sessão, grants, owner/tenant/contact_view e tipo antes de Fastify parsear até 20 MiB. Handler reautentica após o parse e revalida antes de scanner/storage e persistência.
-- [x] Teste focal Node22 5/5; cobre ausência de parsing para sessão ausente, dono fora de escopo e tipo inativo; typecheck após hook pendente. Relatório `docs/qa/DOCUMENT-UPLOAD-AUTH-BEFORE-SCAN-QA-20261214.md`.
-- [ ] CI PostgreSQL integrada ainda pendente; CTT-22 global e primeiro cliente continuam NÃO LIBERADOS.
+- [x] Teste focal Node22 5/5 e typecheck. CI push 49368027161 e PR 49368044434 passaram os cinco jobs, incluindo backend Node22/PostgreSQL16. Relatório `docs/qa/DOCUMENT-UPLOAD-AUTH-BEFORE-SCAN-QA-20261214.md`.
+- [ ] CTT-22 global e primeiro cliente continuam NÃO LIBERADOS.
 
 ## Bootstrap configurável para primeiro tenant · 2026-12-14
 - [x] CLI e Compose têm modos explícitos `evaluation`/`customer`; customer valida slug/nome/tipo, mantém SQL parametrizado e não registra identificador no log. Guia EasyPanel documenta provisionamento one-shot e limpeza da configuração.

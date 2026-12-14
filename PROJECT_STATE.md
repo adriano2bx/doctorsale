@@ -1,7 +1,7 @@
 ## CTT-22 · autenticação/escopo antes de parsear upload · 2026-12-14
 
 - A API agora usa `preParsing` para exigir sessão/grants e validar dono tenant-scoped com `contact_view` + tipo ativo antes de Fastify materializar o upload de até 20 MiB. Handler reautentica após o parsing, repete a validação antes de scanner/storage e mantém revalidação com lock antes de persistir.
-- Teste focal `contact-documents-storage-failure.test.ts` passou 5/5 em Node 22; cobre ausência de parsing para sessão ausente (401), dono fora do escopo (404) e tipo inativo (400), além de compensação de S3/falha concorrente. Typecheck passou antes da última inclusão do hook; deve ser repetido. CI integrada com PostgreSQL pendente para commit final.
+- Teste focal `contact-documents-storage-failure.test.ts` passou 5/5 em Node 22; cobre ausência de parsing para sessão ausente (401), dono fora do escopo (404) e tipo inativo (400), além de compensação de S3/falha concorrente. Typecheck passou. CI push `49368027161` e PR `49368044434` passaram os cinco jobs no commit `bcb74ec2d4432c1cd6afaaabfd0bdead9d1a045d`, incluindo regressão completa Node22/PostgreSQL16.
 - CTT-22 continua PARCIAL; sem validação de provedor comercial ou dado real. Nenhuma alteração em servidor/EasyPanel/produção/outros serviços.
 
 ## Bootstrap configurável para primeiro tenant · 2026-12-14
