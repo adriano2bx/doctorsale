@@ -11,7 +11,8 @@ O endpoint agora transforma o valor com `maskPhone` e publica apenas `phoneMaske
 - `backend/test/company-contacts-permissions.test.ts`: 8/8 passaram em Node 22, incluindo o teste novo.
 - `frontend` `npm run typecheck`: concluiu com código 0.
 - `git diff --check`: sem erros.
-- O E2E de paginação foi atualizado, mas não executado: não faz parte do workflow CI atual e uma stack QA isolada não foi criada para esta alteração. CI oficial ainda será verificada depois do commit.
+- O E2E de paginação foi atualizado, mas não executado: não faz parte do workflow CI atual e uma stack QA isolada não foi criada para esta alteração.
+- CI oficial push `49414710669` e PR `49414700839`: ambos passaram 5/5 jobs. Backend Node 22 + PostgreSQL 16: 987/987, 0 falhas/0 skips; frontend build/wiring, secret scan, guardas Compose e imagens OCI/SBOM passaram.
 
 ## Limites
 

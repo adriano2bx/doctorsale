@@ -30,7 +30,8 @@
 
 ## CTT-23 · minimização de telefone no card da empresa · 2026-12-14
 - [x] `GET /api/companies/:id` passou a retornar `phoneMasked` nos contatos vinculados; UI e contrato alinhados. Teste focal backend Node 22: 8/8; frontend typecheck código 0; `git diff --check` limpo.
-- [ ] E2E de paginação foi atualizado, não executado nesta revisão; CI oficial pendente. CTT-23 e prontidão global permanecem PARCIAIS/NÃO LIBERADOS; nenhum acesso ou alteração de produção/EasyPanel.
+- [x] CI oficial push `49414710669` e PR `49414700839`: 5/5 jobs verdes; backend Node 22/PostgreSQL 16 987/987, frontend build/wiring, secret scan, Compose guards e OCI/SBOM passaram.
+- [ ] E2E de paginação foi atualizado, mas não executado nesta revisão. CTT-23 e prontidão global permanecem PARCIAIS/NÃO LIBERADOS; nenhum acesso ou alteração de produção/EasyPanel.
 - [ ] Relatório `docs/qa/COMPANY-CONTACT-PHONE-MINIMIZATION-REVIEW-20261214.md`.
 
 ## Revisão focal de prévia de similaridade de contatos · 2026-12-14
