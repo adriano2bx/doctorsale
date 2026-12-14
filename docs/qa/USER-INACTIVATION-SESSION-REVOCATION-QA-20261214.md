@@ -10,8 +10,8 @@ Na mesma transação de inativação e redistribuição já existente, o handler
 
 ## Verificação
 
-- `backend/test/access-routes.test.ts`: 44/44 passou com Node 22.
-- Typecheck do backend e `git diff --check` passaram com Node 22.
-- `backend/test/access-session-revocation-integration.test.ts` foi estendido para verificar revogação persistida, resposta 401 após reativação e contagem auditada. A CI mostrou que o sanitizer de auditoria descartava a chave nova `revokedSessions`; ela foi explicitamente allowlisted e coberta por teste unitário, mantendo o descarte de campos livres. A asserção seleciona o evento de inativação; nova CI aguarda.
+- `backend/test/access-routes.test.ts`: 44/44 passou com Node 22; `security.test.ts` + rotas de acesso: 56/56; typecheck e `git diff --check` passaram.
+- `backend/test/access-session-revocation-integration.test.ts` verifica revogação persistida, 401 após reativação e contagem auditada. A primeira CI identificou uma seleção de evento incorreta; a segunda mostrou que o sanitizer descartava `revokedSessions`. Corrigi ambas: a asserção seleciona o evento de inativação e o sanitizer allowlists somente a chave de contagem, mantendo rejeição de campos arbitrários.
+- CI do commit `9ad7283a5551ba3af8de3626790a07f886c6d54c` passou push `49360723789` e PR `49360734760`: cinco jobs verdes em cada workflow, incluindo backend Node 22/PostgreSQL 16, frontend, guardas Compose, secret scanning e build OCI/SBOM.
 
 Nenhum dado real ou ambiente de produção foi usado. A correção cobre a inativação pelo handler de acesso; não altera políticas de reativação de perfil nem decisões de MFA/recuperação. `semantic_authorization_reviewed:false` e o gate de primeiro cliente permanecem.

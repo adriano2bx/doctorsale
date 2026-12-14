@@ -1914,5 +1914,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ### PRM-R9 · revogação ao inativar usuário · 2026-12-14
 - [x] Inativação revoga tokens ativos na mesma transação do handoff; reativação exige novo login. Contagem fica auditada.
 - [x] Access routes 44/44, backend typecheck e `git diff --check` passaram em Node 22.
-- [ ] CI de integração encontrou chave de contagem removida pelo sanitizer; `revokedSessions` explicitamente allowlisted e coberta por unitário. Próxima CI pendente. Ver `docs/qa/USER-INACTIVATION-SESSION-REVOCATION-QA-20261214.md`.
+- [x] CI verde no commit `9ad7283`: push `49360723789` e PR `49360734760`, cinco jobs cada; PostgreSQL confirmou revogação persistida, 401 após reativação e auditoria da contagem. Ver `docs/qa/USER-INACTIVATION-SESSION-REVOCATION-QA-20261214.md`.
 - [ ] Auditoria semântica global e gates de primeiro cliente permanecem abertos.
