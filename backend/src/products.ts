@@ -514,7 +514,19 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     });
   });
 
-  app.post<{ Params: { productId: string }; Body: Buffer }>('/api/products/:productId/files', async (req, reply) => {
+  app.post<{ Params: { productId: string }; Body: Buffer }>('/api/products/:productId/files', {
+    // Run authorization and tenant-scoped target checks before Fastify buffers up to 20 MiB.
+    preParsing: async (req, _reply, payload) => {
+      const p = await requireAuth(req); need(p, 'products.files.manage');
+      const productId = UUID.test(req.params.productId) ? req.params.productId : null;
+      if (!productId) throw new HttpError(404, 'not_found', 'Produto não encontrado');
+      const exists = await withTenant(pool, p.orgId, async (c) => Boolean((await c.query(
+        'SELECT 1 FROM public.products WHERE id = $1 AND organization_id = $2', [productId, p.orgId],
+      )).rowCount));
+      if (!exists) throw new HttpError(404, 'not_found', 'Produto não encontrado');
+      return payload;
+    },
+  }, async (req, reply) => {
     const p = await requireAuth(req); need(p, 'products.files.manage');
     const productId = UUID.test(req.params.productId) ? req.params.productId : null;
     if (!productId) throw new HttpError(404, 'not_found', 'Produto não encontrado');
@@ -528,6 +540,11 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const localSyntheticMode = allowLocalStorage && !objectStore;
     if (!objectStore && !allowLocalStorage) throw new HttpError(503, 'private_storage_unavailable', 'Armazenamento privado indisponível');
     if (!malwareScanner && !localSyntheticMode) throw new HttpError(503, 'malware_scanner_unavailable', 'Varredura antimalware indisponível');
+    // Recheck after parsing and before using scanner resources; visibility can be revoked meanwhile.
+    const productExists = await withTenant(pool, p.orgId, async (c) => Boolean((await c.query(
+      'SELECT 1 FROM public.products WHERE id = $1 AND organization_id = $2', [productId, p.orgId],
+    )).rowCount));
+    if (!productExists) throw new HttpError(404, 'not_found', 'Produto não encontrado');
     if (malwareScanner) {
       try { await malwareScanner.scan(bytes); }
       catch (err) {

@@ -1932,3 +1932,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revisão focal `company.ts`/migrations/bootstrap: sem bypass de tenant/autorização nas configurações; relatório `docs/qa/ORG-CONFIG-BOOTSTRAP-AUTH-REVIEW-20261214.md`.
 - [ ] Provisionamento do tenant real continua sem fluxo: bootstrap é fixo de avaliação (slug/nome/tipo Saúde) e convite exige tenant existente. Requer implementação/configuração inicial específica; primeiro cliente NÃO LIBERADO.
 - [ ] Não presumir nome, slug ou tipo do primeiro cliente; `org_type` é imutável na ativação. Revisão semântica global permanece aberta.
+### PRD-05 · autorização antes do parse de upload de produto · 2026-12-14
+- [x] Confirmar sessão, grant e alvo tenant-scoped no `preParsing`, antes do corpo de até 20 MiB.
+- [x] Revalidar após parse e antes do scanner; cobertura de 401/403/404 e desaparecimento concorrente (sem scanner/storage) passou 4/4 em Node 22; suite focal combinada 9/9 e typecheck passaram.
+- [x] Registrar evidência e limites em `docs/qa/PRODUCT-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`.
+- [ ] CI oficial do commit ainda pendente; homologação de scanner/storage comercial e gates gerais de primeiro cliente continuam pendentes. Sem produção/EasyPanel/servidor.

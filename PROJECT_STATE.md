@@ -1373,3 +1373,8 @@ Corrigido retorno de cookies antigos após uma conta inativada ser reativada: a 
 ### Organização e provisionamento inicial · revisão focal · 2026-12-14
 
 Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou bypass em `org.view`/`org.manage`; catálogos são tenant/RLS scoped, sem DELETE pelo runtime, e `org_type` é imutável. Encontrado gate de primeiro cliente: bootstrap existente só cria tenant sintético fixo de avaliação em Saúde; não há fluxo de provisionamento do tenant real, e convites só funcionam dentro de um tenant já criado. Sem presumir nome/slug/tipo do cliente nem converter propostas. Relatório `docs/qa/ORG-CONFIG-BOOTSTRAP-AUTH-REVIEW-20261214.md`; cliente segue NÃO LIBERADO.
+## PRD-05 · autorização antes do parse de upload de produto · 2026-12-14
+
+- `POST /api/products/:productId/files` agora verifica sessão, grant `products.files.manage` e existência do produto no tenant no hook Fastify `preParsing`, antes de materializar até 20 MiB. O handler reautentica e repete a checagem após o parse, antes do scanner; as verificações de persistência permanecem.
+- Teste focal Node 22 4/4; junto à validação de arquivos existente, 9/9; `npm run typecheck` passou. CI oficial aguardando. Evidência e limites em `docs/qa/PRODUCT-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`.
+- Correção focal, não equivale a PRD-05 pronto: homologação do scanner/storage e gates globais seguem pendentes. Sem alteração em produção, EasyPanel ou outros serviços.
