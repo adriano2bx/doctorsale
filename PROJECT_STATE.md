@@ -1415,3 +1415,8 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 
 - Corrigido texto obsoleto em `docs/contracts/LOCAL-FLOWS.md` e no mapa de lacunas: itens de checklist são expostos em Minhas Tarefas e concluem/reabrem pelo endpoint do checklist, atualizando estado e timeline; relatório D-02 documenta destinatário e cobertura.
 - FLW-17 permanece PARCIAL; a correção não representa aceite de cliente nem prontidão geral.
+
+## Reconciliação de autenticação e proxy · 2026-12-14
+
+- Relatório histórico `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md` recebeu reconciliação com o runtime atual: throttle por conta compartilhado no PostgreSQL (migration 0041) e `Cache-Control: no-store` no proxy `/api/` já existem; os adendos e testes existentes cobrem esses comportamentos. CI do código `6acb497`, run `49400895097`, passou backend 985/985 e 5/5 jobs.
+- Permanecem gates diferentes: rate limit por origem depende de endereço cliente confiável no proxy externo; HSTS/cookie Secure precisam homologação de HTTPS/hosting; MFA/recuperação/credencial inicial seguem sem definição aprovada. Revisão semântica global continua `false`; primeiro cliente não liberado. Sem alteração no servidor/EasyPanel.

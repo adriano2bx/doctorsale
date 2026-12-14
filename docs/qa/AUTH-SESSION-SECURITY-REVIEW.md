@@ -330,3 +330,15 @@ Pontos ainda abertos após a leitura atual:
 - Prefixo `__Host-`, `Secure`, TLS/proxy e confiança em cabeçalhos dependem de validação no hosting real. Cookies duplicados já são recusados pelo backend. Nenhum alvo de produção foi verificado nesta revisão.
 
 Esta errata é leitura de código e evidências locais já registradas; não executou testes adicionais e não certifica a produção. O primeiro cliente continua NÃO LIBERADO até fechar os gates globais, privacidade, hosting, provedores, aceite e go-live.
+
+## Reconciliação com o código atual · 2026-12-14
+
+Esta seção atualiza os achados históricos acima sem apagar a linha de base de 2026-12-07/08:
+
+- **DEF-10, cache de respostas `/api/`: corrigido localmente.** `frontend/nginx.conf` aplica `Cache-Control: no-store` a toda resposta `/api/`, inclusive erros, e preserva os cabeçalhos de segurança nos blocos de proxy. `tests/e2e/proxy-security-headers.test.mjs` verifica login, `/api/me`, 401 e a interface fora do escopo. O adendo P1-03 registra execução QA 5/5 e os limites de hosting; a interface estática segue com sua própria política de cache.
+- **DEF-10, limite no proxy por origem: continua gated.** O login agora limita tentativas compartilhando estado no PostgreSQL (migration 0041), usando digest HMAC e reserva/lease antes da consulta de conta. `login-throttle.ts` também limita verificações concorrentes por processo e falha fechado se o armazenamento não estiver disponível. `backend/test/login-throttle.test.ts` cobre as funções com PostgreSQL; regressão oficial do commit `6acb497` passou 985/985 no run `49400895097`. Não há `limit_req` no Nginx: sem validar o endereço real do cliente através do proxy externo, uma regra local pode agrupar todos os usuários no IP do proxy. O limite por origem e a confiança de proxy continuam decisão/homologação do hosting; não declarar ausência de limitação por conta.
+- **GATE-03 revisado:** a parte de limite compartilhado por conta foi implementada no estado atual, mas limite por origem, dimensionamento/capacidade e comportamento operacional ainda precisam homologação no hosting. A referência de 2026-12-07 à memória por processo é histórica.
+- **GATE-04 continua aberto:** o Nginx interno não emite HSTS porque TLS termina fora dele. Ainda falta verificar o domínio HTTPS, o cookie Secure no caminho efetivo, cabeçalhos TLS e a confiança de proxy no EasyPanel/Cloudflare, sem tocar no servidor de produção.
+- **GATE-01/GATE-05 continuam abertos:** não há MFA, recuperação/troca de senha ou processo validado de convite/credencial inicial. O relatório não converte a proposta de 2FA/política de senha em requisito aprovado.
+
+A CI citada valida o commit de código `6acb497` (head documental posterior `cf0024a`); não é homologação do proxy/hosting de produção. A revisão semântica global das 247 rotas e a liberação do primeiro cliente permanecem pendentes.

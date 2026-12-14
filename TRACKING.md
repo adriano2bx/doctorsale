@@ -1983,3 +1983,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Relatório `docs/qa/CONTACT-ACTIVITY-COMMIT-BEFORE-RESPONSE-QA-20261214.md`; QA parado, volumes sintéticos preservados. Sem alteração em produção/EasyPanel/serviços.
 - [x] CI oficial `49400895097` no commit `6acb497` passou 5/5 jobs; backend Node 22/PostgreSQL 16 985/985, demais jobs verdes.
 - [ ] Seguir pelos gates globais do primeiro cliente; PR #1 permanece draft/open.
+
+### Autenticação/proxy · reconciliação do estado atual · 2026-12-14
+- [x] Reconciliar achados históricos: throttle compartilhado por conta via PostgreSQL e `Cache-Control: no-store` em `/api/` existem; evidências e limites registrados no adendo de `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md`. CI oficial do commit `6acb497` passou 985/985 (run `49400895097`).
+- [ ] Homologar endereço do cliente/rate limit por origem, TLS/HSTS/cookie Secure/confiança de proxy no hosting, MFA/recuperação/convite inicial conforme decisões aprovadas. Revisão semântica global e liberação do primeiro cliente continuam abertas.
