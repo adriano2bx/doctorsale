@@ -20,7 +20,7 @@ import { HttpError, withTenant } from './db.js';
 import { contactVisibilitySql } from './access-scope.js';
 import { audit } from './audit.js';
 import { escapeLike, maskPhone } from './security.js';
-import type { Permission } from './permissions.js';
+import type { ContactView, Permission } from './permissions.js';
 import type { Principal } from './app.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -486,20 +486,33 @@ interface CandidateCounts {
 }
 
 /** Parâmetros posicionais compartilhados pela contagem e pela fotografia (mesma ordem de CANDIDATE_CTE). */
-function candidateParams(orgId: string, channel: string, f: AudienceFilter, listId:string): unknown[] {
-  return [orgId, channel, f.statuses, f.companies.relationships, f.companies.accountManagerIds, f.companies.sizes, listId];
+type CandidateScope = Pick<Principal, 'orgId' | 'userId' | 'contactView'>;
+
+function candidateParams(scope: CandidateScope, channel: string, f: AudienceFilter, listId:string): unknown[] {
+  return [scope.orgId, channel, f.statuses, f.companies.relationships, f.companies.accountManagerIds, f.companies.sizes, listId, scope.userId];
 }
 
-async function candidateCounts(c: Client, orgId: string, channel: string, f: AudienceFilter, listId:string): Promise<CandidateCounts> {
+function candidateVisibility(view: ContactView): string {
+  return contactVisibilitySql('c', view, 1, 8);
+}
+
+function candidateCte(view: ContactView): string {
+  return CANDIDATE_CTE.replace(
+    'AND c.organization_id = $1::uuid AND (',
+    `AND c.organization_id = $1::uuid AND ${candidateVisibility(view)} AND (`,
+  );
+}
+
+async function candidateCounts(c: Client, scope: CandidateScope, channel: string, f: AudienceFilter, listId:string): Promise<CandidateCounts> {
   const r = (await c.query<any>(
-    `${CANDIDATE_CTE}
+    `${candidateCte(scope.contactView)}
      SELECT count(*)::int AS matched,
             count(*) FILTER (WHERE NOT b.has_consent)::int AS without_consent,
             count(*) FILTER (WHERE b.has_consent AND b.status <> 'Ativo')::int AS inactive,
             count(*) FILTER (WHERE b.has_consent AND b.status = 'Ativo' AND b.id IN (SELECT contact_id FROM cooldown))::int AS cooldown,
             count(*) FILTER (WHERE b.has_consent AND b.status = 'Ativo' AND b.id NOT IN (SELECT contact_id FROM cooldown))::int AS candidates
        FROM base b`,
-    candidateParams(orgId, channel, f, listId),
+    candidateParams(scope, channel, f, listId),
   )).rows[0];
   return {
     matched: Number(r.matched),
@@ -513,21 +526,21 @@ async function candidateCounts(c: Client, orgId: string, channel: string, f: Aud
 }
 
 /** Insere a fotografia de candidatos (somente referências) usando a mesma regra da contagem. */
-async function snapshotCandidates(c: Client, orgId: string, campaignId: string, channel: string, f: AudienceFilter, listId:string): Promise<void> {
+async function snapshotCandidates(c: Client, scope: CandidateScope, campaignId: string, channel: string, f: AudienceFilter, listId:string): Promise<void> {
   await c.query(
-    `${CANDIDATE_CTE}
+    `${candidateCte(scope.contactView)}
      INSERT INTO public.dsp_campaign_candidates (organization_id, campaign_id, contact_id, channel, state)
-     SELECT $1::uuid, $8::uuid, b.id, $2::text, 'simulated_not_sent'
+     SELECT $1::uuid, $9::uuid, b.id, $2::text, 'simulated_not_sent'
        FROM base b
       WHERE b.has_consent AND b.status = 'Ativo' AND b.id NOT IN (SELECT contact_id FROM cooldown)`,
-    [...candidateParams(orgId, channel, f, listId), campaignId],
+    [...candidateParams(scope, channel, f, listId), campaignId],
   );
 }
 
 /** Prévia agregada: candidatos locais separados dos bloqueios de envio real. Sem IDs, nomes ou contagens por empresa. */
-async function audiencePreview(c: Client, orgId: string, list: any): Promise<Record<string, unknown>> {
+async function audiencePreview(c: Client, scope: CandidateScope, list: any): Promise<Record<string, unknown>> {
   const filter = audienceOf(list);
-  const counts = await candidateCounts(c, orgId, list.channel ?? SIMULABLE_CHANNEL, filter, list.id);
+  const counts = await candidateCounts(c, scope, list.channel ?? SIMULABLE_CHANNEL, filter, list.id);
   const simulable = list.channel === SIMULABLE_CHANNEL;
   const companyFilterActive = filter.companies.relationships.length + filter.companies.sizes.length + filter.companies.accountManagerIds.length > 0;
   return {
@@ -660,7 +673,7 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
     return withTenant(pool, p.orgId, async (c) => {
       const list = await loadList(c, p.orgId, id);
       if (!list) throw new HttpError(404, 'not_found', 'Lista não encontrada');
-      return audiencePreview(c, p.orgId, list);
+      return audiencePreview(c, p, list);
     });
   });
 
@@ -1254,11 +1267,11 @@ async function simulateCampaign(c: Client, p: Principal, row: any): Promise<{ ro
   // Serializa simulações da organização para que a janela de 7 dias seja aplicada sem corrida.
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`dsp-sim:${p.orgId}`]);
   const filter = audienceOf(list);
-  const counts = await candidateCounts(c, p.orgId, row.channel, filter, list.id);
+  const counts = await candidateCounts(c, p, row.channel, filter, list.id);
   if (counts.candidates === 0) {
     throw new HttpError(409, 'audience_empty', 'Nenhum candidato local após exclusões', { excluded: counts.excluded, matched: counts.matched });
   }
-  await snapshotCandidates(c, p.orgId, row.id, row.channel, filter, list.id);
+  await snapshotCandidates(c, p, row.id, row.channel, filter, list.id);
   const snap = (await c.query<{ id: string }>(
     'SELECT id FROM public.lst_list_snapshots WHERE organization_id = $1 AND list_id = $2 ORDER BY published_at DESC LIMIT 1',
     [p.orgId, list.id],
