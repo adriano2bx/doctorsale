@@ -166,3 +166,7 @@ Leitura estática das oito rotas atuais: permissões de página/domínio, tenant
 ## Autenticação · rejeição de cookie duplicado · 2026-12-14
 
 `requireAuth` agora recusa dois cookies `ds_session` antes da resolução de sessão, limpa o cookie do navegador e não escolhe silenciosamente uma ocorrência. Regressão adicionada em `backend/test/auth-hardening.test.ts`; CI push 49336640854 e PR 49336669677 passaram com backend 965/965. Relatório `docs/qa/AUTH-DUPLICATE-COOKIE-QA-20261214.md`. Isso fecha somente o comportamento backend para duplicatas; prefixo `__Host-` e atributos de hosting continuam dependentes de HTTPS/proxy real.
+
+### Revisão focal do catálogo de tipos de atividade · 2026-12-14
+
+Leitura estática de `backend/src/activity-types.ts` e das migrations `0024`/`0031`: `GET /api/settings/activity-types` exige `access.view`; criação, edição e exclusão exigem `access.manage`; todas as consultas e mutações passam por `withTenant`, e as tabelas têm RLS tenant-scoped. A exclusão bloqueia tipos marcados como usados e a FK composta protege referências existentes. Não encontrei bypass de autorização ou de tenant nesta leitura focal. A evidência existente em `docs/qa/ACTIVITY-TYPES-QA.md` declara que a permissão específica para Configurações › Atividades permanece sem decisão; a convenção atual de `access.manage` não resolve nem aprova essa decisão de produto. Nenhum teste foi executado nesta revisão estática. Isso não encerra revisão dos demais handlers nem altera `semantic_authorization_reviewed:false`.

@@ -1818,3 +1818,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] CI de reconciliação documental `e75c43c`: push 49337425493 e PR 49337446384, cinco jobs verdes.
 - [x] Atualizar relatório integrado, Orca worktree e catálogo do portfólio para HEAD/PR atuais.
 - [ ] Sem merge/deploy/servidor. Auditoria semântica global, gaps aprovados, privacidade, hosting/provedores, aceite e go-live seguem abertos; primeiro cliente NÃO LIBERADO.
+
+### Revisão focal de tipos de atividade · 2026-12-14
+- [x] Revisar handlers GET/POST/PUT/DELETE de `activity-types.ts`, tenant/RLS, alias legado e proteção de exclusão; nenhum bypass identificado no recorte.
+- [x] Manter explícito que permissão própria para Configurações › Atividades está sem decisão (`docs/qa/ACTIVITY-TYPES-QA.md`); inventário global continua `semantic_authorization_reviewed:false`.
+- [x] HEAD anterior 6558610 passou CI push 49338474207 e PR 49338494623, cinco jobs cada.
+- [ ] Revisão semântica das demais rotas e demais gates de primeiro cliente permanecem abertos. PR #1 OPEN/draft; servidor intocado.
