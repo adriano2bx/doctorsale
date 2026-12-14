@@ -1936,4 +1936,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Confirmar sessão, grant e alvo tenant-scoped no `preParsing`, antes do corpo de até 20 MiB.
 - [x] Revalidar após parse e antes do scanner; cobertura de 401/403/404 e desaparecimento concorrente (sem scanner/storage) passou 4/4 em Node 22; suite focal combinada 9/9 e typecheck passaram.
 - [x] Registrar evidência e limites em `docs/qa/PRODUCT-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`.
-- [ ] CI oficial do commit ainda pendente; homologação de scanner/storage comercial e gates gerais de primeiro cliente continuam pendentes. Sem produção/EasyPanel/servidor.
+- [x] CI push 49369977562 e PR 49369992760 passaram todos os cinco jobs, incluindo regressão Node22/PostgreSQL16, secret scan, Compose guards e OCI/SBOM.
+- [ ] Homologação de scanner/storage comercial e gates gerais de primeiro cliente continuam pendentes. Sem produção/EasyPanel/servidor.

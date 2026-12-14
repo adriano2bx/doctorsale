@@ -15,8 +15,9 @@ Revisão do `POST /api/products/:productId/files`: o parser Fastify aceita `appl
 
 - Node 22: teste focal novo 4/4; junto com `products-files.test.ts`, TAP agregado 9/9.
 - `npm run typecheck` no backend passou.
+- CI push `49369977562` e PR `49369992760` passaram todos os cinco jobs: backend Node 22/PostgreSQL 16 (regressão completa), frontend, secret scan, guardas EasyPanel Compose e build OCI/SBOM.
 - Sem dados de cliente ou paciente; IDs/arquivo do teste são sintéticos.
 
 ## Limites
 
-Validação focal local; CI oficial ainda necessária para validar regressão PostgreSQL/integração do commit. Não prova stress concorrente, comportamento do proxy real, scanner comercial nem armazenamento S3. PR permanece sem merge e não houve acesso ou alteração no servidor/EasyPanel/serviços de produção. PRD-05 e a liberação do primeiro cliente continuam condicionados à CI e aos gates globais de produção.
+Validação focal e CI oficial concluídas para este commit. Isso não prova stress concorrente, comportamento do proxy real, scanner comercial nem armazenamento S3. PR permanece sem merge e não houve acesso ou alteração no servidor/EasyPanel/serviços de produção. PRD-05 e a liberação do primeiro cliente continuam condicionados à homologação do scanner/storage e aos gates globais de produção.
