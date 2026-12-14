@@ -11,7 +11,7 @@ Leitura estática de `backend/src/company.ts`, migrations `0005` e `0001`, `back
 
 ## Bloqueio de primeiro cliente
 
-O job consegue criar uma organização de cliente quando o operador informar seus dados aprovados, mas nenhum tenant real foi provisionado/configurado. Identidade, slug e tipo do primeiro cliente não foram presumidos. O modo `customer` tem teste de integração condicional a PostgreSQL descartável em loopback; os validadores de modo/campos têm testes unitários. Não alterei defaults de avaliação nem converti proposta em requisito. A integração de tenant real continua sem execução contra um cliente.
+O job consegue criar uma organização de cliente quando o operador informar seus dados aprovados, mas nenhum tenant real foi provisionado/configurado. Identidade, slug e tipo do primeiro cliente não foram presumidos. O modo `customer` tem teste de integração PostgreSQL descartável e os validadores de modo/campos têm testes unitários; a CI oficial passou nos dois eventos com a regressão PostgreSQL completa. Não alterei defaults de avaliação nem converti proposta em requisito. A integração foi validada com dados sintéticos, não contra um cliente.
 
 ## Conclusão
 

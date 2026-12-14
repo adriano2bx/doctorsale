@@ -1,7 +1,7 @@
 ## Bootstrap configurável para primeiro tenant · 2026-12-14
 
 - `bootstrap-admin` agora exige modo explícito no CLI: `evaluation` mantém tenant sintético; `customer` exige slug, nome e tipo (`saude`/`negocios`) validados. Campos do cliente são inseridos parametrizados e não aparecem em logs. EasyPanel repassa os quatro campos só no perfil one-shot `bootstrap`; guia atualizado com remoção das variáveis após execução.
-- Teste Node 22: validação de modo/campos 3/3; typecheck e validação do Compose passaram. Integração de criação customer foi adicionada ao harness PostgreSQL descartável, mas não executada neste ambiente. A suíte backend completa foi iniciada sem as URLs de PostgreSQL requeridas por várias suítes; houve falhas de pré-condição e a execução foi interrompida, portanto não conta como regressão completa aprovada. Não houve alteração no servidor, EasyPanel ativo ou outros serviços.
+- Teste Node 22: validação de modo/campos 3/3; typecheck, build em diretório temporário e validação do Compose passaram. A integração customer foi executada na CI oficial com PostgreSQL descartável. Push CI `49364852151` e PR CI `49364866319` concluíram verdes, incluindo regressão backend PostgreSQL, frontend, secret scan, guardas Compose, imagens OCI/SBOM. Execução local da suíte completa sem PostgreSQL não foi contabilizada. Não houve alteração no servidor, EasyPanel ativo ou outros serviços.
 - Capacidade genérica existe, mas tenant real não foi provisionado: ainda não se presumiram nome/slug/tipo. Primeiro cliente segue NÃO LIBERADO por gates gerais; revisão semântica permanece `false`.
 
 ## Auditoria focal · distribuição e inbound simulado · 2026-12-14

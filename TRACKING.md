@@ -1,7 +1,7 @@
 ## Bootstrap configurável para primeiro tenant · 2026-12-14
 - [x] CLI e Compose têm modos explícitos `evaluation`/`customer`; customer valida slug/nome/tipo, mantém SQL parametrizado e não registra identificador no log. Guia EasyPanel documenta provisionamento one-shot e limpeza da configuração.
-- [x] Node 22 validação de configuração 3/3, typecheck, Compose guard e diff check. Suíte completa tentada sem as URLs PostgreSQL obrigatórias e interrompida após falhas de pré-condição; não conta como aprovada.
-- [ ] Executar o teste de integração customer em PostgreSQL descartável local; evidência pendente.
+- [x] Node 22 validação de configuração 3/3, typecheck, build para diretório temporário e Compose guard. CI push 49364852151 e PR 49364866319 passaram backend Node22/PostgreSQL16 (inclui criação customer), frontend, secret scan, Compose guards e OCI/SBOM.
+- [x] Execução local da suíte completa sem PostgreSQL foi interrompida por pré-condições de ambiente; CI integrou o teste em PostgreSQL descartável e concluiu sem falhas.
 - [ ] Tenant real não provisionado nem dados presumidos. Primeiro cliente continua NÃO LIBERADO pelos gates globais e aceite; nenhuma escrita no servidor/EasyPanel/serviços existentes.
 
 ## PERM-04 · corrida de escopo ao criar atividade · 2026-12-14
