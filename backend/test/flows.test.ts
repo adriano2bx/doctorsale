@@ -1179,16 +1179,16 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(selected.quoteDesignName, 'Oferta Clínica Sintética');
     assert.equal(configured.quoteCategories.find((q: any) => q.id === design.id).validityDays, 30);
 
-    await denied(master, 'POST', '/api/settings/requisition-categories', {
+    await denied(master, 'POST', '/api/settings/requisition-categories', 404, 'opportunity_funnel_not_found', {
       name: 'Funil de Processo Inválido', flowDefinitionId: defProc, quoteDesignCategoryId: design.id,
-    }, 404, 'opportunity_funnel_not_found');
-    await denied(master, 'POST', '/api/settings/quote-design-categories', {
+    });
+    await denied(master, 'POST', '/api/settings/quote-design-categories', 400, 'validation_error', {
       name: 'Design Inválido', title: 'Título', presentationMessage: '', titleStyle: 'gradient',
       titleBackgroundStart: 'red', titleBackgroundEnd: '#654321', titleColor: '#FFFFFF',
       totalBandColor: '#112233', actionColor: '#116655', validityDays: 30,
-    }, 400, 'validation_error');
-    await denied(master, 'PATCH', `/api/settings/requisition-categories/${initial.categories[0].id}`, { active: false }, 409, 'default_category_required');
-    await denied(master, 'PATCH', `/api/settings/quote-design-categories/${design.id}`, { active: false }, 409, 'quote_design_in_use');
+    });
+    await denied(master, 'PATCH', `/api/settings/requisition-categories/${initial.categories[0].id}`, 409, 'default_category_required', { active: false });
+    await denied(master, 'PATCH', `/api/settings/quote-design-categories/${design.id}`, 409, 'quote_design_in_use', { active: false });
 
     const runtimeRead = await withTenant(pool, orgA, (c) => c.query<{ n: number }>(
       'SELECT count(*)::int AS n FROM public.requisition_categories'));
