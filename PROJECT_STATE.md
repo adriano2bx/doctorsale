@@ -1179,3 +1179,7 @@ A inspeção estática de lista, detalhe e timeline confirmou o gate comum `conv
 ## Revisão focal de mutações de Conversas · PRM-R1/R2 · 2026-12-14
 
 Inspeção estática de aceitar, responder/simular entrada, entrega/reenvio simulado, prévia/encerramento individual, encerramento em lote e encerramento na fila: os handlers aplicam `visibility()` em leitura/mutação bloqueada e exigem grants específicos; fechamento em lote valida todo o conjunto visível antes de mutar. Não encontrei bypass nesta família. Envio externo permanece fail-closed sem provedor. Não cobre requisição/transferência/pendências/tags/Flow nem encerra a revisão global. Inventário semântico atualizado; `semantic_authorization_reviewed:false` permanece.
+
+## Revisão focal · transferência e Pendentes · 2026-12-14
+
+Transferência exige grant, conversa visível/atribuída e destino com perfil, visão, `conv.view` e acesso ao canal/fila (ou fila ativa no mesmo canal). A transação preserva visibilidade do destino e oculta o protocolo do remetente. E2E cobre destino, 404 ao remetente, histórico sem protocolo e destino inválido. Pendentes aplica o filtro `visibility()` e serializa retomada; integração cobre permissões, owner, canal/fila/tenant e corrida 200/409. Não foi identificado bypass nas rotas revisadas. Busca/exportações, notificações ao destino, cross-channel e concorrência de alteração de grants não foram certificados; CONV-11 parcial e revisão global false. Inventário semântico atualizado.

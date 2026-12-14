@@ -1682,3 +1682,7 @@ Revisadas `GET /api/conversations`, `GET /api/conversations/:id` e `GET /api/con
 ## Revisão focal de mutações de Conversas · 2026-12-14
 
 Inspecionados os handlers de aceite, resposta simulada, transição de entrega/reenvio simulado e fechamentos individuais/em lote/na fila. Escopo de canal/fila/tenant é aplicado via `visibility()` sob lock; permissões específicas são verificadas; o lote exige que todos os itens pertençam ao conjunto autorizado. Sem bypass identificado nesta família. Não inclui requisição, transferência, pendências, tags ou regras de Flow; envio real continua bloqueado sem provedor. Auditoria global permanece incompleta.
+
+## Revisão focal · transferência e Pendentes · 2026-12-14
+
+Inspecionadas transfer e rotas CONV-12. Grant/owner/scope e elegibilidade de destino são validados; alteração de estado e ocultação do remetente ocorrem na transação. Testes E2E cobrem visibilidade do destino/remetente e inválido; integração Pendentes cobre visões, canal/fila/tenant e conflito concorrente. Sem bypass encontrado; lacunas de notificação/cross-channel e revisão semântica total continuam. Evidência no `SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`.
