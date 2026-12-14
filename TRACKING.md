@@ -1962,3 +1962,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Typecheck backend/frontend passou; atualizar mapa e QA sem promover itens gated.
 - [x] Teste de integração PostgreSQL incluído na regressão 985/985; CI push `49384269563` e PR `49384281676` passaram cinco jobs cada. Criação/envio de orçamento, PDF, landpage, Copilot e notificação não fazem parte desta entrega.
 - [ ] Primeiro cliente segue NÃO LIBERADO pelos gates globais. Sem alteração em EasyPanel/servidor/produção/outros serviços.
+
+### FLW-17 · reconciliação do contrato · 2026-12-14
+- [x] Corrigir afirmação obsoleta: item de checklist aparece em Minhas Tarefas como virtual e conclui/reabre pelo endpoint próprio, atualizando checklist e timeline; há evidência em `backend/test/flows.test.ts` e QA D-02.
+- [x] Manter FLW-17 PARCIAL até aceite de cliente; não alterar requisitos ou aprovações.
+- [ ] Submeter correção documental à CI; sem produção/EasyPanel/servidor.

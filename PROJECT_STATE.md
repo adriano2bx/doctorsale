@@ -1395,3 +1395,8 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 - Typechecks backend e frontend passaram. Suíte backend PostgreSQL 985/985, incluindo o cenário CPB-27/ORC-02; CI push `49384269563` e PR `49384281676` passaram cinco jobs cada. Não foram usados bancos/containers de outras aplicações.
 - O mapa foi reclassificado mecanicamente: 31 PRONTO, 121 PARCIAL, 21 AUSENTE e 75 GATED em 273 linhas. CPB-27/ORC-01/02 e Config §9 item 10 seguem PARCIAL. Geração/envio de orçamento, PDF, landpage, Copilot, notificação e integração comercial seguem ausentes/gated.
 - Primeiro cliente continua NÃO LIBERADO pelos gates globais de produto, privacidade/aceite, homologação e go-live. Nenhuma mudança em servidor/EasyPanel/produção/outros serviços. Evidência: `docs/qa/REQUISITION-QUOTE-CATEGORIES-QA-20261214.md`.
+
+## Reconciliação FLW-17 · 2026-12-14
+
+- Corrigido texto obsoleto em `docs/contracts/LOCAL-FLOWS.md` e no mapa de lacunas: itens de checklist são expostos em Minhas Tarefas e concluem/reabrem pelo endpoint do checklist, atualizando estado e timeline; relatório D-02 documenta destinatário e cobertura.
+- FLW-17 permanece PARCIAL; a correção não representa aceite de cliente nem prontidão geral.
