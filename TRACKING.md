@@ -1648,3 +1648,7 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 
 
 - [x] CI oficial run 20 passou integralmente no HEAD `d61a7bb8b73785036685189f450be9cb3ecc0931` (backend, frontend, secret scan, OCI/SBOM e EasyPanel guards). Reconciliação documental apenas; branch sem merge/deploy. Primeiro cliente continua bloqueado por gaps de produto, mensageria real, revisão semântica global e gates de privacidade/aceite/operação.
+
+
+- [x] Hardening do parser ClamAV: resposta INSTREAM limitada a 1 KiB; suite sintética Node 22 3/3 (OK, FOUND e payload sem terminador), typecheck passou. Relatório `docs/qa/CLAMAV-RESPONSE-BOUND-QA-20261214.md`.
+- [ ] CTT-22 e PRD-05 seguem parciais: falta homologar/configurar fornecedor de storage e ClamAV, observabilidade/retention, resolver base legal e migrar objetos legados. Sem dados reais nem mudança em produção.

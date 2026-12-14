@@ -204,6 +204,13 @@ export class ClamAvScanner implements MalwareScanner {
       timer.unref();
       socket.on('error', fail);
       socket.on('data', (chunk: Buffer) => {
+        if (settled) return;
+        // clamd's INSTREAM reply is a short, fixed status line. Never let a broken or
+        // compromised scanner make this API retain an unbounded response in memory.
+        if (Buffer.byteLength(response, 'utf8') + chunk.byteLength > 1024) {
+          fail();
+          return;
+        }
         response += chunk.toString('utf8');
         if (!response.includes('\0')) return;
         clearTimeout(timer);

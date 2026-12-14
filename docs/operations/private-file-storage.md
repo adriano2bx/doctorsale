@@ -31,6 +31,8 @@ Se qualquer variável de storage for informada, todas são obrigatórias. Para p
 
 `clamd` deve ficar em rede privada, sem porta publicada; a API transmite os bytes por `INSTREAM` e só prossegue após resposta explícita `stream: OK`. Infecção, indisponibilidade, limite de stream ou timeout bloqueiam o upload. Tamanho máximo deve ser coerente com `CLAMAV_MAX_BYTES`, `StreamMaxLength` do daemon e o limite HTTP da API.
 
+O adapter limita a resposta do daemon a 1 KiB e encerra a conexão se o limite for excedido antes do terminador NUL esperado. Essa proteção foi exercitada por servidor TCP sintético local; não valida comportamento de um fornecedor ou daemon no ambiente de produção.
+
 ## Limites conhecidos e próximo trabalho
 
 - Exclusão de objetos usa `private_object_deletion_queue` (migration 0070) e worker com retry exponencial; a aplicação só reivindica chaves enfileiradas por função `SECURITY DEFINER`, sem acesso SQL direto de leitura/alteração da fila. As funções, retries, reclaim e sweeper passaram em PostgreSQL descartável (relatório acima). Ainda faltam configuração e execução observável no ambiente alvo, alertas de fila acumulada e política operacional antes do uso real.

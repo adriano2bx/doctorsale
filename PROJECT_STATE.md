@@ -1141,3 +1141,8 @@ Run 19 passou no commit `f1dd85914b421a44869efaaa370a1a850fd6e0f3`; todos os job
 ### CI oficial · HEAD d61a7bb · run 20 · 2026-12-14
 
 Run 20 passou integralmente no commit `d61a7bb8b73785036685189f450be9cb3ecc0931`: Backend Node 22/PostgreSQL 16, Frontend, secret scanning, builds OCI/SBOM e guardas estáticos EasyPanel concluídos com sucesso. Este HEAD só reconcilia os registros do run 19; não houve mudança de produto nesta etapa. Branch `codex/prod-readiness-local` segue sem integração em `main`, sem deploy e sem alteração em servidor/EasyPanel/outros serviços. Primeiro cliente continua NÃO LIBERADO pelos gaps já listados acima.
+
+
+## ClamAV · resposta INSTREAM limitada · 2026-12-14
+
+Encontrei resposta TCP do daemon acumulada sem limite. O adapter agora encerra conexão acima de 1 KiB; teste Node 22 aceita `OK`, rejeita `FOUND` e recusa resposta sintética de 2 KiB sem NUL (3/3); typecheck e `git diff --check` passaram. Relatório `docs/qa/CLAMAV-RESPONSE-BOUND-QA-20261214.md`. Build/test em container Node 22 efêmero, código montado somente leitura e rede isolada. Isso não valida ClamAV/storage comercial nem fecha CTT-22: fornecedor, operação, retenção/base legal, migração de arquivos e privacidade seguem abertos. Sem produção/EasyPanel/deploy.
