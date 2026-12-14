@@ -1313,3 +1313,7 @@ Leitura estática de rotas/migration 0043 encontrou gates de sessão, `conv.view
 ### CI verde · revisão focal da fila de e-mail · 2026-12-14
 
 Commit `c7ad6a3` documenta revisão estática de owner/tenant, permissões e limites de retenção/provedor. CI push `49345000251` e PR `49344982401` passaram cinco jobs cada; backend Node 22/PostgreSQL 16, frontend, secret scan, OCI/SBOM e Compose guards verdes. PR #1 permanece OPEN/draft; primeiro cliente NÃO LIBERADO por gates ainda abertos. Sem merge/deploy/servidor.
+
+### Revisão focal · autorização de conversas Pendentes · 2026-12-14
+
+Leitura estática de `conv-pending.ts`, `visibility()` e migration 0054 encontrou gates `conv.view`/`conv.transfer`, escopo tenant/canal/fila/visão, privacidade por remetente, resolução transacional e lembretes owner-only. Testes já existentes cobrem ownership, duas ordens de concorrência, tenant/visão/janela e minimização; nenhum teste novo executado nesta revisão. Não identifiquei bypass no recorte. Relatório `docs/qa/PENDING-CONVERSATIONS-AUTHORIZATION-REVIEW-20261214.md`. Revisão semântica global permanece `false`; primeiro cliente NÃO LIBERADO.
