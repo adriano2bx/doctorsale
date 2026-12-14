@@ -1852,3 +1852,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar lacuna da permissão por tipo conforme REC §9/PROP §6, sem promover decisão pendente.
 - [x] Evidência em `docs/qa/TAGS-AUTHORIZATION-REVIEW-20261214.md`; inventário semântico atualizado.
 - [ ] Revisão global de autorização, definição aprovada para grants de aplicação e gates de primeiro cliente permanecem abertos. PR draft, sem merge/deploy/servidor.
+- [x] CI push 49344076132 e PR 49344094923 do commit 4b16ac3 passaram cinco jobs cada; backend PostgreSQL 16, frontend, secret scan, OCI/SBOM e Compose guards verdes.
+- [x] Verificador heurístico de referências: 71 grants declarados, nenhuma chave concedível sem referência literal inesperada; isso não conclui revisão semântica.

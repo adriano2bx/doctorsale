@@ -1301,3 +1301,7 @@ Leitura estática das rotas pessoais/compartilhadas, migrations e testes existen
 ### Revisão focal · catálogo e aplicação de tags · 2026-12-14
 
 Leitura estática do catálogo e aplicação por conversa/contato/e-mail/Flow encontrou isolamento por tenant e validação de tipo/estado nos handlers lidos, sem bypass cross-tenant aparente. A permissão por tipo prevista em REC §9/PROP §6 está incompleta; contato/profissional usa `contact.sensitive.read`, e o fluxo de tags IA não está demonstrado. Mantida como decisão pendente; sem inventar permissões ou alterar produto. Relatório `docs/qa/TAGS-AUTHORIZATION-REVIEW-20261214.md`; inventário atualizado; nenhum teste novo. Revisão semântica global permanece `false`; primeiro cliente NÃO LIBERADO.
+
+### CI verde · revisão focal de Tags · 2026-12-14
+
+Commit `4b16ac3` registra a revisão do catálogo/aplicação de Tags e a lacuna da permissão por tipo. CI push `49344076132` e PR `49344094923` passaram cinco jobs cada; backend Node 22/PostgreSQL 16, frontend/build, secret scan, OCI/SBOM e guardas Compose verdes. O verificador de referências reportou 71 grants, sem referências inesperadamente ausentes, mas permanece heurístico (`semantic_authorization_reviewed:false`). PR #1 segue OPEN/draft; primeiro cliente NÃO LIBERADO. Sem merge/deploy/servidor.
