@@ -213,6 +213,44 @@ test('data de nascimento exige contact.sensitive.read ao criar e editar contato'
   }
 });
 
+test('verificação de similaridade sem CPF não consulta contact_sensitive', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.write', 'contact.read'] });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({
+      method: 'POST', url: '/api/contacts/similar', headers: AUTH_HEADERS,
+      payload: { fullName: `Contato ${CANARY.term}`, phone: CANARY.phone },
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const query = searchCalls(calls).find((c) => c.sql.includes('contact_similarity_normalize'));
+    assert.ok(query, 'consulta de similaridade deveria executar');
+    assert.ok(!query.sql.includes('contact_sensitive'));
+    assert.ok(!query.sql.includes('cpf_digits'));
+    assert.ok(!query.values.includes(CANARY.cpf));
+  } finally {
+    await app.close();
+  }
+});
+
+test('verificação de similaridade com CPF mantém a consulta protegida por grant', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.write', 'contact.read', 'contact.sensitive.read'] });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({
+      method: 'POST', url: '/api/contacts/similar', headers: AUTH_HEADERS,
+      payload: { fullName: `Contato ${CANARY.term}`, phone: CANARY.phone, cpf: CANARY.cpf },
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const query = searchCalls(calls).find((c) => c.sql.includes('contact_similarity_normalize'));
+    assert.ok(query, 'consulta de similaridade deveria executar');
+    assert.ok(query.sql.includes('contact_sensitive'));
+    assert.ok(query.sql.includes('cpf_digits'));
+    assert.ok(query.values.includes(CANARY.cpf));
+  } finally {
+    await app.close();
+  }
+});
+
 test('histórico do contato filtra data de nascimento sem contact.sensitive.read', async () => {
   const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.read'], contactExists: true });
   const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);

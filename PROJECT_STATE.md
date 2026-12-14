@@ -1201,3 +1201,7 @@ A execução focal do caso novo foi tentada no stack identificado `doctorsale-fi
 ### CI do caso de regressão CTT-23 · 2026-12-14
 
 GitHub Actions run `49311036103` passou nos cinco jobs no commit `0361ed0e976b7e3c3522f383b3b97ee35e444224` (backend Node 22/PostgreSQL 16, frontend, secret scan, OCI/SBOM e guards EasyPanel). O workflow não executa `tests/e2e/contact-module-view.test.mjs`; o caso novo continua pendente devido ao login 403 no stack QA preexistente. `origin/main` continua `d5cd61570f767356c6ba91e914e8f789c7cc897e`; sem PR/merge/deploy e sem mudança de servidor.
+
+## PRM-R10 · consulta de similaridade sem leitura de CPF · 2026-12-14
+
+`findSimilarContacts` fazia JOIN a `contact_sensitive` sem que CPF fosse necessário. Agora o SQL só inclui JOIN/coluna/filtro/ordenação de CPF com `contact.sensitive.read` e CPF enviado. Focal `backend/test/contact-search.test.ts` 26/26 e typecheck Node 22 passaram em container sem rede e bind mount somente leitura; host Node 20 abortou com SIGSEGV, sem resultados, por isso não foi usado como evidência. Evidência atual é a suíte focal e o commit subsequente; PRM-R10 e auditoria semântica global continuam parciais. CTT-23 novo E2E de empresa visível/contato oculto segue pendente por conflito de seed no stack QA preexistente.

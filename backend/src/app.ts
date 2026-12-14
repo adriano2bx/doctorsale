@@ -2037,7 +2037,21 @@ export function buildApp(
     // Baixo limiar apenas seleciona candidatos pelo índice; limiares por campo abaixo
     // reduzem alertas falsos sem bloquear o cadastro.
     await c.query("SELECT set_config('pg_trgm.similarity_threshold','0.25',true)");
-    const visible = contactVisibilitySql('ct', p.contactView, 6, 7);
+    // A consulta de similaridade sem CPF não deve sequer juntar/ler a tabela sensível.
+    const hasCpf = cpf !== null;
+    const visible = contactVisibilitySql('ct', p.contactView, hasCpf ? 6 : 5, hasCpf ? 7 : 6);
+    const cpfSimilarity = hasCpf
+      ? `CASE WHEN $5::text IS NULL OR cs.cpf_digits IS NULL OR char_length(cs.cpf_digits)<>char_length($5) THEN 0
+           ELSE 1.0::float8-(SELECT count(*)::float8/char_length($5) FROM generate_series(1,char_length($5)) pos WHERE substring(cs.cpf_digits,pos,1)<>substring($5,pos,1)) END`
+      : '0::float8';
+    const sameCpf = hasCpf ? '($5::text IS NOT NULL AND cs.cpf_digits=$5)' : 'false';
+    const cpfCandidate = hasCpf ? 'OR ($5::text IS NOT NULL AND cs.cpf_digits OPERATOR(public.%) $5)' : '';
+    const cpfOrder = hasCpf
+      ? "CASE WHEN $5::text IS NULL THEN 0 ELSE public.similarity(COALESCE(cs.cpf_digits,''),$5) END"
+      : '0::float8';
+    const sensitiveJoin = hasCpf
+      ? 'LEFT JOIN public.contact_sensitive cs ON cs.organization_id=ct.organization_id AND cs.contact_id=ct.id'
+      : '';
     const rows = (await c.query<{
       id:string; full_name:string; phone_digits:string; name_similarity:number;
       phone_similarity:number; cpf_similarity:number; email_similarity:number;
@@ -2047,28 +2061,27 @@ export function buildApp(
          CASE WHEN $2::text IS NULL THEN 0 ELSE public.similarity(public.contact_similarity_normalize(ct.full_name),$2) END AS name_similarity,
          CASE WHEN $3::text IS NULL OR char_length(ct.phone_digits)<>char_length($3) THEN 0
            ELSE 1.0::float8-(SELECT count(*)::float8/char_length($3) FROM generate_series(1,char_length($3)) pos WHERE substring(ct.phone_digits,pos,1)<>substring($3,pos,1)) END AS phone_similarity,
-         CASE WHEN $5::text IS NULL OR cs.cpf_digits IS NULL OR char_length(cs.cpf_digits)<>char_length($5) THEN 0
-           ELSE 1.0::float8-(SELECT count(*)::float8/char_length($5) FROM generate_series(1,char_length($5)) pos WHERE substring(cs.cpf_digits,pos,1)<>substring($5,pos,1)) END AS cpf_similarity,
+         ${cpfSimilarity} AS cpf_similarity,
          CASE WHEN $4::text IS NULL THEN 0 ELSE public.similarity(COALESCE(ct.email_norm,''),$4) END AS email_similarity,
          ($2::text IS NOT NULL AND public.contact_similarity_normalize(ct.full_name)=$2) AS same_name,
          ($3::text IS NOT NULL AND ct.phone_digits=$3) AS same_phone,
-         ($5::text IS NOT NULL AND cs.cpf_digits=$5) AS same_cpf,
+         ${sameCpf} AS same_cpf,
          ($4::text IS NOT NULL AND ct.email_norm=$4) AS same_email
        FROM public.contacts ct
-       LEFT JOIN public.contact_sensitive cs ON cs.organization_id=ct.organization_id AND cs.contact_id=ct.id
+       ${sensitiveJoin}
        WHERE ct.organization_id=$1 AND ${visible} AND (
          ($2::text IS NOT NULL AND public.contact_similarity_normalize(ct.full_name) OPERATOR(public.%) $2)
          OR ($3::text IS NOT NULL AND ct.phone_digits OPERATOR(public.%) $3)
          OR ($4::text IS NOT NULL AND ct.email_norm OPERATOR(public.%) $4)
-         OR ($5::text IS NOT NULL AND cs.cpf_digits OPERATOR(public.%) $5)
+         ${cpfCandidate}
        )
        ORDER BY GREATEST(
          CASE WHEN $2::text IS NULL THEN 0 ELSE public.similarity(public.contact_similarity_normalize(ct.full_name),$2) END,
          CASE WHEN $3::text IS NULL THEN 0 ELSE public.similarity(ct.phone_digits,$3) END,
-         CASE WHEN $5::text IS NULL THEN 0 ELSE public.similarity(COALESCE(cs.cpf_digits,''),$5) END,
+         ${cpfOrder},
          CASE WHEN $4::text IS NULL THEN 0 ELSE public.similarity(COALESCE(ct.email_norm,''),$4) END
        ) DESC,ct.id LIMIT 50`,
-      [p.orgId,name,phone,email,cpf,p.orgId,p.userId])).rows;
+      hasCpf ? [p.orgId,name,phone,email,cpf,p.orgId,p.userId] : [p.orgId,name,phone,email,p.orgId,p.userId])).rows;
     return rows.map((r) => {
       const reasons:string[]=[];
       if(r.same_name) reasons.push('Nome igual'); else if(r.name_similarity>=0.82) reasons.push('Nome parecido');

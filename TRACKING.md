@@ -1702,3 +1702,7 @@ A revisão estática dos endpoints de detalhe, paginação e timeline confirmou 
 Tentativa do E2E no QA `doctorsale-firstclient-authz2-20261214` parou no login Master sintético (403), antes do cenário e de qualquer gravação de negócio; seed não corresponde ao checkout. Não repetir nesse stack nem redefinir credenciais. Caso novo continua pendente e pode haver contador de throttle atualizado.
 
 CI run `49311036103` passou nos cinco jobs no commit `0361ed0e976b7e3c3522f383b3b97ee35e444224`. Esse CI não executa o E2E CTT-23; validação dinâmica permanece pendente. Nenhuma mudança em `main`, sem PR/merge/deploy/servidor.
+
+## PRM-R10 · consulta de similaridade · 2026-12-14
+
+Removida leitura/junção de `contact_sensitive` da checagem de similaridade sem CPF autorizado. Com `contact.sensitive.read` e CPF informado, consulta preserva a checagem. Testes focais Node 22 26/26 e typecheck aprovados em container isolado sem rede/read-only. PRM-R10 global continua parcial; revisar os demais campos e handlers sensíveis antes de certificar.
