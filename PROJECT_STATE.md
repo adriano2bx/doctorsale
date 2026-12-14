@@ -1209,3 +1209,7 @@ GitHub Actions run `49311036103` passou nos cinco jobs no commit `0361ed0e976b7e
 ### PRM-R10 · consulta de conflito em criação · 2026-12-14
 
 A revisão do `catch` de violação de unicidade em `POST /api/contacts` encontrou outro LEFT JOIN incondicional a `contact_sensitive`. Agora JOIN/CPF só aparecem quando CPF foi enviado após passar o gate `contact.sensitive.read`; placeholders da busca de e-mail continuam consistentes sem CPF. Testes Fastify com DB fake cobrem conflito sem CPF e a preservação do caso com CPF autorizado. A suíte `contact-search.test.ts` passou 28/28 em Node 22 e typecheck passou. CI do commit base `4d8b448` passou no run 49312539286; a alteração de conflito está em commit posterior e aguarda seu CI. PRM-R10 global e auditoria semântica continuam incompletos.
+
+### PRM-R10 · busca paginada de contatos · 2026-12-14
+
+`contactSearchPage` juntava `contact_sensitive` para qualquer busca, mesmo sem permissão. Agora o FROM inclui a tabela somente para convênio/ordenação autorizada ou busca direta por CPF com grant. Busca comum sem grant não menciona `contact_sensitive` nem `cpf_digits`; CPF em busca textual usa EXISTS condicional quando autorizado. Suíte focal `contact-search.test.ts` passou 30/30; backend typecheck passou em Node 22, container sem rede e bind mount read-only. PRM-R10 global continua parcial; auditoria semântica dos 247 handlers segue aberta.

@@ -2155,8 +2155,9 @@ export function buildApp(
   const CONTACT_SEARCH_FROM = `public.contacts ct
          LEFT JOIN public.users am ON am.id = ct.account_manager_id AND am.organization_id = ct.organization_id
          LEFT JOIN public.contact_professional cp ON cp.contact_id = ct.id AND cp.organization_id = ct.organization_id
-         LEFT JOIN public.companies co ON co.id = cp.company_id AND co.organization_id = cp.organization_id
-         LEFT JOIN public.contact_sensitive sj ON sj.contact_id = ct.id AND sj.organization_id = ct.organization_id`;
+         LEFT JOIN public.companies co ON co.id = cp.company_id AND co.organization_id = cp.organization_id`;
+  const contactSearchFrom = (joinSensitive: boolean) => `${CONTACT_SEARCH_FROM}${joinSensitive
+    ? '\n         LEFT JOIN public.contact_sensitive sj ON sj.contact_id = ct.id AND sj.organization_id = ct.organization_id' : ''}`;
 
   // Uma única consulta por página: joins 1:1 (PK em contact_id, users.id e companies.id), sem duplicar linhas.
   // Busca paginada pede uma linha a mais para saber se há próxima página; essa linha extra nunca é devolvida.
@@ -2166,9 +2167,10 @@ export function buildApp(
   // A comparação de linha (valor, id) preserva o desempate por UUID nos dois sentidos.
   async function contactSearchPage(c: pg.PoolClient, o: {
     orgId: string; userId: string; contactView: ContactView; where: string; params: unknown[]; sort: ContactSortKey; dir: ContactSortDir;
-    cursor: { i: string } | null; paged: boolean; showConvenio: boolean;
+    cursor: { i: string } | null; paged: boolean; showConvenio: boolean; joinSensitive: boolean;
   }): Promise<{ items: Record<string, unknown>[]; nextCursor: string | null }> {
     const expr = CONTACT_SORT_EXPR[o.sort];
+    const from = contactSearchFrom(o.showConvenio || o.joinSensitive);
     const dirSql = o.dir === 'asc' ? 'ASC' : 'DESC';
     const params: unknown[] = [...o.params, o.orgId, o.userId];
     const visible = contactVisibilitySql('ct', o.contactView, params.length - 1, params.length);
@@ -2178,7 +2180,7 @@ export function buildApp(
       params.push(o.orgId, o.cursor.i);
       const orgParam = params.length - 1;
       const idParam = params.length;
-      const anchorValue = `(SELECT ${expr} FROM ${CONTACT_SEARCH_FROM}
+      const anchorValue = `(SELECT ${expr} FROM ${from}
            WHERE ct.id = $${idParam}::uuid AND ct.organization_id = $${orgParam}::uuid AND (${where}))`;
       keyset = ` AND (${expr}, ct.id) ${o.dir === 'asc' ? '>' : '<'} (${anchorValue}, $${idParam}::uuid)`;
     }
@@ -2188,7 +2190,7 @@ export function buildApp(
       `SELECT ct.id, ct.full_name, ct.phone_digits, ct.status, ct.origin, ct.relationship, ct.category,
               ct.first_contact_active, ct.first_contact_at,
               am.full_name AS account_manager_name, co.name AS company_name${convenioColumn}
-         FROM ${CONTACT_SEARCH_FROM}
+         FROM ${from}
         WHERE (${where})${keyset}
         ORDER BY ${expr} ${dirSql}, ct.id ${dirSql}
         LIMIT $${params.length}`, params);
@@ -2236,20 +2238,23 @@ export function buildApp(
       }
       const run = (where: string, params: unknown[]) =>
         contactSearchPage(c, { orgId: p.orgId, userId: p.userId, contactView: p.contactView,
-          where, params, sort, dir, cursor, paged, showConvenio });
+          where, params, sort, dir, cursor, paged, showConvenio, joinSensitive: by === 'cpf' && p.permissions.has('contact.sensitive.read') });
       if (by === 'term') {
         if (q && (q.length < 3 || q.length > 254)) bad('Busca exige de 3 a 254 caracteres');
         const pat = q ? `%${escapeLike(q.toLowerCase())}%` : null;
         const digits = normalizeDigits(q);
         const canSearchCpf = p.permissions.has('contact.sensitive.read');
+        const cpfTermPredicate = canSearchCpf
+          ? `OR ($2 <> '' AND EXISTS (
+                   SELECT 1 FROM public.contact_sensitive cs
+                   WHERE cs.organization_id=ct.organization_id AND cs.contact_id=ct.id AND cs.cpf_digits LIKE $3 ESCAPE '\\'
+                 ))`
+          : 'OR ($4::boolean AND FALSE)';
         page = await run(
           `($1::text IS NULL OR lower(ct.full_name) LIKE $1 ESCAPE '\\'
               OR lower(COALESCE(ct.email_norm, '')) LIKE $1 ESCAPE '\\'
               OR ($2 <> '' AND ct.phone_digits LIKE $3 ESCAPE '\\')
-              OR ($2 <> '' AND $4::boolean AND EXISTS (
-                   SELECT 1 FROM public.contact_sensitive cs
-                   WHERE cs.contact_id = ct.id AND cs.cpf_digits LIKE $3 ESCAPE '\\'
-                 )))
+              ${cpfTermPredicate})
              AND ($5::text IS NULL OR ct.status = $5)
              AND ($6::text IS NULL OR ct.origin = $6)
              AND ($7::text IS NULL OR ct.relationship = $7)

@@ -419,6 +419,42 @@ test('busca por CPF sem contact.sensitive.read não toca o CPF e responde vazio'
   }
 });
 
+test('busca comum sem contact.sensitive.read não junta nem referencia CPF sensível', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.read'] });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({
+      method: 'POST', url: '/api/contacts/search', headers: AUTH_HEADERS,
+      payload: { by: 'term', q: CANARY.term },
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const query = searchCalls(calls).find((c) => c.sql.includes('FROM public.contacts ct'));
+    assert.ok(query, 'consulta comum deveria executar');
+    assert.ok(!query.sql.includes('contact_sensitive'));
+    assert.ok(!query.sql.includes('cpf_digits'));
+  } finally {
+    await app.close();
+  }
+});
+
+test('busca direta por CPF junta contact_sensitive com contact.sensitive.read', async () => {
+  const { pool, calls } = authPool({ orgType: 'negocios', permissions: ['contact.read', 'contact.sensitive.read'] });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({
+      method: 'POST', url: '/api/contacts/search', headers: AUTH_HEADERS,
+      payload: { by: 'cpf', q: CANARY.cpf },
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const query = searchCalls(calls).find((c) => c.sql.includes('FROM public.contacts ct'));
+    assert.ok(query, 'consulta por CPF deveria executar com grant');
+    assert.ok(query.sql.includes('contact_sensitive'));
+    assert.ok(query.sql.includes('cpf_digits'));
+  } finally {
+    await app.close();
+  }
+});
+
 test('filtro de convênio exige contact.sensitive.read', async () => {
   const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.read'] });
   const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
