@@ -393,6 +393,48 @@ test('cursor em busca direta por telefone é recusado', async () => {
   }
 });
 
+test('exportação CSV comum não consulta contact_sensitive', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.read', 'contact.export'] });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({ method: 'POST', url: '/api/contacts/export.csv', headers: AUTH_HEADERS, payload: {} });
+    assert.equal(res.statusCode, 200);
+    const exportQuery = calls.find((c) => c.sql.includes('FROM public.contacts ct') && c.sql.includes('LIMIT 50001'))?.sql;
+    assert.ok(exportQuery);
+    assert.ok(!exportQuery.includes('contact_sensitive'));
+    assert.ok(!exportQuery.includes('cs.convenio'));
+  } finally {
+    await app.close();
+  }
+});
+
+test('filtro de convênio na exportação lê contact_sensitive só com grant', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.read', 'contact.export', 'contact.sensitive.read'] });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({ method: 'POST', url: '/api/contacts/export.csv', headers: AUTH_HEADERS, payload: { convenio: 'Convênio sintético' } });
+    assert.equal(res.statusCode, 200);
+    const exportQuery = calls.find((c) => c.sql.includes('FROM public.contacts ct') && c.sql.includes('LIMIT 50001'))?.sql;
+    assert.ok(exportQuery);
+    assert.ok(exportQuery.includes('contact_sensitive'));
+    assert.ok(exportQuery.includes('cs.convenio=$10'));
+  } finally {
+    await app.close();
+  }
+});
+
+test('filtro sensível na exportação é recusado antes da consulta sem grant', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.read', 'contact.export'] });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({ method: 'POST', url: '/api/contacts/export.csv', headers: AUTH_HEADERS, payload: { convenio: 'Convênio sintético' } });
+    assert.equal(res.statusCode, 403);
+    assert.equal(calls.filter((c) => c.sql.includes('FROM public.contacts ct')).length, 0);
+  } finally {
+    await app.close();
+  }
+});
+
 test('registros de log não contêm termos, filtros, CPF nem telefone da requisição', async () => {
   const { pool } = authPool({ orgType: 'saude', permissions: ['contact.read'] });
   const out = captureStream();

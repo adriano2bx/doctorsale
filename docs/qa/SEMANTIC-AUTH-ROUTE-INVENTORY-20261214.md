@@ -111,3 +111,7 @@ Limites: não revisa rotação/revogação concorrente de escopo do usuário des
 ## Card de contato · minimização do SQL sem PRM-R10 · 2026-12-14
 
 Revisão de `GET /api/contacts/:id` encontrou que a resposta mascarava CPF, nascimento, Saúde e observações sem `contact.sensitive.read`, mas o SELECT ainda lia `birth_date` e fazia LEFT JOIN a `contact_sensitive`. Corrigido: para perfil sem o grant, o SQL usa colunas `NULL` tipadas e não junta `contact_sensitive` nem `contact_observations`; o cálculo de idade também fica restrito a perfis autorizados em organização Saúde. O formato da resposta permanece igual. `backend/test/contact-search.test.ts` passou 21/21 em Node 22 e cobre SQL/resposta com e sem o grant; backend typecheck passou. A revisão semântica global continua incompleta.
+
+## Exportação CSV de contatos · minimização do filtro sensível · 2026-12-14
+
+Revisão de `POST /api/contacts/export.csv` encontrou que uma exportação sem filtro de convênio ainda fazia LEFT JOIN a `contact_sensitive`, embora o grant `contact.sensitive.read` fosse exigido apenas quando o filtro era informado. Corrigido: a junção e o predicado `cs.convenio` só entram no SQL quando há filtro; sem filtro, não se consulta a tabela sensível. Sem `contact.sensitive.read`, filtro por convênio segue recusado antes da leitura. `backend/test/contact-search.test.ts` passou 24/24 em Node 22 e backend typecheck passou. A resposta CSV não mudou; a auditoria semântica global permanece incompleta.

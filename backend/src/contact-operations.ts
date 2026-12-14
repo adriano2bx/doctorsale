@@ -82,14 +82,15 @@ export function registerContactOperations(app:FastifyInstance,{pool,requireAuth,
     const search=typeof f.search==='string'?f.search.trim().toLocaleLowerCase('pt-BR'):'';if(f.search!==undefined&&search.length<3)fail('Busca de exportação deve ter ao menos 3 caracteres');
     const escaped=search.replace(/[\\%_]/g,ch=>`\\${ch}`),digits=normalizeDigits(search);
     const visible=contactVisibilitySql('ct',p.contactView,11,12);
+    const convenio=f.convenio?f.convenio:null;
     const result=await withTenant(pool,p.orgId,async(c)=>{
       for(const k of filters)if(f[k])await requireContactOption(c,p.orgId,k,f[k]!,true);
       const rows=(await c.query<any>(`SELECT ct.full_name,ct.phone_digits,ct.email_norm,ct.email_type,ct.status,ct.origin,ct.relationship,ct.category,ct.created_at FROM public.contacts ct
-      LEFT JOIN public.contact_sensitive cs ON cs.contact_id=ct.id AND cs.organization_id=ct.organization_id
+      ${convenio?'LEFT JOIN public.contact_sensitive cs ON cs.contact_id=ct.id AND cs.organization_id=ct.organization_id':''}
       WHERE ct.organization_id=$1 AND ${visible} AND ($2::text IS NULL OR ct.status=$2) AND ($3::text IS NULL OR ct.origin=$3) AND ($4::text IS NULL OR ct.relationship=$4) AND ($5::text IS NULL OR ct.category=$5)
         AND ($6::text IS NULL OR lower(ct.full_name) LIKE $6 ESCAPE '\\' OR lower(COALESCE(ct.email_norm,'')) LIKE $6 ESCAPE '\\' OR ($7<>'' AND ct.phone_digits LIKE $8 ESCAPE '\\'))
-        AND (NOT $9::boolean OR ct.first_contact_active) AND ($10::text IS NULL OR cs.convenio=$10)
-      ORDER BY ct.full_name,ct.id LIMIT ${MAX_EXPORT+1}`,[p.orgId,f.status||null,f.origin||null,f.relationship||null,f.category||null,search?`%${escaped}%`:null,digits.length>=3?digits:'',`%${digits}%`,f.firstContact===true,f.convenio||null,p.orgId,p.userId])).rows;
+        AND (NOT $9::boolean OR ct.first_contact_active) ${convenio?'AND cs.convenio=$10':'AND $10::text IS NULL'}
+      ORDER BY ct.full_name,ct.id LIMIT ${MAX_EXPORT+1}`,[p.orgId,f.status||null,f.origin||null,f.relationship||null,f.category||null,search?`%${escaped}%`:null,digits.length>=3?digits:'',`%${digits}%`,f.firstContact===true,convenio,p.orgId,p.userId])).rows;
       if(rows.length>MAX_EXPORT)throw new HttpError(413,'export_limit_exceeded','Refine os filtros: exportação limitada a 50.000 contatos.');
       await audit(c,{orgId:p.orgId,actorId:p.userId,action:'contacts_exported',objectType:'contacts',detail:{count:rows.length}});
       const header=['Nome','Celular','E-mail','Tipo de e-mail','Status','Origem','Relacionamento','Categoria','Criado em'];const lines=[header.map(cell).join(',')];

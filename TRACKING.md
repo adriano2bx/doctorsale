@@ -1690,3 +1690,7 @@ Inspecionadas transfer e rotas CONV-12. Grant/owner/scope e elegibilidade de des
 ## PRM-R10 · minimização do card de contato · 2026-12-14
 
 `contactCard` agora não busca dados sensíveis no PostgreSQL quando o ator não possui `contact.sensitive.read`: SELECT usa NULL tipado, não junta `contact_sensitive`/`contact_observations` e não calcula idade. Payload externo não mudou. `contact-search.test.ts` 21/21 e typecheck Node 22 aprovados. Evidência no inventário semântico; revisão global continua pendente.
+
+## PRM-R10 · minimização da exportação CSV · 2026-12-14
+
+Exportação comum de contatos deixou de consultar `contact_sensitive`. JOIN e filtro por convênio são gerados apenas para solicitação explícita e grant válido. Regressão focal 24/24 e typecheck Node 22 passaram; nenhuma alteração de resposta. Detalhes no inventário semântico; auditoria global segue aberta.

@@ -1187,3 +1187,7 @@ Transferência exige grant, conversa visível/atribuída e destino com perfil, v
 ## Minimização de consulta no card de Contato · PRM-R10 · 2026-12-14
 
 Corrigido `GET /api/contacts/:id`: sem `contact.sensitive.read`, o SQL deixa de selecionar nascimento/CPF/dados clínicos/observações e não junta as tabelas sensíveis; a API continua devolvendo campos nulos como antes. Com grant, a leitura segue habilitada. Suíte focal Node 22 21/21 e backend typecheck passaram. Detalhes e limites em `docs/qa/SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`; restante da auditoria global continua aberto.
+
+## Minimização em exportação de Contatos · PRM-R10 · 2026-12-14
+
+Corrigido `POST /api/contacts/export.csv`: uma exportação sem filtro de convênio não junta mais `contact_sensitive`; o JOIN/predicado sensível só é incluído com filtro, e esse filtro exige `contact.sensitive.read` antes da consulta. Suíte focal de Contatos passou 24/24 em Node 22 e backend typecheck passou. Payload CSV inalterado. Inventário semântico atualizado; revisão global permanece incompleta.
