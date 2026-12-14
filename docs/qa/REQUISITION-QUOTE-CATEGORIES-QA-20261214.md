@@ -15,7 +15,7 @@ Implementação local da configuração CPB-27/ORC-02 para organizações de Neg
 
 - Backend TypeScript: `npm run typecheck` — passou em Node 22.
 - Frontend TypeScript: `npm run typecheck` — passou em Node 22.
-- Integração PostgreSQL: pendente da CI descartável do PR; o ambiente local não tem `DATABASE_URL`/`DATABASE_APP_URL`. Nenhum banco ou container de outro projeto foi usado ou alterado.
+- Integração PostgreSQL: o cenário CPB-27/ORC-02 passou na suíte backend 985/985 com PostgreSQL 16 descartável. CI push `49384269563` e CI PR `49384281676` passaram os cinco jobs (backend, frontend, secret scan, Compose guards e imagens/SBOM). O ambiente local não tem `DATABASE_URL`/`DATABASE_APP_URL`; nenhum banco ou container de outro projeto foi usado ou alterado.
 - Sem teste visual de navegador nesta fatia.
 
 ## Limites e classificação

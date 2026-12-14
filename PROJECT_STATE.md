@@ -1392,6 +1392,6 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 ## CPB-27 / ORC-01–02 · configuração local · 2026-12-14
 
 - Migration 0089, API e tela locais permitem configurar categorias de requisição, funis de oportunidade e designs de orçamento por organização de Negócios; backend exige `flow.config.manage`, RLS/constraints mantêm o escopo da organização, e auditoria não grava texto de apresentação.
-- Typechecks backend e frontend passaram. Teste de integração PostgreSQL está adicionado e aguarda CI descartável; não foram usados bancos/containers de outras aplicações.
+- Typechecks backend e frontend passaram. Suíte backend PostgreSQL 985/985, incluindo o cenário CPB-27/ORC-02; CI push `49384269563` e PR `49384281676` passaram cinco jobs cada. Não foram usados bancos/containers de outras aplicações.
 - O mapa foi reclassificado mecanicamente: 31 PRONTO, 121 PARCIAL, 21 AUSENTE e 75 GATED em 273 linhas. CPB-27/ORC-01/02 e Config §9 item 10 seguem PARCIAL. Geração/envio de orçamento, PDF, landpage, Copilot, notificação e integração comercial seguem ausentes/gated.
 - Primeiro cliente continua NÃO LIBERADO pelos gates globais de produto, privacidade/aceite, homologação e go-live. Nenhuma mudança em servidor/EasyPanel/produção/outros serviços. Evidência: `docs/qa/REQUISITION-QUOTE-CATEGORIES-QA-20261214.md`.

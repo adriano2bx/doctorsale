@@ -1960,5 +1960,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Proteger API com `flow.config.manage` + Business; limitar o funil ao tipo `opportunity`; limitar cores, validade, valores padrão e inativação de itens em uso.
 - [x] Conectar tela de Configurações somente para Negócios.
 - [x] Typecheck backend/frontend passou; atualizar mapa e QA sem promover itens gated.
-- [ ] Aguardar CI descartável PostgreSQL para o teste de integração novo. Criação/envio de orçamento, PDF, landpage, Copilot e notificação não fazem parte desta entrega.
+- [x] Teste de integração PostgreSQL incluído na regressão 985/985; CI push `49384269563` e PR `49384281676` passaram cinco jobs cada. Criação/envio de orçamento, PDF, landpage, Copilot e notificação não fazem parte desta entrega.
 - [ ] Primeiro cliente segue NÃO LIBERADO pelos gates globais. Sem alteração em EasyPanel/servidor/produção/outros serviços.
