@@ -1136,3 +1136,8 @@ A correção do teste frontend e o isolamento do teste de papel de banco passara
 ### CI do HEAD documental confirmado · 2026-12-14
 
 Run 19 passou no commit `f1dd85914b421a44869efaaa370a1a850fd6e0f3`; todos os jobs do workflow CI concluíram com sucesso. Como o commit só registra o resultado do run 18, isto confirma que a reconciliação documental também está verde. O branch segue sem merge; nenhum deploy ou servidor foi alterado.
+
+
+### CI oficial · HEAD d61a7bb · run 20 · 2026-12-14
+
+Run 20 passou integralmente no commit `d61a7bb8b73785036685189f450be9cb3ecc0931`: Backend Node 22/PostgreSQL 16, Frontend, secret scanning, builds OCI/SBOM e guardas estáticos EasyPanel concluídos com sucesso. Este HEAD só reconcilia os registros do run 19; não houve mudança de produto nesta etapa. Branch `codex/prod-readiness-local` segue sem integração em `main`, sem deploy e sem alteração em servidor/EasyPanel/outros serviços. Primeiro cliente continua NÃO LIBERADO pelos gaps já listados acima.

@@ -808,3 +808,6 @@ Recheck: IDs de fila padrão fora do escopo agora são omitidos, e save parcial 
 
 
 **Confirmação do HEAD documental · CI run 19 · 2026-12-14:** todos os jobs passaram no commit `f1dd85914b421a44869efaaa370a1a850fd6e0f3`; reconciliação factual validada sem alterações de produto. Continua sendo uma branch não integrada e não representa liberação do primeiro cliente.
+
+
+**CI oficial · run 20 · 2026-12-14:** todos os jobs passaram no HEAD `d61a7bb8b73785036685189f450be9cb3ecc0931` (backend Node 22/PostgreSQL 16, frontend, secret scan, imagens OCI/SBOM e Compose guards). Confirma a reconciliação documental anterior; não libera primeiro cliente. Branch não integrada, sem deploy/alteração de produção.

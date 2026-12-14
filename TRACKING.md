@@ -1645,3 +1645,6 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 
 
 - [x] CI run 19 passou no HEAD `f1dd85914b421a44869efaaa370a1a850fd6e0f3` (todos os jobs verdes), confirmando também o commit documental do run 18. Branch sem merge/deploy.
+
+
+- [x] CI oficial run 20 passou integralmente no HEAD `d61a7bb8b73785036685189f450be9cb3ecc0931` (backend, frontend, secret scan, OCI/SBOM e EasyPanel guards). Reconciliação documental apenas; branch sem merge/deploy. Primeiro cliente continua bloqueado por gaps de produto, mensageria real, revisão semântica global e gates de privacidade/aceite/operação.
