@@ -1952,3 +1952,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Usar `__Host-ds_session` quando `cookieSecure=true`; manter cookie local HTTP e alinhar emissão, leitura, logout e expiração.
 - [x] Focal auth-hardening 17/17 e typecheck Node 22; relatório `docs/qa/HOST-COOKIE-T06-QA-20261214.md`.
 - [ ] Deploy/relogin não executados. TLS/HSTS/headers/portas e validação pelo domínio externo seguem pendentes; sem alteração no servidor/EasyPanel.
+- [x] Regressões de bootstrap e Flow alinhadas ao cookie `__Host-` quando `cookieSecure=true`; fixture de desenvolvimento mantém `ds_session`.
+- [x] CI do HEAD `85372df` passou nos cinco jobs tanto no push `49376981963` quanto na PR `49376997403`, incluindo regressão completa Node 22/PostgreSQL 16.
