@@ -1700,3 +1700,5 @@ Exportação comum de contatos deixou de consultar `contact_sensitive`. JOIN e f
 A revisão estática dos endpoints de detalhe, paginação e timeline confirmou filtro de `contact_view` dos contatos associados e da âncora do cursor. Acrescentado E2E para empresa visível com contato de outro responsável, cobrindo cartão e lista. Execução pendente; não considerar validado até rodar no QA identificado. Nenhum bypass encontrado na inspeção focal. `semantic_authorization_reviewed:false` permanece.
 
 Tentativa do E2E no QA `doctorsale-firstclient-authz2-20261214` parou no login Master sintético (403), antes do cenário e de qualquer gravação de negócio; seed não corresponde ao checkout. Não repetir nesse stack nem redefinir credenciais. Caso novo continua pendente e pode haver contador de throttle atualizado.
+
+CI run `49311036103` passou nos cinco jobs no commit `0361ed0e976b7e3c3522f383b3b97ee35e444224`. Esse CI não executa o E2E CTT-23; validação dinâmica permanece pendente. Nenhuma mudança em `main`, sem PR/merge/deploy/servidor.

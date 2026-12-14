@@ -1197,3 +1197,7 @@ Corrigido `POST /api/contacts/export.csv`: uma exportação sem filtro de convê
 A leitura estática de cartão, lista paginada e timeline de empresa confirmou filtros de `contact_view` tanto nos contatos/atividades quanto na âncora do cursor; sem `contact.sensitive.read`, a timeline não consulta atividades. A cobertura existente não tinha cenário de empresa visível com contato vinculado fora do escopo. Acrescentei esse caso ao E2E PERM-04 para verificar omissão no cartão e endpoint paginado; **pendente executar no QA explícito**, portanto sem alegação de aprovação. Não encontrei bypass nesta leitura. Auditoria semântica global permanece `false`; sem alteração de produção.
 
 A execução focal do caso novo foi tentada no stack identificado `doctorsale-firstclient-authz2-20261214`; login Master sintético recebeu 403 antes do cenário, pois o seed de credencial do stack difere do checkout. Não repeti login nem troquei senha. O caso permanece não validado; erro pode contar no throttle sintético. Nenhum registro de negócio foi criado por essa tentativa.
+
+### CI do caso de regressão CTT-23 · 2026-12-14
+
+GitHub Actions run `49311036103` passou nos cinco jobs no commit `0361ed0e976b7e3c3522f383b3b97ee35e444224` (backend Node 22/PostgreSQL 16, frontend, secret scan, OCI/SBOM e guards EasyPanel). O workflow não executa `tests/e2e/contact-module-view.test.mjs`; o caso novo continua pendente devido ao login 403 no stack QA preexistente. `origin/main` continua `d5cd61570f767356c6ba91e914e8f789c7cc897e`; sem PR/merge/deploy e sem mudança de servidor.

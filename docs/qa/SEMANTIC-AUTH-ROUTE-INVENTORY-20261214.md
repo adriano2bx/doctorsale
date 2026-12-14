@@ -123,3 +123,5 @@ Revisão estática focal de `GET /api/companies/:id`, `/contacts` e `/timeline`:
 ### Execução tentada do caso novo · 2026-12-14
 
 O stack QA identificado pelas labels `doctorsale-firstclient-authz2-20261214` respondeu no health check, mas o usuário Master sintético foi recusado com HTTP 403 durante login, antes de qualquer criação de registro do cenário. O stack existente usa seed de credencial diferente da cópia local de `secrets/seed_password.txt`. Parei a tentativa sem trocar senhas nem repetir login; o E2E permanece não validado. A recusa pode ter sido registrada pelo mecanismo de throttle. Não tocar nesse stack novamente até provisionar um QA isolado com seed conhecido.
+
+O commit `0361ed0e976b7e3c3522f383b3b97ee35e444224` foi validado pelo GitHub Actions run `49311036103`, cinco jobs verdes, incluindo regressão backend PostgreSQL. O workflow não executa o E2E deste caso; o status dinâmico continua pendente. O sucesso do CI não altera `semantic_authorization_reviewed:false`.
