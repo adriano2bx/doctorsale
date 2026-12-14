@@ -1905,3 +1905,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Evidência local `artifacts/qa/20261214T173619Z/`.
 - [x] CI remoto do commit `fcd98da` passou nos workflows push `49350786358` e PR `49350805045` (cinco jobs cada).
 - [ ] Auditoria semântica integral e aceite/go-live seguem pendentes; primeiro cliente NÃO LIBERADO.
+
+### Revisão focal · convites e sessões · 2026-12-14
+- [x] Leitura estática de autorização/tenant e migrations 0061/0062; relatório `docs/qa/INVITATIONS-SESSIONS-AUTHORIZATION-REVIEW-20261214.md`.
+- [x] Reconciliados testes de integração existentes para uso único, limites, revogação e isolamento; não executados nesta revisão.
+- [ ] Auditoria semântica global, onboarding operacional, gates de cliente e go-live permanecem abertos; primeiro cliente NÃO LIBERADO.

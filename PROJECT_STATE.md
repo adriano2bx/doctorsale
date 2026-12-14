@@ -1349,3 +1349,7 @@ A auditoria encontrou dois TOCTOU: conclusão de atividade e marcar notificaçã
 ### Verificação integrada local · 2026-12-14
 
 `sh scripts/verify-local.sh` passou no Compose QA isolado: E2E principal 115/115, focais de API/UI sem falhas, seed guard recusou produção, persistência após reinício passou, readiness 503 com DB parado e 200 após retorno, varredura sensível dos logs = 0; api/db/web ficaram healthy. Evidência local `artifacts/qa/20261214T173619Z/`; projeto QA dedicado parado ao final e volumes sintéticos preservados. Backend typecheck, sintaxe E2E e `git diff --check` passaram. Commit `fcd98da` também passou CI GitHub push `49350786358` e PR `49350805045`, cinco jobs cada. Isso não equivale à revisão semântica integral ou aceite/go-live. Primeiro cliente NÃO LIBERADO.
+
+### Convites e sessões · revisão focal · 2026-12-14
+
+Leitura estática de rotas e migrations `0061`/`0062`: convites usam `access.manage`, limites de criação e redenção, token armazenado apenas como hash, uso único e transação tenant-scoped; revogação de sessões revalida o tenant, limita a sessões ativas e protege Master. Testes de integração existentes cobrem os caminhos principais e negações; não foram executados nesta revisão. Sem bypass aparente no recorte. Relatório `docs/qa/INVITATIONS-SESSIONS-AUTHORIZATION-REVIEW-20261214.md`. Auditoria global segue `semantic_authorization_reviewed:false`; primeiro cliente NÃO LIBERADO.
