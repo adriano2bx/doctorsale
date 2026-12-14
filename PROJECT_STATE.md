@@ -1253,3 +1253,7 @@ Leitura estática de listagem/detalhe, contatos e timeline, filtros/cursor e mut
 ### Correção PRM-R10 · leitura da Requisição · 2026-12-14
 
 A revisão encontrou que o GET de Requisição selecionava convênio/plano do banco mesmo ao mascará-los na resposta sem `contact.sensitive.read`. A query agora substitui ambos por `NULL::text` e mantém sem consulta os itens TUSS nesse caminho. Regressão sintética em Node 22 2/2; typecheck backend passou em container sem rede/read-only. Evidência `docs/qa/REQUISITION-SENSITIVE-READ-QA-20261214.md`. CONV-35 permanece PARCIAL em funcionalidades não relacionadas. Revisão global e gates de primeiro cliente seguem abertos; sem operação no servidor.
+
+### CI da minimização de Requisição · 2026-12-14
+
+O HEAD `786f55a3136634327ea6a068f989ff9ed171c796` passou ambos os workflows: runs 49324904456 e 49324925376; backend Node 22/PostgreSQL 16, frontend, secret scan, OCI/SBOM e Compose guards verdes. A regressão focal 2/2 e backend typecheck também passaram. PR #1 segue draft, sem merge/deploy. Dado real e primeiro cliente continuam bloqueados por decisões reservadas de privacidade/negócio, demais requisitos aprovados, integração e aceite.

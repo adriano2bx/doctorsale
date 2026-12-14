@@ -1774,3 +1774,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Regressão Node 22 2/2 e backend typecheck em container isolado read-only.
 - [x] Relatório QA e erratas no mapa/inventário.
 - [ ] CI do commit com a correção pendente; auditoria global e demais release gates continuam abertos.
+
+### CI da correção PRM-R10 Requisição · 2026-12-14
+
+- [x] Runs 49324904456 e 49324925376 passaram os cinco jobs no HEAD 786f55a.
+- [x] Regressão Node22 2/2 e typecheck backend aprovados antes do push.
+- [ ] Gates de produto, privacidade/dados reais, provedores, aceite e go-live continuam; nenhum deploy ou operação no servidor.
