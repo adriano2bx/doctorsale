@@ -10,7 +10,7 @@ A consulta textual autorizada por CPF precisava manter o parâmetro booleano de 
 - `scripts/verify-local.sh` concluiu em stack Docker exclusivamente QA `doctorsale-firstclient-final-20261214`, porta loopback 18481, com volumes próprios. PostgreSQL 102/102; E2E principal 115 aprovados, 0 falhas e 2 skips declarados; E2E adicional 1/1; demais grupos E2E passaram, incluindo UI/fluxos de conversa, permissões e produtos. Seed de produção recusado; reinício/persistência aprovado; readiness 503 com banco parado e 200 após retorno; varredura encontrou 0 ocorrência sensível.
 - Execução focal separada dos cinco arquivos de busca/filtros/gerente/primeiro-contato/visão de empresa: 6/6 aprovados.
 - Artefatos sanitizados: `artifacts/qa/20261214T145949Z/`. Stack e volumes QA preservados; produção e demais serviços não foram tocados.
-- CI do commit com a correção `6e878c0f52aa299592ee0a8408510fc5d324fae7` ainda em execução no registro deste relatório (run 49316694325); aguardar resultado antes de considerar CI aprovado.
+- CI do commit de código `6e878c0f52aa299592ee0a8408510fc5d324fae7` (run 49316694325) foi cancelado pelo GitHub quando a execução do commit documental seguinte tomou precedência. O HEAD `06d6945be2006f46afb7816cbc88b2c0b2b20821`, que contém exatamente esse código mais esta reconciliação, passou os cinco jobs no run 49316920314: backend Node 22/PostgreSQL 16, frontend, secret scan, imagens OCI/SBOM e guards Compose EasyPanel. CI verde para o conteúdo registrado.
 
 ## Limites
 

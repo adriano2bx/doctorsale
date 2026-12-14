@@ -1719,3 +1719,7 @@ PRM-R10: busca paginada comum deixa de juntar/referenciar tabela sensível sem g
 - [x] Relatório `docs/qa/CONTACT-SEARCH-MINIMIZATION-QA-20261214.md`; evidência sanitizada `artifacts/qa/20261214T145949Z/`.
 - [ ] CI do commit `6e878c0f52aa299592ee0a8408510fc5d324fae7`, run 49316694325, ainda pendente.
 - [ ] Auditoria semântica completa, requisitos e validações externas, gates de privacidade/aceite/go-live continuam necessários; primeiro cliente NÃO LIBERADO.
+
+### Errata CI · PRM-R10 · 2026-12-14
+
+Run 49316694325 do commit de código foi cancelado por supersessão; run 49316920314 no HEAD `06d6945be2006f46afb7816cbc88b2c0b2b20821` passou todos os cinco jobs (backend/PostgreSQL, frontend, secret scan, OCI/SBOM, Compose). O código corrigido está incluído nesse HEAD e no CI verde. Primeiro cliente permanece não liberado.
