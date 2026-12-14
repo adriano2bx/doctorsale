@@ -1293,3 +1293,7 @@ Run PR 49341862139: migration 0088/build aprovados, frontend, Compose guards, se
 ### CI verde · CONV-11 observação/aviso · 2026-12-14
 
 A correção do helper de teste está em `60f76b6`. PR workflow 49342592203 passou cinco jobs; backend Node 22/PostgreSQL 16 967/967, zero falhas/skips; frontend build+wiring, Compose guards, secret scan e imagens OCI/SBOM passaram. Push workflow 49342572709 ainda estava em execução nesta leitura. Implementação local aprovada por CI; CONV-11 segue PARCIAL pelas lacunas restantes no mapa. PR #1 continua draft; sem merge/deploy/servidor; primeiro cliente NÃO LIBERADO.
+
+### Revisão focal · respostas rápidas · 2026-12-14
+
+Leitura estática das rotas pessoais/compartilhadas, migrations e testes existentes: owner/tenant para respostas pessoais; fila + visibilidade da conversa + `conv.message` para respostas compartilhadas; `access.manage`/escopo de fila para administração. Nenhum bypass aparente neste recorte. Relatório `docs/qa/QUICK-REPLIES-AUTHORIZATION-REVIEW-20261214.md`; inventário atualizado; sem testes adicionais. Inserção em mensagem/envio por provedor e revisão semântica global continuam abertas; primeiro cliente NÃO LIBERADO.

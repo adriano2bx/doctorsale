@@ -1841,3 +1841,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] PR CI 49342592203 passou os cinco jobs; backend Node22/PostgreSQL16 967/967, zero falhas/skips, migration 0088 incluída.
 - [x] Frontend build+wiring, Compose guards, secret scan e OCI/SBOM passaram.
 - [ ] Push workflow 49342572709 ainda rodava nesta leitura; demais lacunas de CONV-11 e first-client gates seguem abertas. PR draft; sem merge/deploy/servidor.
+
+### Revisão focal · respostas rápidas · 2026-12-14
+- [x] Revisar estaticamente gates, ownership, tenant, visibilidade de conversa/fila e auditoria de respostas pessoais e compartilhadas.
+- [x] Registrar `docs/qa/QUICK-REPLIES-AUTHORIZATION-REVIEW-20261214.md` e atualizar inventário; nenhum bypass neste recorte.
+- [ ] Envio real, provedor, revisão global de 247 handlers e demais release gates permanecem pendentes; primeiro cliente NÃO LIBERADO.
