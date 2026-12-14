@@ -36,9 +36,6 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
   let masterB: Actor;
   let viewerA: Actor; // lst.view e dsp.view apenas
   let agenteA: Actor; // sem permissões LST/DSP (negação por padrão)
-  let scopedManagerA: Actor;
-  let scopedContactA: string;
-  let outOfScopeContactA: string;
   let productA: string;
   let productInactiveA: string;
   let productB: string;
@@ -152,20 +149,17 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       );
     }
     const viewerProfile = await customProfile(orgA, 'Consulta DSP', ['lst.view', 'dsp.view', 'contact.read']);
-    const scopedManagerProfile = await customProfile(orgA, 'Gestor DSP escopo próprio', ['lst.view', 'dsp.view', 'dsp.launch', 'contact.read'], 'mine');
     const agenteProfile = await profileId(orgA, 'Agente');
 
     const emails = { masterA: `master-a-${stamp}@test.local`, masterB: `master-b-${stamp}@test.local`, viewer: `viewer-${stamp}@test.local`, agente: `agente-${stamp}@test.local` };
     await makeUser(orgA, masterProfileA, 'master', emails.masterA);
     await makeUser(orgB, masterProfileB, 'master', emails.masterB);
     await makeUser(orgA, viewerProfile, 'consulta', emails.viewer);
-    const scopedManagerId = await makeUser(orgA, scopedManagerProfile, 'consulta', `gestor-${stamp}@test.local`);
     const agenteId = await makeUser(orgA, agenteProfile, 'agente', emails.agente);
 
     masterA = { cookie: await login(`lst-a-${stamp}`, emails.masterA), userId: '' };
     masterB = { cookie: await login(`lst-b-${stamp}`, emails.masterB), userId: '' };
     viewerA = { cookie: await login(`lst-a-${stamp}`, emails.viewer), userId: '' };
-    scopedManagerA = { cookie: await login(`lst-a-${stamp}`, `gestor-${stamp}@test.local`), userId: scopedManagerId };
     agenteA = { cookie: await login(`lst-a-${stamp}`, emails.agente), userId: agenteId };
 
     productA = await createProduct(masterA, 'Serviço sintético A', 10000);
@@ -179,12 +173,6 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
     consentedActiveContact = await createContact(masterA, 'Alfa Teste', '11911112222', 'alfa.sintetico@example.test');
     noConsentContact = await createContact(masterA, 'Bravo Teste', '21933334444', 'bravo.sintetico@example.test');
     consentedInactiveContact = await createContact(masterA, 'Charlie Teste', '31955556666', 'charlie.sintetico@example.test');
-    scopedContactA = await createContact(masterA, 'Alvo visível sintético', '41977778888', 'alvo.visivel@example.test');
-    outOfScopeContactA = await createContact(masterA, 'Alvo externo sintético', '51988889999', 'alvo.externo@example.test');
-    await admin.query('UPDATE contacts SET account_manager_id = $2 WHERE organization_id = $1 AND id = $3', [orgA, scopedManagerId, scopedContactA]);
-    await admin.query('UPDATE contacts SET account_manager_id = $2 WHERE organization_id = $1 AND id = $3', [orgA, agenteId, outOfScopeContactA]);
-    await grantConsent(masterA, scopedContactA);
-    await grantConsent(masterA, outOfScopeContactA);
     await grantConsent(masterA, consentedActiveContact);
     await grantConsent(masterA, consentedInactiveContact);
     const inactivate = await api(masterA, 'PATCH', `/api/contacts/${consentedInactiveContact}`, { status: 'Inativo', statusReason: 'Sintético de teste' });
@@ -566,26 +554,49 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
     });
 
     it('prévia e simulação limitam o público aos contatos visíveis ao gestor', async () => {
-      const created = await api(masterA, 'POST', '/api/lst/lists', await fullListPayload('Lista com escopo sintético', [productA], { audience: { statuses: ['Ativo'] } }));
+      const stamp = `${Date.now().toString(36)}scope`;
+      const slug = `lst-${stamp}`;
+      const scopeOrg = await makeOrg(slug);
+      const scopeMasterProfile = await profileId(scopeOrg, 'Master');
+      await admin.query(
+        `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
+         VALUES($1, $2, 'lst.edit') ON CONFLICT DO NOTHING`, [scopeOrg, scopeMasterProfile],
+      );
+      const scopeMasterEmail = `master-${stamp}@test.local`;
+      const scopeMasterId = await makeUser(scopeOrg, scopeMasterProfile, 'master', scopeMasterEmail);
+      const scopeMaster: Actor = { cookie: await login(slug, scopeMasterEmail), userId: scopeMasterId };
+      const managerProfile = await customProfile(scopeOrg, `Gestor de escopo ${stamp}`, ['lst.view', 'contact.read', 'dsp.launch'], 'mine');
+      const managerEmail = `gestor-${stamp}@test.local`;
+      const managerId = await makeUser(scopeOrg, managerProfile, 'consulta', managerEmail);
+      const scopedManager: Actor = { cookie: await login(slug, managerEmail), userId: managerId };
+      const scopedProductId = await createProduct(scopeMaster, `Serviço de escopo ${stamp}`, 12000);
+      const visibleContactId = await createContact(scopeMaster, 'Alvo visível sintético', '41977778888', 'alvo.visivel@example.test');
+      const hiddenContactId = await createContact(scopeMaster, 'Alvo externo sintético', '51988889999', 'alvo.externo@example.test');
+      await admin.query('UPDATE contacts SET account_manager_id = $2 WHERE organization_id = $1 AND id = $3', [scopeOrg, managerId, visibleContactId]);
+      await admin.query('UPDATE contacts SET account_manager_id = $2 WHERE organization_id = $1 AND id = $3', [scopeOrg, scopeMasterId, hiddenContactId]);
+      await grantConsent(scopeMaster, visibleContactId);
+      await grantConsent(scopeMaster, hiddenContactId);
+
+      const created = await api(scopeMaster, 'POST', '/api/lst/lists', await fullListPayload('Lista com escopo sintético', [scopedProductId], { audience: { statuses: ['Ativo'] } }));
       assert.equal(created.statusCode, 201, created.body);
       const scopedListId = created.json().id as string;
-      assert.equal((await api(masterA, 'POST', `/api/lst/lists/${scopedListId}/publish`)).statusCode, 201);
+      assert.equal((await api(scopeMaster, 'POST', `/api/lst/lists/${scopedListId}/publish`)).statusCode, 201);
 
-      const preview = await api(scopedManagerA, 'GET', `/api/lst/lists/${scopedListId}/audience`);
+      const preview = await api(scopedManager, 'GET', `/api/lst/lists/${scopedListId}/audience`);
       assert.equal(preview.statusCode, 200, preview.body);
       assert.equal(preview.json().matched, 1);
       assert.equal(preview.json().localCandidates, 1);
       assert.doesNotMatch(preview.body, /Alvo visível sintético|Alvo externo sintético|41977778888|51988889999/);
 
-      const campaign = await api(masterA, 'POST', '/api/dsp/campaigns', { listId: scopedListId, channel: 'whatsapp', name: 'Simulação com escopo sintético' });
+      const campaign = await api(scopeMaster, 'POST', '/api/dsp/campaigns', { listId: scopedListId, channel: 'whatsapp', name: 'Simulação com escopo sintético' });
       assert.equal(campaign.statusCode, 201, campaign.body);
       const campaignId = campaign.json().id as string;
-      const simulated = await api(scopedManagerA, 'POST', `/api/dsp/campaigns/${campaignId}/simulate`, { confirmNotSent: true });
+      const simulated = await api(scopedManager, 'POST', `/api/dsp/campaigns/${campaignId}/simulate`, { confirmNotSent: true });
       assert.equal(simulated.statusCode, 200, simulated.body);
       assert.equal(simulated.json().audienceSize, 1);
-      const candidateIds = (await admin.query('SELECT contact_id FROM dsp_campaign_candidates WHERE organization_id=$1 AND campaign_id=$2', [orgA, campaignId])).rows.map((row) => row.contact_id);
-      assert.deepEqual(candidateIds, [scopedContactA]);
-      assert.ok(!candidateIds.includes(outOfScopeContactA));
+      const candidateIds = (await admin.query('SELECT contact_id FROM dsp_campaign_candidates WHERE organization_id=$1 AND campaign_id=$2', [scopeOrg, campaignId])).rows.map((row) => row.contact_id);
+      assert.deepEqual(candidateIds, [visibleContactId]);
+      assert.ok(!candidateIds.includes(hiddenContactId));
     });
 
     it('bloqueios de envio real são constantes documentadas', () => {

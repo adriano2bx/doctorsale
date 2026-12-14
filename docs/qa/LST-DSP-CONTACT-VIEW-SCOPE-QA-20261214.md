@@ -25,3 +25,7 @@ Esta correção fecha somente o escopo de contatos na prévia e na geração de 
 ## Errata do CI · 2026-12-14
 
 O primeiro CI após a alteração (run 49330572039) falhou na integração: o marcador usado para inserir o predicado não correspondia ao `WHERE` do CTE e PostgreSQL respondeu `08P01` por quantidade de parâmetros incompatível. A montagem agora usa o marcador exato e falha explicitamente se ele desaparecer. Typecheck Node 22 e `git diff --check` passaram após a correção. A nova regressão PostgreSQL ainda aguarda o CI do commit corretivo; não declarar o achado resolvido até esse resultado.
+
+## Segunda errata CI · isolamento da fixture · 2026-12-14
+
+A execução 49331317203 confirmou que o CTE agora roda e a consulta retorna 200; falharam quatro asserts porque os dois contatos sintéticos adicionados ao tenant compartilhado alteravam contagens esperadas por testes preexistentes. O caso de regressão foi movido para um tenant sintético próprio, sem modificar a fixture comum. Typecheck Node 22 e `git diff --check` passaram após o isolamento. CI/PostgreSQL do commit seguinte ainda pendente; manter o achado sem aceite até a regressão completa passar.
