@@ -2010,3 +2010,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revisadas estaticamente as cinco rotas de `requisition-settings.ts`; sessão, `flow.config.manage`, organização Negócios e tenant presentes; relatório adicionado.
 - [x] Inventário AST atualizado para a superfície atual: 47 TS, 252 caminhos literais + 4 registros com template string; documentação anterior tinha 247 no snapshot inicial. Rotas de recursos/transferência cruzadas com evidências focais existentes.
 - [ ] PROP mantém “Requisição e Orçamento” `➕`; não promovê-la a requisito. A extensão de `flow.config.manage` para CPB-27/ORC-02 e os perfis do cliente requer mapeamento explícito. Auditoria global permanece incompleta e primeiro cliente NÃO LIBERADO.
+
+## Auditoria focal · autorização LST/DSP · 2026-12-14
+- [x] Leitura estática das rotas, catálogo e contrato; nenhuma falha de autorização/tenant identificada nesta fatia. Audiência/candidatos mantêm `contact_view`; destinatários exigem grants e mascaram telefone.
+- [x] Permissões ➕ permanecem fail-closed; publicação/simulação local não são envio externo. Parecer `docs/qa/DSP-LST-AUTHORIZATION-REVIEW-20261214.md`; inventário atualizado.
+- [ ] Revisão global permanece incompleta (`semantic_authorization_reviewed:false`); LST/DSP e primeiro cliente seguem sem homologação. Sem testes novos ou alteração de produção.

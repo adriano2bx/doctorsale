@@ -240,3 +240,7 @@ Seguimento da revisão de timeline/foto: `PUT /api/contacts/:contactId/photo` ag
 ### Varredura dos parsers de corpos binários · 2026-12-14
 
 Busca estática em `backend/src` encontrou somente três rotas de upload que usam os parsers binários customizados de `application/octet-stream`/imagem: documentos, arquivos de produto e foto de contato. Todas agora usam `preParsing` para autenticação e checagem do escopo/destino antes de parsear; as três revalidam no handler antes de usar recursos sensíveis, e produto/foto repetem o alvo antes do scanner. Evidências por rota: `DOCUMENT-UPLOAD-AUTH-BEFORE-SCAN-QA-20261214.md`, `PRODUCT-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md` e `CONTACT-PHOTO-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`. Busca não prova ausência de fluxos de upload por parsers/frameworks não reconhecidos nem encerra revisão semântica global.
+
+## LST/DSP · rotas e autorização · 2026-12-14
+
+Leitura estática de `backend/src/dsp-lst.ts`, catálogo de permissões e contrato local. Rotas exigem sessão e permissão; operações são tenant-scoped, e leituras de listas a partir de campanhas exigem `lst.view`. `contact_view` e mascaramento de destinatários estão cobertos pela revisão focal de escopo existente. Não identifiquei bypass nesta fatia. Permissões ➕ continuam indisponíveis; publicação/simulação local não equivalem a envio externo. Relatório `docs/qa/DSP-LST-AUTHORIZATION-REVIEW-20261214.md`. Sem teste novo; revisão semântica global permanece `false`; LST/DSP não está homologado para primeiro cliente.
