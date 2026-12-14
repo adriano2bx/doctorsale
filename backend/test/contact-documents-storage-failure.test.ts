@@ -12,13 +12,14 @@ const typeId='00000000-0000-4000-8000-000000000004';
 const pendingId='00000000-0000-4000-8000-000000000005';
 const principal={orgId,userId,contactView:'all'} as unknown as Principal;
 
-function harness(options:{putFails?:boolean;typeInactiveDuringFinalize?:boolean;ownerVisible?:boolean;typeActive?:boolean}={}) {
+function harness(options:{putFails?:boolean;typeInactiveDuringFinalize?:boolean;ownerVisible?:boolean;typeActive?:boolean;unauthenticated?:boolean}={}) {
   let transaction=0;
   const statements:Array<{transaction:number;sql:string;values?:unknown[]}>=[];
   const queuedKeys:string[]=[];
   const deletedPendingIds:string[]=[];
   const storedKeys:string[]=[];
   let scannerCalls=0;
+  let bodyParses=0;
   const db={
     async connect(){
       return {
@@ -50,11 +51,11 @@ function harness(options:{putFails?:boolean;typeInactiveDuringFinalize?:boolean;
     },
   } as any;
   const app=Fastify();
-  app.addContentTypeParser('application/octet-stream',{parseAs:'buffer'},(_req,body,done)=>done(null,body));
+  app.addContentTypeParser('application/octet-stream',{parseAs:'buffer'},(_req,body,done)=>{bodyParses++;done(null,body)});
   app.setErrorHandler((error, _req, reply)=>reply.code(error instanceof HttpError?error.status:500).send({code:error instanceof HttpError?error.code:'unexpected'}));
   registerContactDocumentRoutes(app,{
     pool:db,
-    requireAuth:async()=>principal,
+    requireAuth:async()=>{if(options.unauthenticated)throw new HttpError(401,'unauthorized','Não autenticado');return principal},
     need:()=>undefined,
     storageDir:'/tmp/unused-doctorsale-document-storage',
     objectStore:{
@@ -65,7 +66,7 @@ function harness(options:{putFails?:boolean;typeInactiveDuringFinalize?:boolean;
     malwareScanner:{async scan(){scannerCalls++}},
     allowLocalStorage:false,
   });
-  return {app,queuedKeys,deletedPendingIds,storedKeys,statements,get scannerCalls(){return scannerCalls}};
+  return {app,queuedKeys,deletedPendingIds,storedKeys,statements,get scannerCalls(){return scannerCalls},get bodyParses(){return bodyParses}};
 }
 
 async function upload(app:Fastify.FastifyInstance){
@@ -96,6 +97,17 @@ for(const scenario of [
   });
 }
 
+test('CTT-22 S3: sessão ausente é recusada antes de parsear o corpo do upload',async()=>{
+  const h=harness({unauthenticated:true});
+  try{
+    const response=await upload(h.app);
+    assert.equal(response.statusCode,401,response.body);
+    assert.equal(h.bodyParses,0,'Fastify não deve materializar corpo de upload sem autenticação');
+    assert.equal(h.scannerCalls,0);
+    assert.deepEqual(h.storedKeys,[]);
+  }finally{await h.app.close()}
+});
+
 for(const scenario of [
   {name:'contato fora do escopo',options:{ownerVisible:false}},
   {name:'tipo documental inativo',options:{typeActive:false}},
@@ -105,6 +117,7 @@ for(const scenario of [
     try{
       const response=await upload(h.app);
       assert.equal(response.statusCode,scenario.name==='contato fora do escopo'?404:400,response.body);
+      assert.equal(h.bodyParses,0,'preParsing deve recusar antes de materializar o corpo');
       assert.equal(h.scannerCalls,0,'scanner não deve processar upload sem autorização/alvo válido');
       assert.deepEqual(h.storedKeys,[],'storage não deve receber upload sem alvo válido');
       assert.deepEqual(h.queuedKeys,[]);

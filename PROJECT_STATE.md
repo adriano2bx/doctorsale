@@ -1,7 +1,7 @@
-## CTT-22 · autorização antes da varredura de documentos · 2026-12-14
+## CTT-22 · autenticação/escopo antes de parsear upload · 2026-12-14
 
-- Identificado que a API chamava scanner antimalware antes de validar acesso ao contato/empresa e tipo documental ativo. Agora faz checagem preliminar com tenant + `contact_view` antes de scanner/storage e mantém revalidação após o scanner antes da escrita, protegendo também a concorrência.
-- Teste focal `contact-documents-storage-failure.test.ts` passou 4/4 em Node 22; typecheck passou. Dois testes novos confirmam 404 para alvo fora da visão e 400 para tipo inativo, sem chamada ao scanner, objeto ou metadata. CI integrada com PostgreSQL pendente para o próximo commit.
+- A API agora usa `preParsing` para exigir sessão/grants e validar dono tenant-scoped com `contact_view` + tipo ativo antes de Fastify materializar o upload de até 20 MiB. Handler reautentica após o parsing, repete a validação antes de scanner/storage e mantém revalidação com lock antes de persistir.
+- Teste focal `contact-documents-storage-failure.test.ts` passou 5/5 em Node 22; cobre ausência de parsing para sessão ausente (401), dono fora do escopo (404) e tipo inativo (400), além de compensação de S3/falha concorrente. Typecheck passou antes da última inclusão do hook; deve ser repetido. CI integrada com PostgreSQL pendente para commit final.
 - CTT-22 continua PARCIAL; sem validação de provedor comercial ou dado real. Nenhuma alteração em servidor/EasyPanel/produção/outros serviços.
 
 ## Bootstrap configurável para primeiro tenant · 2026-12-14

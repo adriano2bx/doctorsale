@@ -54,7 +54,19 @@ export function registerContactDocumentRoutes(app:FastifyInstance,deps:Deps):voi
 
  for(const type of ['contact','company'] as const){const plural=type==='contact'?'contacts':'companies';
   app.get<{Params:{id:string}}>(`/api/${plural}/:id/documents`,async(req)=>{const p=await requireAuth(req);requireSensitive(p);const id=uuid(req.params.id);return withTenant(pool,p.orgId,async(c)=>{if(!(await ownerExists(c,p,type,id)))throw new HttpError(404,'not_found','Registro não encontrado');const rows=(await c.query<any>(`${listSql(type)} AND ${visibleDocumentSql(p,1,3)} ORDER BY d.created_at DESC,d.id`,[p.orgId,id,p.userId])).rows;return {items:rows.map(metadata)}})});
-  app.post<{Params:{id:string};Body:Buffer}>(`/api/${plural}/:id/documents`,async(req,reply)=>{
+  app.post<{Params:{id:string};Body:Buffer}>(`/api/${plural}/:id/documents`,{
+   // Fastify executa preParsing antes de consumir/parsing do payload. Barra sessão, grant,
+   // visibilidade e tipo inválidos antes de bufferizar o upload (até 20 MiB).
+   preParsing:async(req,_reply,payload)=>{
+    const p=await requireAuth(req);requireSensitive(p,true);const ownerId=uuid(req.params.id);
+    const typeId=req.headers['x-document-type-id'];if(typeof typeId!=='string'||!UUID.test(typeId))invalid('documentTypeId');
+    await withTenant(pool,p.orgId,async(c)=>{
+     if(!(await ownerExists(c,p,type,ownerId)))throw new HttpError(404,'not_found','Registro não encontrado');
+     if(!(await c.query('SELECT 1 FROM public.document_types WHERE id=$1 AND organization_id=$2 AND owner_type=$3 AND active',[typeId,p.orgId,type])).rowCount)invalid('documentTypeId');
+    });
+    return payload;
+   },
+  },async(req,reply)=>{
    const p=await requireAuth(req);requireSensitive(p,true);const ownerId=uuid(req.params.id);const encoded=req.headers['x-file-name'];if(typeof encoded!=='string'||encoded.length>1024)invalid('fileName');let name:string;try{name=decodeURIComponent(encoded)}catch{invalid('fileName')}
    const typeId=req.headers['x-document-type-id'];if(typeof typeId!=='string'||!UUID.test(typeId))invalid('documentTypeId');const rawExpiry=req.headers['x-expires-on'];let expires:string|null=null;if(rawExpiry!==undefined){if(typeof rawExpiry!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(rawExpiry)||Number.isNaN(Date.parse(`${rawExpiry}T00:00:00Z`))||new Date(`${rawExpiry}T00:00:00Z`).toISOString().slice(0,10)!==rawExpiry)invalid('expiresOn');expires=rawExpiry}
    const bytes=Buffer.isBuffer(req.body)?req.body:Buffer.alloc(0),file=inspect(name,bytes);const local=allowLocalStorage&&!objectStore;if(!objectStore&&!local)throw new HttpError(503,'private_storage_unavailable','Armazenamento privado indisponível');if(!malwareScanner&&!local)throw new HttpError(503,'malware_scan_unavailable','Varredura antimalware indisponível');

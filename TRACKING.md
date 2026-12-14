@@ -1,6 +1,6 @@
 ## CTT-22 · autorização antes da varredura de documentos · 2026-12-14
-- [x] Valida tenant/visão do dono e tipo ativo antes de scanner/storage; revalida após scanner antes de persistir. Alvos negados não consomem scanner nem storage.
-- [x] Teste focal Node22 4/4, typecheck e diff check. Relatório `docs/qa/DOCUMENT-UPLOAD-AUTH-BEFORE-SCAN-QA-20261214.md`.
+- [x] `preParsing` valida sessão, grants, owner/tenant/contact_view e tipo antes de Fastify parsear até 20 MiB. Handler reautentica após o parse e revalida antes de scanner/storage e persistência.
+- [x] Teste focal Node22 5/5; cobre ausência de parsing para sessão ausente, dono fora de escopo e tipo inativo; typecheck após hook pendente. Relatório `docs/qa/DOCUMENT-UPLOAD-AUTH-BEFORE-SCAN-QA-20261214.md`.
 - [ ] CI PostgreSQL integrada ainda pendente; CTT-22 global e primeiro cliente continuam NÃO LIBERADOS.
 
 ## Bootstrap configurável para primeiro tenant · 2026-12-14
