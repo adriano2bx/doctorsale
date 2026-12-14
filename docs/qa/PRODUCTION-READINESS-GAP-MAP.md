@@ -825,3 +825,6 @@ Recheck: IDs de fila padrão fora do escopo agora são omitidos, e save parcial 
 
 
 **PERM-04 · concorrência multi-transação · 2026-12-14:** o teste E2E agora usa uma conexão PostgreSQL separada que atualiza o gerente e mantém o row lock enquanto a criação de atividade via HTTP inicia. A rota aguarda, observa a visão `contact_view` atual após o commit concorrente, devolve 404 e não persiste atividade; a mudança válida do gerente é confirmada. `scripts/verify-local.sh` passou (DB 102/102; E2E 115/0/2 skips; focais, persistência, seed guard, readiness 503→200, log scan 0), evidência `artifacts/qa/20261214T125839Z/`. Isso comprova o interleaving coberto, não stress exaustivo nem revisão global. PERM-04 segue PARCIAL; primeiro cliente NÃO LIBERADO.
+
+
+**CI oficial · run 26 · 2026-12-14:** commit `030798177ddbe010193ab8d36cae6b817927146b` passou os cinco jobs após incluir a regressão E2E concorrente PERM-04: backend Node 22/PostgreSQL 16 944/944, frontend 14/14, secret scan, OCI/SBOM e Compose guards. Run 25 validou o HEAD documental anterior. Branch de trabalho; sem merge/deploy. Isto fortalece um caso de autorização, mas não conclui revisão semântica global ou prontidão do primeiro cliente.

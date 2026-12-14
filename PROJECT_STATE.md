@@ -3,6 +3,7 @@
 - A criação bloqueia o contato visível durante a transação e relê a atividade sob `contact_view`; se a visão falhar, retorna 404 e reverte a escrita. E2E verificou rollback intratransação e uma corrida multi-transação real: conexão PostgreSQL separada segura o row lock enquanto a API tenta gravar; após a troca concorrente do gerente, a API responde 404 sem persistir a atividade.
 - Duas verificações integradas exclusivas passaram: DB 102/102; E2E 115 pass, 0 fail e 2 skips declarados; focais, persistência, seed guard, readiness 503→200 e scan de logs sensíveis 0. Evidência concorrente em `artifacts/qa/20261214T125839Z/`; relatório `docs/qa/CONTACT-ACTIVITY-SCOPE-RACE-QA-20261214.md`.
 - CI GitHub run 24 passou integralmente no commit `3876bc09e210921e672c30334f0aa94458f6683c`: backend Node 22/PostgreSQL 16 944/944, frontend 14/14, secret scan, imagens OCI/SBOM e guardas Compose. Isso valida o commit na branch de trabalho, sem integrar à main.
+- CI GitHub run 26 passou integralmente no commit `030798177ddbe010193ab8d36cae6b817927146b`, incluindo o novo E2E concorrente: backend 944/944, frontend 14/14, secret scan, OCI/SBOM e guardas Compose. Run 25 também validou o HEAD documental anterior.
 - O cenário concorrente cobre um interleaving, não stress exaustivo ou revisão semântica global. PERM-04 permanece PARCIAL e primeiro cliente NÃO LIBERADO. Nenhuma alteração em servidor/EasyPanel/produção/outros serviços.
 
 ## Produtos · correção do escopo do simulador de preços · 2026-12-14
