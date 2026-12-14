@@ -388,6 +388,19 @@ test('P1-01: cookie vazio (ds_session=) não gera Set-Cookie', async () => {
   }
 });
 
+test('P1-04: cookies de sessão duplicados são rejeitados e limpos sem resolver sessão', async () => {
+  const { pool, calls } = fakePool(unknownHandler);
+  const app = buildApp(CFG, pool, 'x', dummyHash, quiet());
+  try {
+    const r = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie: 'ds_session=primeiro; ds_session=segundo' } });
+    assert.equal(r.statusCode, 401);
+    assert.match(String(r.headers['set-cookie'] ?? ''), /^ds_session=;/);
+    assert.equal(calls.some((call) => call.sql.includes('session_resolve')), false);
+  } finally {
+    await app.close();
+  }
+});
+
 // ---------- P1-02: senha não é aparada no login ----------
 
 function accountWithHashHandler(hash: string): Handler {

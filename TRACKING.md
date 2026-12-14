@@ -1803,3 +1803,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] CI push 49335105181 e PR 49335119293 passaram cinco jobs; backend Node 22/PostgreSQL 16 964/964, zero falhas/skips.
 - [x] Frontend, secret scan, OCI/SBOM e EasyPanel Compose guards aprovados.
 - [ ] Primeiro cliente continua NÃO LIBERADO: revisão semântica global, privacidade, hosting, provedores, aceite e go-live abertos. PR draft; sem merge/deploy/operação no servidor.
+
+### Autenticação · cookies duplicados · 2026-12-14
+
+- [x] Recusar cookies `ds_session` duplicados antes de consultar a sessão, limpar o cookie e cobrir com regressão.
+- [x] Reconciliar DEF-11 e inventário semântico sem afirmar `__Host-`/hosting validados.
+- [ ] Typecheck e CI PostgreSQL do commit pendentes.

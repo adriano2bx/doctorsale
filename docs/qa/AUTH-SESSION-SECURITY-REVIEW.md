@@ -320,12 +320,13 @@ As conclusões nas seções históricas acima descrevem uma versão anterior e n
 - **DEF-01/02:** substituídos pelo `LoginThrottleStore` com estado PostgreSQL compartilhado (migration 0041), HMAC do par organização/e-mail, reservas com lease, limite de chaves, slots de verificação e sweep. Falhas só são auditadas quando a conta é conhecida; slug/usuário inexistente não cria linha sem organização. A suíte `backend/test/login-throttle.test.ts` passou 8/8 em PostgreSQL 16, conforme `docs/qa/LOGIN-THROTTLE-POSTGRES-QA-20261214.md`.
 - **DEF-03:** supersedido pelo logger redigido e registro mínimo de método, rota e status; a query string, cookies, corpo e stack não são logados. O adendo de 2026-12-08 e `backend/src/app.ts` descrevem a implementação atual.
 - **DEF-06/07/10 (cabeçalho):** corrigidos conforme adendos de 2026-12-08: cookie inválido/expirado é limpo, senha não sofre trim e `/api/` envia `Cache-Control: no-store` preservando os cabeçalhos de segurança.
+- **DEF-11:** corrigido no commit desta reconciliação: cookies `ds_session` duplicados são recusados antes da consulta de sessão e recebem `Set-Cookie` de expiração. `backend/test/auth-hardening.test.ts` cobre que a sessão não é resolvida.
 
 Pontos ainda abertos após a leitura atual:
 
 - Bloqueio por conta após falhas continua sendo uma decisão de produto com risco de negação de serviço direcionada; limite compartilhado e slot local não decidem a política de desbloqueio, limite por origem ou proxy confiável.
 - Não há evidência aqui de processo operacional/alertas/retention para o sweep do throttle em ambiente hospedado; falha de armazenamento é fail-closed.
 - Política de retenção de sessões/auditoria, expiração/inatividade escolhida, recuperação e troca de credencial, segundo fator e convite permanecem sujeitos às decisões e requisitos anotados nos documentos de produto. Não converter propostas em requisitos.
-- `__Host-`/tratamento de cookies duplicados, `Secure`, TLS/proxy e confiança em cabeçalhos dependem de validação no hosting real. Nenhum alvo de produção foi verificado nesta revisão.
+- Prefixo `__Host-`, `Secure`, TLS/proxy e confiança em cabeçalhos dependem de validação no hosting real. Cookies duplicados já são recusados pelo backend. Nenhum alvo de produção foi verificado nesta revisão.
 
 Esta errata é leitura de código e evidências locais já registradas; não executou testes adicionais e não certifica a produção. O primeiro cliente continua NÃO LIBERADO até fechar os gates globais, privacidade, hosting, provedores, aceite e go-live.

@@ -162,3 +162,7 @@ A revisão das rotas de prévia de público e simulação encontrou que `candida
 ## Dashboards · autorização das rotas atuais · 2026-12-14
 
 Leitura estática das oito rotas atuais: permissões de página/domínio, tenant e `visibility()` para Atendimento; `contactVisibilitySql` para Conversão; `salesBase` e escopo mine/group/global para Flows; campos monetários apenas com `flow.value.view`. Testes e QA existentes cobrem os principais limites de página e escopo, incluindo mine/grupo, tenant, canal/fila/agente e valores ocultos. Não encontrei bypass nesta família. Detalhes e limites em `docs/qa/DASHBOARD-AUTHORIZATION-REVIEW-20261214.md`. Revisão focal sem testes novos; `semantic_authorization_reviewed:false` permanece.
+
+## Autenticação · rejeição de cookie duplicado · 2026-12-14
+
+`requireAuth` agora recusa dois cookies `ds_session` antes da resolução de sessão, limpa o cookie do navegador e não escolhe silenciosamente uma ocorrência. Regressão adicionada em `backend/test/auth-hardening.test.ts`; resultado de CI ainda pendente. Isso fecha somente o comportamento backend para duplicatas; nome de cookie com prefixo `__Host-` e atributos de hosting continuam dependentes de HTTPS/proxy real.

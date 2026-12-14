@@ -132,13 +132,17 @@ function assertSingleQueryParams(url: string, keys: readonly string[]): void {
   }
 }
 
-function readCookie(header: string | undefined, name: string): string | undefined {
+function readCookie(header: string | undefined, name: string): string | null | undefined {
   if (!header) return undefined;
+  let value: string | undefined;
   for (const part of header.split(';')) {
     const [k, ...rest] = part.trim().split('=');
-    if (k === name) return rest.join('=');
+    if (k !== name) continue;
+    // Cookies with the same name can be injected from different paths/domains. Never choose one silently.
+    if (value !== undefined) return null;
+    value = rest.join('=');
   }
-  return undefined;
+  return value;
 }
 
 function sessionCookie(token: string, maxAge: number, secure: boolean): string {
@@ -423,6 +427,10 @@ export function buildApp(
   async function requireAuth(req: FastifyRequest): Promise<Principal> {
     if (req.principal) return req.principal;
     const token = readCookie(req.headers.cookie, SESSION_COOKIE);
+    if (token === null) {
+      req.clearSessionCookie = true;
+      throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    }
     if (!token) throw new HttpError(401, 'unauthenticated', 'Sessão necessária');
     let p: Principal;
     try {

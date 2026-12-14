@@ -1269,3 +1269,7 @@ Leitura estática das oito rotas atuais de Dashboard não encontrou bypass: gate
 ### Fechamento CI · revisão Dashboards/sessão e sincronização CTT-22 · 2026-12-14
 
 A documentação focal de Dashboards/sessão (`237c39b`) teve backend 963/964 em um workflow por corrida do teste CTT-22: o mock registrava `delete()` antes da remoção PostgreSQL da fila. O teste foi ajustado para esperar ambos os estados; evidência `docs/qa/CTT22-QUEUE-COMPLETION-CI-QA-20261214.md`. Commit `7cd3f359f95db01155b763822129d6e80620105b` passou os workflows push 49335105181 e PR 49335119293, cinco jobs cada; backend 964/964, zero falhas/skips. Frontend, secret scan, OCI/SBOM e EasyPanel guards verdes. Revisão semântica global e release gates permanecem abertos; sem merge/deploy/alteração do servidor.
+
+### Autenticação · cookies de sessão duplicados · 2026-12-14
+
+Corrigido DEF-11: se a requisição apresentar mais de um `ds_session`, `requireAuth` responde 401, limpa o cookie e não consulta `session_resolve`, em vez de escolher a primeira ocorrência. Regressão sintética adicionada em `backend/test/auth-hardening.test.ts`. Diff e CI desta alteração ainda pendentes; ver atualização em `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md`. Prefixo `__Host-` e HTTPS/proxy permanecem no gate do hosting real.
