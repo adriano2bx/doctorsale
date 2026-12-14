@@ -11,8 +11,10 @@ O endpoint agora transforma o valor com `maskPhone` e publica apenas `phoneMaske
 - `backend/test/company-contacts-permissions.test.ts`: 8/8 passaram em Node 22, incluindo o teste novo.
 - `frontend` `npm run typecheck`: concluiu com código 0.
 - `git diff --check`: sem erros.
-- O E2E de paginação foi atualizado, mas não executado: não faz parte do workflow CI atual e uma stack QA isolada não foi criada para esta alteração.
+- E2E `tests/e2e/company-contacts-pagination.test.mjs` executado em Compose QA exclusivo: 3 passaram, 0 falharam, 1 skip declarado. O skip depende de usuário QA sem `contact.read`; não havia um provisionado e o teste proíbe alterar permissões.
+- A execução expôs uma divergência preexistente entre o contrato/teste e o handler: sem cursor a rota devolve a primeira página. O E2E e o contrato foram ajustados para esse comportamento, também testando o telefone mascarado; cursor vazio/adulterado continua inválido.
 - CI oficial push `49414710669` e PR `49414700839`: ambos passaram 5/5 jobs. Backend Node 22 + PostgreSQL 16: 987/987, 0 falhas/0 skips; frontend build/wiring, secret scan, guardas Compose e imagens OCI/SBOM passaram.
+- A verificação integrada mais ampla foi interrompida com código 143 após o caso 44 da primeira fase E2E; não é contabilizada como regressão aprovada. O E2E CTT-23 focal foi executado separadamente após reset do banco descartável. Projeto, containers, redes e volumes QA exclusivos foram removidos; artefato TAP e SHA-256 permanecem em `artifacts/qa/ctt23-phone-mask-20261214/`.
 
 ## Limites
 
