@@ -127,13 +127,20 @@ export function registerActivityReminderRoutes(app: FastifyInstance, { pool, req
     const id = (req.params as { id:string }).id;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new HttpError(404,'not_found','Notificação não encontrada');
     return withTenant(pool, p.orgId, async (c) => {
+      // Serialize the visibility check with account-manager changes. Otherwise a
+      // concurrent reassignment can make an out-of-scope notification markable.
+      const visible = (await c.query<{ id:string }>(
+        `SELECT n.id FROM public.contact_activity_notifications n
+          JOIN public.contact_activities a ON a.id=n.activity_id AND a.organization_id=n.organization_id
+          JOIN public.contacts ct ON ct.id=a.contact_id AND ct.organization_id=a.organization_id
+         WHERE n.id=$1 AND n.organization_id=$2 AND n.recipient_user_id=$3
+           AND ${contactVisibilitySql('ct',p.contactView,4,5)} FOR UPDATE OF ct,n`,
+        [id,p.orgId,p.userId,p.orgId,p.userId],
+      )).rows[0];
+      if (!visible) throw new HttpError(404,'not_found','Notificação não encontrada');
       const row = (await c.query<{ id:string;read_at:Date }>(
         `UPDATE public.contact_activity_notifications SET read_at=COALESCE(read_at,now())
-          WHERE id=$1 AND organization_id=$2 AND recipient_user_id=$3 AND EXISTS (
-            SELECT 1 FROM public.contact_activities a JOIN public.contacts ct ON ct.id=a.contact_id AND ct.organization_id=a.organization_id
-             WHERE a.id=contact_activity_notifications.activity_id AND a.organization_id=contact_activity_notifications.organization_id
-               AND ${contactVisibilitySql('ct',p.contactView,4,5)}
-          ) RETURNING id,read_at`, [id,p.orgId,p.userId,p.orgId,p.userId],
+          WHERE id=$1 AND organization_id=$2 AND recipient_user_id=$3 RETURNING id,read_at`, [id,p.orgId,p.userId],
       )).rows[0];
       if (!row) throw new HttpError(404,'not_found','Notificação não encontrada');
       await audit(c,{orgId:p.orgId,actorId:p.userId,action:'contact_activity_reminder_read',objectType:'activity_notification',objectId:row.id,detail:{count:1}});

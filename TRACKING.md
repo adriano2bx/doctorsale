@@ -1874,3 +1874,16 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Regressão PostgreSQL 16 concorrente 1/1, zero falhas/skips; backend typecheck passou.
 - [x] Relatório/TAP registrados; apenas projeto Docker QA dedicado foi parado, volumes sintéticos preservados.
 - [ ] CI oficial da branch e auditoria semântica global ainda pendentes; primeiro cliente permanece não liberado.
+
+### PERM-04 · TOCTOU em atividades e lembretes
+- [x] Corrigir conclusão de atividade e leitura de lembrete: serializar com troca de gerente e revalidar `contact_view`.
+- [x] PostgreSQL 16 concorrente cobre ambos os endpoints; foco 1/1, zero falhas/skips; backend typecheck passou.
+- [x] Relatórios e TAP local reconciliados; stacks QA criados nesta rodada parados com volumes mantidos.
+- [ ] CI oficial do commit combinado e auditoria global ainda pendentes; primeiro cliente NÃO LIBERADO.
+
+### Verificação integrada local · 2026-12-14
+- [x] `scripts/verify-local.sh`: E2E principal 115 pass/0 fail; suítes focais, UI, persistência, seed guard, readiness 503→200 e log scan 0 passaram.
+- [x] API, DB e web healthy ao fim; containers QA exclusivos parados e volumes sintéticos preservados.
+- [x] Typecheck backend, sintaxe E2E e `git diff --check` passaram.
+- [x] Evidência local `artifacts/qa/20261214T173619Z/`.
+- [ ] CI remoto do commit combinado, auditoria semântica integral e aceite/go-live seguem pendentes; primeiro cliente NÃO LIBERADO.

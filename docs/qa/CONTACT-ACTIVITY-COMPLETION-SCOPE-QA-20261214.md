@@ -18,3 +18,7 @@ A autorização agora bloqueia em conjunto as linhas do contato e da atividade (
 ## Limites
 
 A regressão demonstra esse interleaving de autorização em PostgreSQL; não substitui o restante da auditoria de autorização de 247 handlers nem teste de carga de todos os interleavings. Revisão semântica global permanece `false`.
+
+## Caminho irmão · marcar lembrete como lido
+
+A revisão continuada também encontrou TOCTOU em `POST /api/notifications/:id/read`: filtro de `contact_view` sem lock do contato. Corrigido com leitura/lock de contato e notificação antes do UPDATE. O mesmo E2E concorrente confirma 404 e `read_at` inalterado depois da troca de gerente. Detalhes: `docs/qa/CONTACT-ACTIVITY-REMINDER-SCOPE-QA-20261214.md`; TAP combinado `artifacts/qa/20261214T173505Z/contact-scope-races.tap`.

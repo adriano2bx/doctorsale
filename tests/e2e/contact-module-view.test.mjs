@@ -229,6 +229,35 @@ test('PERM-04: Contatos e Empresas respeitam none/mine/group/all e isolamento do
       try { await completionExit; } catch {}
       sql(`UPDATE public.contacts SET account_manager_id=${q(rowA.id)} WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)}`);
     }
+    // Mark-read de lembrete usa o mesmo escopo do contato e também precisa
+    // serializar com a mudança concorrente do gerente.
+    const reminderRaceActivity=await call('POST',`/api/contacts/${own.id}/activities`,{cookie:master.cookie,body:{type:'Ligação',description:`PERM04 lembrete concorrente ${suffix}`,mode:'scheduled',occurredAt:new Date(Date.now()+86_400_000).toISOString(),reminderOffsetMinutes:0,responsibleUserId:rowA.id}});
+    assert.equal(reminderRaceActivity.status,201,reminderRaceActivity.raw);
+    const reminderId=sql(`WITH inserted AS (INSERT INTO public.contact_activity_notifications(organization_id,activity_id,recipient_user_id) VALUES(${q(master.me.org.id)},${q(reminderRaceActivity.data.id)},${q(rowA.id)}) RETURNING id) SELECT id FROM inserted`);
+    const reminderSql=spawn('docker',['exec','-i',DB,'psql','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','doctorsale'],{stdio:['pipe','pipe','pipe']});
+    let reminderOutput='',reminderError='';
+    reminderSql.stdout.setEncoding('utf8');reminderSql.stderr.setEncoding('utf8');
+    reminderSql.stdout.on('data',chunk=>{reminderOutput+=chunk;});reminderSql.stderr.on('data',chunk=>{reminderError+=chunk;});
+    const reminderExit=new Promise((resolve,reject)=>{
+      reminderSql.once('error',reject);
+      reminderSql.once('exit',(code,signal)=>code===0?resolve({code,signal}):reject(new Error(`psql concorrente falhou (${code ?? signal}): ${reminderError}`)));
+    });
+    reminderSql.stdin.end(`BEGIN;\nUPDATE public.contacts SET account_manager_id=${q(rowB.id)} WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)};\n\\echo ACTIVITY_REMINDER_SCOPE_LOCKED\nSELECT pg_sleep(2);\nCOMMIT;\n`);
+    try {
+      const lockDeadline=Date.now()+10_000;
+      while(!reminderOutput.includes('ACTIVITY_REMINDER_SCOPE_LOCKED')&&Date.now()<lockDeadline) await new Promise(resolve=>setTimeout(resolve,20));
+      assert.ok(reminderOutput.includes('ACTIVITY_REMINDER_SCOPE_LOCKED'),`conexão concorrente não confirmou o lock: ${reminderError}`);
+      const markRead=await call('POST',`/api/notifications/${reminderId}/read`,{cookie:agentA.cookie,body:{}});
+      await reminderExit;
+      assert.equal(markRead.status,404,'marcar lembrete espera a troca de gerente e revalida contact_view');
+      assert.equal(sql(`SELECT read_at FROM public.contact_activity_notifications WHERE id=${q(reminderId)}`),'','notificação não muda fora do escopo');
+      assert.equal(sql(`SELECT account_manager_id FROM public.contacts WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)}`),rowB.id,'mudança concorrente de gerente é confirmada');
+    } finally {
+      if(reminderSql.exitCode===null) reminderSql.kill('SIGTERM');
+      try { await reminderExit; } catch {}
+      sql(`UPDATE public.contacts SET account_manager_id=${q(rowA.id)} WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)}`);
+      sql(`DELETE FROM public.contact_activity_notifications WHERE id=${q(reminderId)}`);
+    }
     const photoPath=`/api/contacts/${peer.id}/photo`;
     const photoBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64');
     assert.equal((await call('PUT',photoPath,{cookie:master.cookie,headers:{'content-type':'image/png'},rawBody:photoBytes})).status,204);
