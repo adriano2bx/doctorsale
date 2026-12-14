@@ -320,7 +320,7 @@ As conclusões nas seções históricas acima descrevem uma versão anterior e n
 - **DEF-01/02:** substituídos pelo `LoginThrottleStore` com estado PostgreSQL compartilhado (migration 0041), HMAC do par organização/e-mail, reservas com lease, limite de chaves, slots de verificação e sweep. Falhas só são auditadas quando a conta é conhecida; slug/usuário inexistente não cria linha sem organização. A suíte `backend/test/login-throttle.test.ts` passou 8/8 em PostgreSQL 16, conforme `docs/qa/LOGIN-THROTTLE-POSTGRES-QA-20261214.md`.
 - **DEF-03:** supersedido pelo logger redigido e registro mínimo de método, rota e status; a query string, cookies, corpo e stack não são logados. O adendo de 2026-12-08 e `backend/src/app.ts` descrevem a implementação atual.
 - **DEF-06/07/10 (cabeçalho):** corrigidos conforme adendos de 2026-12-08: cookie inválido/expirado é limpo, senha não sofre trim e `/api/` envia `Cache-Control: no-store` preservando os cabeçalhos de segurança.
-- **DEF-11:** corrigido no commit desta reconciliação: cookies `ds_session` duplicados são recusados antes da consulta de sessão e recebem `Set-Cookie` de expiração. `backend/test/auth-hardening.test.ts` cobre que a sessão não é resolvida.
+- **DEF-11:** corrigido no commit `520465b`: cookies `ds_session` duplicados são recusados antes da consulta de sessão e recebem `Set-Cookie` de expiração. `backend/test/auth-hardening.test.ts` cobre que a sessão não é resolvida; CI push 49336640854 e PR 49336669677 passaram com backend 965/965. Relatório: `docs/qa/AUTH-DUPLICATE-COOKIE-QA-20261214.md`.
 
 Pontos ainda abertos após a leitura atual:
 

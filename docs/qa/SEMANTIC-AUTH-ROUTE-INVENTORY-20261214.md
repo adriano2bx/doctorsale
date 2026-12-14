@@ -165,4 +165,4 @@ Leitura estática das oito rotas atuais: permissões de página/domínio, tenant
 
 ## Autenticação · rejeição de cookie duplicado · 2026-12-14
 
-`requireAuth` agora recusa dois cookies `ds_session` antes da resolução de sessão, limpa o cookie do navegador e não escolhe silenciosamente uma ocorrência. Regressão adicionada em `backend/test/auth-hardening.test.ts`; resultado de CI ainda pendente. Isso fecha somente o comportamento backend para duplicatas; nome de cookie com prefixo `__Host-` e atributos de hosting continuam dependentes de HTTPS/proxy real.
+`requireAuth` agora recusa dois cookies `ds_session` antes da resolução de sessão, limpa o cookie do navegador e não escolhe silenciosamente uma ocorrência. Regressão adicionada em `backend/test/auth-hardening.test.ts`; CI push 49336640854 e PR 49336669677 passaram com backend 965/965. Relatório `docs/qa/AUTH-DUPLICATE-COOKIE-QA-20261214.md`. Isso fecha somente o comportamento backend para duplicatas; prefixo `__Host-` e atributos de hosting continuam dependentes de HTTPS/proxy real.

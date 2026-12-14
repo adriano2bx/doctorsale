@@ -1272,4 +1272,4 @@ A documentação focal de Dashboards/sessão (`237c39b`) teve backend 963/964 em
 
 ### Autenticação · cookies de sessão duplicados · 2026-12-14
 
-Corrigido DEF-11: se a requisição apresentar mais de um `ds_session`, `requireAuth` responde 401, limpa o cookie e não consulta `session_resolve`, em vez de escolher a primeira ocorrência. Regressão sintética adicionada em `backend/test/auth-hardening.test.ts`. Diff e CI desta alteração ainda pendentes; ver atualização em `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md`. Prefixo `__Host-` e HTTPS/proxy permanecem no gate do hosting real.
+Corrigido DEF-11: se a requisição apresentar mais de um `ds_session`, `requireAuth` responde 401, limpa o cookie e não consulta `session_resolve`, em vez de escolher a primeira ocorrência. Regressão sintética em `backend/test/auth-hardening.test.ts`; CI push 49336640854 e PR 49336669677 passaram (backend 965/965, zero falhas/skips). Evidência `docs/qa/AUTH-DUPLICATE-COOKIE-QA-20261214.md`. Prefixo `__Host-` e HTTPS/proxy permanecem no gate do hosting real.

@@ -1808,4 +1808,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 
 - [x] Recusar cookies `ds_session` duplicados antes de consultar a sessão, limpar o cookie e cobrir com regressão.
 - [x] Reconciliar DEF-11 e inventário semântico sem afirmar `__Host-`/hosting validados.
-- [ ] Typecheck e CI PostgreSQL do commit pendentes.
+- [x] CI push 49336640854 e PR 49336669677 passaram cinco jobs; backend PostgreSQL 965/965, zero falhas/skips.
+- [ ] Prefixo `__Host-`, TLS/proxy e demais gates do hosting publicados ainda não verificados; primeiro cliente permanece NÃO LIBERADO.
