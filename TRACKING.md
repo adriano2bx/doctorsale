@@ -1678,3 +1678,7 @@ Corrigi no cabeçalho do gap map a afirmação superada “caminho S3 sem integr
 ## Auditoria focal de autorização · leituras de Conversas · 2026-12-14
 
 Revisadas `GET /api/conversations`, `GET /api/conversations/:id` e `GET /api/conversations/:id/timeline` contra PRM-R1/R2/R4 aprovados. Lista/detalhe/timeline exigem `conv.view` e aplicam `visibility()` para canal, fila, visão/ocultação e tenant; detalhe/timeline verificam visibilidade antes das fontes do histórico. E2E registrados cobrem fila, canal e outro tenant; regressão integrada documentada 114/116 (2 skips). Nenhum bypass identificado nesta fatia. Não cobre pesquisa, exportação, contadores ou mutações; `semantic_authorization_reviewed:false` permanece. Relatório no inventário semântico.
+
+## Revisão focal de mutações de Conversas · 2026-12-14
+
+Inspecionados os handlers de aceite, resposta simulada, transição de entrega/reenvio simulado e fechamentos individuais/em lote/na fila. Escopo de canal/fila/tenant é aplicado via `visibility()` sob lock; permissões específicas são verificadas; o lote exige que todos os itens pertençam ao conjunto autorizado. Sem bypass identificado nesta família. Não inclui requisição, transferência, pendências, tags ou regras de Flow; envio real continua bloqueado sem provedor. Auditoria global permanece incompleta.

@@ -1175,3 +1175,7 @@ Commit `3f59159a9cd4771b0f692d77c1739f1c37587097` passou todos os jobs: backend 
 ## Revisão semântica focal · leitura de conversas · PRM-R1/R2/R4 · 2026-12-14
 
 A inspeção estática de lista, detalhe e timeline confirmou o gate comum `conv.view` + `visibility()` (tenant, canal, fila, visão e ocultação) antes da leitura de eventos/mensagens. Os E2E registrados cobrem fila, canal e tenant; última regressão integrada documentada passou 114/116, com 2 skips declarados. Sem falha encontrada nesta família. Busca, exportação, contadores, mutações e demais handlers permanecem fora desta revisão; auditoria global continua `false`. Evidência atualizada em `docs/qa/SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`.
+
+## Revisão focal de mutações de Conversas · PRM-R1/R2 · 2026-12-14
+
+Inspeção estática de aceitar, responder/simular entrada, entrega/reenvio simulado, prévia/encerramento individual, encerramento em lote e encerramento na fila: os handlers aplicam `visibility()` em leitura/mutação bloqueada e exigem grants específicos; fechamento em lote valida todo o conjunto visível antes de mutar. Não encontrei bypass nesta família. Envio externo permanece fail-closed sem provedor. Não cobre requisição/transferência/pendências/tags/Flow nem encerra a revisão global. Inventário semântico atualizado; `semantic_authorization_reviewed:false` permanece.
