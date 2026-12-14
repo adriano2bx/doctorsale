@@ -32,6 +32,7 @@
 - [x] `GET /api/companies/:id` passou a retornar `phoneMasked` nos contatos vinculados; UI e contrato alinhados. Teste focal backend Node 22: 8/8; frontend typecheck código 0; `git diff --check` limpo.
 - [x] CI oficial push `49414710669` e PR `49414700839`: 5/5 jobs verdes; backend Node 22/PostgreSQL 16 987/987, frontend build/wiring, secret scan, Compose guards e OCI/SBOM passaram.
 - [x] E2E CTT-23 em Compose QA exclusivo: 3 pass/0 fail/1 skip declarado (conta sem `contact.read` não provisionada); TAP + hash em `artifacts/qa/ctt23-phone-mask-20261214/`. Contrato esclarece que cursor omitido retorna primeira página. Stack/redes/volumes descartáveis removidos.
+- [x] CI depois do ajuste do contrato/teste, HEAD `42e7b31`: runs push `49417247796` e PR `49417255520`, 5/5 jobs; backend 987/987. CI não inclui o E2E de CTT-23, aprovado no QA focal acima.
 - [ ] A verificação integrada ampla foi interrompida com código 143 após caso 44; não foi aprovada nem contabilizada como regressão completa. CTT-23 e prontidão global permanecem PARCIAIS/NÃO LIBERADOS; nenhum acesso ou alteração de produção/EasyPanel.
 - [ ] Relatório `docs/qa/COMPANY-CONTACT-PHONE-MINIMIZATION-REVIEW-20261214.md`.
 

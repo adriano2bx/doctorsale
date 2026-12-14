@@ -93,6 +93,7 @@
 - Corrigido backend, tipo/renderização da UI, contrato HTTP e E2E de paginação para `phoneMasked`; teste focal confirma máscara e ausência do valor integral na resposta.
 - Backend focal Node 22: 8/8; frontend `npm run typecheck` código 0; `git diff --check` limpo. CI oficial push `49414710669` e PR `49414700839` passaram 5/5 jobs; backend Node 22/PostgreSQL 16 987/987, frontend build/wiring, secret scan, Compose guards e OCI/SBOM passaram.
 - E2E CTT-23 executado em QA Compose exclusivo: 3 pass/0 fail/1 skip declarado; resultado e SHA-256 em `artifacts/qa/ctt23-phone-mask-20261214/`. A rota sem cursor é primeira página; contrato/teste alinhados. Verificação integrada ampla anterior foi interrompida com código 143 após caso 44 e não conta como aprovação. Stack/redes/volumes descartáveis removidos.
+- CI pós-alinhamento no HEAD `42e7b31`: push `49417247796` e PR `49417255520`, ambos 5/5 jobs; backend 987/987 sem falhas/skips, frontend, scanner, Compose guards e OCI/SBOM passaram. O E2E CTT-23 não faz parte da CI; evidência focal local está registrada separadamente.
 - Relatório `docs/qa/COMPANY-CONTACT-PHONE-MINIMIZATION-REVIEW-20261214.md`. CTT-23 continua PARCIAL pelos itens já mapeados; revisão semântica global continua `false`, primeiro cliente NÃO LIBERADO. Sem mudança em produção/EasyPanel/servidor.
 
 ## Revisão estática de autorização · Requisição e Orçamento · 2026-12-14
