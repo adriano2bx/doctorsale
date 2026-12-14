@@ -134,3 +134,7 @@ A execução isolada final incluiu este caso E2E e passou; o CI sozinho não exe
 ## Errata CTT-23 e PRM-R10 · 2026-12-14
 
 A execução isolada `artifacts/qa/20261214T145949Z/` resolveu o status antes pendente do teste CTT-23: empresa visível com contato fora de `contact_view`, omitido no cartão e lista; o E2E principal passou 115/0/2 skips declarados. Busca de Contatos sem grant não junta nem referencia dados sensíveis; busca autorizada preserva CPF via grant. Suíte focal 31/31, E2E focal 6/6, typecheck e runner integral passaram. CI run 49318615809 passou cinco jobs no HEAD 576ce470 (backend 960/960 e demais jobs). PR #1 foi aberto como draft para revisão da branch completa; sem merge/deploy. A auditoria dos 247 handlers continua incompleta.
+
+## Tarefas de Flow · FLW-15–17 · 2026-12-14
+
+Revisão focal dos handlers de listagem, criação, conclusão e reabertura de tarefa. `flow.task.manage` é exigido nas quatro rotas; criar para terceiro também requer `flow.task.assign` e destinatário ativo na organização. Tarefa ligada a Flow só é criada se o Flow estiver visível; listagem e mutações exigem ator criador ou destinatário e, para Flow vinculado, visibilidade atual do Flow. Testes correspondentes em `backend/test/flows.test.ts` cobrem esses limites. Não encontrei bypass no recorte. Detalhes e limites: `docs/qa/FLOW-TASK-AUTHORIZATION-REVIEW-20261214.md`. Revisão global continua incompleta; `semantic_authorization_reviewed:false` permanece.
