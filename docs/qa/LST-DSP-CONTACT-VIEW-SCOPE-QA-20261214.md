@@ -29,3 +29,7 @@ O primeiro CI após a alteração (run 49330572039) falhou na integração: o ma
 ## Segunda errata CI · isolamento da fixture · 2026-12-14
 
 A execução 49331317203 confirmou que o CTE agora roda e a consulta retorna 200; falharam quatro asserts porque os dois contatos sintéticos adicionados ao tenant compartilhado alteravam contagens esperadas por testes preexistentes. O caso de regressão foi movido para um tenant sintético próprio, sem modificar a fixture comum. Typecheck Node 22 e `git diff --check` passaram após o isolamento. CI/PostgreSQL do commit seguinte ainda pendente; manter o achado sem aceite até a regressão completa passar.
+
+## CI final · 2026-12-14
+
+No commit `941adf5e3c61a9a54a37e1186583734203e9968f`, a regressão passou no CI run 49332320312 e no run de PR 49332301573: cinco jobs verdes em cada execução. O backend Node 22 + PostgreSQL 16 passou **964/964**, zero falhas ou skips. Isso confirma a correção e a regressão com tenant isolado. O alcance segue focal: não conclui a auditoria semântica global nem libera primeiro cliente.

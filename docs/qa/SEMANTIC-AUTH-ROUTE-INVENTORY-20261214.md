@@ -158,3 +158,7 @@ Revisão de `PUT /api/access/users/:id` encontrou que `contact_view=group` é co
 ## LST/DSP · aplicação de `contact_view` à audiência · 2026-12-14
 
 A revisão das rotas de prévia de público e simulação encontrou que `candidateCounts` e `snapshotCandidates` aplicavam tenant, consentimento, status e cooldown, mas não a visão de Contatos do ator. Assim, a prévia podia agregar contatos fora do escopo e a simulação persistir suas referências na fotografia de candidatos, mesmo que a rota de destinatários aplicasse `contact_view`. Corrigido com `contactVisibilitySql` em ambas as consultas. Regressão sintética cobre `mine`, `none`, ausência de identificadores e a fotografia persistida; typecheck Node 22 passou. Integração PostgreSQL aguarda CI. Relatório `docs/qa/LST-DSP-CONTACT-VIEW-SCOPE-QA-20261214.md`. Esta revisão é focal; `semantic_authorization_reviewed:false` permanece.
+
+## Dashboards · autorização das rotas atuais · 2026-12-14
+
+Leitura estática das oito rotas atuais: permissões de página/domínio, tenant e `visibility()` para Atendimento; `contactVisibilitySql` para Conversão; `salesBase` e escopo mine/group/global para Flows; campos monetários apenas com `flow.value.view`. Testes e QA existentes cobrem os principais limites de página e escopo, incluindo mine/grupo, tenant, canal/fila/agente e valores ocultos. Não encontrei bypass nesta família. Detalhes e limites em `docs/qa/DASHBOARD-AUTHORIZATION-REVIEW-20261214.md`. Revisão focal sem testes novos; `semantic_authorization_reviewed:false` permanece.

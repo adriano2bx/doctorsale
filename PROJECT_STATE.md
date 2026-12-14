@@ -1261,3 +1261,7 @@ O HEAD `786f55a3136634327ea6a068f989ff9ed171c796` passou ambos os workflows: run
 ### Correção PRM-R6 · escopo de contatos via Equipe · 2026-12-14
 
 Encontrado bypass no `PUT /api/access/users/:id`: gestor com `contact_view=group` podia atribuir usuário a Equipe fora da visão do gestor, ampliando os contatos visíveis ao destinatário. Corrigido com validação da visão efetiva, grupos atuais e status; regressão PostgreSQL sintética nega associação externa sem efeito e permite associação à própria Equipe. Backend typecheck Node 22 passou; integração espera CI. Evidência `docs/qa/ACCESS-TEAM-CONTACT-SCOPE-QA-20261214.md`. PRM-R6/global authorization e gates do primeiro cliente seguem abertos; nenhum servidor tocado.
+
+### Revisão focal de Dashboards e errata de sessão · 2026-12-14
+
+Leitura estática das oito rotas atuais de Dashboard não encontrou bypass: gates de página/domínio, escopos tenant/agente/equipe, visibilidade de contatos e proteção de valores monetários correspondem ao código e testes registrados em `docs/qa/DASHBOARD-AUTHORIZATION-REVIEW-20261214.md`. A errata de `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md` reconcilia defeitos históricos já corrigidos com os gates de autenticação ainda abertos. Sem testes adicionais, mudanças funcionais, acesso a servidor ou deploy. Auditoria semântica global e liberação do primeiro cliente permanecem abertas.

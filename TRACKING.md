@@ -1787,3 +1787,11 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Adicionar regressão de integração PostgreSQL: negação sem gravação e controle permitido no próprio grupo.
 - [x] Backend typecheck Node 22 passou em container isolado read-only.
 - [ ] CI do commit e integração PostgreSQL remota ainda pendentes; auditoria semântica global e release gates continuam abertos.
+
+### Dashboards e sessão · reconciliação focal · 2026-12-14
+
+- [x] Revisar estaticamente as rotas atuais de Dashboard contra gates, escopos e testes já registrados; sem bypass identificado neste recorte.
+- [x] Registrar relatório `docs/qa/DASHBOARD-AUTHORIZATION-REVIEW-20261214.md` e atualizar inventário de autorização.
+- [x] Reconciliar achados históricos de sessão com limitador compartilhado, auditoria, logger, cookie, senha e no-store atuais; pendências de hosting/política continuam explícitas.
+- [ ] Auditoria semântica global, privacidade, hosting, provedores, aceite e go-live permanecem abertos. Primeiro cliente NÃO LIBERADO.
+- [ ] Alterações documentais aguardam diff review e CI; sem merge, deploy ou operação no servidor.
