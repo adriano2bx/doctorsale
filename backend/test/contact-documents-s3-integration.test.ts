@@ -78,6 +78,11 @@ describe('CTT-22 · compensação de documentos S3 com PostgreSQL', {skip:!READY
     await app?.close();
     if(admin&&orgId){
       await admin.query('DELETE FROM public.audit_events WHERE organization_id=$1',[orgId]);
+      await admin.query('DELETE FROM public.sessions WHERE organization_id=$1',[orgId]);
+      await admin.query('DELETE FROM public.contacts WHERE organization_id=$1',[orgId]);
+      await admin.query('DELETE FROM public.users WHERE organization_id=$1',[orgId]);
+      await admin.query('DELETE FROM public.access_profile_permissions WHERE organization_id=$1',[orgId]);
+      await admin.query('DELETE FROM public.access_profiles WHERE organization_id=$1',[orgId]);
       await admin.query('DELETE FROM public.organizations WHERE id=$1',[orgId]);
     }
     await admin?.end();
