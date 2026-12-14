@@ -1665,6 +1665,7 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 
 - A finalização bloqueia o proprietário e o tipo documental ativo enquanto grava, serializando a alteração de gerente/inativação concorrente. Falha de upload S3 tenta enfileirar remoção e excluir apenas a linha `pending`; sweeper existente permanece como fallback de crash.
 - Testes Fastify com doubles (fake S3/DB) 2/2 cobrem falha de gravação parcial e inativação antes da finalização; typecheck passou. Não prova integração do provedor nem do banco nesse ramo.
+- Regressão em CI com PostgreSQL real e S3 falso passou os dois casos e removeu o tenant sintético; run 49301528248 no commit `903f0df1810a2c1f0f826a49b4f02aacf54ef7c5`: backend 948/948, frontend 14/14 e demais jobs verdes. Não homologa provedor S3 real.
 - E2E determinístico com duas sessões PostgreSQL: troca de gerente aguarda lock, upload retorna 201 e mudança confirma depois; suíte integrada DB 102/102, E2E 115/0/2 skips declarados, readiness 503→200 e scan sensível 0. Evidência `docs/qa/CONTACT-DOCUMENT-OWNER-LOCK-QA-20261214.md` e `artifacts/qa/20261214T131639Z/`.
 - CI run 49296533641 passou integralmente no commit `3bb9c1466fa473b9de845093d483fc86bce48378`: backend 944/944, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
 - CI run 49298357399 passou integralmente no commit `f5d6da0a07d08676574b4e62a55b3a257831b1c8`, incluindo a nova cobertura: backend 946/946, frontend 14/14, secret scan, OCI/SBOM e Compose guards.

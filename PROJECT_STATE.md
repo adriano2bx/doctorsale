@@ -1161,7 +1161,8 @@ Commit `3f59159a9cd4771b0f692d77c1739f1c37587097` passou todos os jobs: backend 
 ## CTT-22 · concorrência no upload de documentos privados · 2026-12-14
 
 - O upload mantém o lock do contato/empresa durante a finalização e confirma que o tipo documental segue ativo. Se falhar em S3, agenda a remoção do objeto e descarta a metadata pendente; sweeper segue como recuperação de crash.
-- Teste Fastify com fake S3/DB 2/2 cobriu falha parcial de `put` e tipo desativado durante finalização; nos dois casos verifica fila da chave e remoção apenas da metadata `pending`. Typecheck passou. Ainda não é integração real do S3/DB.
+- Teste Fastify com fake S3/DB 2/2 cobriu falha parcial de `put` e tipo desativado durante finalização; nos dois casos verifica fila da chave e remoção apenas da metadata `pending`. Typecheck passou; o teste unitário usa doubles.
+- Integração CI com PostgreSQL real e S3 falso passou 2/2, inclusive processamento da fila pelo worker e limpeza do tenant sintético. CI run 49301528248 passou cinco jobs no commit `903f0df1810a2c1f0f826a49b4f02aacf54ef7c5`: backend 948/948, frontend 14/14, secret scan, OCI/SBOM e Compose guards. O provider S3 real continua sem validação.
 - `scripts/verify-local.sh`: DB 102/102; E2E 115 pass, 0 fail, 2 skips declarados; caso concorrente real via duas conexões PostgreSQL confirmou HTTP 201 antes da troca concorrente de gerente. Readiness 503→200 e scan de logs sensíveis 0. Relatório `docs/qa/CONTACT-DOCUMENT-OWNER-LOCK-QA-20261214.md`; artefatos `artifacts/qa/20261214T131639Z/`.
 - CI GitHub run 49296533641 passou os cinco jobs no commit `3bb9c1466fa473b9de845093d483fc86bce48378`: backend 944/944, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
 - CI GitHub run 49298357399 passou os cinco jobs no commit `f5d6da0a07d08676574b4e62a55b3a257831b1c8`, incluindo os novos testes de compensação S3: backend 946/946, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
