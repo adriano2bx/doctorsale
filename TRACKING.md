@@ -1996,4 +1996,4 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## Autorização · configurações de Requisição e Orçamento · 2026-12-14
 - [x] Revisadas estaticamente as cinco rotas de `requisition-settings.ts`; sessão, `flow.config.manage`, organização Negócios e tenant presentes; relatório adicionado.
 - [x] Inventário AST atualizado para a superfície atual: 47 TS, 252 caminhos literais + 4 registros com template string; documentação anterior tinha 247 no snapshot inicial. Rotas de recursos/transferência cruzadas com evidências focais existentes.
-- [ ] A política aprovada não identifica explicitamente os perfis que recebem `flow.config.manage` nessas configurações. Não conceder grant por inferência. Auditoria global permanece incompleta e primeiro cliente NÃO LIBERADO.
+- [ ] PROP mantém “Requisição e Orçamento” `➕`; não promovê-la a requisito. A extensão de `flow.config.manage` para CPB-27/ORC-02 e os perfis do cliente requer mapeamento explícito. Auditoria global permanece incompleta e primeiro cliente NÃO LIBERADO.

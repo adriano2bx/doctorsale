@@ -20,7 +20,7 @@ Revisão estática das cinco rotas registradas por `backend/src/requisition-sett
 
 ## Lacuna de decisão e limites
 
-REC marca CPB-27 e ORC-02 como `Validado`; PROP §10 marca Requisição e Orçamento como seção aprovada. Contudo, os documentos não estabelecem explicitamente quais perfis devem receber `flow.config.manage` para esta configuração em particular. O código mapeia essas rotas à permissão existente que também configura funis/processos. Não inferi concessão a nenhum perfil de cliente nem criei uma permissão nova. A matriz de acesso de um cliente concreto continua necessária.
+REC marca CPB-27 e ORC-02 como `Validado`. Na PROP, a seção de Configurações inclui “Gerenciar flows” como `✔`, mas a linha específica “Requisição e Orçamento” no catálogo de permissões está marcada `➕`. Portanto, associar a configuração CPB-27/ORC-02 a `flow.config.manage` é uma interpretação da permissão ampla de configuração de Flows; não há decisão explícita sobre quais perfis de cliente devem receber essa capacidade para as categorias e designs de orçamento. Os perfis padrão novos recebem permissões `flow.*` somente no Master (migration `0040`), mas customizações de perfis podem conceder `flow.config.manage`. Não alterei essas regras, não inferi aprovação da proposta e não criei uma permissão nova. A matriz efetiva do cliente precisa ser definida antes de delegar esta configuração a outros perfis.
 
 Esta leitura não é revisão independente nem auditoria dos demais handlers. Não executei testes nesta revisão. Concorrência entre desativação de um design e a associação simultânea a uma categoria não foi examinada aqui como requisito de consistência. A revisão semântica global continua incompleta; não declarar primeira liberação.
 
