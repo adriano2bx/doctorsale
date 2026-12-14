@@ -12,6 +12,6 @@ Na mesma transação de inativação e redistribuição já existente, o handler
 
 - `backend/test/access-routes.test.ts`: 44/44 passou com Node 22.
 - Typecheck do backend e `git diff --check` passaram com Node 22.
-- `backend/test/access-session-revocation-integration.test.ts` foi estendido para verificar revogação persistida, resposta 401 após reativação e contagem auditada. Esse teste PostgreSQL integrado ainda aguarda CI; não foi executado localmente nesta rodada.
+- `backend/test/access-session-revocation-integration.test.ts` foi estendido para verificar revogação persistida, resposta 401 após reativação e contagem auditada. A primeira CI confirmou os fluxos, mas falhou porque a asserção selecionava o evento de auditoria da reativação em vez do evento de inativação. A consulta foi corrigida para selecionar o evento que contém a contagem; CI da correção aguarda.
 
 Nenhum dado real ou ambiente de produção foi usado. A correção cobre a inativação pelo handler de acesso; não altera políticas de reativação de perfil nem decisões de MFA/recuperação. `semantic_authorization_reviewed:false` e o gate de primeiro cliente permanecem.

@@ -538,7 +538,8 @@ describe('PRM-R6/R8/R9 · acesso, revogação, redistribuição e onboarding (Po
     });
     assert.equal(oldSessionAfterReactivation.statusCode, 401, 'reativação não restaura credenciais anteriores');
     const userUpdateAudit = (await admin.query<{ detail: Record<string, number> }>(
-      `SELECT detail FROM public.audit_events WHERE organization_id=$1 AND object_id=$2 AND action='access_user_updated' ORDER BY id DESC LIMIT 1`,
+      `SELECT detail FROM public.audit_events WHERE organization_id=$1 AND object_id=$2 AND action='access_user_updated'
+         AND detail ? 'revokedSessions' ORDER BY id DESC LIMIT 1`,
       [orgA, targetId])).rows[0];
     assert.equal(userUpdateAudit.detail.revokedSessions, 1);
 

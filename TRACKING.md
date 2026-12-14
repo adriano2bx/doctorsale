@@ -1914,5 +1914,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ### PRM-R9 · revogação ao inativar usuário · 2026-12-14
 - [x] Inativação revoga tokens ativos na mesma transação do handoff; reativação exige novo login. Contagem fica auditada.
 - [x] Access routes 44/44, backend typecheck e `git diff --check` passaram em Node 22.
-- [ ] Teste PostgreSQL de inativação→reativação e integração continua pendente de CI; ver `docs/qa/USER-INACTIVATION-SESSION-REVOCATION-QA-20261214.md`.
+- [ ] Primeira CI passou pelo código mas falhou na asserção que selecionava o evento de reativação; teste ajustado para selecionar evento de inativação e nova CI pendente. Ver `docs/qa/USER-INACTIVATION-SESSION-REVOCATION-QA-20261214.md`.
 - [ ] Auditoria semântica global e gates de primeiro cliente permanecem abertos.
