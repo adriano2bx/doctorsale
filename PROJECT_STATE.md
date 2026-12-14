@@ -1161,6 +1161,7 @@ Commit `3f59159a9cd4771b0f692d77c1739f1c37587097` passou todos os jobs: backend 
 ## CTT-22 · concorrência no upload de documentos privados · 2026-12-14
 
 - O upload mantém o lock do contato/empresa durante a finalização e confirma que o tipo documental segue ativo. Se falhar em S3, agenda a remoção do objeto e descarta a metadata pendente; sweeper segue como recuperação de crash.
+- Teste Fastify com fake S3/DB 2/2 cobriu falha parcial de `put` e tipo desativado durante finalização; nos dois casos verifica fila da chave e remoção apenas da metadata `pending`. Typecheck passou. Ainda não é integração real do S3/DB.
 - `scripts/verify-local.sh`: DB 102/102; E2E 115 pass, 0 fail, 2 skips declarados; caso concorrente real via duas conexões PostgreSQL confirmou HTTP 201 antes da troca concorrente de gerente. Readiness 503→200 e scan de logs sensíveis 0. Relatório `docs/qa/CONTACT-DOCUMENT-OWNER-LOCK-QA-20261214.md`; artefatos `artifacts/qa/20261214T131639Z/`.
 - CI GitHub run 49296533641 passou os cinco jobs no commit `3bb9c1466fa473b9de845093d483fc86bce48378`: backend 944/944, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
 - Limite: caminho de objeto S3 sem teste de integração nesta rodada; interleaving único, não stress. CTT-22 permanece PARCIAL; primeiro cliente NÃO LIBERADO. Sem servidor/EasyPanel/produção/outros serviços.

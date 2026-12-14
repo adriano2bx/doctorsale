@@ -1,0 +1,96 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import Fastify from 'fastify';
+import { registerContactDocumentRoutes } from '../src/contact-documents.js';
+import { HttpError } from '../src/db.js';
+import type { Principal } from '../src/app.js';
+
+const orgId='00000000-0000-4000-8000-000000000001';
+const userId='00000000-0000-4000-8000-000000000002';
+const ownerId='00000000-0000-4000-8000-000000000003';
+const typeId='00000000-0000-4000-8000-000000000004';
+const pendingId='00000000-0000-4000-8000-000000000005';
+const principal={orgId,userId,contactView:'all'} as unknown as Principal;
+
+function harness(options:{putFails?:boolean;typeInactiveDuringFinalize?:boolean}={}) {
+  let transaction=0;
+  const statements:Array<{transaction:number;sql:string;values?:unknown[]}>=[];
+  const queuedKeys:string[]=[];
+  const deletedPendingIds:string[]=[];
+  const storedKeys:string[]=[];
+  const db={
+    async connect(){
+      return {
+        async query(sql:string,values?:unknown[]){
+          statements.push({transaction,sql,values});
+          if(sql==='BEGIN'){transaction++;return {rows:[],rowCount:0}}
+          if(sql.startsWith('SELECT 1 FROM public.contacts ct'))return {rows:[{}],rowCount:1};
+          if(sql.startsWith('SELECT 1 FROM public.document_types')){
+            if(sql.includes('FOR SHARE')&&options.typeInactiveDuringFinalize)return {rows:[],rowCount:0};
+            return {rows:[{}],rowCount:1};
+          }
+          if(sql.startsWith('INSERT INTO public.crm_documents'))return {rows:[{id:pendingId}],rowCount:1};
+          if(sql.startsWith('UPDATE public.crm_documents SET storage_status'))return {rows:[{id:pendingId}],rowCount:1};
+          if(sql.startsWith('SELECT d.id,d.owner_type'))return {rows:[{
+            id:pendingId,owner_type:'contact',contact_id:ownerId,company_id:null,document_type_id:typeId,
+            type_name:'Contrato',original_name:'synthetic.pdf',mime_type:'application/pdf',size_bytes:14,
+            expires_on:null,created_at:new Date(0),stored_name:'a'.repeat(32),storage_backend:'s3',
+          }],rowCount:1};
+          if(sql.startsWith('INSERT INTO public.private_object_deletion_queue')){
+            queuedKeys.push(String(values?.[1]));return {rows:[],rowCount:1};
+          }
+          if(sql.startsWith('DELETE FROM public.crm_documents WHERE id=$1')){
+            deletedPendingIds.push(String(values?.[0]));return {rows:[],rowCount:1};
+          }
+          return {rows:[],rowCount:1};
+        },
+        release(){},
+      };
+    },
+  } as any;
+  const app=Fastify();
+  app.addContentTypeParser('application/octet-stream',{parseAs:'buffer'},(_req,body,done)=>done(null,body));
+  app.setErrorHandler((error, _req, reply)=>reply.code(error instanceof HttpError?error.status:500).send({code:error instanceof HttpError?error.code:'unexpected'}));
+  registerContactDocumentRoutes(app,{
+    pool:db,
+    requireAuth:async()=>principal,
+    need:()=>undefined,
+    storageDir:'/tmp/unused-doctorsale-document-storage',
+    objectStore:{
+      async put(key:string){storedKeys.push(key);if(options.putFails)throw new Error('synthetic partial object write');},
+      async get(){return Buffer.alloc(0);},
+      async delete(){},
+    },
+    malwareScanner:{async scan(){}},
+    allowLocalStorage:false,
+  });
+  return {app,queuedKeys,deletedPendingIds,storedKeys,statements};
+}
+
+async function upload(app:Fastify.FastifyInstance){
+  return app.inject({
+    method:'POST',url:`/api/contacts/${ownerId}/documents`,
+    headers:{'x-file-name':'synthetic.pdf','x-document-type-id':typeId,'content-type':'application/octet-stream'},
+    payload:Buffer.from('%PDF-1.4\n%%EOF\n'),
+  });
+}
+
+for(const scenario of [
+  {name:'falha de put após escrita parcial',options:{putFails:true},status:503},
+  {name:'tipo desativado durante a finalização',options:{typeInactiveDuringFinalize:true},status:409},
+] as const){
+  test(`CTT-22 S3: ${scenario.name} enfileira objeto e remove metadata pending`,async()=>{
+    const h=harness(scenario.options);
+    try{
+      const response=await upload(h.app);
+      assert.equal(response.statusCode,scenario.status,response.body);
+      assert.equal(h.storedKeys.length,1,'a chave enviada ao storage foi gerada');
+      assert.deepEqual(h.queuedKeys,h.storedKeys,'a chave parcial/finalizada é agendada para remoção');
+      assert.deepEqual(h.deletedPendingIds,[pendingId],'somente a metadata pending desta tentativa foi removida');
+      const queue=h.statements.find(x=>x.sql.startsWith('INSERT INTO public.private_object_deletion_queue'));
+      const remove=h.statements.find(x=>x.sql.startsWith('DELETE FROM public.crm_documents WHERE id=$1'));
+      assert.ok(queue&&remove);
+      assert.equal(queue.transaction,remove.transaction,'fila durável e remoção de pending compartilham a transação');
+    }finally{await h.app.close()}
+  });
+}

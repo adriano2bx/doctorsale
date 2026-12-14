@@ -11,10 +11,11 @@ O upload de documentos de contatos e empresas mantém bloqueado o registro propr
 - O E2E concorrente usa duas conexões PostgreSQL: um trigger sintético pausa a finalização do upload; uma troca de gerente fica aguardando o row lock; upload termina com HTTP 201 e a alteração de gerente confirma em seguida.
 - Seed guard recusou execução em produção; readiness retornou 503 com DB parado e 200 após retorno; varredura de logs sensíveis: 0 ocorrências.
 - CI oficial run 49296533641 passou os cinco jobs no commit `3bb9c1466fa473b9de845093d483fc86bce48378`: backend 944/944, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
+- Teste de rota com Fastify, fake S3 e fake DB: 2/2. Simulou (1) falha de `put` após gravação parcial e (2) desativação do tipo antes da finalização; nos dois casos a chave foi enfileirada e só a metadata `pending` da tentativa foi removida. `npm run typecheck` passou.
 - `git diff --check` passou. Nenhum dado real foi usado. QA Compose exclusivo foi encerrado; volumes sintéticos foram preservados.
 
 ## Limites
 
-O caminho S3 e a falha/limpeza do objeto não foram executados contra um provedor local nesta rodada; essa parte foi revisada no código e precisa de validação de integração antes de habilitar storage externo no cliente. O teste concorrente cobre um interleaving determinístico, não stress exaustivo. Isto não substitui revisão semântica global de autorização, homologação, ou aprovação de produção.
+O fluxo de compensação S3 foi exercitado apenas com doubles de storage e DB; não houve provedor S3 real nem integração desta falha com PostgreSQL. Isso precisa de validação antes de habilitar storage externo no cliente. O teste concorrente de autorização cobre um interleaving determinístico, não stress exaustivo. Isto não substitui revisão semântica global de autorização, homologação, ou aprovação de produção.
 
 CTT-22 permanece **PARCIAL** e o primeiro cliente **NÃO LIBERADO**. Não houve deploy nem alteração no servidor, EasyPanel ou outros serviços.
