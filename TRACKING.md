@@ -1974,5 +1974,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Typecheck backend/frontend Node 22 passou.
 - [x] API/PostgreSQL 1/1 e Chrome sintético 1/1 passaram; a API cobre gerente de conta, duplicidade sem revelar ID a quem não tem `flow.view`, timeline e tenant vizinho. Build Compose QA Node 22 e db-checks 102/102 passaram.
 - [ ] Revisão independente de autorização e aceite operacional pendentes; manter PARCIAL. Regressão ampla: 114 pass, 1 fail, 2 skips. `contact-activities.test.mjs` falhou ao ler `description` da resposta de criação de atividade e passou 9/9 isoladamente; causa da divergência integrada indeterminada.
-- [x] Evidência focal `docs/qa/CONV31-FLOW-FROM-CONVERSATION-QA-20261214.md`; sem acesso ou alteração em produção.
-- [x] Sem commit/push/deploy nem acesso/alteração de servidor/EasyPanel/produção.
+- [x] Evidência focal `docs/qa/CONV31-FLOW-FROM-CONVERSATION-QA-20261214.md`; commit `27c83f0` no PR #1; CI run `49396813879` passou 5/5 jobs, backend Node 22/PostgreSQL 16 985/985.
+- [x] Sem merge/deploy nem acesso/alteração de servidor/EasyPanel/produção.

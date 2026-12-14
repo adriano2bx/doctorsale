@@ -17,4 +17,4 @@ Escopo: implementação local e QA sintético isolado; nenhum acesso ao servidor
 
 CONV-31 fica **PARCIAL** até revisão independente de autorização e aceite operacional. Esta evidência não homologa integrações reais, segurança global, privacidade/retensão, operação ou produção. O primeiro cliente continua **NÃO LIBERADO** pelos gates globais documentados no plano de prontidão.
 
-O projeto Compose usado foi `doctorsale-qa-conv31-20261214`, porta loopback `18492`, com volumes QA próprios. Nenhum volume foi removido. Não houve commit, push, deploy, alteração de credenciais ou acesso/alteração no servidor.
+O projeto Compose usado foi `doctorsale-qa-conv31-20261214`, porta loopback `18492`, com volumes QA próprios; os serviços QA foram parados e os volumes preservados. O código foi registrado no commit `27c83f0` e enviado ao branch `codex/prod-readiness-local`, PR #1 draft/open. CI `49396813879` passou 5/5 jobs; backend Node 22/PostgreSQL 16 passou 985/985, frontend build/wiring, secret scan, guardas de Compose e builds OCI/SBOM passaram. Não houve merge, deploy, alteração de credenciais ou acesso/alteração no servidor.
