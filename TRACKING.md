@@ -1945,4 +1945,6 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] CI push 49371687766 e PR 49371700021 passaram cinco jobs cada, incluindo regressão Node22/PostgreSQL16.
 - [x] Revalidação após reconciliação documental: push 49372341860 e PR 49372357515 também passaram cinco jobs.
 - [x] Follow-up com reconciliação das fotos: push 49372954830 e PR 49372971797 passaram cinco jobs.
+- [x] Busca estática local encontrou três parsers binários customizados no backend; documentos, produto e fotos têm gate `preParsing` antes de bufferizar corpo.
+- [x] Reconciliação adicional push 49373615639 e PR 49373627888: cinco jobs verdes cada.
 - [ ] Homologação de scanner/storage ainda pendente; CTT-13 e primeiro cliente não liberados. Sem produção/EasyPanel/servidor.
