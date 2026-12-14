@@ -1674,3 +1674,7 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 ## Errata documental CTT-22 · 2026-12-14
 
 Corrigi no cabeçalho do gap map a afirmação superada “caminho S3 sem integração nesta rodada”. A integração atual usa PostgreSQL real e S3 compatível falso em CI (49301528248); não valida fornecedor comercial. CTT-22 permanece PARCIAL e primeiro cliente não liberado. `git diff --check` passou; sem mudança de runtime, serviço ou produção.
+
+## Auditoria focal de autorização · leituras de Conversas · 2026-12-14
+
+Revisadas `GET /api/conversations`, `GET /api/conversations/:id` e `GET /api/conversations/:id/timeline` contra PRM-R1/R2/R4 aprovados. Lista/detalhe/timeline exigem `conv.view` e aplicam `visibility()` para canal, fila, visão/ocultação e tenant; detalhe/timeline verificam visibilidade antes das fontes do histórico. E2E registrados cobrem fila, canal e outro tenant; regressão integrada documentada 114/116 (2 skips). Nenhum bypass identificado nesta fatia. Não cobre pesquisa, exportação, contadores ou mutações; `semantic_authorization_reviewed:false` permanece. Relatório no inventário semântico.

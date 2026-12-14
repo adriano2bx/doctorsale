@@ -87,3 +87,9 @@ O endpoint de aprovação de desconto está corretamente bloqueado por `need()` 
 ## Rotas de mensagem e entrega · 2026-12-14
 
 Revisão focal de `POST /api/conversations/:id/messages` e rotas de simulação/entrega/retry: autorização, visibilidade, estado/atribuição, citação no mesmo atendimento e recusa fail-closed em produção foram confrontados com testes e evidência Node 22 (`artifacts/qa/20261214T112453Z/backend-node22-batch-6.tap`). Não encontrei bypass nesta família. A saída real permanece deliberadamente indisponível sem provedor, com 503 e sem efeitos; logo, uma operação que exija mensagens reais não pode ser liberada ao primeiro cliente ainda. Relatório `docs/qa/CONVERSATION-OUTBOUND-SECURITY-QA-20261214.md`. Não altera o estado global da revisão, que segue incompleta.
+
+## Revisão focal de leitura de conversas · PRM-R1/R2/R4 · 2026-12-14
+
+Revisei estaticamente `GET /api/conversations`, `GET /api/conversations/:id` e `GET /api/conversations/:id/timeline` contra as regras aprovadas PRM-R1/R2 (canal/fila) e PRM-R4 (histórico). Os três handlers exigem `conv.view` e usam `visibility(p, 'c', ...)`, que conjuga tenant (via `withTenant`/RLS), IDs de canal e fila com `channels.view_all`/`queues.view_all`, visão e ocultação. Detalhe valida a conversa antes de consultar mensagens/eventos; timeline também autoriza a conversa antes de ler eventos. Testes E2E registrados em `tests/e2e/journey.test.mjs` verificam que usuário sem fila não lista nem abre, usuário sem canal recebe 404 e outro tenant não lê; QA integrado recente passou o E2E principal com 114/116 (2 skips declarados) em `docs/qa/INTEGRATED-VERIFY-FIRSTCLIENT-FINAL-20261214.md`.
+
+Não encontrei falha nesta família de leitura. Este resultado não cobre busca de histórico, exportações, contadores, mutações nem os demais handlers de Conversas; `semantic_authorization_reviewed:false` permanece.

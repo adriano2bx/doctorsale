@@ -1171,3 +1171,7 @@ Commit `3f59159a9cd4771b0f692d77c1739f1c37587097` passou todos os jobs: backend 
 ## Errata do mapa CTT-22 · 2026-12-14
 
 - Corrigida a frase inicial de `docs/qa/PRODUCTION-READINESS-GAP-MAP.md` que dizia que S3 não tinha integração nesta rodada. A evidência atual é PostgreSQL real + S3 compatível falso (CI 49301528248); fornecedor comercial real continua sem validação. CTT-22 permanece PARCIAL.
+
+## Revisão semântica focal · leitura de conversas · PRM-R1/R2/R4 · 2026-12-14
+
+A inspeção estática de lista, detalhe e timeline confirmou o gate comum `conv.view` + `visibility()` (tenant, canal, fila, visão e ocultação) antes da leitura de eventos/mensagens. Os E2E registrados cobrem fila, canal e tenant; última regressão integrada documentada passou 114/116, com 2 skips declarados. Sem falha encontrada nesta família. Busca, exportação, contadores, mutações e demais handlers permanecem fora desta revisão; auditoria global continua `false`. Evidência atualizada em `docs/qa/SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`.
