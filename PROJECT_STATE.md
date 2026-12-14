@@ -1205,3 +1205,7 @@ GitHub Actions run `49311036103` passou nos cinco jobs no commit `0361ed0e976b7e
 ## PRM-R10 · consulta de similaridade sem leitura de CPF · 2026-12-14
 
 `findSimilarContacts` fazia JOIN a `contact_sensitive` sem que CPF fosse necessário. Agora o SQL só inclui JOIN/coluna/filtro/ordenação de CPF com `contact.sensitive.read` e CPF enviado. Focal `backend/test/contact-search.test.ts` 26/26 e typecheck Node 22 passaram em container sem rede e bind mount somente leitura; host Node 20 abortou com SIGSEGV, sem resultados, por isso não foi usado como evidência. Evidência atual é a suíte focal e o commit subsequente; PRM-R10 e auditoria semântica global continuam parciais. CTT-23 novo E2E de empresa visível/contato oculto segue pendente por conflito de seed no stack QA preexistente.
+
+### PRM-R10 · consulta de conflito em criação · 2026-12-14
+
+A revisão do `catch` de violação de unicidade em `POST /api/contacts` encontrou outro LEFT JOIN incondicional a `contact_sensitive`. Agora JOIN/CPF só aparecem quando CPF foi enviado após passar o gate `contact.sensitive.read`; placeholders da busca de e-mail continuam consistentes sem CPF. Testes Fastify com DB fake cobrem conflito sem CPF e a preservação do caso com CPF autorizado. A suíte `contact-search.test.ts` passou 28/28 em Node 22 e typecheck passou. CI do commit base `4d8b448` passou no run 49312539286; a alteração de conflito está em commit posterior e aguarda seu CI. PRM-R10 global e auditoria semântica continuam incompletos.

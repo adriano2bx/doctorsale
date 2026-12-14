@@ -2412,20 +2412,23 @@ export function buildApp(
     } catch (err) {
       if(err instanceof HttpError&&err.code==='similar_contact') await withTenant(pool,p.orgId,c=>audit(c,{orgId:p.orgId,actorId:p.userId,action:'contact_similarity_blocked',objectType:'contact',detail:{by:'manual'}}));
       if ((err as { code?: string }).code === '23505') {
+        const duplicateHasCpf = Boolean(v.cpf);
         const duplicate = await withTenant(pool, p.orgId, async (c) => (await c.query<{ id: string; full_name: string; match_field: string }>(
           `SELECT ct.id, ct.full_name,
                   CASE WHEN ct.phone_digits = $2 THEN 'telefone'
-                       WHEN $4::text IS NOT NULL AND cs.cpf_digits = $4 THEN 'CPF'
+                       ${duplicateHasCpf ? "WHEN $4::text IS NOT NULL AND cs.cpf_digits = $4 THEN 'CPF'" : ''}
                        ELSE 'e-mail individual' END AS match_field
            FROM public.contacts ct
-           LEFT JOIN public.contact_sensitive cs ON cs.contact_id = ct.id AND cs.organization_id = ct.organization_id
+           ${duplicateHasCpf ? 'LEFT JOIN public.contact_sensitive cs ON cs.contact_id = ct.id AND cs.organization_id = ct.organization_id' : ''}
            WHERE ct.organization_id = $1
              AND (ct.phone_digits = $2
-              OR ($4::text IS NOT NULL AND cs.cpf_digits = $4)
-              OR ($3::text IS NOT NULL AND $5::text = 'Individual' AND ct.email_norm = $3 AND ct.email_type = 'Individual'))
+              ${duplicateHasCpf ? 'OR ($4::text IS NOT NULL AND cs.cpf_digits = $4)' : ''}
+              OR ($3::text IS NOT NULL AND ${duplicateHasCpf ? '$5' : '$4'}::text = 'Individual' AND ct.email_norm = $3 AND ct.email_type = 'Individual'))
            ORDER BY CASE WHEN ct.phone_digits = $2 THEN 1
-                         WHEN $4::text IS NOT NULL AND cs.cpf_digits = $4 THEN 2 ELSE 3 END
-           LIMIT 1`, [p.orgId, v.phone, v.email ?? null, v.cpf ?? null, v.emailType ?? 'Individual'])).rows[0] ?? null);
+                         ${duplicateHasCpf ? 'WHEN $4::text IS NOT NULL AND cs.cpf_digits = $4 THEN 2' : ''} ELSE 3 END
+           LIMIT 1`, duplicateHasCpf
+          ? [p.orgId, v.phone, v.email ?? null, v.cpf, v.emailType ?? 'Individual']
+          : [p.orgId, v.phone, v.email ?? null, v.emailType ?? 'Individual'])).rows[0] ?? null);
         const details = duplicate && p.permissions.has('contact.read')
           ? { contactId: duplicate.id, fullName: duplicate.full_name, matchField: duplicate.match_field }
           : undefined;

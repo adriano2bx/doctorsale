@@ -55,9 +55,15 @@ type Row = Record<string, unknown>;
 type Call = { sql: string; values: unknown[] };
 
 /** Pool falso com sessão válida. Cada consulta fica registrada; nenhuma conexão real é aberta. */
-function authPool(opts: { orgType: 'saude' | 'negocios'; permissions: string[]; contactExists?: boolean }) {
+function authPool(opts: { orgType: 'saude' | 'negocios'; permissions: string[]; contactExists?: boolean; duplicateOnCreate?: boolean }) {
   const calls: Call[] = [];
   const respond = (sql: string): Row[] => {
+    if (opts.duplicateOnCreate && sql.startsWith('INSERT INTO public.contacts')) {
+      throw Object.assign(new Error('conflito sintético'), { code: '23505' });
+    }
+    if (opts.duplicateOnCreate && sql.startsWith('SELECT ct.id, ct.full_name,')) {
+      return [{ id: '55555555-5555-4555-8555-555555555555', full_name: 'Contato sintético existente', match_field: 'telefone' }];
+    }
     if (sql.includes('session_resolve')) return [{ session_id: SESSION_ID, org_id: ORG_ID, user_id: USER_ID }];
     if (sql.includes('FROM public.users u JOIN public.access_profiles p')) {
       return [{
@@ -65,6 +71,10 @@ function authPool(opts: { orgType: 'saude' | 'negocios'; permissions: string[]; 
         profile_name: 'Agente sintético', is_master: false, profile_active: true, conversation_view: 'none', contact_view: 'all',
       }];
     }
+    if (sql.includes('SELECT kind,name FROM public.contact_qualification_options')) {
+      return [{ kind: 'status', name: 'Ativo' }, { kind: 'relationship', name: 'Paciente' }, { kind: 'category', name: 'Lead' }];
+    }
+    if (sql.includes('SELECT active FROM public.contact_qualification_options')) return [{ active: true }];
     if (sql.includes('access_profile_permissions')) return opts.permissions.map((permission) => ({ permission }));
     if (sql.includes('FROM public.organizations')) return [{ name: 'Organização Sintética', slug: 'org-sintetica', org_type: opts.orgType }];
     if (opts.contactExists && sql.includes('FROM public.contacts')) return [{ '?column?': 1 }];
@@ -243,6 +253,44 @@ test('verificação de similaridade com CPF mantém a consulta protegida por gra
     assert.equal(res.statusCode, 200, res.body);
     const query = searchCalls(calls).find((c) => c.sql.includes('contact_similarity_normalize'));
     assert.ok(query, 'consulta de similaridade deveria executar');
+    assert.ok(query.sql.includes('contact_sensitive'));
+    assert.ok(query.sql.includes('cpf_digits'));
+    assert.ok(query.values.includes(CANARY.cpf));
+  } finally {
+    await app.close();
+  }
+});
+
+test('resposta de conflito de criação sem CPF não consulta contact_sensitive', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.write', 'contact.read'], duplicateOnCreate: true });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({
+      method: 'POST', url: '/api/contacts', headers: AUTH_HEADERS,
+      payload: { fullName: `Contato ${CANARY.term}`, phone: CANARY.phone, confirmSimilar: true },
+    });
+    assert.equal(res.statusCode, 409, res.body);
+    const query = calls.find((c) => c.sql.startsWith('SELECT ct.id, ct.full_name,'));
+    assert.ok(query, 'consulta de conflito deveria executar');
+    assert.ok(!query.sql.includes('contact_sensitive'));
+    assert.ok(!query.sql.includes('cpf_digits'));
+    assert.ok(!query.values.includes(CANARY.cpf));
+  } finally {
+    await app.close();
+  }
+});
+
+test('resposta de conflito de criação consulta CPF somente com grant e CPF enviado', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.write', 'contact.read', 'contact.sensitive.read'], duplicateOnCreate: true });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({
+      method: 'POST', url: '/api/contacts', headers: AUTH_HEADERS,
+      payload: { fullName: `Contato ${CANARY.term}`, phone: CANARY.phone, cpf: CANARY.cpf, confirmSimilar: true },
+    });
+    assert.equal(res.statusCode, 409, res.body);
+    const query = calls.find((c) => c.sql.startsWith('SELECT ct.id, ct.full_name,'));
+    assert.ok(query, 'consulta de conflito deveria executar');
     assert.ok(query.sql.includes('contact_sensitive'));
     assert.ok(query.sql.includes('cpf_digits'));
     assert.ok(query.values.includes(CANARY.cpf));

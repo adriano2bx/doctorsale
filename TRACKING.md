@@ -1706,3 +1706,5 @@ CI run `49311036103` passou nos cinco jobs no commit `0361ed0e976b7e3c3522f383b3
 ## PRM-R10 · consulta de similaridade · 2026-12-14
 
 Removida leitura/junção de `contact_sensitive` da checagem de similaridade sem CPF autorizado. Com `contact.sensitive.read` e CPF informado, consulta preserva a checagem. Testes focais Node 22 26/26 e typecheck aprovados em container isolado sem rede/read-only. PRM-R10 global continua parcial; revisar os demais campos e handlers sensíveis antes de certificar.
+
+Follow-up PRM-R10 na resposta de conflito de `POST /api/contacts`: removido JOIN sensível sem CPF; caminho autorizado continua testado. Focal atualizado 28/28 Node 22 e backend typecheck aprovados. CI 49312539286 validou o commit anterior 4d8b448; a extensão do catch segue no próximo commit/CI. Revisão semântica global permanece aberta.
