@@ -1629,10 +1629,27 @@ export function buildApp(
       const ok = (await c.query(`SELECT 1 FROM public.conversations c WHERE c.id = $1 AND ${vis.sql}`, [id, ...vis.params])).rowCount;
       if (!ok) throw new HttpError(404, 'not_found', 'Recurso não encontrado');
       const rows = (await c.query(
-        `SELECT e.kind, e.label, e.observation, e.created_at, u.full_name AS actor_name
-         FROM public.conversation_events e LEFT JOIN public.users u ON u.id = e.actor_user_id
-         WHERE e.conversation_id = $1 ORDER BY e.created_at ASC`, [id])).rows;
-      return { items: rows.map((r) => ({ kind: r.kind, label: r.label, observation: r.observation ?? null, actorName: r.actor_name ?? null, createdAt: r.created_at })) };
+        `SELECT e.kind, e.label, e.observation, e.created_at,
+                CASE WHEN f.id IS NOT NULL AND $2::boolean AND
+                  ($3::boolean OR f.responsible_user_id = $4::uuid OR EXISTS (
+                    SELECT 1 FROM public.flow_assignments fa WHERE fa.organization_id = f.organization_id
+                      AND fa.flow_id = f.id AND fa.user_id = $4::uuid) OR
+                   ($5::boolean AND (EXISTS (
+                    SELECT 1 FROM public.flow_assignments fa JOIN public.group_members gm
+                      ON gm.group_id = fa.group_id AND gm.organization_id = fa.organization_id AND gm.user_id = $4::uuid
+                    JOIN public.access_groups g ON g.id = fa.group_id AND g.organization_id = fa.organization_id AND g.active AND g.is_equipe
+                    WHERE fa.organization_id = f.organization_id AND fa.flow_id = f.id) OR EXISTS (
+                    SELECT 1 FROM public.group_members m1 JOIN public.group_members m2
+                      ON m2.group_id = m1.group_id AND m2.organization_id = m1.organization_id AND m2.user_id = $4::uuid
+                    JOIN public.access_groups g ON g.id = m1.group_id AND g.organization_id = m1.organization_id AND g.active AND g.is_equipe
+                    WHERE m1.organization_id = f.organization_id AND m1.user_id = f.responsible_user_id))))
+                  THEN e.flow_id ELSE NULL::uuid END AS flow_id,
+                u.full_name AS actor_name
+         FROM public.conversation_events e LEFT JOIN public.users u ON u.id = e.actor_user_id AND u.organization_id = e.organization_id
+         LEFT JOIN public.flows f ON f.id = e.flow_id AND f.organization_id = e.organization_id
+         WHERE e.organization_id = $1 AND e.conversation_id = $6 ORDER BY e.created_at ASC`,
+        [p.orgId, p.permissions.has('flow.view'), p.permissions.has('flow.view_global'), p.userId, p.permissions.has('flow.view_group'), id])).rows;
+      return { items: rows.map((r) => ({ kind: r.kind, label: r.label, observation: r.observation ?? null, flowId: r.flow_id ?? null, actorName: r.actor_name ?? null, createdAt: r.created_at })) };
     });
   });
 

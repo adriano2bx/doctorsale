@@ -290,6 +290,7 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
   // CONV-12: aviso de sucesso das ações de pendentes (texto curto, sem observação).
   const [notice, setNotice] = useState<string | null>(null);
   const [quickRepliesOpen, setQuickRepliesOpen] = useState(false);
+  const [flowCreateOpen, setFlowCreateOpen] = useState(false);
   const [companyAnchor, setCompanyAnchor] = useState<HTMLElement | null>(null);
   const [companySearch, setCompanySearch] = useState('');
   const openCompanyReplies = (element: HTMLElement, query = '') => { setCompanyAnchor(element); setCompanySearch(query); };
@@ -414,6 +415,7 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
               ? <p className="muted small">Motivo de encerramento: {detail.queueCloseReason.label} (encerrada na Entrada, sem aceitar)</p>
               : detail.closeReason ? <><p className="muted small">Motivo de encerramento: {detail.closeReason.name}</p>{detail.conversionTag && <p className="muted small">Tag de conversão: <span style={{ color: detail.conversionTag.color }}>{detail.conversionTag.name}</span></p>}</> : <span />}
             <div className="ch-acts">
+              {can(me, 'flow.create') && can(me, 'contact.read') && <button type="button" className="secondary-action" onClick={() => setFlowCreateOpen(true)}>Criar Flow</button>}
               {can(me,'conv.tag.apply') && detail.status !== 'encerrada' && <details className="conversation-tag-editor">
                 <summary>🏷 Tags da conversa</summary>
                 {tagOptions.length === 0 ? <p className="muted small">Nenhuma tag de conversa ativa foi configurada.</p> : <div className="conversation-tag-options">
@@ -447,6 +449,9 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
         )}
         {error && <p className="error cv-note" role="alert">{error}</p>}
         {notice && <p className="muted cv-note" role="status">{notice}</p>}
+        {flowCreateOpen && <FlowFromConversation conversationId={id} contactName={detail.contact.name}
+          onClose={() => setFlowCreateOpen(false)} onCreated={(flowId) => { setFlowCreateOpen(false); setNotice('Flow criado e vinculado a esta conversa.'); onChanged(); if (can(me, 'flow.view')) onOpenFlow?.(flowId); }}
+          onOpenExisting={(flowId) => { setFlowCreateOpen(false); onOpenFlow?.(flowId); }} />}
         {focusNote && <p className="muted cv-note" role="status">{focusNote}</p>}
         <div className="msgs" aria-live="polite" ref={msgsRef}>
           {detail.messages.map((m) => (
@@ -494,7 +499,7 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
         <div className="dt-b">
           {dtab === 'info' && <ContatoResumo contactId={detail.contact.id} />}
           {dtab === 'req' && <RequisicaoPanel conversationId={id} editable={open} me={me} onChanged={onChanged} />}
-          {dtab === 'hist' && <Historico conversationId={id} contactId={detail.contact.id} onOpenMatch={onOpenMatch} onOpenConversation={onOpenConversation} />}
+          {dtab === 'hist' && <Historico conversationId={id} contactId={detail.contact.id} canOpenFlow={can(me,'flow.view')} onOpenFlow={onOpenFlow} onOpenMatch={onOpenMatch} onOpenConversation={onOpenConversation} />}
         </div>
       </section>
 
@@ -1038,8 +1043,8 @@ function HistoricoBusca({ contactId, onOpenMatch }: { contactId: string; onOpenM
   );
 }
 
-function Historico({ conversationId, contactId, onOpenMatch, onOpenConversation }: { conversationId: string; contactId: string; onOpenMatch: (conversationId: string, messageId: string) => void; onOpenConversation: (conversationId: string) => void }) {
-  const [tl, setTl] = useState<Array<{ kind: string; label: string; observation?: string | null; actorName: string | null; createdAt: string }>>([]);
+function Historico({ conversationId, contactId, canOpenFlow, onOpenFlow, onOpenMatch, onOpenConversation }: { conversationId: string; contactId: string; canOpenFlow: boolean; onOpenFlow?: (flowId: string) => void; onOpenMatch: (conversationId: string, messageId: string) => void; onOpenConversation: (conversationId: string) => void }) {
+  const [tl, setTl] = useState<Array<{ kind: string; label: string; flowId?: string | null; observation?: string | null; actorName: string | null; createdAt: string }>>([]);
   const [hist, setHist] = useState<Array<{ id: string | null; status: string | null; openedAt: string; queueName: string | null; channelName?: string | null; assignedName?: string | null; transferred?: boolean; label?: string }>>([]);
   const [timelineUnavailable, setTimelineUnavailable] = useState(false);
   const [historyUnavailable, setHistoryUnavailable] = useState(false);
@@ -1059,7 +1064,7 @@ function Historico({ conversationId, contactId, onOpenMatch, onOpenConversation 
       <h4>Linha do tempo deste atendimento</h4>
       {timelineUnavailable && <p className="notice error" role="alert">Não foi possível carregar a linha do tempo deste atendimento.</p>}
       <ol className="timeline">
-        {tl.map((e, i) => <li key={i}><span>{e.label}</span>{e.observation&&<p className="muted">Observação: {e.observation}</p>} <span className="muted small">{e.actorName ?? ''} · {fmt(e.createdAt)}</span></li>)}
+        {tl.map((e, i) => <li key={i}><span>{e.label}</span>{e.flowId && onOpenFlow && canOpenFlow && <> · <button type="button" className="link-button" onClick={() => onOpenFlow(e.flowId!)}>Abrir Flow</button></>}{e.observation&&<p className="muted">Observação: {e.observation}</p>} <span className="muted small">{e.actorName ?? ''} · {fmt(e.createdAt)}</span></li>)}
       </ol>
       <h4>Buscar no histórico</h4>
       <HistoricoBusca contactId={contactId} onOpenMatch={onOpenMatch} />
@@ -1076,4 +1081,69 @@ function Historico({ conversationId, contactId, onOpenMatch, onOpenConversation 
       </ul>
     </div>
   );
+}
+
+function FlowFromConversation({ conversationId, contactName, onClose, onCreated, onOpenExisting }: {
+  conversationId: string; contactName: string; onClose: () => void; onCreated: (flowId: string) => void; onOpenExisting: (flowId: string) => void;
+}) {
+  type Stage = { id: string; name: string; role: string; active: boolean; position: number };
+  type Definition = { id: string; kind: 'opportunity' | 'process'; name: string; stages: Stage[] };
+  const [definitions, setDefinitions] = useState<Definition[]>([]);
+  const [definitionId, setDefinitionId] = useState('');
+  const [stageId, setStageId] = useState('');
+  const [title, setTitle] = useState(`Flow · ${contactName}`);
+  const [value, setValue] = useState('');
+  const [date, setDate] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [duplicateId, setDuplicateId] = useState('');
+  useEffect(() => {
+    api<{definitions: Definition[]}>('GET', '/api/flows/create-options')
+      .then((data) => {
+        const active = data.definitions.filter((d) => d.stages.some((s) => s.active && s.role === 'open'));
+        setDefinitions(active);
+        const first = active[0];
+        if (first) { setDefinitionId(first.id); setStageId(first.stages.filter((s) => s.active && s.role === 'open').sort((a,b)=>a.position-b.position)[0]?.id ?? ''); }
+      })
+      .catch((e) => setError(e instanceof ApiError ? e.message : 'Não foi possível carregar os funis.'));
+  }, []);
+  const definition = definitions.find((d) => d.id === definitionId);
+  const stages = (definition?.stages ?? []).filter((s) => s.active && s.role === 'open');
+  const chooseDefinition = (id: string) => {
+    setDefinitionId(id);
+    const next = definitions.find((d) => d.id === id);
+    setStageId(next?.stages.filter((s) => s.active && s.role === 'open').sort((a,b)=>a.position-b.position)[0]?.id ?? '');
+  };
+  const submit = async (e: ReactFormEvent) => {
+    e.preventDefault(); setBusy(true); setError(''); setDuplicateId('');
+    try {
+      const result = await api<{id:string}>('POST', '/api/flows', {
+        kind: definition?.kind, definitionId, stageId, title, conversationId,
+        ...(value.trim() && definition?.kind === 'opportunity' ? {valueCents: Math.round(Number(value) * 100)} : {}),
+        ...(date ? {expectedCloseOn: date} : {}),
+      });
+      onCreated(result.id);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'duplicate_flow' && typeof e.details?.existingFlowId === 'string') {
+        setDuplicateId(e.details.existingFlowId);
+        setError('Já existe um Flow aberto deste contato neste funil.');
+      } else setError(e instanceof ApiError ? e.message : 'Não foi possível criar o Flow.');
+    } finally { setBusy(false); }
+  };
+  return <div className="modal-backdrop" role="presentation"><form className="card modal" role="dialog" aria-modal="true" aria-labelledby="conversation-flow-title" onSubmit={(e)=>void submit(e)}>
+    <h2 id="conversation-flow-title">Criar Flow para {contactName}</h2>
+    <label>Tipo e funil<select required value={definitionId} onChange={(e)=>chooseDefinition(e.target.value)}>
+      <option value="">Selecione um funil</option>{definitions.map((d)=><option key={d.id} value={d.id}>{d.kind === 'opportunity' ? 'Oportunidade' : 'Processo'} · {d.name}</option>)}
+    </select></label>
+    <label>Etapa<select required value={stageId} onChange={(e)=>setStageId(e.target.value)} disabled={!stages.length}>
+      {stages.map((s)=><option key={s.id} value={s.id}>{s.name}</option>)}
+    </select></label>
+    <label>Título<input required minLength={3} maxLength={120} value={title} onChange={(e)=>setTitle(e.target.value)} /></label>
+    {definition?.kind === 'opportunity' && <label>Valor previsto (R$)<input type="number" min="0" step="0.01" value={value} onChange={(e)=>setValue(e.target.value)} /></label>}
+    <label>Data prevista<input type="date" value={date} onChange={(e)=>setDate(e.target.value)} /></label>
+    <p className="muted small">O Flow será vinculado ao contato, à empresa e a esta conversa. Em conta nomeada, o gerente será responsável.</p>
+    {error && <p className="notice error" role="alert">{error} {duplicateId && <button type="button" className="link-button" onClick={()=>onOpenExisting(duplicateId)}>Abrir Flow existente</button>}</p>}
+    {!definitions.length && !error && <p className="muted">Nenhum funil ativo com etapa aberta está configurado.</p>}
+    <div className="modal-actions"><button type="button" className="secondary-action" onClick={onClose} disabled={busy}>Cancelar</button><button className="primary" disabled={busy||!definitions.length||!definitionId||!stageId}>{busy?'Criando…':'Criar Flow'}</button></div>
+  </form></div>;
 }

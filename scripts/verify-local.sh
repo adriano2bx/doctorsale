@@ -161,6 +161,15 @@ BASE_URL="$BASE_URL" DOCTORSALE_TEST_DB_CONTAINER="$(dc ps -q db)" DOCTORSALE_E2
   node --test --test-concurrency=1 tests/e2e/conversation-close-flow.test.mjs \
   > "$OUT/conversation-close-flow.txt" 2>&1 || { tail -80 "$OUT/conversation-close-flow.txt"; fail "conversation-close-flow"; }
 grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conversation-close-flow.txt"
+step "CONV-31: criação manual de Flow vinculada à conversa (API/PostgreSQL, tenant sintético)"
+BASE_URL="$BASE_URL" DOCTORSALE_TEST_DB_CONTAINER="$(dc ps -q db)" DOCTORSALE_E2E_QA_PROJECT="$QA_PROJECT" \
+  node --test --test-concurrency=1 tests/e2e/conversation-create-flow.test.mjs \
+  > "$OUT/conversation-create-flow.txt" 2>&1 || { tail -80 "$OUT/conversation-create-flow.txt"; fail "conversation-create-flow"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conversation-create-flow.txt"
+step "CONV-31: criação vinculada na interface Atendimento (Chrome sintético)"
+BASE_URL="$BASE_URL" node --test --test-concurrency=1 tests/e2e/conversation-create-flow-ui.test.mjs \
+  > "$OUT/conversation-create-flow-ui.txt" 2>&1 || { tail -60 "$OUT/conversation-create-flow-ui.txt"; fail "conversation-create-flow-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conversation-create-flow-ui.txt"
 step "CONV-32/D-40: configuração da movimentação por tag (Chrome sintético)"
 BASE_URL="$BASE_URL" node --test --test-concurrency=1 tests/e2e/conversion-tag-flow-ui.test.mjs \
   > "$OUT/conversion-tag-flow-ui.txt" 2>&1 || { tail -80 "$OUT/conversion-tag-flow-ui.txt"; fail "conversion-tag-flow-ui"; }

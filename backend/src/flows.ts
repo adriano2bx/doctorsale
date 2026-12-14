@@ -1176,19 +1176,43 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     };
   });
 
+  // Catálogo mínimo para a ação aprovada Criar Flow manualmente; não expõe dados de cards e não requer flow.view.
+  app.get('/api/flows/create-options', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'flow.create');
+    return tx(pool, p.orgId, async (c) => {
+      const definitions = (await c.query(
+        `SELECT d.id, d.kind, d.name FROM public.flow_definitions d
+         WHERE d.organization_id = $1 AND d.active ORDER BY d.kind, lower(d.name), d.id`, [p.orgId])).rows;
+      const stages = (await c.query(
+        `SELECT id, definition_id, name, position FROM public.flow_stages
+         WHERE organization_id = $1 AND active AND role = 'open' ORDER BY position, id`, [p.orgId])).rows;
+      return { definitions: definitions.map((d) => ({
+        id: d.id, kind: d.kind, name: d.name,
+        stages: stages.filter((s) => s.definition_id === d.id).map((s) => ({ id: s.id, name: s.name, position: s.position, active: true, role: 'open' })),
+      })).filter((d) => d.stages.length > 0) };
+    });
+  });
+
   app.post('/api/flows', async (req, reply) => {
     const p = await requireAuth(req);
     need(p, 'flow.create');
-    const b = bodyOf(req.body, ['kind', 'definitionId', 'title', 'contactId', 'companyId', 'valueCents', 'expectedCloseOn',
+    const b = bodyOf(req.body, ['kind', 'definitionId', 'stageId', 'title', 'contactId', 'companyId', 'conversationId', 'valueCents', 'expectedCloseOn',
       'observations', 'responsibleUserId', 'userIds', 'groupIds']);
+    const conversationId = b.conversationId === undefined ? null : uuidValue(b.conversationId, 'conversationId');
+    if (conversationId) {
+      need(p, 'conv.view');
+      need(p, 'contact.read');
+    }
     if (b.valueCents !== undefined) need(p, 'flow.value.view');
     if (b.contactId !== undefined || b.companyId !== undefined) need(p, 'contact.read');
     const kind = typeof b.kind === 'string' ? enumValue(b.kind, KINDS, 'kind') : undefined;
     if (!kind) invalid('kind');
     const definitionId = uuidValue(b.definitionId, 'definitionId');
+    const requestedStageId = b.stageId === undefined ? null : uuidValue(b.stageId, 'stageId');
     const title = reqText(b.title, 'title', 3, 120);
-    const contactId = b.contactId === undefined || b.contactId === null ? null : uuidValue(b.contactId, 'contactId');
-    const companyId = b.companyId === undefined || b.companyId === null ? null : uuidValue(b.companyId, 'companyId');
+    let contactId = b.contactId === undefined || b.contactId === null ? null : uuidValue(b.contactId, 'contactId');
+    let companyId = b.companyId === undefined || b.companyId === null ? null : uuidValue(b.companyId, 'companyId');
     let valueCents: number | null = null;
     if (b.valueCents !== undefined && b.valueCents !== null) {
       if (kind !== 'opportunity') invalid('valueCents');
@@ -1201,19 +1225,58 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const groupIds = idList(b.groupIds, 'groupIds', MAX_ASSIGNEES);
 
     const id = await tx(pool, p.orgId, async (c) => {
+      let accountManagerId: string | null = null;
+      if (conversationId) {
+        const vis = visibility(p, 'c', 3, { closedByActor: true });
+        const conversation = (await c.query(
+          `SELECT c.id, c.contact_id, ct.account_manager_id,
+                  cp.company_id, co.account_manager_id AS company_account_manager_id
+             FROM public.conversations c
+             JOIN public.contacts ct ON ct.id = c.contact_id AND ct.organization_id = c.organization_id
+             LEFT JOIN public.contact_professional cp ON cp.contact_id = ct.id AND cp.organization_id = ct.organization_id
+             LEFT JOIN public.companies co ON co.id = cp.company_id AND co.organization_id = ct.organization_id
+            WHERE c.organization_id = $1 AND c.id = $2 AND ${vis.sql}
+            FOR UPDATE OF c`, [p.orgId, conversationId, ...vis.params])).rows[0];
+        if (!conversation) notFound();
+        if (!conversation.contact_id) notFound();
+        contactId = conversation.contact_id;
+        companyId = conversation.company_id ?? null;
+        accountManagerId = conversation.account_manager_id ?? conversation.company_account_manager_id ?? null;
+        // Contact visibility is independent of conversation visibility and is revalidated under this transaction.
+        if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.organization_id = $1 AND ct.id = $2 AND ${contactVisibilitySql('ct',p.contactView,3,4)}`,
+          [p.orgId, contactId, p.orgId, p.userId])).rowCount) notFound();
+        if (companyId && !(await c.query(`SELECT 1 FROM public.companies co WHERE co.organization_id = $1 AND co.id = $2 AND ${contactVisibilitySql('co',p.contactView,3,4)}`,
+          [p.orgId, companyId, p.orgId, p.userId])).rowCount) notFound();
+        // Serialize duplicate detection for this contact/funnel pair.
+        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${p.orgId}:${contactId}:${definitionId}`]);
+        const P = new Params();
+        const orgRef = P.add(p.orgId);
+        const contactRef = P.add(contactId);
+        const definitionRef = P.add(definitionId);
+        const canViewFlow = P.add(has(p, 'flow.view'));
+        const visFlow = visibleSql(widestScope(p), 'f', p.userId, P);
+        const duplicate = (await c.query(
+          `SELECT f.id, CASE WHEN ${canViewFlow} AND (${visFlow}) THEN f.id ELSE NULL::uuid END AS visible_id FROM public.flows f
+            WHERE f.organization_id = ${orgRef} AND f.contact_id = ${contactRef} AND f.definition_id = ${definitionRef} AND f.status = 'open'
+              ORDER BY f.created_at DESC LIMIT 1`, P.values)).rows[0];
+        if (duplicate) throw new HttpError(409, 'duplicate_flow', 'Já existe um Flow aberto neste funil para o contato',
+          duplicate.visible_id ? { existingFlowId: duplicate.visible_id } : undefined);
+      }
       const def = (await c.query(
         `SELECT id, kind, active, default_responsible_user_id
            FROM public.flow_definitions WHERE organization_id = $1 AND id = $2`, [p.orgId, definitionId])).rows[0];
       if (!def || def.kind !== kind) invalid('definitionId');
       if (!def.active) conflict('definition_inactive', 'Modelo inativo não aceita novos flows');
-      const responsibleUserId = requestedResponsibleUserId
+      const responsibleUserId = conversationId
+        ? accountManagerId ?? p.userId
+        : requestedResponsibleUserId
         ?? (kind === 'process' ? def.default_responsible_user_id ?? p.userId : p.userId);
       const extraUsers = userIds.filter((u) => u !== responsibleUserId);
-      const inheritedDefault = requestedResponsibleUserId === undefined && kind === 'process' && !!def.default_responsible_user_id;
+      const inheritedDefault = !conversationId && requestedResponsibleUserId === undefined && kind === 'process' && !!def.default_responsible_user_id;
       const assignmentToOther = responsibleUserId !== p.userId || extraUsers.length > 0 || groupIds.length > 0;
       // A configured default can still assign to another user. Check before INSERT so a hidden Flow is never
       // committed and then returned as 404 to its creator when flow.assign remains unavailable.
-      if (assignmentToOther) need(p, 'flow.assign');
+      if (assignmentToOther && (!conversationId || extraUsers.length > 0 || groupIds.length > 0)) need(p, 'flow.assign');
       if (inheritedDefault) {
         const active = (await c.query(
           `SELECT 1 FROM public.users u
@@ -1223,9 +1286,12 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
         if (!active) conflict('default_responsible_unavailable', 'O responsável padrão do modelo está inativo; atualize a configuração antes de criar o flow');
       }
       const extraAssignment = responsibleUserId !== p.userId || extraUsers.length > 0 || groupIds.length > 0;
-      const stage = (await c.query(
-        `SELECT id FROM public.flow_stages WHERE organization_id = $1 AND definition_id = $2 AND active AND role = 'open'
-         ORDER BY position, id LIMIT 1`, [p.orgId, definitionId])).rows[0];
+      const stage = requestedStageId
+        ? (await c.query(`SELECT id FROM public.flow_stages WHERE organization_id = $1 AND definition_id = $2 AND id = $3 AND active AND role = 'open'`,
+          [p.orgId, definitionId, requestedStageId])).rows[0]
+        : (await c.query(
+          `SELECT id FROM public.flow_stages WHERE organization_id = $1 AND definition_id = $2 AND active AND role = 'open'
+           ORDER BY position, id LIMIT 1`, [p.orgId, definitionId])).rows[0];
       if (!stage) conflict('definition_not_ready', 'Modelo sem etapa inicial ativa');
       if (contactId && !(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.organization_id = $1 AND ct.id = $2 AND ${contactVisibilitySql('ct',p.contactView,3,4)}`, [p.orgId, contactId,p.orgId,p.userId])).rowCount) {
         notFound();
@@ -1249,11 +1315,21 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
       }
       await seedChecklist(c, p.orgId, row.id, stage.id);
       await timeline(c, p, { type: 'created', flow: row.id, to: stage.id, status: 'open' });
+      if (conversationId) {
+        await timeline(c, p, { type: 'created_from_conversation', flow: row.id, to: stage.id, status: 'open', conversation: conversationId });
+        const funnelName = (await c.query('SELECT name FROM public.flow_definitions WHERE organization_id = $1 AND id = $2', [p.orgId, definitionId])).rows[0]?.name as string;
+        await c.query(
+          `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label, flow_id)
+           VALUES ($1, $2, 'iniciada_flow', $3, $4, $5)`,
+          [p.orgId, conversationId, p.userId, `Flow criado no funil ${funnelName}`, row.id]);
+      }
       if (extraAssignment) await timeline(c, p, { type: 'assigned', flow: row.id, fields: ['responsible'] });
       await audited(c, p, 'flow_created', 'flow', row.id, { count: extraUsers.length + groupIds.length });
       return row.id as string;
     });
-    const detail = await tx(pool, p.orgId, (c) => flowDetail(c, p, id));
+    const detail = has(p, 'flow.view')
+      ? await tx(pool, p.orgId, (c) => flowDetail(c, p, id))
+      : { id };
     return reply.code(201).send(detail);
   });
 

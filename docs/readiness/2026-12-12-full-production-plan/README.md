@@ -53,7 +53,7 @@ Quando `cookieSecure=true`, emissão, leitura, expiração e logout usam `__Host
 
 ## Evidência e limites
 
-Recontagem mecânica atual do mapa, em 2026-12-14: 31 `PRONTO`, 121 `PARCIAL`, 21 `AUSENTE` e 75 `GATED` nas 273 linhas classificadas (224 IDs de REC §1, 32 IDs PERM/PRM-R/C e 17 itens de configuração §9), além de 20 `PENDENTE`, 5 `N/A` e 1 `MOCKUP`. Nas 224 linhas REC §1: 17 `PRONTO`, 93 `PARCIAL`, 18 `AUSENTE`, 71 `GATED`, 19 `PENDENTE`, 5 `N/A` e 1 `MOCKUP`. `PRONTO` significa evidência local para um critério, não aptidão de produção. A contagem é mecânica, não uma revisão funcional individual nem aceite; a revisão semântica das 247 rotas continua incompleta. Fontes e ressalvas estão em [evidence/manifest.md](evidence/manifest.md) e `docs/qa/PRODUCTION-READINESS-GAP-MAP.md`. Nenhum teste de carga, restore, integração real ou uso com dados reais foi executado para este plano.
+Recontagem mecânica atual do mapa, em 2026-12-14 após CONV-31: 31 `PRONTO`, 118 `PARCIAL`, 23 `AUSENTE` e 75 `GATED` nas 273 linhas classificadas (224 IDs de REC §1, 32 IDs PERM/PRM-R/C e 17 itens de configuração §9), além de 20 `PENDENTE`, 5 `N/A` e 1 `MOCKUP`. Nas 224 linhas REC §1: 17 `PRONTO`, 91 `PARCIAL`, 20 `AUSENTE`, 71 `GATED`, 19 `PENDENTE`, 5 `N/A` e 1 `MOCKUP`. `PRONTO` significa evidência local para um critério, não aptidão de produção. A contagem é mecânica, não uma revisão funcional individual nem aceite; a revisão semântica das 247 rotas continua incompleta. Fontes e ressalvas estão em [evidence/manifest.md](evidence/manifest.md) e `docs/qa/PRODUCTION-READINESS-GAP-MAP.md`. Nenhum teste de carga, restore, integração real ou uso com dados reais foi executado para este plano.
 
 ## Follow-up local · D-31 PRM-R10 custo e margem · 2026-12-13
 

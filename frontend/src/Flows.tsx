@@ -97,6 +97,7 @@ const EVENT_LABEL: Record<string, string> = {
   task_reopened: 'Tarefa reaberta',
   automation_run: 'Automação entre flows',
   conversation_started: 'Conversa iniciada a partir do flow',
+  created_from_conversation: 'Flow criado a partir da conversa',
 };
 const FIELD_LABEL: Record<string, string> = {
   title: 'título', contact: 'contato', company: 'empresa', value: 'valor', expectedCloseOn: 'previsão de fechamento',
@@ -172,7 +173,7 @@ function allowedScopes(me: Me): Scope[] {
   return out;
 }
 
-export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlowOpened = () => {} }: {
+export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlowOpened = () => {}, onOpenConversation }: {
   me: Me; taskOnly?: boolean; initialFlowId?: string | null; onInitialFlowOpened?: () => void; onOpenConversation?: (conversationId: string) => void;
 }) {
   const canView = can(me, 'flow.view');
@@ -279,7 +280,7 @@ export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlo
   ) : selectedId ? (
     <FlowDetail
       key={selectedId} me={me} flowId={selectedId} config={config} users={users} groups={groups} tags={tags}
-      onChanged={bump} onClose={() => setSelectedId(null)}
+      onChanged={bump} onClose={() => setSelectedId(null)} onOpenConversation={onOpenConversation}
     />
   ) : (
     <div className="fl-empty-side">
@@ -589,9 +590,9 @@ function FlowBoard({ f, config, refreshTick, selectedId, onSelect, canValue }: {
 
 // ---------- Detalhe ----------
 
-function FlowDetail({ me, flowId, config, users, groups, tags, onChanged, onClose }: {
+function FlowDetail({ me, flowId, config, users, groups, tags, onChanged, onClose, onOpenConversation }: {
   me: Me; flowId: string; config: FlowConfig | null; users: Option[]; groups: Option[]; tags: Option[];
-  onChanged: () => void; onClose: () => void;
+  onChanged: () => void; onClose: () => void; onOpenConversation?: (conversationId: string) => void;
 }) {
   const [card, setCard] = useState<FlowCard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -736,7 +737,7 @@ function FlowDetail({ me, flowId, config, users, groups, tags, onChanged, onClos
         onSave={(tagIds) => run(() => api('PUT', `/api/flows/${card.id}/tags`, { tagIds }), 'Tags salvas.')}
       />
 
-      <FlowTimeline flowId={card.id} tick={tick} />
+      <FlowTimeline flowId={card.id} tick={tick} onOpenConversation={onOpenConversation} canOpenConversation={can(me, 'conv.view')} />
     </article>
   );
 }
@@ -1031,7 +1032,7 @@ function TagSection({ card, tags, canEdit, busy, onSave }: {
 }
 
 const TIMELINE_STEPS = [25, 50, 100];
-function FlowTimeline({ flowId, tick }: { flowId: string; tick: number }) {
+function FlowTimeline({ flowId, tick, onOpenConversation, canOpenConversation }: { flowId: string; tick: number; onOpenConversation?: (conversationId: string) => void; canOpenConversation: boolean }) {
   const [page, setPage] = useState({ flowId, limit: TIMELINE_STEPS[0] });
   const [items, setItems] = useState<TimelineEvent[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -1066,7 +1067,8 @@ function FlowTimeline({ flowId, tick }: { flowId: string; tick: number }) {
               <strong>{EVENT_LABEL[ev.eventType] ?? 'Evento'}</strong>
               {ev.status && <span className="badge">{STATUS_LABEL[ev.status as Status] ?? ev.status}</span>}
               {ev.origin === 'automation' && ev.eventType === 'created' && <span className="muted small">Iniciado por automação entre flows</span>}
-              {ev.eventType === 'conversation_started' && <span className="muted small">Protocolo registrado em Minhas Conversas</span>}
+              {(ev.eventType === 'conversation_started' || ev.eventType === 'created_from_conversation') && <span className="muted small">{ev.eventType === 'conversation_started' ? 'Protocolo registrado em Minhas Conversas' : 'Protocolo associado a este Flow'}
+                {ev.conversationId && onOpenConversation && canOpenConversation && <> · <button type="button" className="link-button" onClick={() => onOpenConversation(ev.conversationId!)}>Abrir conversa</button></>}</span>}
               {ev.eventType === 'automation_run' && (
                 <span className="muted small">{ev.automationOutcome === 'created'
                   ? 'Processo iniciado'

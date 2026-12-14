@@ -87,6 +87,13 @@
 
 # Estado do Projeto — DoctorSale
 
+## CONV-31 · implementação local em validação · 2026-12-14
+
+- Correção de classificação: REC marca “Criar Flow manualmente” Validado, e PROP §3.3 marca a permissão com ✔; `flow.create` já existe. Não há gate de decisão para esta ação.
+- Implementado localmente: seleção de tipo/funil/etapa, título, valor e data na conversa; criação vincula contato/empresa/protocolo na mesma transação, usa gerente de conta como responsável nomeado, detecta duplicidade aberta visível e grava eventos nos dois históricos. O acesso a IDs de Flow e conversa é filtrado por visibilidade em cada linha do tempo.
+- Backend e frontend foram construídos no stack Compose QA Node 22; db-checks 102/102. API/PostgreSQL CONV-31 1/1 e Chrome sintético 1/1 passaram; o smoke final confirma que quem não tem `flow.view` recebe sucesso e continua no atendimento. A regressão ampla registrou 114 pass, 1 fail e 2 skips: `contact-activities.test.mjs` falhou ao ler `description` da resposta de criação de atividade; passou 9/9 quando isolada, e a divergência integrada ainda não tem causa determinada. Isso não substitui revisão independente nem aceite operacional; CONV-31 fica PARCIAL.
+- QA focal e logins usaram dados sintéticos. Sem commit, push, deploy, acesso ou alteração em EasyPanel/servidor/produção. Relatório: `docs/qa/CONV31-FLOW-FROM-CONVERSATION-QA-20261214.md`. A prontidão do primeiro cliente continua bloqueada por revisão semântica global de autorização e demais gates listados no plano; próxima ação é revisão independente do diff/autorização e reconciliação das falhas restantes, sem liberar cliente antes dos gates.
+
 ## CONV-11 · transferência para fila inativa · 2026-12-14
 
 - Corrigida validação de `/transfer-targets` e `/transfer`: fila inativa deixa de aparecer e transferência é recusada sem alteração; consulta concorrente bloqueia desativação enquanto valida. Backend 13/13, typecheck passou e teste Chrome logout 10/10. Evidência em `docs/qa/CONV11-INACTIVE-QUEUE-TRANSFER-QA-20261214.md`.

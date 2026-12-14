@@ -1967,3 +1967,12 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Corrigir afirmação obsoleta: item de checklist aparece em Minhas Tarefas como virtual e conclui/reabre pelo endpoint próprio, atualizando checklist e timeline; há evidência em `backend/test/flows.test.ts` e QA D-02.
 - [x] Manter FLW-17 PARCIAL até aceite de cliente; não alterar requisitos ou aprovações.
 - [ ] Submeter correção documental à CI; sem produção/EasyPanel/servidor.
+### CONV-31 · criação manual de Flow a partir da conversa · 2026-12-14
+- [x] Fonte conferida: REC §6.3 e PROP §3.3 marcam “Criar Flow manualmente” como Validado/✔; `flow.create` já é grantável. A classificação anterior como gated estava errada e foi corrigida.
+- [x] Implementar criação vinculada com associação ao contato/empresa/protocolo, gerente responsável para conta nomeada, duplicidade visível e eventos nas duas linhas do tempo.
+- [x] Expor modal em Atendimento com tipo/funil/etapa/título/valor/data; links entre Flow e conversa preservam visibilidade dos dois módulos.
+- [x] Typecheck backend/frontend Node 22 passou.
+- [x] API/PostgreSQL 1/1 e Chrome sintético 1/1 passaram; a API cobre gerente de conta, duplicidade sem revelar ID a quem não tem `flow.view`, timeline e tenant vizinho. Build Compose QA Node 22 e db-checks 102/102 passaram.
+- [ ] Revisão independente de autorização e aceite operacional pendentes; manter PARCIAL. Regressão ampla: 114 pass, 1 fail, 2 skips. `contact-activities.test.mjs` falhou ao ler `description` da resposta de criação de atividade e passou 9/9 isoladamente; causa da divergência integrada indeterminada.
+- [x] Evidência focal `docs/qa/CONV31-FLOW-FROM-CONVERSATION-QA-20261214.md`; sem acesso ou alteração em produção.
+- [x] Sem commit/push/deploy nem acesso/alteração de servidor/EasyPanel/produção.
