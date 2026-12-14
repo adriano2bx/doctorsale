@@ -1755,3 +1755,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Alinhar comentário técnico do cursor com o contrato e registrar evidência.
 - [x] `git diff --check` sem erros.
 - [ ] CI da atualização, revisão global dos handlers e gates de primeiro cliente seguem pendentes.
+
+### CI das revisões focais Flow/Chat · 2026-12-14
+
+- [x] HEAD c0bfc2f: runs 49322284045 e 49322305564 passaram todos os cinco jobs.
+- [x] Evidências focais Flow e Chat registradas; alteração de runtime inexistente, comentário atualizado.
+- [ ] Auditoria de autorização global e gates de produto, privacidade, provedores, aceite e go-live continuam abertos. Sem merge/deploy/servidor.

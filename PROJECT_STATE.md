@@ -1241,3 +1241,7 @@ Revisados GET/listagem, POST/criação, complete e reopen em `backend/src/flows.
 ### Revisão focal do Chat Interno · 2026-12-14
 
 Revisados handlers de participantes/leitura/envio, contrato e testes existentes. Não foi encontrado bypass de autorização no recorte; ambos os participantes precisam de `conv.chat`, e consultas ficam limitadas a tenant e par. Alinhado comentário do cursor ao contrato: checksum público, não MAC nem controle de acesso. Sem mudança de comportamento e sem execução de testes. Relatório `docs/qa/INTERNAL-CHAT-AUTHORIZATION-REVIEW-20261214.md`; auditoria global continua incompleta e primeiro cliente NÃO LIBERADO. PR #1 draft; servidor intacto.
+
+### CI das revisões focais Flow/Chat · 2026-12-14
+
+HEAD `c0bfc2fd9acdb2db83d8bf553e40a0e965032fd7` passou ambos os workflows: runs 49322284045 e 49322305564, backend Node22/PostgreSQL16, frontend, secret scan, OCI/SBOM e EasyPanel Compose guards verdes. A mudança funcional foi somente comentário de precisão no checksum de cursor; sem alteração no runtime. PR #1 segue draft, nenhum merge/deploy. Gates globais de primeiro cliente permanecem abertos.
