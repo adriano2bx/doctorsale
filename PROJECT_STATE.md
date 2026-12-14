@@ -92,7 +92,8 @@
 - Corrigida corrida: criação de atividade agora aguarda o commit da transação antes de enviar HTTP 201.
 - Reproduzido antes em 1/80 leituras imediatas; depois da correção, 80/80 leituras imediatas. Evidência `docs/qa/CONTACT-ACTIVITY-COMMIT-BEFORE-RESPONSE-QA-20261214.md` e `artifacts/qa/20261214T213900Z/`.
 - `scripts/verify-local.sh` em QA isolado: DB 102/102; E2E 115 pass/0 fail/2 skips; focais de Flows/conversas, seed guard, persistência 1/1, readiness 503→200 e log scan 0. Serviços QA parados e volumes preservados.
-- Ainda sem revisão semântica global, homologação externa, privacidade/base legal, aceite de cliente ou go-live. Nenhum servidor, EasyPanel ou serviço existente alterado.
+- CI oficial no commit `6acb49793338a9273412f04ced1c79aeb883f3ee`, run `49400895097`: 5/5 jobs verdes; backend Node 22/PostgreSQL 16 passou 985/985, frontend, secret scan, guardas Compose e imagens OCI/SBOM passaram.
+- Ainda sem revisão semântica global, homologação externa, privacidade/base legal, aceite de cliente ou go-live. PR #1 segue draft/open; nenhum servidor, EasyPanel ou serviço existente alterado.
 
 ## CONV-31 · implementação local em validação · 2026-12-14
 

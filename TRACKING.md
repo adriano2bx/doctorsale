@@ -1981,4 +1981,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Corrigir `POST /api/contacts/:id/activities` para enviar 201 após o commit de `withTenant`, evitando leitura imediata anterior à persistência.
 - [x] Reproduzir falha anterior 1/80 e validar correção 80/80; execução integrada limpa passou DB 102/102, E2E 115 pass/0 fail/2 skips, focais, persistência 1/1, readiness 503→200 e log scan 0.
 - [x] Relatório `docs/qa/CONTACT-ACTIVITY-COMMIT-BEFORE-RESPONSE-QA-20261214.md`; QA parado, volumes sintéticos preservados. Sem alteração em produção/EasyPanel/serviços.
-- [ ] Executar CI oficial para a correção e seguir pelos gates globais do primeiro cliente.
+- [x] CI oficial `49400895097` no commit `6acb497` passou 5/5 jobs; backend Node 22/PostgreSQL 16 985/985, demais jobs verdes.
+- [ ] Seguir pelos gates globais do primeiro cliente; PR #1 permanece draft/open.
