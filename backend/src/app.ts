@@ -2220,6 +2220,7 @@ export function buildApp(
       if (convenio.length > 80) bad('Filtro de convênio inválido');
     }
     const showConvenio = p.orgType === 'saude' && p.permissions.has('contact.sensitive.read');
+    const convenioSearchPredicate = showConvenio ? '($9::text IS NULL OR sj.convenio = $9)' : '$9::text IS NULL';
     const sortRaw = input.sort;
     if (!Object.prototype.hasOwnProperty.call(CONTACT_SORT_EXPR, sortRaw)) bad('Ordenação inválida (sort)');
     const sort = sortRaw as ContactSortKey;
@@ -2245,7 +2246,7 @@ export function buildApp(
         const digits = normalizeDigits(q);
         const canSearchCpf = p.permissions.has('contact.sensitive.read');
         const cpfTermPredicate = canSearchCpf
-          ? `OR ($2 <> '' AND EXISTS (
+          ? `OR ($2 <> '' AND $4::boolean AND EXISTS (
                    SELECT 1 FROM public.contact_sensitive cs
                    WHERE cs.organization_id=ct.organization_id AND cs.contact_id=ct.id AND cs.cpf_digits LIKE $3 ESCAPE '\\'
                  ))`
@@ -2259,7 +2260,7 @@ export function buildApp(
              AND ($6::text IS NULL OR ct.origin = $6)
              AND ($7::text IS NULL OR ct.relationship = $7)
              AND ($8::text IS NULL OR ct.category = $8)
-             AND ($9::text IS NULL OR sj.convenio = $9)
+             AND ${convenioSearchPredicate}
              AND (NOT $10::boolean OR ct.first_contact_active)`,
           [pat, digits.length >= 3 ? digits : '', `%${digits}%`, canSearchCpf,
             filters.status, filters.origin, filters.relationship, filters.category, convenio || null, onlyFirstContact]);

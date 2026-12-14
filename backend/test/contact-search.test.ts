@@ -432,6 +432,26 @@ test('busca comum sem contact.sensitive.read não junta nem referencia CPF sens�
     assert.ok(query, 'consulta comum deveria executar');
     assert.ok(!query.sql.includes('contact_sensitive'));
     assert.ok(!query.sql.includes('cpf_digits'));
+    assert.ok(!query.sql.includes('sj.'));
+  } finally {
+    await app.close();
+  }
+});
+
+test('busca textual com CPF habilitado conserva o placeholder de autorização e o JOIN', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.read', 'contact.sensitive.read'] });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({
+      method: 'POST', url: '/api/contacts/search', headers: AUTH_HEADERS,
+      payload: { by: 'term', q: CANARY.term },
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const query = searchCalls(calls).find((c) => c.sql.includes('FROM public.contacts ct'));
+    assert.ok(query, 'busca textual deveria executar');
+    assert.ok(query.sql.includes('contact_sensitive'));
+    assert.ok(query.sql.includes('$4::boolean'));
+    assert.equal(query.values[3], true);
   } finally {
     await app.close();
   }
