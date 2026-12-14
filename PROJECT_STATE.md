@@ -1265,3 +1265,7 @@ Encontrado bypass no `PUT /api/access/users/:id`: gestor com `contact_view=group
 ### Revisão focal de Dashboards e errata de sessão · 2026-12-14
 
 Leitura estática das oito rotas atuais de Dashboard não encontrou bypass: gates de página/domínio, escopos tenant/agente/equipe, visibilidade de contatos e proteção de valores monetários correspondem ao código e testes registrados em `docs/qa/DASHBOARD-AUTHORIZATION-REVIEW-20261214.md`. A errata de `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md` reconcilia defeitos históricos já corrigidos com os gates de autenticação ainda abertos. Sem testes adicionais, mudanças funcionais, acesso a servidor ou deploy. Auditoria semântica global e liberação do primeiro cliente permanecem abertas.
+
+### Fechamento CI · revisão Dashboards/sessão e sincronização CTT-22 · 2026-12-14
+
+A documentação focal de Dashboards/sessão (`237c39b`) teve backend 963/964 em um workflow por corrida do teste CTT-22: o mock registrava `delete()` antes da remoção PostgreSQL da fila. O teste foi ajustado para esperar ambos os estados; evidência `docs/qa/CTT22-QUEUE-COMPLETION-CI-QA-20261214.md`. Commit `7cd3f359f95db01155b763822129d6e80620105b` passou os workflows push 49335105181 e PR 49335119293, cinco jobs cada; backend 964/964, zero falhas/skips. Frontend, secret scan, OCI/SBOM e EasyPanel guards verdes. Revisão semântica global e release gates permanecem abertos; sem merge/deploy/alteração do servidor.

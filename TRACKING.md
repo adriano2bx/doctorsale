@@ -1795,3 +1795,11 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Reconciliar achados históricos de sessão com limitador compartilhado, auditoria, logger, cookie, senha e no-store atuais; pendências de hosting/política continuam explícitas.
 - [ ] Auditoria semântica global, privacidade, hosting, provedores, aceite e go-live permanecem abertos. Primeiro cliente NÃO LIBERADO.
 - [ ] Alterações documentais aguardam diff review e CI; sem merge, deploy ou operação no servidor.
+
+### CI final · correção de sincronização CTT-22 · 2026-12-14
+
+- [x] Falha isolada no CI `237c39b`: teste verificava a fila antes da confirmação de remoção pelo worker.
+- [x] Ajustar a espera para confirmar exclusão e fila vazia, mantendo timeout e asserts.
+- [x] CI push 49335105181 e PR 49335119293 passaram cinco jobs; backend Node 22/PostgreSQL 16 964/964, zero falhas/skips.
+- [x] Frontend, secret scan, OCI/SBOM e EasyPanel Compose guards aprovados.
+- [ ] Primeiro cliente continua NÃO LIBERADO: revisão semântica global, privacidade, hosting, provedores, aceite e go-live abertos. PR draft; sem merge/deploy/operação no servidor.
