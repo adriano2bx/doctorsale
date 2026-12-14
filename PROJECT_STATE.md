@@ -1309,3 +1309,7 @@ Commit `4b16ac3` registra a revisão do catálogo/aplicação de Tags e a lacuna
 ### Revisão focal · autorização da fila Meus E-mails · 2026-12-14
 
 Leitura estática de rotas/migration 0043 encontrou gates de sessão, `conv.view`/visão para leitura, `conv.close` para fechamento, escopo owner + tenant e grants mínimos por coluna; nenhum bypass aparente neste recorte. E-mail permanece caixa local de fixture: provedores, contas coletivas, envio, anexos/protocolo e retenção/purga não foram homologados/decididos. Relatório `docs/qa/EMAIL-QUEUE-AUTHORIZATION-REVIEW-20261214.md`; nenhum teste novo. Revisão semântica global e primeiro cliente permanecem NÃO LIBERADOS.
+
+### CI verde · revisão focal da fila de e-mail · 2026-12-14
+
+Commit `c7ad6a3` documenta revisão estática de owner/tenant, permissões e limites de retenção/provedor. CI push `49345000251` e PR `49344982401` passaram cinco jobs cada; backend Node 22/PostgreSQL 16, frontend, secret scan, OCI/SBOM e Compose guards verdes. PR #1 permanece OPEN/draft; primeiro cliente NÃO LIBERADO por gates ainda abertos. Sem merge/deploy/servidor.

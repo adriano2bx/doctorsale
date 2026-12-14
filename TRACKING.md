@@ -1859,3 +1859,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revisar estáticamente sessão, permissionamento, owner, tenant/RLS, grants por coluna, busca e auditoria; nenhum bypass aparente neste recorte.
 - [x] Registrar limites de provedor, caixas coletivas, envio/anexos/protocolo e retenção em `docs/qa/EMAIL-QUEUE-AUTHORIZATION-REVIEW-20261214.md` e inventário.
 - [ ] Integração e retenção ainda sem aceite/homologação; auditoria global e demais gates de primeiro cliente permanecem abertos.
+
+### CI verde · revisão fila de e-mail · 2026-12-14
+- [x] CI push 49345000251 e PR 49344982401 do commit c7ad6a3 passaram cinco jobs cada; backend PostgreSQL 16, frontend, secret scan, OCI/SBOM e Compose guards verdes.
+- [ ] Provedores/retention e demais gates permanecem abertos; sem merge/deploy/servidor.
