@@ -1868,3 +1868,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revisar estáticamente escopo, permissões, ownership, corrida de retomada, janela e privacidade de observações/lembretes.
 - [x] Registrar alcance e limites em `docs/qa/PENDING-CONVERSATIONS-AUTHORIZATION-REVIEW-20261214.md` e inventário.
 - [ ] Revisão semântica global, requisitos CONV-12 remanescentes e outros gates de primeiro cliente permanecem abertos.
+
+### Correção PERM-04 · conclusão de atividade após mudança concorrente de escopo · 2026-12-14
+- [x] Fechar TOCTOU: lock de contato/atividade e rechecagem de `contact_view` antes da resposta.
+- [x] Regressão PostgreSQL 16 concorrente 1/1, zero falhas/skips; backend typecheck passou.
+- [x] Relatório/TAP registrados; apenas projeto Docker QA dedicado foi parado, volumes sintéticos preservados.
+- [ ] CI oficial da branch e auditoria semântica global ainda pendentes; primeiro cliente permanece não liberado.

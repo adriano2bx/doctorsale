@@ -129,14 +129,18 @@ export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireA
     const params=req.params as {id:string;activityId:string},id=contactId(params.id);
     if(!UUID.test(params.activityId))throw new HttpError(404,'not_found','Atividade não encontrada');
     return withTenant(pool,p.orgId,async c=>{
-      const current=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',p.contactView,1,4)} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3 FOR UPDATE OF a`,[p.orgId,id,params.activityId,p.userId])).rows[0];
+      // Lock the contact as well as the activity. A concurrent account-manager change
+      // must serialize with completion so contact_view cannot be lost between authorize
+      // and mutation/response.
+      const current=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',p.contactView,1,4)} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3 FOR UPDATE OF ct,a`,[p.orgId,id,params.activityId,p.userId])).rows[0];
       if(!current)throw new HttpError(404,'not_found','Atividade não encontrada');
       if(current.state==='completed')return map(current,true);
       if(current.state!=='scheduled')throw new HttpError(409,'activity_not_scheduled','Somente uma atividade programada pode ser marcada como realizada');
       const updated=(await c.query<ActivityRow>(`UPDATE public.contact_activities SET state='completed',completed_at=now(),completed_by_user_id=$4
         WHERE organization_id=$1 AND contact_id=$2 AND id=$3 AND state='scheduled'
         RETURNING id,activity_type,activity_type_id,description,occurred_at,responsible_user_id,NULL::text AS responsible_name,recorded_by_user_id,NULL::text AS recorded_by_name,created_at,state,reminder_offset_minutes,completed_at,completed_by_user_id,NULL::text AS completed_by_name`,[p.orgId,id,params.activityId,p.userId])).rows[0];
-      const full=(await c.query<ActivityRow>(`${SELECT} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3`,[p.orgId,id,params.activityId])).rows[0];
+      const full=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',p.contactView,1,4)} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3`,[p.orgId,id,params.activityId,p.userId])).rows[0];
+      if(!full)throw new HttpError(404,'not_found','Atividade não encontrada');
       await audit(c,{orgId:p.orgId,actorId:p.userId,action:'contact_activity_completed',objectType:'contact_activity',objectId:updated.id,detail:{count:1}});
       return map(full,true);
     });

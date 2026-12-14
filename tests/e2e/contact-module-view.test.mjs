@@ -201,6 +201,34 @@ test('PERM-04: Contatos e Empresas respeitam none/mine/group/all e isolamento do
     assert.equal((await call('POST',`/api/contacts/${peer.id}/activities/${privateScheduledActivity.data.id}/complete`,{cookie:agentA.cookie,body:{}})).status,404,'atividade programada fora do escopo não pode ser concluída');
     const peerActivities=await call('GET',`/api/contacts/${peer.id}/activities`,{cookie:master.cookie});
     assert.ok(peerActivities.data.items.some(x=>x.id===privateScheduledActivity.data.id&&x.state==='scheduled'),'tentativa sem escopo preserva a atividade programada');
+    // A conclusão precisa serializar com troca concorrente do gerente. Sem lock da linha
+    // de contato, a autorização poderia ser lida antes do commit e a atividade concluída
+    // depois que o contato já saiu do escopo do ator.
+    const completionRaceActivity=await call('POST',`/api/contacts/${own.id}/activities`,{cookie:master.cookie,body:{type:'Ligação',description:`PERM04 conclusão concorrente ${suffix}`,mode:'scheduled',occurredAt:new Date(Date.now()+86_400_000).toISOString(),reminderOffsetMinutes:0,responsibleUserId:rowA.id}});
+    assert.equal(completionRaceActivity.status,201,completionRaceActivity.raw);
+    const completionSql=spawn('docker',['exec','-i',DB,'psql','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','doctorsale'],{stdio:['pipe','pipe','pipe']});
+    let completionOutput='',completionError='';
+    completionSql.stdout.setEncoding('utf8');completionSql.stderr.setEncoding('utf8');
+    completionSql.stdout.on('data',chunk=>{completionOutput+=chunk;});completionSql.stderr.on('data',chunk=>{completionError+=chunk;});
+    const completionExit=new Promise((resolve,reject)=>{
+      completionSql.once('error',reject);
+      completionSql.once('exit',(code,signal)=>code===0?resolve({code,signal}):reject(new Error(`psql concorrente falhou (${code ?? signal}): ${completionError}`)));
+    });
+    completionSql.stdin.end(`BEGIN;\nUPDATE public.contacts SET account_manager_id=${q(rowB.id)} WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)};\n\\echo ACTIVITY_COMPLETION_SCOPE_LOCKED\nSELECT pg_sleep(2);\nCOMMIT;\n`);
+    try {
+      const lockDeadline=Date.now()+10_000;
+      while(!completionOutput.includes('ACTIVITY_COMPLETION_SCOPE_LOCKED')&&Date.now()<lockDeadline) await new Promise(resolve=>setTimeout(resolve,20));
+      assert.ok(completionOutput.includes('ACTIVITY_COMPLETION_SCOPE_LOCKED'),`conexão concorrente não confirmou o lock: ${completionError}`);
+      const completion=await call('POST',`/api/contacts/${own.id}/activities/${completionRaceActivity.data.id}/complete`,{cookie:agentA.cookie,body:{}});
+      await completionExit;
+      assert.equal(completion.status,404,'conclusão espera a troca de gerente e respeita contact_view atualizado');
+      assert.equal(sql(`SELECT state FROM public.contact_activities WHERE organization_id=${q(master.me.org.id)} AND contact_id=${q(own.id)} AND id=${q(completionRaceActivity.data.id)}`),'scheduled','atividade fora do escopo permanece programada');
+      assert.equal(sql(`SELECT account_manager_id FROM public.contacts WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)}`),rowB.id,'mudança concorrente de gerente é confirmada');
+    } finally {
+      if(completionSql.exitCode===null) completionSql.kill('SIGTERM');
+      try { await completionExit; } catch {}
+      sql(`UPDATE public.contacts SET account_manager_id=${q(rowA.id)} WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)}`);
+    }
     const photoPath=`/api/contacts/${peer.id}/photo`;
     const photoBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64');
     assert.equal((await call('PUT',photoPath,{cookie:master.cookie,headers:{'content-type':'image/png'},rawBody:photoBytes})).status,204);

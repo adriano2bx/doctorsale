@@ -1317,3 +1317,7 @@ Commit `c7ad6a3` documenta revisão estática de owner/tenant, permissões e lim
 ### Revisão focal · autorização de conversas Pendentes · 2026-12-14
 
 Leitura estática de `conv-pending.ts`, `visibility()` e migration 0054 encontrou gates `conv.view`/`conv.transfer`, escopo tenant/canal/fila/visão, privacidade por remetente, resolução transacional e lembretes owner-only. Testes já existentes cobrem ownership, duas ordens de concorrência, tenant/visão/janela e minimização; nenhum teste novo executado nesta revisão. Não identifiquei bypass no recorte. Relatório `docs/qa/PENDING-CONVERSATIONS-AUTHORIZATION-REVIEW-20261214.md`. Revisão semântica global permanece `false`; primeiro cliente NÃO LIBERADO.
+
+### PERM-04 · TOCTOU na conclusão de atividade · 2026-12-14
+
+Revisão encontrou que a conclusão de atividade verificava `contact_view`, mas não bloqueava a linha do contato nem repetia o filtro ao montar a resposta. Uma troca concorrente de gerente poderia autorizar com visão antiga e concluir após perda de acesso. Corrigido com lock conjunto de contato/atividade e `contactVisibilitySql` na leitura final. Regressão PostgreSQL 16 concorrente passou 1/1; backend typecheck passou. Evidência em `docs/qa/CONTACT-ACTIVITY-COMPLETION-SCOPE-QA-20261214.md`, TAP `artifacts/qa/20261214T172932Z/contact-activity-completion-scope.tap`. CI oficial aguarda. Revisão global continua `false`; primeiro cliente NÃO LIBERADO.

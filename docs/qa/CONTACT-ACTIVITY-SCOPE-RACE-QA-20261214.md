@@ -19,3 +19,7 @@ Uma execução posterior integrada em `artifacts/qa/20261214T125839Z/` adicionou
 ## Limites
 
 O cenário comprova um interleaving concorrente específico do PostgreSQL, não teste de carga/exaustão de interleavings, nem revisão semântica global dos 247 handlers. CI oficial e aceite global de PERM-04 também são separados. PERM-04 continua PARCIAL; primeiro cliente segue **NÃO LIBERADO**. Sem deploy, servidor, EasyPanel ou alteração de serviço existente.
+
+## Complemento · conclusão de atividade · 2026-12-14
+
+A revisão posterior encontrou que a rota de conclusão bloqueava somente a atividade, não o contato, e lia a resposta final sem repetir `contact_view`. Corrigido ao bloquear contato + atividade e reaplicar o predicado de visibilidade na consulta de resposta. Regressão PostgreSQL concorrente agora confirma 404, atividade ainda programada e gerente concorrente preservado; relatório detalhado e TAP: `docs/qa/CONTACT-ACTIVITY-COMPLETION-SCOPE-QA-20261214.md` e `artifacts/qa/20261214T172932Z/contact-activity-completion-scope.tap`. Typecheck passou; CI oficial aguarda.
