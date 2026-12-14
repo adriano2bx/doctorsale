@@ -1740,3 +1740,11 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Recuperação Master revisada estaticamente e registrada: one-shot em perfil isolado, sessão revogada/versionada, auditoria sem senha/e-mail, teste PostgreSQL existente. Ainda não implantada nem executada.
 - [x] Corrigido status documental do E2E CTT-23 e do runbook.
 - [ ] Primeiro cliente continua NÃO LIBERADO; gates de produto, autorização semântica global, privacidade, provedores, aceite e go-live pendentes. Sem alteração no servidor.
+
+### Revisão focal de autorização · tarefas Flow · 2026-12-14
+
+- [x] Revisar quatro rotas de tarefas, helpers e testes existentes; nenhum bypass encontrado neste recorte.
+- [x] Registrar `docs/qa/FLOW-TASK-AUTHORIZATION-REVIEW-20261214.md` e atualizar inventário semântico.
+- [ ] Revisão global dos 247 handlers, produto/privacidade/provedores/aceite/go-live seguem abertos; cliente NÃO LIBERADO.
+- [ ] CI dos novos commits 5d7cb0b e documentação de estado pendente neste registro.
+- [x] Sem deploy/merge/operação no servidor; PR #1 permanece draft.
