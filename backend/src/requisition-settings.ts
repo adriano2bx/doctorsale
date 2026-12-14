@@ -161,7 +161,9 @@ export function registerRequisitionSettingsRoutes(app: FastifyInstance, { pool, 
     const id = (req.params as { id: string }).id;
     if (!UUID.test(id)) throw new HttpError(404, 'not_found', 'Categoria de orçamento não encontrada');
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
-    const input = quoteInput(body, true);
+    const quoteBody = { ...body };
+    delete quoteBody.active;
+    const input = quoteInput(quoteBody, true);
     if ('active' in body && typeof body.active !== 'boolean') invalid('active');
     if (!Object.keys(input).length && !('active' in body)) invalid('body');
     return withTenant(pool, p.orgId, async (c) => {
