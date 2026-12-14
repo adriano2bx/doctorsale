@@ -524,6 +524,23 @@ describe('PRM-R6/R8/R9 · acesso, revogação, redistribuição e onboarding (Po
     assert.equal(response.json().status, 'inativo');
     const inactiveSession = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie: `ds_session=${activeToken}` } });
     assert.equal(inactiveSession.statusCode, 401, 'sessões existentes perdem acesso na próxima requisição');
+    assert.ok((await admin.query<{ revoked_at: Date | null }>(
+      'SELECT revoked_at FROM public.sessions WHERE token_hash=$1', [hashToken(activeToken)])).rows[0].revoked_at,
+    'inativação revoga o token persistido, não só o bloqueia pelo status');
+    const reactivated = await app.inject({
+      method: 'PUT', url: `/api/access/users/${targetId}`,
+      headers: { origin: ORIGIN, cookie: `ds_session=${masterToken}` },
+      payload: { profileId, status: 'ativo', groupIds: [], channelIds: [], queueIds: [] },
+    });
+    assert.equal(reactivated.statusCode, 200, reactivated.body);
+    const oldSessionAfterReactivation = await app.inject({
+      method: 'GET', url: '/api/me', headers: { cookie: `ds_session=${activeToken}` },
+    });
+    assert.equal(oldSessionAfterReactivation.statusCode, 401, 'reativação não restaura credenciais anteriores');
+    const userUpdateAudit = (await admin.query<{ detail: Record<string, number> }>(
+      `SELECT detail FROM public.audit_events WHERE organization_id=$1 AND object_id=$2 AND action='access_user_updated' ORDER BY id DESC LIMIT 1`,
+      [orgA, targetId])).rows[0];
+    assert.equal(userUpdateAudit.detail.revokedSessions, 1);
 
     const conversations = (await admin.query<{ id: string; status: string; assigned_user_id: string | null; pending_visibility: string | null }>(
       `SELECT id,status,assigned_user_id,pending_visibility FROM public.conversations WHERE id=ANY($1::uuid[]) ORDER BY id`,

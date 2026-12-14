@@ -1353,3 +1353,7 @@ A auditoria encontrou dois TOCTOU: conclusão de atividade e marcar notificaçã
 ### Convites e sessões · revisão focal · 2026-12-14
 
 Leitura estática de rotas e migrations `0061`/`0062`: convites usam `access.manage`, limites de criação e redenção, token armazenado apenas como hash, uso único e transação tenant-scoped; revogação de sessões revalida o tenant, limita a sessões ativas e protege Master. Testes de integração existentes cobrem os caminhos principais e negações; não foram executados nesta revisão. Sem bypass aparente no recorte. Relatório `docs/qa/INVITATIONS-SESSIONS-AUTHORIZATION-REVIEW-20261214.md`. Auditoria global segue `semantic_authorization_reviewed:false`; primeiro cliente NÃO LIBERADO.
+
+### PRM-R9 · inativação e sessões antigas · 2026-12-14
+
+Corrigido retorno de cookies antigos após uma conta inativada ser reativada: a inativação agora revoga as sessões ativas na transação de redistribuição e registra a contagem no evento auditado. A criação de sessão já serializa no lock da linha do usuário. Access routes 44/44 e typecheck passaram; regressão PostgreSQL acrescentada para comprovar que a sessão permanece inválida após reativação, pendente de CI. Evidência `docs/qa/USER-INACTIVATION-SESSION-REVOCATION-QA-20261214.md`. Revisão semântica global e primeiro cliente permanecem abertos.

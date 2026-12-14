@@ -1910,3 +1910,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Leitura estática de autorização/tenant e migrations 0061/0062; relatório `docs/qa/INVITATIONS-SESSIONS-AUTHORIZATION-REVIEW-20261214.md`.
 - [x] Reconciliados testes de integração existentes para uso único, limites, revogação e isolamento; não executados nesta revisão.
 - [ ] Auditoria semântica global, onboarding operacional, gates de cliente e go-live permanecem abertos; primeiro cliente NÃO LIBERADO.
+
+### PRM-R9 · revogação ao inativar usuário · 2026-12-14
+- [x] Inativação revoga tokens ativos na mesma transação do handoff; reativação exige novo login. Contagem fica auditada.
+- [x] Access routes 44/44, backend typecheck e `git diff --check` passaram em Node 22.
+- [ ] Teste PostgreSQL de inativação→reativação e integração continua pendente de CI; ver `docs/qa/USER-INACTIVATION-SESSION-REVOCATION-QA-20261214.md`.
+- [ ] Auditoria semântica global e gates de primeiro cliente permanecem abertos.

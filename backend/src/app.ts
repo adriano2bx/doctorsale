@@ -3655,6 +3655,7 @@ export function buildApp(
       }
 
       const handoff = { conversations: 0, flows: 0, tasks: 0 };
+      let revokedSessions = 0;
       if (cur.status === 'ativo' && status === 'inativo') {
         // PRM-R9 / CONV-07: atendimentos do usuário inativado voltam à fila original;
         // histórico e autor da transição são preservados na timeline e auditoria.
@@ -3751,6 +3752,12 @@ export function buildApp(
               conversations: handoff.conversations, flows: handoff.flows, tasks: handoff.tasks,
             } });
         }
+
+        // Inactivation must permanently invalidate extant credentials: session_resolve
+        // denies inactive accounts, but would accept an unexpired token again after reactivation.
+        // This runs after row-locked handoff and in the same transaction as the status change.
+        revokedSessions = (await c.query<{ revoked_count: number }>(
+          'SELECT public.session_revoke_user_sessions($1, $2)::int AS revoked_count', [p.orgId, id])).rows[0].revoked_count;
       }
 
       await c.query(
@@ -3777,6 +3784,7 @@ export function buildApp(
         groups: groupIds.length, channels: channelIds.length, queues: queueIds.length,
         ...(cur.status === 'ativo' && status === 'inativo' ? {
           handoffConversations: handoff.conversations, handoffFlows: handoff.flows, handoffTasks: handoff.tasks,
+          revokedSessions,
         } : {}),
       } });
       return (await c.query(
