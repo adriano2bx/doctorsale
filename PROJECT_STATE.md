@@ -1273,3 +1273,7 @@ A documentação focal de Dashboards/sessão (`237c39b`) teve backend 963/964 em
 ### Autenticação · cookies de sessão duplicados · 2026-12-14
 
 Corrigido DEF-11: se a requisição apresentar mais de um `ds_session`, `requireAuth` responde 401, limpa o cookie e não consulta `session_resolve`, em vez de escolher a primeira ocorrência. Regressão sintética em `backend/test/auth-hardening.test.ts`; CI push 49336640854 e PR 49336669677 passaram (backend 965/965, zero falhas/skips). Evidência `docs/qa/AUTH-DUPLICATE-COOKIE-QA-20261214.md`. Prefixo `__Host-` e HTTPS/proxy permanecem no gate do hosting real.
+
+### Reconciliação do handoff · GitHub, Orca e catálogo · 2026-12-14
+
+Reconciliado o estado que o relatório integrado ainda descrevia como sem GitHub remoto: PR #1 está OPEN/draft para `main` d5cd615; branch `codex/prod-readiness-local` no HEAD `e75c43c8e1554a3cb49f85e9e1d813b5c3b6dee8`. CI do commit CTT-22 `7cd3f35` (49335105181/49335119293) passou 964/964; do cookie duplicado `520465b` (49336640854/49336669677) passou 965/965; HEAD documental e75c43c passou 49337425493/49337446384, cinco jobs cada. Relatório integrado recebe errata. Orca e catálogo reconciliados ao mesmo HEAD. Sem merge, deploy ou acesso/alteração no servidor; primeiro cliente segue NÃO LIBERADO pelos gates funcionais, semânticos, privacidade, hosting/provedores, aceite e go-live.

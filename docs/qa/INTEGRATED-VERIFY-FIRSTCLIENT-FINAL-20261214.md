@@ -46,3 +46,11 @@ Em stack Compose exclusiva `doctorsale-firstclient-release2-20261214`, porta loo
 A inspeção focal das 16 famílias de rotas de acesso encontrou e corrigiu a possibilidade de um gestor remover do próprio perfil `access.view` ou `access.manage`. Typecheck/build e `access-routes.test.ts` passaram 43/43 em container Node 22 descartável. Detalhes: `docs/qa/ACCESS-ADMIN-SELF-LOCKOUT-QA-20261214.md`.
 
 O checker de permissões segue `semantic_authorization_reviewed:false`. A tabela REC §1 segue em 17 PRONTO, 90 PARCIAL, 21 AUSENTE, 71 GATED, 19 PENDENTE, 5 N/A e 1 MOCKUP. CI oficial para o worktree local, lacunas aprovadas, privacidade/base legal/retenção, provedores/e-mail, aceite do cliente, homologação operacional e autorização de go-live permanecem abertos. Produção, servidor, EasyPanel, DNS, banco, credenciais, GitHub remoto e outros serviços não foram alterados; sem commit/push/deploy. Portanto, a aplicação continua **NÃO LIBERADA para o primeiro cliente**.
+
+## Errata GitHub/CI · reconciliação da branch de prontidão · 2026-12-14
+
+O estado remoto citado acima foi sucedido: branch `codex/prod-readiness-local` no HEAD `e75c43c8e1554a3cb49f85e9e1d813b5c3b6dee8`; PR #1 para `main` (`d5cd61570f767356c6ba91e914e8f789c7cc897e`) está OPEN e draft: https://github.com/adriano2bx/doctorsale/pull/1. Nenhum merge ou deploy.
+
+A correção de sincronização do teste CTT-22 está no commit `7cd3f359f95db01155b763822129d6e80620105b`; CI push 49335105181 e PR 49335119293 passaram cinco jobs cada, backend 964/964. A rejeição de cookie de sessão duplicado está em `520465b19f8a63692a4f574acd99d4933432bca8`; CI push 49336640854 e PR 49336669677 passaram cinco jobs, backend 965/965. O HEAD documental `e75c43c` também passou CI push 49337425493 e PR 49337446384, cinco jobs cada. Assim, o código atual da branch tem validação oficial verde.
+
+Orca, `PROJECT_STATE.md`, `TRACKING.md` e catálogo do portfólio foram reconciliados para este HEAD. A auditoria semântica global e os gates listados no resultado continuam abertos. A proteção permanente do servidor/EasyPanel/serviços existentes foi mantida.

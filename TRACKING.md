@@ -1810,3 +1810,11 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Reconciliar DEF-11 e inventário semântico sem afirmar `__Host-`/hosting validados.
 - [x] CI push 49336640854 e PR 49336669677 passaram cinco jobs; backend PostgreSQL 965/965, zero falhas/skips.
 - [ ] Prefixo `__Host-`, TLS/proxy e demais gates do hosting publicados ainda não verificados; primeiro cliente permanece NÃO LIBERADO.
+
+### Reconciliação de sistemas · HEAD e75c43c · 2026-12-14
+
+- [x] GitHub read-back: PR #1 OPEN/draft para `main` d5cd615; branch `codex/prod-readiness-local` em `e75c43c`.
+- [x] CI de código `520465b`: push 49336640854 e PR 49336669677, backend 965/965 e todos os cinco jobs verdes.
+- [x] CI de reconciliação documental `e75c43c`: push 49337425493 e PR 49337446384, cinco jobs verdes.
+- [x] Atualizar relatório integrado, Orca worktree e catálogo do portfólio para HEAD/PR atuais.
+- [ ] Sem merge/deploy/servidor. Auditoria semântica global, gaps aprovados, privacidade, hosting/provedores, aceite e go-live seguem abertos; primeiro cliente NÃO LIBERADO.
