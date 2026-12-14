@@ -1381,5 +1381,5 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 ## CTT-13 · autorização antes do parse de foto de contato · 2026-12-14
 
 - `PUT /api/contacts/:contactId/photo` agora valida sessão, `contact.write` e visibilidade tenant/contact_view no `preParsing`, antes de parsear a imagem. Reautentica e revalida após o parse e antes do scanner; checks de persistência/finalização permanecem.
-- Regressão sintética Node 22 passou 4/4: sessão/grant/contato fora do escopo sem parse/scanner/storage e remoção do escopo antes do scanner. Typecheck passou. CI oficial aguarda. Evidência `docs/qa/CONTACT-PHOTO-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`.
+- Regressão sintética Node 22 passou 4/4: sessão/grant/contato fora do escopo sem parse/scanner/storage e remoção do escopo antes do scanner. Typecheck passou. CI push `49371687766` e PR `49371700021` concluíram os cinco jobs verdes, incluindo regressão completa Node22/PostgreSQL16. Evidência `docs/qa/CONTACT-PHOTO-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`.
 - CTT-13 permanece parcial por gates de hospedagem, scanner/storage comercial e revisão global. Nenhuma alteração em produção, EasyPanel ou outros serviços.

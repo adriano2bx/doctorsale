@@ -1942,4 +1942,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Validar sessão, `contact.write` e visibilidade do contato em `preParsing`, antes de o parser que aceita até 20 MiB materializar o corpo (a validação funcional limita a imagem a 5 MiB).
 - [x] Revalidar visibilidade após parse e antes de scanner; regressão sintética dos limites 4/4 e typecheck passaram.
 - [x] Registrar limites e evidência em `docs/qa/CONTACT-PHOTO-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`.
-- [ ] CI oficial e homologação de scanner/storage ainda pendentes; CTT-13 e primeiro cliente não liberados. Sem produção/EasyPanel/servidor.
+- [x] CI push 49371687766 e PR 49371700021 passaram cinco jobs cada, incluindo regressão Node22/PostgreSQL16.
+- [ ] Homologação de scanner/storage ainda pendente; CTT-13 e primeiro cliente não liberados. Sem produção/EasyPanel/servidor.
