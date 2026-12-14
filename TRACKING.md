@@ -1761,3 +1761,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] HEAD c0bfc2f: runs 49322284045 e 49322305564 passaram todos os cinco jobs.
 - [x] Evidências focais Flow e Chat registradas; alteração de runtime inexistente, comentário atualizado.
 - [ ] Auditoria de autorização global e gates de produto, privacidade, provedores, aceite e go-live continuam abertos. Sem merge/deploy/servidor.
+
+### Revisão focal de Empresas · 2026-12-14
+
+- [x] Revisar rotas de leitura/escrita e helpers; nenhum bypass encontrado no recorte.
+- [x] Registrar relatório e atualizar inventário semântico.
+- [ ] Auditoria global, cobertura de todos os requisitos e gates externos/cliente continuam abertos.

@@ -142,3 +142,7 @@ Revisão focal dos handlers de listagem, criação, conclusão e reabertura de t
 ## Chat interno · CHT-01 · 2026-12-14
 
 Revisadas as rotas de participantes, leitura paginada e envio em `backend/src/internal-chat.ts`, com contrato e testes existentes. `conv.chat` é exigida para o ator e participante elegível; tenant, status/perfil ativo e grant do par são aplicados, e mensagens são filtradas pelo par canônico. Testes existentes cobrem isolamento/RLS, cursor de outro par, idempotência e auditoria sem conteúdo. Nenhum bypass identificado neste recorte. Alinhado comentário do cursor ao contrato: checksum público detecta alteração acidental, não é MAC nem fronteira de autorização. Relatório: `docs/qa/INTERNAL-CHAT-AUTHORIZATION-REVIEW-20261214.md`. Global `semantic_authorization_reviewed:false` permanece.
+
+## Rotas de Empresas · CTT-07/23 · 2026-12-14
+
+Revisadas listagem/detalhe, paginação de contatos, timeline, criação/edição/exclusão e troca de gerente em `backend/src/contact-companies.ts`. Gates usam `contact.read`, `contact.write`, `contact.manager.edit` e `contact.sensitive.read`; empresa e paginação respeitam tenant + `contact_view`; contatos vinculados recebem filtro individual; destino de gerente fica no tenant e limitado à visão. E2E CTT-23 cobre vínculo com contato fora de `contact_view`, mantendo-o oculto. Não encontrei bypass neste recorte. Relatório `docs/qa/COMPANY-AUTHORIZATION-REVIEW-20261214.md`. Não reexecutei testes; revisão global `semantic_authorization_reviewed:false` permanece.

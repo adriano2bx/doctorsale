@@ -1245,3 +1245,7 @@ Revisados handlers de participantes/leitura/envio, contrato e testes existentes.
 ### CI das revisões focais Flow/Chat · 2026-12-14
 
 HEAD `c0bfc2fd9acdb2db83d8bf553e40a0e965032fd7` passou ambos os workflows: runs 49322284045 e 49322305564, backend Node22/PostgreSQL16, frontend, secret scan, OCI/SBOM e EasyPanel Compose guards verdes. A mudança funcional foi somente comentário de precisão no checksum de cursor; sem alteração no runtime. PR #1 segue draft, nenhum merge/deploy. Gates globais de primeiro cliente permanecem abertos.
+
+### Revisão focal das rotas de Empresas · 2026-12-14
+
+Leitura estática de listagem/detalhe, contatos e timeline, filtros/cursor e mutações. Não foi encontrado bypass no recorte: gates por operação, tenant/`contact_view` na empresa e em cada contato, atividades sensíveis sob `contact.sensitive.read`, gerente limitado a tenant/visão. E2E CTT-23 cobre vínculo com contato fora do escopo. Relatório `docs/qa/COMPANY-AUTHORIZATION-REVIEW-20261214.md` e inventário atualizados. Não foram criados/executados testes. Revisão semântica global continua incompleta; primeiro cliente não liberado.
