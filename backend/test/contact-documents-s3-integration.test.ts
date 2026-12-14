@@ -43,7 +43,7 @@ describe('CTT-22 · compensação de documentos S3 com PostgreSQL', {skip:!READY
       [orgId,`ctt22+s3-${TAG}@example.invalid`,`Master sintético CTT22 ${TAG}`,profileId])).rows[0].id;
     contactId=(await admin.query<{id:string}>(
       `INSERT INTO public.contacts(organization_id,full_name,phone_digits,status,relationship,category)
-       VALUES($1,$2,$3,'Ativo','Prospect','Contato Frio') RETURNING id`,
+       VALUES($1,$2,$3,'Ativo','Cliente potencial','Contato Frio') RETURNING id`,
       [orgId,`Contato sintético CTT22 ${TAG}`,`9${Date.now().toString().slice(-10)}`])).rows[0].id;
     documentTypeId=(await admin.query<{id:string}>(
       `SELECT id FROM public.document_types WHERE organization_id=$1 AND owner_type='contact' AND active ORDER BY id LIMIT 1`,[orgId])).rows[0].id;
