@@ -1824,3 +1824,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Manter explícito que permissão própria para Configurações › Atividades está sem decisão (`docs/qa/ACTIVITY-TYPES-QA.md`); inventário global continua `semantic_authorization_reviewed:false`.
 - [x] HEAD anterior 6558610 passou CI push 49338474207 e PR 49338494623, cinco jobs cada.
 - [ ] Revisão semântica das demais rotas e demais gates de primeiro cliente permanecem abertos. PR #1 OPEN/draft; servidor intocado.
+
+### CONV-11 · observação e notificação de transferência · 2026-12-14
+- [x] Implementar observação opcional limitada a 500 caracteres, registro imutável na timeline e visualização no histórico.
+- [x] Para destino usuário, gravar notificação interna somente ao destinatário; listar/ler sob `conv.view`, tenant, ownership e visibilidade atual.
+- [x] Atualizar migration 0088, contrato HTTP, interface do transfer e sino.
+- [x] Backend/frontend typecheck, frontend wiring focal 2/2 e `git diff --check` passaram.
+- [ ] Integração PostgreSQL adicionada, aguarda CI Node 22/PostgreSQL 16. Build local falhou por EACCES nos diretórios de saída existentes; não ajustar permissões. CONV-11 e first-client readiness seguem parciais; servidor intocado.

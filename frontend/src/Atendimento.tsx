@@ -602,12 +602,14 @@ function TransferControl({ id, onDone }: { id: string; onDone: () => void }) {
   const [targets, setTargets] = useState<{ users: Array<{ id: string; name: string }>; queues: Array<{ id: string; name: string }> } | null>(null);
   const [kind, setKind] = useState<'user' | 'queue'>('user');
   const [value, setValue] = useState('');
+  const [observation, setObservation] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const openPanel = async () => {
     setPanel(true);
     setErr(null);
+    setObservation('');
     try {
       setTargets(await api('GET', `/api/conversations/${id}/transfer-targets`));
     } catch (e) {
@@ -619,7 +621,7 @@ function TransferControl({ id, onDone }: { id: string; onDone: () => void }) {
     setBusy(true);
     setErr(null);
     try {
-      await api('POST', `/api/conversations/${id}/transfer`, kind === 'user' ? { to: 'user', userId: value } : { to: 'queue', queueId: value });
+      await api('POST', `/api/conversations/${id}/transfer`, kind === 'user' ? { to: 'user', userId: value, observation } : { to: 'queue', queueId: value, observation });
       setPanel(false);
       onDone();
     } catch (e) {
@@ -643,11 +645,15 @@ function TransferControl({ id, onDone }: { id: string; onDone: () => void }) {
           {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
       </label>
+      <label className="fld">Observação (opcional)
+        <textarea value={observation} maxLength={500} onChange={(e) => setObservation(e.target.value)} rows={3} />
+      </label>
+      <span className="muted small">{observation.length}/500 caracteres</span>
       {targets && options.length === 0 && <p className="muted small">Nenhum destino elegível para esta conversa.</p>}
       {err && <p className="error" role="alert">{err}</p>}
       <div className="tr-actions">
         <button className="primary" disabled={busy || !value} onClick={() => void submit()}>{busy ? 'Transferindo…' : 'Confirmar transferência'}</button>
-        <button className="ghost" onClick={() => setPanel(false)}>Cancelar</button>
+        <button className="ghost" onClick={() => { setPanel(false); setObservation(''); }}>Cancelar</button>
       </div>
     </div>
   );
@@ -1033,7 +1039,7 @@ function HistoricoBusca({ contactId, onOpenMatch }: { contactId: string; onOpenM
 }
 
 function Historico({ conversationId, contactId, onOpenMatch, onOpenConversation }: { conversationId: string; contactId: string; onOpenMatch: (conversationId: string, messageId: string) => void; onOpenConversation: (conversationId: string) => void }) {
-  const [tl, setTl] = useState<Array<{ kind: string; label: string; actorName: string | null; createdAt: string }>>([]);
+  const [tl, setTl] = useState<Array<{ kind: string; label: string; observation?: string | null; actorName: string | null; createdAt: string }>>([]);
   const [hist, setHist] = useState<Array<{ id: string | null; status: string | null; openedAt: string; queueName: string | null; channelName?: string | null; assignedName?: string | null; transferred?: boolean; label?: string }>>([]);
   const [timelineUnavailable, setTimelineUnavailable] = useState(false);
   const [historyUnavailable, setHistoryUnavailable] = useState(false);
@@ -1053,7 +1059,7 @@ function Historico({ conversationId, contactId, onOpenMatch, onOpenConversation 
       <h4>Linha do tempo deste atendimento</h4>
       {timelineUnavailable && <p className="notice error" role="alert">Não foi possível carregar a linha do tempo deste atendimento.</p>}
       <ol className="timeline">
-        {tl.map((e, i) => <li key={i}><span>{e.label}</span> <span className="muted small">{e.actorName ?? ''} · {fmt(e.createdAt)}</span></li>)}
+        {tl.map((e, i) => <li key={i}><span>{e.label}</span>{e.observation&&<p className="muted">Observação: {e.observation}</p>} <span className="muted small">{e.actorName ?? ''} · {fmt(e.createdAt)}</span></li>)}
       </ol>
       <h4>Buscar no histórico</h4>
       <HistoricoBusca contactId={contactId} onOpenMatch={onOpenMatch} />

@@ -343,6 +343,57 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
     assert.equal(row.assigned_user_id, agente2.userId);
   });
 
+  it('CONV-11: observação fica no histórico e notifica somente o agente destinatário', async () => {
+    const id = await conversation('em_atendimento', agente.userId);
+    const observation = 'Sintético: retornar após revisar o caso';
+    const transfer = await api(agente, 'POST', `/api/conversations/${id}/transfer`, {
+      to: 'user', userId: agente2.userId, observation,
+    });
+    assert.equal(transfer.statusCode, 200, transfer.body);
+
+    const event = (await admin.query(
+      `SELECT observation FROM conversation_events WHERE conversation_id=$1 AND kind='transferida'`, [id],
+    )).rows[0];
+    assert.equal(event.observation, observation);
+    const timeline = await api(agente2, 'GET', `/api/conversations/${id}/timeline`);
+    assert.equal(timeline.statusCode, 200, timeline.body);
+    assert.ok((timeline.json().items as Array<{ observation:string|null }>).some((x) => x.observation === observation));
+
+    const inbox = await api(agente2, 'GET', '/api/conversation-transfer-notifications');
+    assert.equal(inbox.statusCode, 200, inbox.body);
+    const notification = (inbox.json().items as Array<{ id:string;conversationId:string;contactName:string;observation:string|null;readAt:Date|null }>)
+      .find((x) => x.conversationId === id);
+    assert.ok(notification, 'destinatário não recebeu notificação');
+    assert.equal(notification.observation, observation);
+    assert.ok(notification.contactName);
+    assert.equal(notification.readAt, null);
+
+    const senderInbox = await api(agente, 'GET', '/api/conversation-transfer-notifications');
+    assert.equal(senderInbox.statusCode, 200, senderInbox.body);
+    assert.ok(!(senderInbox.json().items as Array<{ conversationId:string }>).some((x) => x.conversationId === id));
+
+    const readBySender = await api(agente, 'POST', `/api/conversation-transfer-notifications/${notification.id}/read`);
+    assert.equal(readBySender.statusCode, 404);
+    const read = await api(agente2, 'POST', `/api/conversation-transfer-notifications/${notification.id}/read`);
+    assert.equal(read.statusCode, 200, read.body);
+    const after = await api(agente2, 'GET', '/api/conversation-transfer-notifications');
+    assert.equal(after.statusCode, 200, after.body);
+    const saved = (after.json().items as Array<{ id:string;readAt:string|null }>).find((x) => x.id === notification.id);
+    assert.ok(saved?.readAt);
+  });
+
+  it('CONV-11: recusa observação acima do limite sem efetuar a transferência', async () => {
+    const id = await conversation('em_atendimento', agente.userId);
+    const res = await api(agente, 'POST', `/api/conversations/${id}/transfer`, {
+      to: 'user', userId: agente2.userId, observation: 'x'.repeat(501),
+    });
+    assert.equal(res.statusCode, 400);
+    const row = (await admin.query('SELECT assigned_user_id FROM conversations WHERE id=$1', [id])).rows[0];
+    assert.equal(row.assigned_user_id, agente.userId);
+    const events = await admin.query("SELECT count(*)::int AS n FROM conversation_events WHERE conversation_id=$1 AND kind='transferida'", [id]);
+    assert.equal(events.rows[0].n, 0);
+  });
+
   it('transferência real pelo Master padrão: a conversa passa à fila e o remetente perde a visão', async () => {
     const id = await conversation('em_atendimento', master.userId);
     const res = await api(master, 'POST', `/api/conversations/${id}/transfer`, { to: 'queue', queueId: fila });

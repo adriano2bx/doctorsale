@@ -1626,10 +1626,10 @@ export function buildApp(
       const ok = (await c.query(`SELECT 1 FROM public.conversations c WHERE c.id = $1 AND ${vis.sql}`, [id, ...vis.params])).rowCount;
       if (!ok) throw new HttpError(404, 'not_found', 'Recurso não encontrado');
       const rows = (await c.query(
-        `SELECT e.kind, e.label, e.created_at, u.full_name AS actor_name
+        `SELECT e.kind, e.label, e.observation, e.created_at, u.full_name AS actor_name
          FROM public.conversation_events e LEFT JOIN public.users u ON u.id = e.actor_user_id
          WHERE e.conversation_id = $1 ORDER BY e.created_at ASC`, [id])).rows;
-      return { items: rows.map((r) => ({ kind: r.kind, label: r.label, actorName: r.actor_name ?? null, createdAt: r.created_at })) };
+      return { items: rows.map((r) => ({ kind: r.kind, label: r.label, observation: r.observation ?? null, actorName: r.actor_name ?? null, createdAt: r.created_at })) };
     });
   });
 
@@ -2892,6 +2892,12 @@ export function buildApp(
     if (!toUser && (typeof b.queueId !== 'string' || !UUID.test(b.queueId))) bad('queueId inválido');
     const targetUserId = toUser ? (b.userId as string) : null;
     const targetQueueId = toUser ? null : (b.queueId as string);
+    let observation: string | null = null;
+    if (b.observation !== undefined && b.observation !== null) {
+      if (typeof b.observation !== 'string') bad('Observação inválida');
+      observation = (b.observation as string).trim() || null;
+      if (observation && [...observation].length > 500) bad('A observação deve ter até 500 caracteres');
+    }
     const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
       const conv = (await c.query<{ status: string; assigned_user_id: string | null; channel_id: string; queue_id: string }>(
@@ -2926,12 +2932,56 @@ export function buildApp(
       await c.query(
         `INSERT INTO public.conversation_hidden (organization_id, conversation_id, user_id) VALUES ($1, $2, $3)
          ON CONFLICT DO NOTHING`, [p.orgId, id, p.userId]);
-      await c.query(
-        `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label)
-         VALUES ($1, $2, 'transferida', $3, 'Conversa transferida')`, [p.orgId, id, p.userId]);
+      const event = (await c.query<{ id: string }>(
+        `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label, observation)
+         VALUES ($1, $2, 'transferida', $3, 'Conversa transferida', $4) RETURNING id`, [p.orgId, id, p.userId, observation])).rows[0];
+      if (targetUserId) {
+        await c.query(
+          `INSERT INTO public.conversation_transfer_notifications (organization_id, conversation_id, event_id, recipient_user_id)
+           VALUES ($1, $2, $3, $4)`, [p.orgId, id, event.id, targetUserId]);
+      }
       await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_transferred', objectType: 'conversation', objectId: id,
         detail: { by: toUser ? 'user' : 'queue', version: upd.version } });
       return { id, status: upd.status, version: upd.version, assignedToMe: false, transferredTo: toUser ? 'user' : 'queue' };
+    });
+  });
+
+  app.get('/api/conversation-transfer-notifications', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'conv.view');
+    const vis = visibility(p, 'c', 3);
+    return withTenant(pool, p.orgId, async (c) => {
+      const rows = (await c.query(
+        `SELECT n.id, c.id AS conversation_id, ct.full_name AS contact_name, e.observation,
+                n.created_at, n.read_at
+           FROM public.conversation_transfer_notifications n
+           JOIN public.conversations c ON c.id=n.conversation_id AND c.organization_id=n.organization_id
+           JOIN public.contacts ct ON ct.id=c.contact_id AND ct.organization_id=c.organization_id
+           JOIN public.conversation_events e ON e.id=n.event_id AND e.organization_id=n.organization_id
+          WHERE n.organization_id=$1 AND n.recipient_user_id=$2 AND ${vis.sql}
+          ORDER BY (n.read_at IS NULL) DESC,n.created_at DESC,n.id DESC LIMIT 50`,
+        [p.orgId, p.userId, ...vis.params])).rows;
+      return { unreadCount: rows.filter((r) => !r.read_at).length, items: rows.map((r) => ({
+        id: r.id, conversationId: r.conversation_id, contactName: r.contact_name,
+        observation: r.observation ?? null, createdAt: r.created_at, readAt: r.read_at ?? null,
+      })) };
+    });
+  });
+
+  app.post('/api/conversation-transfer-notifications/:id/read', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'conv.view');
+    const id = uuidParam((req.params as Record<string, string>).id);
+    const vis = visibility(p, 'c', 4);
+    return withTenant(pool, p.orgId, async (c) => {
+      const row = (await c.query(
+        `UPDATE public.conversation_transfer_notifications n SET read_at=COALESCE(read_at,now())
+          WHERE n.id=$1 AND n.organization_id=$2 AND n.recipient_user_id=$3 AND EXISTS (
+            SELECT 1 FROM public.conversations c WHERE c.id=n.conversation_id AND c.organization_id=n.organization_id AND ${vis.sql}
+          ) RETURNING n.id,n.read_at`, [id, p.orgId, p.userId, ...vis.params])).rows[0];
+      if (!row) throw new HttpError(404, 'not_found', 'Notificação não encontrada');
+      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_transfer_notification_read', objectType: 'conversation_transfer_notification', objectId: row.id, detail: { count: 1 } });
+      return { id: row.id, readAt: row.read_at };
     });
   });
 
