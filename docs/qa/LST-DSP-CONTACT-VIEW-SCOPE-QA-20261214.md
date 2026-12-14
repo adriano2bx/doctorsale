@@ -21,3 +21,7 @@ Typecheck backend com Node 22 passou em container sem rede e filesystem read-onl
 ## Limites
 
 Esta correção fecha somente o escopo de contatos na prévia e na geração de candidatos de LST/DSP. Não valida a autorização semântica global, aceite de negócio, envio real, consentimento por canal, provedor, privacidade/base legal nem prontidão do primeiro cliente. O primeiro cliente permanece NÃO LIBERADO.
+
+## Errata do CI · 2026-12-14
+
+O primeiro CI após a alteração (run 49330572039) falhou na integração: o marcador usado para inserir o predicado não correspondia ao `WHERE` do CTE e PostgreSQL respondeu `08P01` por quantidade de parâmetros incompatível. A montagem agora usa o marcador exato e falha explicitamente se ele desaparecer. Typecheck Node 22 e `git diff --check` passaram após a correção. A nova regressão PostgreSQL ainda aguarda o CI do commit corretivo; não declarar o achado resolvido até esse resultado.

@@ -497,9 +497,11 @@ function candidateVisibility(view: ContactView): string {
 }
 
 function candidateCte(view: ContactView): string {
+  const marker = 'WHERE c.organization_id = $1::uuid AND (';
+  if (!CANDIDATE_CTE.includes(marker)) throw new Error('Marcador de escopo da audiência ausente');
   return CANDIDATE_CTE.replace(
-    'AND c.organization_id = $1::uuid AND (',
-    `AND c.organization_id = $1::uuid AND ${candidateVisibility(view)} AND (`,
+    marker,
+    `WHERE c.organization_id = $1::uuid AND ${candidateVisibility(view)} AND (`,
   );
 }
 
