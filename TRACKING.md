@@ -17,6 +17,10 @@
 
 # Tracking — DoctorSale
 
+## Auditoria focal de operações CSV/lote de Contatos · 2026-12-14
+- [x] Leitura estática de `contact-operations.ts`: visão global obrigatória antes da verificação tenant-wide de duplicidades; exportação limitada ao escopo e campos comuns; mutações em lote exigem gates próprios e validam tenant/estado. Nenhum bypass aparente neste recorte. Relatório `docs/qa/CONTACT-OPERATIONS-AUTHORIZATION-REVIEW-20261214.md`.
+- [ ] Grants específicos por tipo de tag e permissão de lista continuam pendentes; não promover propostas. Não foram executados testes nesta revisão; checker semântico global continua `false`. Primeiro cliente não liberado.
+
 ## CONV-11 · recusa de transferência para fila inativa · 2026-12-14
 - [x] `/transfer-targets` omite filas inativas e `/transfer` as rejeita, exigindo mesmo canal e `active`; `FOR SHARE` serializa com alterações da fila. Teste PostgreSQL original 13/13, typecheck e regressão Chrome logout 10/10; evidência/hash em `docs/qa/CONV11-INACTIVE-QUEUE-TRANSFER-QA-20261214.md`.
 - [ ] CONV-11 continua PARCIAL: anotação visível na transferência, mudança de canal e alerta ainda não estão entregues; desativação posterior de fila com conversa aberta segue fora desta correção.

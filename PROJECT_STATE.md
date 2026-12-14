@@ -1,3 +1,8 @@
+## Auditoria focal · operações de contatos CSV/lote · 2026-12-14
+
+- Leitura estática de `contact-operations.ts` e `contactVisibilitySql`: importação requer visão `all` antes de consultar duplicidades; exportação usa escopo, omite dados sensíveis e neutraliza fórmulas; lote bloqueia contatos visíveis e exige grants/tenant/estado específicos. Não encontrei bypass neste recorte. Relatório `docs/qa/CONTACT-OPERATIONS-AUTHORIZATION-REVIEW-20261214.md`.
+- Grants por tipo de tag e `lst.edit` continuam pendentes e fail-closed; nenhuma proposta foi promovida. Revisão semântica global permanece `false`; sem testes novos nesta leitura. Primeiro cliente continua não liberado; sem produção/EasyPanel/servidor.
+
 ## PERM-04 · corrida de visibilidade na criação de atividade · 2026-12-14
 
 - A criação bloqueia o contato visível durante a transação e relê a atividade sob `contact_view`; se a visão falhar, retorna 404 e reverte a escrita. E2E verificou rollback intratransação e uma corrida multi-transação real: conexão PostgreSQL separada segura o row lock enquanto a API tenta gravar; após a troca concorrente do gerente, a API responde 404 sem persistir a atividade.
