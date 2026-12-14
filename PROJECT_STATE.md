@@ -1454,3 +1454,9 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 - Permissões ➕ continuam bloqueadas; `lst.publish` e `dsp.launch` não autorizam envio externo. A fatia é local, sem provider/token público; sem teste novo. Relatório `docs/qa/DSP-LST-AUTHORIZATION-REVIEW-20261214.md`.
 - Revisão semântica global permanece `false`. LST/DSP e o primeiro cliente seguem não homologados; nenhum runtime, deploy ou serviço externo foi alterado.
 - CI oficial da revisão documental no commit `7eac6d1fe823294a616956b3bdee72d1a2bca9d0`: push `49420097202` e PR `49420106302` passaram 5/5 jobs cada, incluindo backend Node 22/PostgreSQL 16, frontend, secret scan, Compose guards e OCI/SBOM. Isso não amplia o escopo do parecer nem libera primeiro cliente.
+
+## Auditoria focal · recuperação break-glass do Master · 2026-12-14
+
+- Revisão estática do `reset-master-password.ts`, Compose e guia: job não é endpoint e só entra com perfil `account-recovery`; confirmation-before-secret-read, lock, alvo Master ativo único, atualização transacional, revogação de sessões e auditoria estão presentes.
+- O job usa `doctorsale_migrator` e depende de permissões reais do EasyPanel não verificadas. `DOCTORSALE_MASTER_RESET_OPERATOR` é referência declarada, não autenticação. Recuperação por UI/2FA permanece proposta. Não executamos job/teste nem acessamos servidor. Parecer `docs/qa/MASTER-PASSWORD-RESET-AUTHORIZATION-REVIEW-20261214.md`.
+- Primeiro cliente segue não homologado e a auditoria semântica global permanece `false`.

@@ -2016,3 +2016,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Permissões ➕ permanecem fail-closed; publicação/simulação local não são envio externo. Parecer `docs/qa/DSP-LST-AUTHORIZATION-REVIEW-20261214.md`; inventário atualizado.
 - [ ] Revisão global permanece incompleta (`semantic_authorization_reviewed:false`); LST/DSP e primeiro cliente seguem sem homologação. Sem testes novos ou alteração de produção.
 - [x] CI oficial no commit focal `7eac6d1`: push `49420097202` e PR `49420106302`, ambos 5/5 jobs (backend Node22/PostgreSQL16, frontend, secret scan, Compose guards, OCI/SBOM).
+
+## Recuperação break-glass do Master · 2026-12-14
+- [x] Revisão estática encontrou barreiras do job one-shot e não encontrou endpoint de recuperação acessível a usuário da aplicação.
+- [x] Alto privilégio `doctorsale_migrator`, permissões do EasyPanel não verificadas e operador declarado sem autenticação independente registrados; proposta de reset/2FA preservada.
+- [ ] Não habilitar/executar no servidor; auditoria global e primeiro cliente permanecem abertos. Relatório `docs/qa/MASTER-PASSWORD-RESET-AUTHORIZATION-REVIEW-20261214.md`.

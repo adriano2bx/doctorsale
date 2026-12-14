@@ -244,3 +244,7 @@ Busca estática em `backend/src` encontrou somente três rotas de upload que usa
 ## LST/DSP · rotas e autorização · 2026-12-14
 
 Leitura estática de `backend/src/dsp-lst.ts`, catálogo de permissões e contrato local. Rotas exigem sessão e permissão; operações são tenant-scoped, e leituras de listas a partir de campanhas exigem `lst.view`. `contact_view` e mascaramento de destinatários estão cobertos pela revisão focal de escopo existente. Não identifiquei bypass nesta fatia. Permissões ➕ continuam indisponíveis; publicação/simulação local não equivalem a envio externo. Relatório `docs/qa/DSP-LST-AUTHORIZATION-REVIEW-20261214.md`. Sem teste novo; revisão semântica global permanece `false`; LST/DSP não está homologado para primeiro cliente.
+
+## Recuperação break-glass do Master · 2026-12-14
+
+Leitura estática de `reset-master-password.ts`, perfil Compose, guia, migration de segurança e testes existentes: não há endpoint; job é opt-in (`account-recovery`), exige confirmação literal antes de ler segredos/conectar, localiza uma conta Master ativa inequívoca e atualiza credencial, revoga sessões e audita em uma transação. Usa `doctorsale_migrator` (alto privilégio). O identificador do operador é declarativo, não autenticação; controle de acesso real do EasyPanel não foi verificado. Recuperação por UI/2FA continua proposta. Relatório `docs/qa/MASTER-PASSWORD-RESET-AUTHORIZATION-REVIEW-20261214.md`. Leitura estática; sem execução do job ou teste novo; revisão semântica global permanece `false`.
