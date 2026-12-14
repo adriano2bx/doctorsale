@@ -12,6 +12,7 @@ O upload de documentos de contatos e empresas mantém bloqueado o registro propr
 - Seed guard recusou execução em produção; readiness retornou 503 com DB parado e 200 após retorno; varredura de logs sensíveis: 0 ocorrências.
 - CI oficial run 49296533641 passou os cinco jobs no commit `3bb9c1466fa473b9de845093d483fc86bce48378`: backend 944/944, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
 - Teste de rota com Fastify, fake S3 e fake DB: 2/2. Simulou (1) falha de `put` após gravação parcial e (2) desativação do tipo antes da finalização; nos dois casos a chave foi enfileirada e só a metadata `pending` da tentativa foi removida. `npm run typecheck` passou.
+- CI run 49298357399 validou os testes novos e o HEAD de código: todos os cinco jobs passaram; backend 946/946, frontend 14/14.
 - `git diff --check` passou. Nenhum dado real foi usado. QA Compose exclusivo foi encerrado; volumes sintéticos foram preservados.
 
 ## Limites

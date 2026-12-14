@@ -1667,4 +1667,5 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 - Testes Fastify com doubles (fake S3/DB) 2/2 cobrem falha de gravação parcial e inativação antes da finalização; typecheck passou. Não prova integração do provedor nem do banco nesse ramo.
 - E2E determinístico com duas sessões PostgreSQL: troca de gerente aguarda lock, upload retorna 201 e mudança confirma depois; suíte integrada DB 102/102, E2E 115/0/2 skips declarados, readiness 503→200 e scan sensível 0. Evidência `docs/qa/CONTACT-DOCUMENT-OWNER-LOCK-QA-20261214.md` e `artifacts/qa/20261214T131639Z/`.
 - CI run 49296533641 passou integralmente no commit `3bb9c1466fa473b9de845093d483fc86bce48378`: backend 944/944, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
+- CI run 49298357399 passou integralmente no commit `f5d6da0a07d08676574b4e62a55b3a257831b1c8`, incluindo a nova cobertura: backend 946/946, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
 - Sem integração de S3 nesta rodada. CTT-22 continua PARCIAL e primeiro cliente NÃO LIBERADO; nenhuma alteração no servidor/EasyPanel/produção/outros serviços.
