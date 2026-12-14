@@ -1167,3 +1167,7 @@ Commit `3f59159a9cd4771b0f692d77c1739f1c37587097` passou todos os jobs: backend 
 - CI GitHub run 49296533641 passou os cinco jobs no commit `3bb9c1466fa473b9de845093d483fc86bce48378`: backend 944/944, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
 - CI GitHub run 49298357399 passou os cinco jobs no commit `f5d6da0a07d08676574b4e62a55b3a257831b1c8`, incluindo os novos testes de compensação S3: backend 946/946, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
 - Limite: caminho de objeto S3 sem teste de integração nesta rodada; interleaving único, não stress. CTT-22 permanece PARCIAL; primeiro cliente NÃO LIBERADO. Sem servidor/EasyPanel/produção/outros serviços.
+
+## Errata do mapa CTT-22 · 2026-12-14
+
+- Corrigida a frase inicial de `docs/qa/PRODUCTION-READINESS-GAP-MAP.md` que dizia que S3 não tinha integração nesta rodada. A evidência atual é PostgreSQL real + S3 compatível falso (CI 49301528248); fornecedor comercial real continua sem validação. CTT-22 permanece PARCIAL.

@@ -1670,3 +1670,7 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 - CI run 49296533641 passou integralmente no commit `3bb9c1466fa473b9de845093d483fc86bce48378`: backend 944/944, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
 - CI run 49298357399 passou integralmente no commit `f5d6da0a07d08676574b4e62a55b3a257831b1c8`, incluindo a nova cobertura: backend 946/946, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
 - Sem integração de S3 nesta rodada. CTT-22 continua PARCIAL e primeiro cliente NÃO LIBERADO; nenhuma alteração no servidor/EasyPanel/produção/outros serviços.
+
+## Errata documental CTT-22 · 2026-12-14
+
+Corrigi no cabeçalho do gap map a afirmação superada “caminho S3 sem integração nesta rodada”. A integração atual usa PostgreSQL real e S3 compatível falso em CI (49301528248); não valida fornecedor comercial. CTT-22 permanece PARCIAL e primeiro cliente não liberado. `git diff --check` passou; sem mudança de runtime, serviço ou produção.
