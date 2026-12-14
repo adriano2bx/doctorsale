@@ -372,9 +372,9 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
     assert.equal(senderInbox.statusCode, 200, senderInbox.body);
     assert.ok(!(senderInbox.json().items as Array<{ conversationId:string }>).some((x) => x.conversationId === id));
 
-    const readBySender = await api(agente, 'POST', `/api/conversation-transfer-notifications/${notification.id}/read`);
+    const readBySender = await api(agente, 'POST', `/api/conversation-transfer-notifications/${notification.id}/read`, {});
     assert.equal(readBySender.statusCode, 404);
-    const read = await api(agente2, 'POST', `/api/conversation-transfer-notifications/${notification.id}/read`);
+    const read = await api(agente2, 'POST', `/api/conversation-transfer-notifications/${notification.id}/read`, {});
     assert.equal(read.statusCode, 200, read.body);
     const after = await api(agente2, 'GET', '/api/conversation-transfer-notifications');
     assert.equal(after.statusCode, 200, after.body);

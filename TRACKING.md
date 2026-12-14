@@ -1831,3 +1831,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Atualizar migration 0088, contrato HTTP, interface do transfer e sino.
 - [x] Backend/frontend typecheck, frontend wiring focal 2/2 e `git diff --check` passaram.
 - [ ] Integração PostgreSQL adicionada, aguarda CI Node 22/PostgreSQL 16. Build local falhou por EACCES nos diretórios de saída existentes; não ajustar permissões. CONV-11 e first-client readiness seguem parciais; servidor intocado.
+
+### Correção do harness CONV-11 · 2026-12-14
+- [x] Inspecionar CI PR 49341862139: migration/build e demais jobs passaram; backend 966/967, uma falha 415 apenas porque o helper do teste enviou POST sem JSON.
+- [x] Alinhar teste aos POSTs da UI, que enviam `application/json` com `{}`.
+- [ ] Re-run completo do CI e regressão PostgreSQL pendentes; sem liberação de CONV-11 até resultado verde.

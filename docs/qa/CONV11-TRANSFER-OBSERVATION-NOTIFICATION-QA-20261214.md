@@ -17,3 +17,7 @@ Migration aditiva `0088_conversation_transfer_observations.sql`: adiciona o camp
 ## Limites
 
 CONV-11 continua PARCIAL. Destino por canal (CONV-13), estado visível de espera na Entrada quando a fila não distribui e alteração posterior de fila com conversa aberta continuam pendentes ou não verificados, conforme o mapa de lacunas. O aceite do primeiro cliente e a revisão de autorização global não são inferidos por esta fatia. Nenhum serviço preexistente, EasyPanel ou produção foi alterado.
+
+## Atualização de CI
+
+A primeira regressão PostgreSQL (PR run 49341862139) passou por build da migration e execução geral até falhar na asserção de leitura pelo remetente: o helper de teste enviou POST sem cabeçalho/corpo JSON e Fastify respondeu 415 antes do handler. A API frontend envia JSON `{}` como esperado; corrigi os dois POSTs do teste para usar o mesmo contrato. O re-run após esse ajuste está pendente. Os demais quatro jobs da primeira execução passaram; backend ficou em 966/967, com uma falha do harness de requisição.

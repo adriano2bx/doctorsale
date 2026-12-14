@@ -1285,3 +1285,7 @@ Leitura estática de `backend/src/activity-types.ts` e migrations `0024`/`0031`:
 ### CONV-11 · observação e notificação de transferência · 2026-12-14
 
 Implementação local adiciona observação opcional (limite 500), histórico e aviso interno ao agente de destino direto, com RLS, escopo de destinatário/visibilidade e leitura auditada. Migration 0088; contrato e mapa de lacunas atualizados. Regressão PostgreSQL adicionada, pendente de CI. Backend/frontend typecheck e wiring UI 2/2 passaram; builds locais falharam apenas ao escrever em `backend/dist` e `frontend/node_modules/.vite-temp` (EACCES), sem alterar permissões. Evidência `docs/qa/CONV11-TRANSFER-OBSERVATION-NOTIFICATION-QA-20261214.md`. CONV-11 segue PARCIAL por lacunas restantes; primeiro cliente NÃO LIBERADO. Sem merge/deploy/acesso ao servidor.
+
+### CI · primeira execução da regressão CONV-11 · 2026-12-14
+
+Run PR 49341862139: migration 0088/build aprovados, frontend, Compose guards, secret scan e container/SBOM passaram; regressão backend 966/967. A única falha foi 415 em POST de leitura de notificação, causado pelo helper de teste enviar sem corpo JSON (o `api()` da aplicação envia `{}`). Ajustei o teste para usar `{}`; nova execução ainda pendente. Não tratar a falha como produto aprovado até re-run. Servidor não tocado.
