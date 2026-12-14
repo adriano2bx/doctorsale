@@ -21,3 +21,5 @@ CONV-11 continua PARCIAL. Destino por canal (CONV-13), estado visível de espera
 ## Atualização de CI
 
 A primeira regressão PostgreSQL (PR run 49341862139) passou por build da migration e execução geral até falhar na asserção de leitura pelo remetente: o helper de teste enviou POST sem cabeçalho/corpo JSON e Fastify respondeu 415 antes do handler. A API frontend envia JSON `{}` como esperado; corrigi os dois POSTs do teste para usar o mesmo contrato. O re-run após esse ajuste está pendente. Os demais quatro jobs da primeira execução passaram; backend ficou em 966/967, com uma falha do harness de requisição.
+
+PR CI reexecutado em 2026-12-14: run 49342592203 passou nos cinco jobs. Backend Node 22/PostgreSQL 16: 967/967, zero falhas/skips; incluiu migration 0088 e a regressão de destinatário/histórico. Frontend produção e wiring, EasyPanel Compose guards, secret scan e builds de imagens OCI/SBOM passaram. O push workflow 49342572709 ainda estava executando no registro deste adendo.

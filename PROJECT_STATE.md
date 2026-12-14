@@ -1289,3 +1289,7 @@ Implementação local adiciona observação opcional (limite 500), histórico e 
 ### CI · primeira execução da regressão CONV-11 · 2026-12-14
 
 Run PR 49341862139: migration 0088/build aprovados, frontend, Compose guards, secret scan e container/SBOM passaram; regressão backend 966/967. A única falha foi 415 em POST de leitura de notificação, causado pelo helper de teste enviar sem corpo JSON (o `api()` da aplicação envia `{}`). Ajustei o teste para usar `{}`; nova execução ainda pendente. Não tratar a falha como produto aprovado até re-run. Servidor não tocado.
+
+### CI verde · CONV-11 observação/aviso · 2026-12-14
+
+A correção do helper de teste está em `60f76b6`. PR workflow 49342592203 passou cinco jobs; backend Node 22/PostgreSQL 16 967/967, zero falhas/skips; frontend build+wiring, Compose guards, secret scan e imagens OCI/SBOM passaram. Push workflow 49342572709 ainda estava em execução nesta leitura. Implementação local aprovada por CI; CONV-11 segue PARCIAL pelas lacunas restantes no mapa. PR #1 continua draft; sem merge/deploy/servidor; primeiro cliente NÃO LIBERADO.
