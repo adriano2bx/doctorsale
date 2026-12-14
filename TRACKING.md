@@ -1,3 +1,9 @@
+## Bootstrap configurável para primeiro tenant · 2026-12-14
+- [x] CLI e Compose têm modos explícitos `evaluation`/`customer`; customer valida slug/nome/tipo, mantém SQL parametrizado e não registra identificador no log. Guia EasyPanel documenta provisionamento one-shot e limpeza da configuração.
+- [x] Node 22 validação de configuração 3/3, typecheck, Compose guard e diff check. Suíte completa tentada sem as URLs PostgreSQL obrigatórias e interrompida após falhas de pré-condição; não conta como aprovada.
+- [ ] Executar o teste de integração customer em PostgreSQL descartável local; evidência pendente.
+- [ ] Tenant real não provisionado nem dados presumidos. Primeiro cliente continua NÃO LIBERADO pelos gates globais e aceite; nenhuma escrita no servidor/EasyPanel/serviços existentes.
+
 ## PERM-04 · corrida de escopo ao criar atividade · 2026-12-14
 - [x] Criação bloqueia o contato visível e revalida `contact_view` antes de devolver atividade; negação reverte a transação. E2E sintético verifica 404, rollback da atividade e da mudança do gerente.
 - [x] `scripts/verify-local.sh` passou em duas execuções isoladas: DB 102/102; E2E 115/117 (2 skips declarados); focais, persistência, seed guard, readiness 503→200 e scan de logs sensíveis 0. Segunda execução inclui concorrência real em conexão PostgreSQL separada, com lock, resposta 404 após troca concorrente de gerente e sem atividade persistida. Evidência em `docs/qa/CONTACT-ACTIVITY-SCOPE-RACE-QA-20261214.md` e `artifacts/qa/20261214T125839Z/`; containers/redes removidos, volumes sintéticos preservados.

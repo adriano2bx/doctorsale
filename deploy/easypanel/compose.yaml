@@ -97,7 +97,7 @@ services:
         condition: service_healthy
 
   bootstrap-admin:
-    # Job one-shot de AVALIAÇÃO: cria a conta Master sintética inicial somente em banco vazio.
+    # Job one-shot explícito: cria a conta Master em modo evaluation (sintético) ou customer (dados do cliente).
     # Fica fora do deploy normal: só existe quando COMPOSE_PROFILES=bootstrap. Não é rota HTTP, não tem
     # domínio nem porta, e a API não depende dele. Sai com código 0 em sucesso ou em "já existe usuário".
     # Usa somente o papel doctorsale_migrator (sem superusuário e sem segredo do app).
@@ -120,6 +120,10 @@ services:
       # Vazios por padrão: sem eles o CLI recusa antes de qualquer leitura de senha ou conexão.
       DOCTORSALE_BOOTSTRAP_CONFIRM: ${DOCTORSALE_BOOTSTRAP_CONFIRM:-}
       DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL: ${DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL:-}
+      DOCTORSALE_BOOTSTRAP_MODE: ${DOCTORSALE_BOOTSTRAP_MODE:-}
+      DOCTORSALE_BOOTSTRAP_ORG_SLUG: ${DOCTORSALE_BOOTSTRAP_ORG_SLUG:-}
+      DOCTORSALE_BOOTSTRAP_ORG_NAME: ${DOCTORSALE_BOOTSTRAP_ORG_NAME:-}
+      DOCTORSALE_BOOTSTRAP_ORG_TYPE: ${DOCTORSALE_BOOTSTRAP_ORG_TYPE:-}
     # Sem guarda de shell: a senha só é validada pelo CLI no ramo de banco vazio. Com usuário presente,
     # o rerun sai com 0 mesmo se o segredo tiver sido removido.
     command: ["node", "dist/bootstrap-admin.js"]

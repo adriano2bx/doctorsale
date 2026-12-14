@@ -27,6 +27,7 @@ import {
   BootstrapError,
   MAX_PASSWORD_LENGTH,
   runInitialMasterBootstrap,
+  type BootstrapOrganization,
   type BootstrapDbTarget,
 } from '../src/bootstrap-admin.ts';
 import { hashPassword, verifyPassword } from '../src/security.ts';
@@ -218,11 +219,12 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     if (scratch) rmSync(scratch, { recursive: true, force: true });
   });
 
-  function input(db: BootstrapDbTarget, overrides: Partial<{ confirm: string | undefined; email: string | undefined; password: string; readEmail: () => string | undefined; readPassword: () => string }> = {}) {
+  function input(db: BootstrapDbTarget, overrides: Partial<{ confirm: string | undefined; email: string | undefined; password: string; readEmail: () => string | undefined; readPassword: () => string; organization: BootstrapOrganization }> = {}) {
     return {
       confirm: 'confirm' in overrides ? overrides.confirm : BOOTSTRAP_CONFIRM_VALUE,
       readEmail: overrides.readEmail ?? (() => ('email' in overrides ? overrides.email : EMAIL)),
       readPassword: overrides.readPassword ?? (() => overrides.password ?? PASSWORD),
+      ...(overrides.organization ? { organization: overrides.organization } : {}),
       db,
     };
   }
@@ -289,6 +291,19 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
       const found = (await c.query('SELECT user_role, user_status FROM public.auth_find_user($1, $2)', [BOOTSTRAP_ORG_SLUG, EMAIL])).rows;
       assert.equal(found.length, 1);
       assert.equal(found[0].user_role, 'master');
+    } finally {
+      await c.end();
+    }
+  });
+
+  it('modo customer: cria exatamente os dados de organização fornecidos', async () => {
+    const db = await freshDb('customer');
+    const organization = { slug: `cliente-${TAG}`, name: `Cliente Sintético ${TAG}`, type: 'negocios' as const };
+    assert.equal(await runInitialMasterBootstrap(input(db, { organization })), 'created');
+    const c = await superClient(db.database);
+    try {
+      const createdOrg = (await c.query('SELECT slug, name, org_type FROM public.organizations')).rows[0];
+      assert.deepEqual(createdOrg, { slug: organization.slug, name: organization.name, org_type: organization.type });
     } finally {
       await c.end();
     }

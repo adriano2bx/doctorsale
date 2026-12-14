@@ -1,3 +1,9 @@
+## Bootstrap configurável para primeiro tenant · 2026-12-14
+
+- `bootstrap-admin` agora exige modo explícito no CLI: `evaluation` mantém tenant sintético; `customer` exige slug, nome e tipo (`saude`/`negocios`) validados. Campos do cliente são inseridos parametrizados e não aparecem em logs. EasyPanel repassa os quatro campos só no perfil one-shot `bootstrap`; guia atualizado com remoção das variáveis após execução.
+- Teste Node 22: validação de modo/campos 3/3; typecheck e validação do Compose passaram. Integração de criação customer foi adicionada ao harness PostgreSQL descartável, mas não executada neste ambiente. A suíte backend completa foi iniciada sem as URLs de PostgreSQL requeridas por várias suítes; houve falhas de pré-condição e a execução foi interrompida, portanto não conta como regressão completa aprovada. Não houve alteração no servidor, EasyPanel ativo ou outros serviços.
+- Capacidade genérica existe, mas tenant real não foi provisionado: ainda não se presumiram nome/slug/tipo. Primeiro cliente segue NÃO LIBERADO por gates gerais; revisão semântica permanece `false`.
+
 ## Auditoria focal · distribuição e inbound simulado · 2026-12-14
 
 - Leitura estática de `distribution.ts`/canal: `conv.simulate` + fila no escopo, RLS/tenant, elegibilidade de usuário/grupo/canal/fila/capacidade e locks da distribuição foram conferidos; nenhum bypass cross-tenant/fila identificado. `SIMULATED_CHANNEL=1` é recusado em production e Compose EasyPanel fixa `0`. Relatório `docs/qa/CONVERSATION-DISTRIBUTION-AUTHORIZATION-REVIEW-20261214.md`.

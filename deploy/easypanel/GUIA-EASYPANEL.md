@@ -1,8 +1,8 @@
-# Guia de instalação do DoctorSale no EasyPanel (pacote de avaliação)
+# Guia de instalação do DoctorSale no EasyPanel
 
-> **Escopo.** Este pacote instala a versão atualmente implementada do DoctorSale como *Compose Service* no EasyPanel, para **avaliação técnica**. Não é produção. Não há prontidão para dados reais de pacientes ou clientes, não há integração externa e o canal simulado fica desabilitado. Leia antes [`docs/readiness/2026-12-10-easypanel-package.md`](../../docs/readiness/2026-12-10-easypanel-package.md), que lista limites e bloqueios.
+> **Escopo.** Este pacote instala a versão atualmente implementada do DoctorSale como *Compose Service* no EasyPanel. A configuração inicial pode criar uma organização sintética de avaliação ou uma organização de cliente, mas isso não constitui liberação geral para produção. Integrações externas e canal simulado ficam desabilitados; veja os limites e gates em [`docs/readiness/2026-12-10-easypanel-package.md`](../../docs/readiness/2026-12-10-easypanel-package.md).
 >
-> **Uso restrito.** Esta configuração é somente para ambiente sintético de avaliação. Não a use com dados reais, não reaproveite segredos de outros ambientes e não rode seed em cada reinício. A única forma de criar a primeira conta é o bootstrap de avaliação da seção 9.1: uma conta `Master` em um tenant sintético, criada uma vez, com confirmação explícita e remoção posterior das variáveis.
+> **Escopo.** Este pacote não representa aprovação geral para produção. Para a primeira instalação de cliente, o bootstrap one-shot agora aceita `customer` com organização explicitamente informada. Não use dados de pacientes durante a configuração e não reaproveite segredos de outros ambientes. Os gates de segurança, privacidade, operação e aceite descritos em `docs/readiness/` continuam aplicáveis.
 >
 > **Este guia não cria nada.** Ele descreve os passos para o operador. Nenhum deploy, domínio ou certificado foi configurado por esta entrega.
 
@@ -72,6 +72,10 @@ Variáveis **do bootstrap da conta inicial** (seção 9.1). Só são usadas pelo
 | `DOCTORSALE_BOOTSTRAP_PASSWORD` | **Aba secreta** do serviço | Senha da conta Master inicial. Mínimo de 24 caracteres. Montada como `/run/secrets/initial_admin_password`. |
 | `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL` | Environment | E-mail de login da conta Master inicial. Use um endereço sintético. |
 | `DOCTORSALE_BOOTSTRAP_CONFIRM` | Environment | Deve ser exatamente `CREATE_INITIAL_MASTER`. |
+| `DOCTORSALE_BOOTSTRAP_MODE` | Environment | Obrigatória ao ativar o job: `evaluation` para organização sintética ou `customer` para organização real explicitamente aprovada. |
+| `DOCTORSALE_BOOTSTRAP_ORG_SLUG` | Environment | Em modo `customer`, slug exclusivo, 3–40 caracteres minúsculos/números com hífens internos. O login usará esse código. |
+| `DOCTORSALE_BOOTSTRAP_ORG_NAME` | Environment | Em modo `customer`, nome de 3–120 caracteres. |
+| `DOCTORSALE_BOOTSTRAP_ORG_TYPE` | Environment | Em modo `customer`, exatamente `saude` ou `negocios`, conforme a classificação aprovada para o cliente. |
 | `COMPOSE_PROFILES` | Environment | Ative com `bootstrap` **somente** na primeira inicialização. Deixe vazio depois. |
 
 Se um segredo obrigatório estiver ausente, o Compose não recusa na renderização (ele aceita o valor vazio). A falha é **observável em tempo de execução**: o `db` ou o `migrate` param com `Segredo ausente: ...` no log, e a API não inicia. `PUBLIC_ORIGIN` ausente é recusado pelo Compose com mensagem explícita; isso foi verificado por `validate-compose.sh` com ambiente vazio, não no EasyPanel.
@@ -138,20 +142,21 @@ Verificação pelo domínio público, depois do deploy:
 ## 9. Limites que afetam a avaliação
 
 - **Sem seed de dados.** O seed existente (`backend/src/seed.ts`) continua recusando `NODE_ENV=production` e exige `DOCTORSALE_SEED=1`; este pacote não o executa e não carrega clientes, contatos, canais nem conversas de demonstração.
-- **Primeira conta por bootstrap, com risco de credencial Master.** O job da seção 9.1 cria **uma** conta `Master` em **um** tenant sintético (`doctorsale-avaliacao`), somente em banco vazio. A senha inicial fica na aba secreta do EasyPanel e quem tiver acesso ao painel pode lê-la. A conta `Master` tem controle integral do tenant. O procedimento exige confirmação, falha fechado e remoção das variáveis depois. A seção 9.2 descreve recuperação break-glass local para uma conta existente; não há troca de senha pela interface/API nesta entrega.
-- **Limite da avaliação.** O tenant e a conta são sintéticos e servem só para avaliação técnica. Não cadastre dados reais de pacientes ou clientes. A conta criada pelo bootstrap não tem canal nem fila vinculados.
+- **Primeira conta por bootstrap, com risco de credencial Master.** O job da seção 9.1 cria **uma** conta `Master` em **uma** organização, somente em banco vazio. A senha inicial fica na aba secreta do EasyPanel e quem tiver acesso ao painel pode lê-la. A conta `Master` tem controle integral do tenant. O procedimento exige confirmação, falha fechado e remoção das variáveis depois. A seção 9.2 descreve recuperação break-glass local para uma conta existente; não há troca de senha pela interface/API nesta entrega.
+- **Limite do modo evaluation.** O tenant e a conta são sintéticos e servem só para avaliação técnica. Não cadastre dados reais de pacientes ou clientes nesse modo. A conta criada pelo bootstrap não tem canal nem fila vinculados.
 - **Sem integração externa.** Canais, IA, ERP, calendário, pagamentos e envio de e-mail não estão configurados e não são chamados.
 - **Sem prontidão de produção.** Hosting, TLS real, identidade, política de senha, backups validados, observabilidade e gates pendentes estão listados em `docs/readiness/2026-12-10-easypanel-package.md`.
 
-### 9.1 Conta Master inicial de avaliação (bootstrap)
+### 9.1 Conta Master inicial (bootstrap)
 
-Este procedimento cria a primeira conta para avaliação. Não há seed e não há outra forma de criar usuário neste pacote.
+Este procedimento cria a primeira conta. Não há seed e não há outra forma de criar usuário neste pacote.
 
-**O que o job cria, e só isso:** uma organização sintética `DoctorSale Avaliação Sintética` (tipo Saúde, código `doctorsale-avaliacao`); os quatro perfis padrão; um usuário `Master` ligado ao perfil Master canônico; um evento de auditoria `bootstrap_initial_master` sem e-mail, nome ou senha. Não cria contatos, pacientes, canais, filas ou conversas, não altera perfis existentes e não altera a matriz de permissões.
+**O que o job cria, e só isso:** em `evaluation`, a organização sintética `DoctorSale Avaliação Sintética` (tipo Saúde, código `doctorsale-avaliacao`); em `customer`, a organização informada explicitamente pelo operador. Em ambos os modos cria os nove perfis padrão, um usuário `Master` ligado ao perfil Master canônico e um evento de auditoria `bootstrap_initial_master` sem e-mail, nome ou senha. Não cria contatos, pacientes, canais, filas ou conversas, não altera perfis existentes e não altera a matriz de permissões.
 
 **Regras do job (`backend/dist/bootstrap-admin.js`, serviço `bootstrap-admin`):**
 
 - Roda só com `COMPOSE_PROFILES=bootstrap`. Não é rota HTTP, não publica porta e a API não depende dele.
+- Exige `DOCTORSALE_BOOTSTRAP_MODE=evaluation` ou `customer`. `evaluation` recusa qualquer campo de organização adicional. `customer` exige slug, nome e tipo válidos; nenhum valor padrão de cliente é presumido.
 - Exige `DOCTORSALE_BOOTSTRAP_CONFIRM=CREATE_INITIAL_MASTER`. Sem essa confirmação exata, não lê a senha e não conecta ao banco.
 - Lê e valida o e-mail e a senha **somente** no ramo de banco vazio, depois da confirmação, da conexão, do bloqueio, da verificação de schema e da contagem de usuários e organizações. Senha mínima de 24 caracteres, máxima de 200 (o mesmo limite do endpoint de login). Com usuário presente, nem o e-mail nem o arquivo da senha são lidos, e nenhum hash é calculado. A mensagem de erro nunca mostra o valor recebido.
 - Usa o papel `doctorsale_migrator`, com as mesmas variáveis de banco do `migrate`. Não usa superusuário nem o segredo da API.
@@ -164,16 +169,16 @@ Este procedimento cria a primeira conta para avaliação. Não há seed e não h
 
 1. Confirme que o serviço `migrate` terminou com código `0` (seção 8) e que o `db` está saudável.
 2. Na **aba secreta** do serviço, defina `DOCTORSALE_BOOTSTRAP_PASSWORD` com uma senha exclusiva de 24 a 200 caracteres, gerada fora do repositório (por exemplo, `openssl rand -base64 36`). Não cole a senha em chat nem em arquivo versionado.
-3. Na aba **Environment**, defina `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL` (endereço sintético), `DOCTORSALE_BOOTSTRAP_CONFIRM=CREATE_INITIAL_MASTER` e `COMPOSE_PROFILES=bootstrap`.
+3. Na aba **Environment**, defina `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL`, `DOCTORSALE_BOOTSTRAP_CONFIRM=CREATE_INITIAL_MASTER` e `DOCTORSALE_BOOTSTRAP_MODE`. Para avaliação, use `evaluation` e nenhum campo `DOCTORSALE_BOOTSTRAP_ORG_*`. Para cliente, use `customer` e preencha slug, nome e tipo, conferidos com o cadastro/contrato aprovado. Ative `COMPOSE_PROFILES=bootstrap` somente para essa execução.
 4. Faça o deploy. `db`, `migrate`, `api` e `web` sobem normalmente, e o job `bootstrap-admin` roda uma vez depois de `db` e `migrate`.
-5. **Verifique o job.** O log deve conter `{"event":"bootstrap_ok","state":"created","organization":"doctorsale-avaliacao"}` e o **código de saída deve ser `0`**. Se for `1`, leia a mensagem (ela não contém valores), corrija a causa e só então repita o deploy com o perfil ativo.
+5. **Verifique o job.** O log deve conter `{"event":"bootstrap_ok","state":"created"}` e o **código de saída deve ser `0`**. Se for `1`, leia a mensagem (ela não contém valores), corrija a causa e só então repita o deploy com o perfil ativo.
 6. **Desative o perfil:** remova `COMPOSE_PROFILES` da aba Environment (ou deixe-o vazio).
-7. **Remova as variáveis do bootstrap:** `DOCTORSALE_BOOTSTRAP_PASSWORD` (aba secreta), `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL` e `DOCTORSALE_BOOTSTRAP_CONFIRM` (Environment).
+7. **Remova as variáveis do bootstrap:** `DOCTORSALE_BOOTSTRAP_PASSWORD` (aba secreta), `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL`, `DOCTORSALE_BOOTSTRAP_CONFIRM`, `DOCTORSALE_BOOTSTRAP_MODE` e todos os `DOCTORSALE_BOOTSTRAP_ORG_*` (Environment).
 8. **Container one-shot:** em Compose local, desligar `COMPOSE_PROFILES` e redeployar manteve o container `bootstrap-admin` parado com saída `0`; o Compose não o removeu automaticamente. Se o EasyPanel o mantiver listado, remova somente o container parado desse serviço pelo painel. Não remova o projeto nem os volumes. Se a interface não permitir remover um container isolado, deixá-lo parado não impede a operação normal.
 
 **Verificação local do fluxo publicado.** No clone limpo do commit `5f05a84`, a execução Compose com override temporário limitado a `127.0.0.1` confirmou `db`, `migrate`, `bootstrap-admin`, `api` e `web`: migrations concluídas, bootstrap saída `0`, health/readiness `200` e login sintético `200`. O perfil foi desativado e login/readiness continuaram `200`. Os containers, redes e volumes temporários foram removidos depois. Isso prova o Compose no Docker local, não a configuração do EasyPanel real.
 8. Faça um novo deploy normal. O job não deve aparecer nem rodar.
-9. Teste o login pelo domínio: código da organização `doctorsale-avaliacao`, o e-mail do passo 3 e a senha do passo 2.
+9. Teste o login pelo domínio usando o slug do modo escolhido, o e-mail do passo 3 e a senha do passo 2.
 
 O endpoint real `POST /api/auth/login` foi exercitado por teste focal com `buildApp`, banco PostgreSQL descartável, cookie Secure e senha de 200 caracteres (relatório r3 em `artifacts/qa/easypanel-package-20261210/bootstrap-report-20261210-r3.md`). Esse teste não abriu porta TCP e não substitui a validação no EasyPanel real.
 
