@@ -16,3 +16,7 @@ A leitura do adapter encontrou que a resposta TCP de `clamd` era acumulada sem l
 ## Limites
 
 É uma proteção local do parser, não uma homologação de ClamAV ou storage comercial. Configuração/contrato do fornecedor, observabilidade, retenção/base legal, migração de objetos locais e validação no ambiente alvo continuam pendentes. Não houve deploy, configuração EasyPanel ou acesso de escrita à produção.
+
+## CI oficial
+
+GitHub Actions run 22 no commit `3f59159a9cd4771b0f692d77c1739f1c37587097` passou integralmente; o job backend reportou 944 testes aprovados, zero falhas. Frontend, scanner de segredos, imagens OCI/SBOM e Compose guards também passaram.

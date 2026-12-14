@@ -814,3 +814,5 @@ Recheck: IDs de fila padrão fora do escopo agora são omitidos, e save parcial 
 
 
 **CTT-22 · limite de resposta ClamAV INSTREAM · 2026-12-14:** o parser agora limita a resposta do daemon a 1 KiB e falha fechado; Node 22/typecheck e teste sintético 3/3 (OK, FOUND, resposta de 2 KiB sem NUL) passaram. Evidência `docs/qa/CLAMAV-RESPONSE-BOUND-QA-20261214.md`. Hardening local não homologa fornecedor nem resolve base legal, retenção, observabilidade, migração de objetos legados ou EasyPanel; PRD-05/CTT-22 e primeiro cliente permanecem parciais/não liberados.
+
+**CI oficial · run 22 · 2026-12-14:** o commit `3f59159a9cd4771b0f692d77c1739f1c37587097` passou todos os jobs; backend Node 22/PostgreSQL 16 944/944, frontend, secret scan, OCI/SBOM e EasyPanel Compose guards. Confirma o teste focal do parser ClamAV no pipeline do repositório; CTT-22/PRD-05 seguem parciais e primeiro cliente não liberado.

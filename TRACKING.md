@@ -1652,3 +1652,5 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 
 - [x] Hardening do parser ClamAV: resposta INSTREAM limitada a 1 KiB; suite sintética Node 22 3/3 (OK, FOUND e payload sem terminador), typecheck passou. Relatório `docs/qa/CLAMAV-RESPONSE-BOUND-QA-20261214.md`.
 - [ ] CTT-22 e PRD-05 seguem parciais: falta homologar/configurar fornecedor de storage e ClamAV, observabilidade/retention, resolver base legal e migrar objetos legados. Sem dados reais nem mudança em produção.
+
+- [x] CI oficial run 22 no commit `3f59159a9cd4771b0f692d77c1739f1c37587097`: backend 944/944 e demais jobs (frontend, secrets, OCI/SBOM, Compose) verdes. O hardening continua local à branch e não representa aprovação de storage real ou liberação de cliente.

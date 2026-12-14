@@ -1146,3 +1146,7 @@ Run 20 passou integralmente no commit `d61a7bb8b73785036685189f450be9cb3ecc0931`
 ## ClamAV · resposta INSTREAM limitada · 2026-12-14
 
 Encontrei resposta TCP do daemon acumulada sem limite. O adapter agora encerra conexão acima de 1 KiB; teste Node 22 aceita `OK`, rejeita `FOUND` e recusa resposta sintética de 2 KiB sem NUL (3/3); typecheck e `git diff --check` passaram. Relatório `docs/qa/CLAMAV-RESPONSE-BOUND-QA-20261214.md`. Build/test em container Node 22 efêmero, código montado somente leitura e rede isolada. Isso não valida ClamAV/storage comercial nem fecha CTT-22: fornecedor, operação, retenção/base legal, migração de arquivos e privacidade seguem abertos. Sem produção/EasyPanel/deploy.
+
+### CI oficial · hardening ClamAV · run 22
+
+Commit `3f59159a9cd4771b0f692d77c1739f1c37587097` passou todos os jobs: backend Node 22/PostgreSQL 16 (944/944), frontend, secret scan, OCI/SBOM e EasyPanel Compose guards. Isto valida o hardening local do parser; não homologa provedor ou runtime e não fecha CTT-22/PRD-05 nem o gate global do primeiro cliente.
