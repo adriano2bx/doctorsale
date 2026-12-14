@@ -1126,3 +1126,8 @@ Revisadas as rotas de saída, entrada simulada, status de entrega e retry. A evi
 ### CI oficial · primeira publicação da branch local · 2026-12-14
 
 Commit `cb7f78b6f63d5ed11e2974f11a27b133ea040581` foi enviado à branch `codex/prod-readiness-local` para execução oficial do pipeline; `main` não foi alterada. CI run 17 (GitHub) passou secret scan, imagens OCI/SBOM e Compose guards; frontend build passou, mas teste de wiring tinha expectativa textual desatualizada; o job backend apontou o teste runtime-config-hardening ao banco principal em vez do PostgreSQL descartável. Ajustei a asserção para o texto real de leitura e o URL de teste para o serviço descartável em `127.0.0.1:5433/postgres`. Frontend wiring local passou 14/14; a execução atualizada do CI ainda precisa validar os dois ajustes. Sem merge, deploy ou alteração no servidor/EasyPanel/outros serviços.
+
+
+### Resultado do CI oficial atualizado · 2026-12-14
+
+A correção do teste frontend e o isolamento do teste de papel de banco passaram no GitHub Actions, run 18, commit `e6c1c0e940a87b6489135a36b88e599e0076231a`: Backend Node 22/PostgreSQL 16 941/941; Frontend 14/14; npm audit backend/frontend 0 vulnerabilidades; secret scan, build OCI com SBOM e guardas Compose EasyPanel passaram. Esta evidência é da branch `codex/prod-readiness-local`; ainda não há merge para `main` nem deploy. A prontidão do primeiro cliente permanece aberta por gaps aprovados, mensagens/provedores reais, auditoria semântica global e gates de privacidade/aceite/operação/go-live.

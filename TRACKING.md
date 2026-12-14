@@ -1636,3 +1636,9 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 - [x] Corrigida asserção frontend que esperava texto antigo; suíte local Node 20 passou 14/14.
 - [x] Corrigido `RUNTIME_CONFIG_TEST_ADMIN_URL` para serviço PostgreSQL isolado `postgres-bootstrap` (5433), evitando criar/apagar papéis na base principal da regressão.
 - [ ] Aguardando CI Node 22 do novo commit para validar os ajustes; a rodada anterior teve um teste frontend e o teste backend runtime-config-hardening falhos. Sem merge/deploy/servidor.
+
+
+### CI oficial · run 18 · 2026-12-14
+
+- [x] Commit `e6c1c0e940a87b6489135a36b88e599e0076231a` passou CI: Backend Node 22/PostgreSQL 16 941/941; Frontend 14/14; npm audit 0 vulnerabilidades; secret scan, imagens OCI/SBOM e Compose guards verdes.
+- [ ] Branch de trabalho ainda não integrada à main. Provedor de mensagens reais, requisitos funcionais restantes, auditoria semântica de 247 handlers e gates externos/aceite permanecem abertos. Sem deploy ou alteração do servidor.

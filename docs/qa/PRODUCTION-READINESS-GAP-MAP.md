@@ -802,3 +802,6 @@ Recheck: IDs de fila padrão fora do escopo agora são omitidos, e save parcial 
 
 
 **CI oficial · run 17 · 2026-12-14:** commit `cb7f78b6f63d5ed11e2974f11a27b133ea040581` acionou o pipeline na branch de trabalho. Secret scan, build OCI/SBOM e guardas Compose passaram; job frontend falhou por expectativa textual antiga e job backend revelou que runtime-config-hardening usava o PostgreSQL principal em vez do serviço descartável. Corrigidos os dois itens; frontend wiring local passou 14/14. CI atualizado ainda pendente. Relatório factual na próxima execução; nenhum merge/deploy/servidor.
+
+
+**CI oficial · run 18 · 2026-12-14:** commit `e6c1c0e940a87b6489135a36b88e599e0076231a` passou integralmente: Backend Node 22/PostgreSQL 16 941/941, Frontend 14/14, audits sem vulnerabilidades, secret scan, build OCI/SBOM e guardas estáticos EasyPanel. Os defeitos do run 17 foram corrigidos. Resultado somente na branch de trabalho; sem merge/deploy. Os gates de primeiro cliente continuam abertos (provedor real, requisitos, auditoria semântica global, privacidade, aceite e operação).
