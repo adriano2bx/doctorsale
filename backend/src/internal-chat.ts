@@ -78,7 +78,7 @@ function cursorTag(pair: string, t: string, id: string): string {
   return createHash('sha256').update(`internal-chat-cursor|${pair}|${t}|${id.toLowerCase()}`).digest('hex').slice(0, 16);
 }
 
-/** Cursor opaco: base64url de {t, i, s}. `s` é marca de integridade ligada ao par; adulteração resulta em 400. */
+/** Cursor opaco: base64url de {t, i, s}. `s` é checksum público ligado ao par; detecta alteração acidental, não adulteração deliberada. */
 function encodeCursor(pair: string, t: string, id: string): string {
   return Buffer.from(JSON.stringify({ t, i: id, s: cursorTag(pair, t, id) }), 'utf8').toString('base64url');
 }

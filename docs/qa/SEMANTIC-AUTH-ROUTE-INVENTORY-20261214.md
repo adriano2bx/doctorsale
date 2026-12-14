@@ -138,3 +138,7 @@ A execução isolada `artifacts/qa/20261214T145949Z/` resolveu o status antes pe
 ## Tarefas de Flow · FLW-15–17 · 2026-12-14
 
 Revisão focal dos handlers de listagem, criação, conclusão e reabertura de tarefa. `flow.task.manage` é exigido nas quatro rotas; criar para terceiro também requer `flow.task.assign` e destinatário ativo na organização. Tarefa ligada a Flow só é criada se o Flow estiver visível; listagem e mutações exigem ator criador ou destinatário e, para Flow vinculado, visibilidade atual do Flow. Testes correspondentes em `backend/test/flows.test.ts` cobrem esses limites. Não encontrei bypass no recorte. Detalhes e limites: `docs/qa/FLOW-TASK-AUTHORIZATION-REVIEW-20261214.md`. Revisão global continua incompleta; `semantic_authorization_reviewed:false` permanece.
+
+## Chat interno · CHT-01 · 2026-12-14
+
+Revisadas as rotas de participantes, leitura paginada e envio em `backend/src/internal-chat.ts`, com contrato e testes existentes. `conv.chat` é exigida para o ator e participante elegível; tenant, status/perfil ativo e grant do par são aplicados, e mensagens são filtradas pelo par canônico. Testes existentes cobrem isolamento/RLS, cursor de outro par, idempotência e auditoria sem conteúdo. Nenhum bypass identificado neste recorte. Alinhado comentário do cursor ao contrato: checksum público detecta alteração acidental, não é MAC nem fronteira de autorização. Relatório: `docs/qa/INTERNAL-CHAT-AUTHORIZATION-REVIEW-20261214.md`. Global `semantic_authorization_reviewed:false` permanece.

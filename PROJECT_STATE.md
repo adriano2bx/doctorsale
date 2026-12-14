@@ -1237,3 +1237,7 @@ PR draft #1 foi aberto da branch `codex/prod-readiness-local` para `main`: https
 ### Revisão focal de tarefas de Flow · 2026-12-14
 
 Revisados GET/listagem, POST/criação, complete e reopen em `backend/src/flows.ts`, helper `taskVisibleSql`/`lockTask` e testes existentes. Não foi identificado bypass no recorte: grants `flow.task.manage` e, para atribuir a terceiro, `flow.task.assign`; vínculo de criador/atribuído, visibilidade atual do Flow e tenant são verificados. Relatório `docs/qa/FLOW-TASK-AUTHORIZATION-REVIEW-20261214.md`; inventário atualizado. Sem mudança funcional ou teste novo. Auditoria semântica global continua incompleta; primeiro cliente NÃO LIBERADO. PR #1 continua draft; sem merge/deploy e servidor intocado.
+
+### Revisão focal do Chat Interno · 2026-12-14
+
+Revisados handlers de participantes/leitura/envio, contrato e testes existentes. Não foi encontrado bypass de autorização no recorte; ambos os participantes precisam de `conv.chat`, e consultas ficam limitadas a tenant e par. Alinhado comentário do cursor ao contrato: checksum público, não MAC nem controle de acesso. Sem mudança de comportamento e sem execução de testes. Relatório `docs/qa/INTERNAL-CHAT-AUTHORIZATION-REVIEW-20261214.md`; auditoria global continua incompleta e primeiro cliente NÃO LIBERADO. PR #1 draft; servidor intacto.

@@ -1748,3 +1748,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [ ] Revisão global dos 247 handlers, produto/privacidade/provedores/aceite/go-live seguem abertos; cliente NÃO LIBERADO.
 - [ ] CI dos novos commits 5d7cb0b e documentação de estado pendente neste registro.
 - [x] Sem deploy/merge/operação no servidor; PR #1 permanece draft.
+
+### Revisão focal de autorização · Chat Interno · 2026-12-14
+
+- [x] Revisar participantes, leitura e envio; nenhum bypass encontrado no recorte.
+- [x] Alinhar comentário técnico do cursor com o contrato e registrar evidência.
+- [x] `git diff --check` sem erros.
+- [ ] CI da atualização, revisão global dos handlers e gates de primeiro cliente seguem pendentes.
