@@ -1465,3 +1465,4 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 
 - Leitura estática do worker, callsite, adapter e migrations: fila tenant-scoped, runtime só insere, funções estreitas fazem claim/retry/complete/sweep; sem bypass identificado. QA anterior com PostgreSQL/Garage sintéticos cobre o consumo do worker, sem reexecução nesta revisão.
 - Worker roda dentro da API; métricas/alertas, operação multi-instância e serviço comercial/restore seguem sem prova. PRD-05 permanece parcial. Parecer `docs/qa/PRIVATE-OBJECT-DELETION-WORKER-REVIEW-20261214.md`; sem teste ou mudança de runtime.
+- CI oficial do commit `725181a45e6210ccf3d91afcf34f6cebd5709d2e`, incluindo a revisão focal do worker: push `49421766767` e PR `49421773017` passaram 5/5 jobs cada (backend Node 22/PostgreSQL 16, frontend, secret scan, guardas Compose e OCI/SBOM). Nenhum teste isolado novo foi executado para esta revisão estática.

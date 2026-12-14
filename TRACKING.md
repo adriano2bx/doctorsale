@@ -2025,3 +2025,4 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## Worker de exclusão de objetos privados · 2026-12-14
 - [x] Revisão estática de worker, callsite, adapter e funções SQL; tenant/queue gates observados, sem bypass identificado. QA existente de storage sintético referenciado.
 - [ ] Operação multi-instância, alertas/limites e storage comercial/restore não comprovados; PRD-05 permanece parcial. Relatório `docs/qa/PRIVATE-OBJECT-DELETION-WORKER-REVIEW-20261214.md`; auditoria global aberta.
+- [x] CI oficial no commit `725181a`: push `49421766767` e PR `49421773017`, 5/5 jobs cada; backend Node22/PostgreSQL16, frontend, secret scan, Compose guards e OCI/SBOM verdes.
