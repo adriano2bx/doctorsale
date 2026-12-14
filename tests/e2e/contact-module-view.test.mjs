@@ -1,7 +1,7 @@
 // PERM-04 · visibilidade independente de Contatos/Empresas em QA sintético.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { call, login, EMAIL, ORG_A, syntheticPhone } from './helpers.mjs';
 
 const DB=process.env.DOCTORSALE_E2E_DB_CONTAINER??'';
@@ -151,6 +151,33 @@ test('PERM-04: Contatos e Empresas respeitam none/mine/group/all e isolamento do
     } finally {
       sql(`DROP TRIGGER IF EXISTS ${activityRaceFn} ON public.contact_activities`);
       sql(`DROP FUNCTION IF EXISTS public.${activityRaceFn}()`);
+    }
+    // Concorrência real: uma segunda conexão altera o gerente e mantém a linha bloqueada
+    // enquanto a API inicia a criação. A rota deve esperar e então negar com a visão nova.
+    const concurrentActivityDesc=`PERM04 atividade concurrent ${suffix}`;
+    const concurrentSql=spawn('docker',['exec','-i',DB,'psql','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','doctorsale'],{stdio:['pipe','pipe','pipe']});
+    let concurrentOutput='',concurrentError='';
+    concurrentSql.stdout.setEncoding('utf8');concurrentSql.stderr.setEncoding('utf8');
+    concurrentSql.stdout.on('data',chunk=>{concurrentOutput+=chunk;});
+    concurrentSql.stderr.on('data',chunk=>{concurrentError+=chunk;});
+    const concurrentExit=new Promise((resolve,reject)=>{
+      concurrentSql.once('error',reject);
+      concurrentSql.once('exit',(code,signal)=>code===0?resolve({code,signal}):reject(new Error(`psql concorrente falhou (${code ?? signal}): ${concurrentError}`)));
+    });
+    concurrentSql.stdin.end(`BEGIN;\nUPDATE public.contacts SET account_manager_id=${q(rowB.id)} WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)};\n\\echo ACTIVITY_SCOPE_LOCKED\nSELECT pg_sleep(2);\nCOMMIT;\n`);
+    try {
+      const lockDeadline=Date.now()+10_000;
+      while(!concurrentOutput.includes('ACTIVITY_SCOPE_LOCKED')&&Date.now()<lockDeadline) await new Promise(resolve=>setTimeout(resolve,20));
+      assert.ok(concurrentOutput.includes('ACTIVITY_SCOPE_LOCKED'),`conexão concorrente não confirmou o lock: ${concurrentError}`);
+      const concurrentActivity=await call('POST',`/api/contacts/${own.id}/activities`,{cookie:agentA.cookie,body:{type:'Ligação',description:concurrentActivityDesc,occurredAt:new Date(Date.now()-60_000).toISOString()}});
+      await concurrentExit;
+      assert.equal(concurrentActivity.status,404,'a criação espera a alteração concorrente e respeita a visibilidade atual');
+      assert.equal(sql(`SELECT count(*) FROM public.contact_activities WHERE organization_id=${q(master.me.org.id)} AND contact_id=${q(own.id)} AND description=${q(concurrentActivityDesc)}`),'0','corrida concorrente não persiste atividade fora do escopo');
+      assert.equal(sql(`SELECT account_manager_id FROM public.contacts WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)}`),rowB.id,'alteração concorrente válida é confirmada');
+    } finally {
+      if(concurrentSql.exitCode===null) concurrentSql.kill('SIGTERM');
+      try { await concurrentExit; } catch {}
+      sql(`UPDATE public.contacts SET account_manager_id=${q(rowA.id)} WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)}`);
     }
     const privateScheduledActivity=await call('POST',`/api/contacts/${peer.id}/activities`,{cookie:master.cookie,body:{type:'Ligação',description:`PERM04 atividade agendada ${suffix}`,mode:'scheduled',occurredAt:new Date(Date.now()+86_400_000).toISOString(),reminderOffsetMinutes:0,responsibleUserId:master.me.user.id}});
     assert.equal(privateScheduledActivity.status,201,privateScheduledActivity.raw);

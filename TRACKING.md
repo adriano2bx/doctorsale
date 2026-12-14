@@ -1,8 +1,8 @@
 ## PERM-04 · corrida de escopo ao criar atividade · 2026-12-14
 - [x] Criação bloqueia o contato visível e revalida `contact_view` antes de devolver atividade; negação reverte a transação. E2E sintético verifica 404, rollback da atividade e da mudança do gerente.
-- [x] `scripts/verify-local.sh` isolado, exit 0: DB 102/102; E2E 115/117 (2 skips declarados); focais, persistência, seed guard, readiness 503→200 e scan de logs sensíveis 0. Evidência em `docs/qa/CONTACT-ACTIVITY-SCOPE-RACE-QA-20261214.md` e `artifacts/qa/20261214T124411Z/`; containers/redes removidos, volumes sintéticos preservados.
+- [x] `scripts/verify-local.sh` passou em duas execuções isoladas: DB 102/102; E2E 115/117 (2 skips declarados); focais, persistência, seed guard, readiness 503→200 e scan de logs sensíveis 0. Segunda execução inclui concorrência real em conexão PostgreSQL separada, com lock, resposta 404 após troca concorrente de gerente e sem atividade persistida. Evidência em `docs/qa/CONTACT-ACTIVITY-SCOPE-RACE-QA-20261214.md` e `artifacts/qa/20261214T125839Z/`; containers/redes removidos, volumes sintéticos preservados.
 - [x] CI GitHub run 24 passou no commit `3876bc09e210921e672c30334f0aa94458f6683c`: backend 944/944, frontend 14/14, secret scan, OCI/SBOM e Compose guards. Branch publicada; `main` não mudou.
-- [ ] PERM-04 segue PARCIAL; o teste sintético não prova corrida multi-transação nem auditoria global. Gaps/gates de primeiro cliente continuam. Produção/servidor/EasyPanel intocados.
+- [ ] PERM-04 segue PARCIAL: falta revisão global e stress de múltiplos interleavings. Gaps/gates de primeiro cliente continuam. Produção/servidor/EasyPanel intocados.
 
 ## CTT-09 · classificação de relacionamento por origem · 2026-12-14
 - [x] Contato manual preserva default `Paciente`; contato novo pela entrada simulada passa a `Paciente potencial` em Saúde (`Cliente potencial` em Negócios via código de opção estável). Inbound para contato existente mantém classificação. Opção indisponível falha fechada.

@@ -12,6 +12,10 @@ O E2E instala um trigger sintético temporário que troca o gerente no mesmo tra
 - No mesmo run, CONV-40 2/2, CONV-36 API 1/1 e UI 2/2, CONV-32 API 2/2 e UI 3/3, CONV-09/10 9/9, CTT-19 7/7, CTT-27 1/1, CTT-28 12/12, além dos demais alvos listados nos artefatos.
 - Artefatos: `artifacts/qa/20261214T124411Z/`; endpoint de escopo race está no `e2e-1.txt`. O projeto temporário foi encerrado com `docker compose down`; volumes sintéticos foram preservados. Nenhum outro projeto Docker ou serviço remoto foi alterado.
 
+## Regressão concorrente adicional
+
+Uma execução posterior integrada em `artifacts/qa/20261214T125839Z/` adicionou concorrência multi-transação real: uma conexão PostgreSQL separada atualiza o gerente e segura o row lock enquanto a requisição HTTP começa. Depois do commit do gerente concorrente, a requisição termina com 404, nenhuma atividade é gravada e o gerente novo permanece confirmado; o teste restaura o fixture sintético. A suíte integrada inteira passou com DB 102/102, E2E 115 pass/0 fail/2 skips, focais, seed guard, persistência, readiness 503→200 e scan de logs sensíveis 0.
+
 ## Limites
 
-O trigger prova fail-closed e rollback dentro da transação do handler. Não substitui concorrência multi-transação real, revisão semântica global de autorização dos 247 handlers, CI oficial para este diff, nem o aceite de PERM-04. PERM-04 continua PARCIAL; primeiro cliente segue **NÃO LIBERADO**. Sem deploy, servidor, EasyPanel ou alteração de serviço existente.
+O cenário comprova um interleaving concorrente específico do PostgreSQL, não teste de carga/exaustão de interleavings, nem revisão semântica global dos 247 handlers. CI oficial e aceite global de PERM-04 também são separados. PERM-04 continua PARCIAL; primeiro cliente segue **NÃO LIBERADO**. Sem deploy, servidor, EasyPanel ou alteração de serviço existente.

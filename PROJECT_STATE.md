@@ -1,9 +1,9 @@
 ## PERM-04 · corrida de visibilidade na criação de atividade · 2026-12-14
 
-- A criação agora bloqueia o contato visível durante a transação e relê a atividade sob `contact_view` antes da resposta; se a visibilidade falhar, retorna 404 e reverte a escrita. E2E sintético com mudança de gerente verificou resposta negada e rollback.
-- Verificação integrada exclusiva `scripts/verify-local.sh`: DB 102/102; E2E principal 115 pass, 0 fail, 2 skips declarados (117 testes); focais, persistência, seed guard, readiness 503→200 e scan de logs sensíveis 0. Relatório `docs/qa/CONTACT-ACTIVITY-SCOPE-RACE-QA-20261214.md`; artefatos `artifacts/qa/20261214T124411Z/`.
+- A criação bloqueia o contato visível durante a transação e relê a atividade sob `contact_view`; se a visão falhar, retorna 404 e reverte a escrita. E2E verificou rollback intratransação e uma corrida multi-transação real: conexão PostgreSQL separada segura o row lock enquanto a API tenta gravar; após a troca concorrente do gerente, a API responde 404 sem persistir a atividade.
+- Duas verificações integradas exclusivas passaram: DB 102/102; E2E 115 pass, 0 fail e 2 skips declarados; focais, persistência, seed guard, readiness 503→200 e scan de logs sensíveis 0. Evidência concorrente em `artifacts/qa/20261214T125839Z/`; relatório `docs/qa/CONTACT-ACTIVITY-SCOPE-RACE-QA-20261214.md`.
 - CI GitHub run 24 passou integralmente no commit `3876bc09e210921e672c30334f0aa94458f6683c`: backend Node 22/PostgreSQL 16 944/944, frontend 14/14, secret scan, imagens OCI/SBOM e guardas Compose. Isso valida o commit na branch de trabalho, sem integrar à main.
-- A execução local e o CI não provam corrida multi-transação real nem revisão semântica global. PERM-04 permanece PARCIAL e primeiro cliente NÃO LIBERADO. Nenhuma alteração em servidor/EasyPanel/produção/outros serviços.
+- O cenário concorrente cobre um interleaving, não stress exaustivo ou revisão semântica global. PERM-04 permanece PARCIAL e primeiro cliente NÃO LIBERADO. Nenhuma alteração em servidor/EasyPanel/produção/outros serviços.
 
 ## Produtos · correção do escopo do simulador de preços · 2026-12-14
 
