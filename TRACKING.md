@@ -1943,4 +1943,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revalidar visibilidade após parse e antes de scanner; regressão sintética dos limites 4/4 e typecheck passaram.
 - [x] Registrar limites e evidência em `docs/qa/CONTACT-PHOTO-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`.
 - [x] CI push 49371687766 e PR 49371700021 passaram cinco jobs cada, incluindo regressão Node22/PostgreSQL16.
+- [x] Revalidação após reconciliação documental: push 49372341860 e PR 49372357515 também passaram cinco jobs.
 - [ ] Homologação de scanner/storage ainda pendente; CTT-13 e primeiro cliente não liberados. Sem produção/EasyPanel/servidor.

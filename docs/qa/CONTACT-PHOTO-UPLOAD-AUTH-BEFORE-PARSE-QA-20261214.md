@@ -13,6 +13,7 @@
 - `backend/test/contact-photos-upload-preparse-auth.test.ts`: 4/4; 401, 403 e 404 não chegam ao parser, scanner ou storage; contato removido do escopo entre os checks é recusado após parse e antes do scanner/storage.
 - Typecheck do backend com Node 22 passou.
 - CI push `49371687766` e PR `49371700021` concluíram verdes nos cinco jobs, inclusive regressão completa Node 22/PostgreSQL 16, frontend, secret scan, Compose guards e OCI/SBOM.
+- CI push `49372341860` e PR `49372357515`, para o HEAD documental atual com esta evidência reconciliada, também passaram os cinco jobs.
 - Fixture PNG e identificadores são sintéticos; nenhum dado de paciente/cliente real.
 
 ## Limites
