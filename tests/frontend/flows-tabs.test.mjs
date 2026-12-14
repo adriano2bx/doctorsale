@@ -67,13 +67,13 @@ test('FLW-01 · flow.view sem flow.task.manage: sem formulário de criação e c
   const html = render({ me: me(['flow.view']), taskOnly: true });
   assert.ok(!html.includes('Criar tarefa'), 'botão Criar tarefa não deve existir');
   assert.ok(!/<label>Título<input/.test(html), 'formulário de criação não deve existir');
-  assert.match(html, /Visualização somente leitura/);
+  assert.match(html, /modo de leitura/);
 });
 
 test('FLW-01 · flow.task.manage: formulário de criação presente e sem aviso de somente leitura', () => {
   const html = render({ me: me(['flow.view', 'flow.task.manage']), taskOnly: true });
   assert.match(html, /Criar tarefa/);
-  assert.ok(!html.includes('Visualização somente leitura'));
+  assert.ok(!html.includes('modo de leitura'));
 });
 
 test('FLW-01 · Configuração não é aba; aparece como botão para flow.config.manage', () => {

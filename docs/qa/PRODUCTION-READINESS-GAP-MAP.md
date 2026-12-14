@@ -799,3 +799,6 @@ Recheck: IDs de fila padrão fora do escopo agora são omitidos, e save parcial 
 
 
 **Mensageria real · 2026-12-14:** revisão focal das rotas de mensagens/simulação/entrega confirmou gates e recusa sem efeitos em produção; evidência Node 22 `artifacts/qa/20261214T112453Z/backend-node22-batch-6.tap`, relatório `docs/qa/CONVERSATION-OUTBOUND-SECURITY-QA-20261214.md`. Não há provedor real homologado nem contrato/configuração no runtime. Cliente que dependa de envio/recebimento permanece bloqueado; sem alteração remota ou produção.
+
+
+**CI oficial · run 17 · 2026-12-14:** commit `cb7f78b6f63d5ed11e2974f11a27b133ea040581` acionou o pipeline na branch de trabalho. Secret scan, build OCI/SBOM e guardas Compose passaram; job frontend falhou por expectativa textual antiga e job backend revelou que runtime-config-hardening usava o PostgreSQL principal em vez do serviço descartável. Corrigidos os dois itens; frontend wiring local passou 14/14. CI atualizado ainda pendente. Relatório factual na próxima execução; nenhum merge/deploy/servidor.

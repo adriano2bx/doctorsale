@@ -1121,3 +1121,8 @@ Corrigidos os endpoints de consentimento de marketing e remoção do marcador de
 ### Rotas de mensagem/entrega · revisão focal · 2026-12-14
 
 Revisadas as rotas de saída, entrada simulada, status de entrega e retry. A evidência Node 22 da rodada completa (`artifacts/qa/20261214T112453Z/backend-node22-batch-6.tap`) confirma autorização, tenant/visibilidade, estado/atribuição, citações da mesma conversa e recusa de produção sem efeitos. Nenhum bypass encontrado nesta amostra. Saída real segue indisponível por ausência de provedor homologado; o primeiro cliente que depende de mensagens reais permanece bloqueado. Relatório `docs/qa/CONVERSATION-OUTBOUND-SECURITY-QA-20261214.md`.
+
+
+### CI oficial · primeira publicação da branch local · 2026-12-14
+
+Commit `cb7f78b6f63d5ed11e2974f11a27b133ea040581` foi enviado à branch `codex/prod-readiness-local` para execução oficial do pipeline; `main` não foi alterada. CI run 17 (GitHub) passou secret scan, imagens OCI/SBOM e Compose guards; frontend build passou, mas teste de wiring tinha expectativa textual desatualizada; o job backend apontou o teste runtime-config-hardening ao banco principal em vez do PostgreSQL descartável. Ajustei a asserção para o texto real de leitura e o URL de teste para o serviço descartável em `127.0.0.1:5433/postgres`. Frontend wiring local passou 14/14; a execução atualizada do CI ainda precisa validar os dois ajustes. Sem merge, deploy ou alteração no servidor/EasyPanel/outros serviços.

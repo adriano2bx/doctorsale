@@ -1628,3 +1628,11 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 
 - [x] Revisão focal das rotas de saída, entrada simulada, entrega e retry; controles de permissão/visibilidade confirmados na evidência Node 22 `artifacts/qa/20261214T112453Z/backend-node22-batch-6.tap`. Relatório `docs/qa/CONVERSATION-OUTBOUND-SECURITY-QA-20261214.md`.
 - [ ] Provedor real, contrato de integração, credenciais configuradas e homologação não existem no runtime atual. Backend recusa saída real em produção (503, sem efeitos); aceite operacional do cliente segue aberto.
+
+
+### CI oficial · run 17 e correções · 2026-12-14
+
+- [x] Commit `cb7f78b6f63d5ed11e2974f11a27b133ea040581` publicado somente na branch de trabalho para acionar CI; `main` intacta. Secret scan, container build/SBOM e EasyPanel Compose static guards passaram.
+- [x] Corrigida asserção frontend que esperava texto antigo; suíte local Node 20 passou 14/14.
+- [x] Corrigido `RUNTIME_CONFIG_TEST_ADMIN_URL` para serviço PostgreSQL isolado `postgres-bootstrap` (5433), evitando criar/apagar papéis na base principal da regressão.
+- [ ] Aguardando CI Node 22 do novo commit para validar os ajustes; a rodada anterior teve um teste frontend e o teste backend runtime-config-hardening falhos. Sem merge/deploy/servidor.
