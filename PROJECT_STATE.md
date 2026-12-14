@@ -1357,3 +1357,7 @@ Leitura estática de rotas e migrations `0061`/`0062`: convites usam `access.man
 ### PRM-R9 · inativação e sessões antigas · 2026-12-14
 
 Corrigido retorno de cookies antigos após uma conta inativada ser reativada: a inativação agora revoga as sessões ativas na transação de redistribuição e registra a contagem no evento auditado. A criação de sessão já serializa no lock da linha do usuário. A allowlist de auditoria inclui somente a nova chave de contagem `revokedSessions`, preservando descarte de campos arbitrários. Access routes 44/44, security + acesso 56/56, typecheck e diff check passaram. CI do commit `9ad7283` passou push `49360723789` e PR `49360734760`, cinco jobs verdes cada; a integração PostgreSQL confirma 401 também após reativação e registro da contagem. Evidência `docs/qa/USER-INACTIVATION-SESSION-REVOCATION-QA-20261214.md`. Revisão semântica global e primeiro cliente permanecem abertos.
+
+### Organização e provisionamento inicial · revisão focal · 2026-12-14
+
+Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou bypass em `org.view`/`org.manage`; catálogos são tenant/RLS scoped, sem DELETE pelo runtime, e `org_type` é imutável. Encontrado gate de primeiro cliente: bootstrap existente só cria tenant sintético fixo de avaliação em Saúde; não há fluxo de provisionamento do tenant real, e convites só funcionam dentro de um tenant já criado. Sem presumir nome/slug/tipo do cliente nem converter propostas. Relatório `docs/qa/ORG-CONFIG-BOOTSTRAP-AUTH-REVIEW-20261214.md`; cliente segue NÃO LIBERADO.

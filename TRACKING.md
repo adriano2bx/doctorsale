@@ -1916,3 +1916,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Access routes 44/44, backend typecheck e `git diff --check` passaram em Node 22.
 - [x] CI verde no commit `9ad7283`: push `49360723789` e PR `49360734760`, cinco jobs cada; PostgreSQL confirmou revogação persistida, 401 após reativação e auditoria da contagem. Ver `docs/qa/USER-INACTIVATION-SESSION-REVOCATION-QA-20261214.md`.
 - [ ] Auditoria semântica global e gates de primeiro cliente permanecem abertos.
+
+### Organização e bootstrap do primeiro tenant · 2026-12-14
+- [x] Revisão focal `company.ts`/migrations/bootstrap: sem bypass de tenant/autorização nas configurações; relatório `docs/qa/ORG-CONFIG-BOOTSTRAP-AUTH-REVIEW-20261214.md`.
+- [ ] Provisionamento do tenant real continua sem fluxo: bootstrap é fixo de avaliação (slug/nome/tipo Saúde) e convite exige tenant existente. Requer implementação/configuração inicial específica; primeiro cliente NÃO LIBERADO.
+- [ ] Não presumir nome, slug ou tipo do primeiro cliente; `org_type` é imutável na ativação. Revisão semântica global permanece aberta.
