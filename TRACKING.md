@@ -1642,3 +1642,6 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 
 - [x] Commit `e6c1c0e940a87b6489135a36b88e599e0076231a` passou CI: Backend Node 22/PostgreSQL 16 941/941; Frontend 14/14; npm audit 0 vulnerabilidades; secret scan, imagens OCI/SBOM e Compose guards verdes.
 - [ ] Branch de trabalho ainda não integrada à main. Provedor de mensagens reais, requisitos funcionais restantes, auditoria semântica de 247 handlers e gates externos/aceite permanecem abertos. Sem deploy ou alteração do servidor.
+
+
+- [x] CI run 19 passou no HEAD `f1dd85914b421a44869efaaa370a1a850fd6e0f3` (todos os jobs verdes), confirmando também o commit documental do run 18. Branch sem merge/deploy.

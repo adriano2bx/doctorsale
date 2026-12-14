@@ -805,3 +805,6 @@ Recheck: IDs de fila padrão fora do escopo agora são omitidos, e save parcial 
 
 
 **CI oficial · run 18 · 2026-12-14:** commit `e6c1c0e940a87b6489135a36b88e599e0076231a` passou integralmente: Backend Node 22/PostgreSQL 16 941/941, Frontend 14/14, audits sem vulnerabilidades, secret scan, build OCI/SBOM e guardas estáticos EasyPanel. Os defeitos do run 17 foram corrigidos. Resultado somente na branch de trabalho; sem merge/deploy. Os gates de primeiro cliente continuam abertos (provedor real, requisitos, auditoria semântica global, privacidade, aceite e operação).
+
+
+**Confirmação do HEAD documental · CI run 19 · 2026-12-14:** todos os jobs passaram no commit `f1dd85914b421a44869efaaa370a1a850fd6e0f3`; reconciliação factual validada sem alterações de produto. Continua sendo uma branch não integrada e não representa liberação do primeiro cliente.

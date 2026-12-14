@@ -1131,3 +1131,8 @@ Commit `cb7f78b6f63d5ed11e2974f11a27b133ea040581` foi enviado à branch `codex/p
 ### Resultado do CI oficial atualizado · 2026-12-14
 
 A correção do teste frontend e o isolamento do teste de papel de banco passaram no GitHub Actions, run 18, commit `e6c1c0e940a87b6489135a36b88e599e0076231a`: Backend Node 22/PostgreSQL 16 941/941; Frontend 14/14; npm audit backend/frontend 0 vulnerabilidades; secret scan, build OCI com SBOM e guardas Compose EasyPanel passaram. Esta evidência é da branch `codex/prod-readiness-local`; ainda não há merge para `main` nem deploy. A prontidão do primeiro cliente permanece aberta por gaps aprovados, mensagens/provedores reais, auditoria semântica global e gates de privacidade/aceite/operação/go-live.
+
+
+### CI do HEAD documental confirmado · 2026-12-14
+
+Run 19 passou no commit `f1dd85914b421a44869efaaa370a1a850fd6e0f3`; todos os jobs do workflow CI concluíram com sucesso. Como o commit só registra o resultado do run 18, isto confirma que a reconciliação documental também está verde. O branch segue sem merge; nenhum deploy ou servidor foi alterado.
