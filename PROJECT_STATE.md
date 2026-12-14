@@ -1297,3 +1297,7 @@ A correção do helper de teste está em `60f76b6`. PR workflow 49342592203 pass
 ### Revisão focal · respostas rápidas · 2026-12-14
 
 Leitura estática das rotas pessoais/compartilhadas, migrations e testes existentes: owner/tenant para respostas pessoais; fila + visibilidade da conversa + `conv.message` para respostas compartilhadas; `access.manage`/escopo de fila para administração. Nenhum bypass aparente neste recorte. Relatório `docs/qa/QUICK-REPLIES-AUTHORIZATION-REVIEW-20261214.md`; inventário atualizado; sem testes adicionais. Inserção em mensagem/envio por provedor e revisão semântica global continuam abertas; primeiro cliente NÃO LIBERADO.
+
+### Revisão focal · catálogo e aplicação de tags · 2026-12-14
+
+Leitura estática do catálogo e aplicação por conversa/contato/e-mail/Flow encontrou isolamento por tenant e validação de tipo/estado nos handlers lidos, sem bypass cross-tenant aparente. A permissão por tipo prevista em REC §9/PROP §6 está incompleta; contato/profissional usa `contact.sensitive.read`, e o fluxo de tags IA não está demonstrado. Mantida como decisão pendente; sem inventar permissões ou alterar produto. Relatório `docs/qa/TAGS-AUTHORIZATION-REVIEW-20261214.md`; inventário atualizado; nenhum teste novo. Revisão semântica global permanece `false`; primeiro cliente NÃO LIBERADO.

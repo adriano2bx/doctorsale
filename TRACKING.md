@@ -1846,3 +1846,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revisar estaticamente gates, ownership, tenant, visibilidade de conversa/fila e auditoria de respostas pessoais e compartilhadas.
 - [x] Registrar `docs/qa/QUICK-REPLIES-AUTHORIZATION-REVIEW-20261214.md` e atualizar inventário; nenhum bypass neste recorte.
 - [ ] Envio real, provedor, revisão global de 247 handlers e demais release gates permanecem pendentes; primeiro cliente NÃO LIBERADO.
+
+### Revisão focal · Tags · 2026-12-14
+- [x] Revisar catálogo, tenant/RLS, tipos e operações de aplicação por família; nenhum bypass cross-tenant aparente no recorte estático.
+- [x] Registrar lacuna da permissão por tipo conforme REC §9/PROP §6, sem promover decisão pendente.
+- [x] Evidência em `docs/qa/TAGS-AUTHORIZATION-REVIEW-20261214.md`; inventário semântico atualizado.
+- [ ] Revisão global de autorização, definição aprovada para grants de aplicação e gates de primeiro cliente permanecem abertos. PR draft, sem merge/deploy/servidor.

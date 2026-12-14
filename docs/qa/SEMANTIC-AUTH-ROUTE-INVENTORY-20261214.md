@@ -174,3 +174,7 @@ Leitura estática de `backend/src/activity-types.ts` e das migrations `0024`/`00
 ### Revisão focal · respostas rápidas pessoais e compartilhadas · 2026-12-14
 
 Leitura estática de company/personal quick replies e migrations 0016/0017: respostas da empresa exigem `conv.message`, conversa visível e fila corrente; administração exige `access.manage` e fila dentro do escopo, salvo `queues.view_all`. Respostas pessoais exigem o grant próprio e limitam cada operação ao owner autenticado + tenant. RLS/FKs reforçam isolamento; auditoria não copia o conteúdo. Testes E2E existentes cobrem ownership, tenant, fila e gates. Nenhum bypass identificado neste recorte; nenhum teste executado nesta revisão. Envio/provedor e inserção no editor estão fora do escopo. A revisão semântica global permanece `false`.
+
+### Revisão focal · catálogo e aplicação de tags · 2026-12-14
+
+Leitura estática de catálogo, aplicação em conversas/contatos/e-mail/Flows e migrations de tags: isolamento tenant via `withTenant`/RLS e validações por tipo/estado nas rotas examinadas; nenhum bypass cross-tenant identificado neste recorte. Lacuna: REC §9 e PROP §6 especificam permissão por tipo para aplicar tags, enquanto contatos/profissionais usam `contact.sensitive.read` e tags IA não tiveram fluxo completo demonstrado. A decisão de grants por tipo segue pendente; nenhuma permissão nova foi criada nem proposta promovida. Relatório `docs/qa/TAGS-AUTHORIZATION-REVIEW-20261214.md`. Revisão estática, sem testes novos; `semantic_authorization_reviewed:false` permanece.
