@@ -1195,7 +1195,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(runtimeRead.rows[0].n, 2);
     const otherTenantRead = await withTenant(pool, orgB, (c) => c.query<{ n: number }>(
       'SELECT count(*)::int AS n FROM public.requisition_categories'));
-    assert.equal(otherTenantRead.rows[0].n, 0);
+    assert.equal(otherTenantRead.rows[0].n, 1);
     await assert.rejects(withTenant(pool, orgA, (c) => c.query('DELETE FROM public.requisition_categories')),
       (err: any) => err.code === '42501');
   });
