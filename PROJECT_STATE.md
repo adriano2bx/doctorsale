@@ -1183,3 +1183,7 @@ Inspeção estática de aceitar, responder/simular entrada, entrega/reenvio simu
 ## Revisão focal · transferência e Pendentes · 2026-12-14
 
 Transferência exige grant, conversa visível/atribuída e destino com perfil, visão, `conv.view` e acesso ao canal/fila (ou fila ativa no mesmo canal). A transação preserva visibilidade do destino e oculta o protocolo do remetente. E2E cobre destino, 404 ao remetente, histórico sem protocolo e destino inválido. Pendentes aplica o filtro `visibility()` e serializa retomada; integração cobre permissões, owner, canal/fila/tenant e corrida 200/409. Não foi identificado bypass nas rotas revisadas. Busca/exportações, notificações ao destino, cross-channel e concorrência de alteração de grants não foram certificados; CONV-11 parcial e revisão global false. Inventário semântico atualizado.
+
+## Minimização de consulta no card de Contato · PRM-R10 · 2026-12-14
+
+Corrigido `GET /api/contacts/:id`: sem `contact.sensitive.read`, o SQL deixa de selecionar nascimento/CPF/dados clínicos/observações e não junta as tabelas sensíveis; a API continua devolvendo campos nulos como antes. Com grant, a leitura segue habilitada. Suíte focal Node 22 21/21 e backend typecheck passaram. Detalhes e limites em `docs/qa/SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`; restante da auditoria global continua aberto.

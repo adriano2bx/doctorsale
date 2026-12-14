@@ -230,6 +230,44 @@ test('histórico do contato filtra data de nascimento sem contact.sensitive.read
   }
 });
 
+test('card de contato sem contact.sensitive.read não seleciona nascimento, CPF, Saúde ou observações', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.read'], contactExists: true });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({ method: 'GET', url: '/api/contacts/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', headers: AUTH_HEADERS });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().birthDate, null);
+    assert.equal(res.json().cpf, null);
+    assert.equal(res.json().health, null);
+    assert.equal(res.json().observations, null);
+    const cardQuery = calls.find((c) => c.sql.includes('FROM public.contacts ct') && c.sql.includes('AS health_age'))?.sql;
+    assert.ok(cardQuery);
+    assert.ok(!cardQuery.includes('contact_sensitive'));
+    assert.ok(!cardQuery.includes('contact_observations'));
+    assert.ok(!cardQuery.includes('ct.birth_date'));
+    assert.ok(!cardQuery.includes('cs.cpf_digits'));
+  } finally {
+    await app.close();
+  }
+});
+
+test('card de contato com contact.sensitive.read seleciona dados permitidos', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.read', 'contact.sensitive.read'], contactExists: true });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({ method: 'GET', url: '/api/contacts/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', headers: AUTH_HEADERS });
+    assert.equal(res.statusCode, 200);
+    const cardQuery = calls.find((c) => c.sql.includes('FROM public.contacts ct') && c.sql.includes('AS health_age'))?.sql;
+    assert.ok(cardQuery);
+    assert.ok(cardQuery.includes('contact_sensitive'));
+    assert.ok(cardQuery.includes('contact_observations'));
+    assert.ok(cardQuery.includes('ct.birth_date'));
+    assert.ok(cardQuery.includes('cs.cpf_digits'));
+  } finally {
+    await app.close();
+  }
+});
+
 test('POST com corpo válido responde no formato existente e não usa a URL para termos', async () => {
   const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.read'] });
   const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);

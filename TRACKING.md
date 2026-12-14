@@ -1686,3 +1686,7 @@ Inspecionados os handlers de aceite, resposta simulada, transição de entrega/r
 ## Revisão focal · transferência e Pendentes · 2026-12-14
 
 Inspecionadas transfer e rotas CONV-12. Grant/owner/scope e elegibilidade de destino são validados; alteração de estado e ocultação do remetente ocorrem na transação. Testes E2E cobrem visibilidade do destino/remetente e inválido; integração Pendentes cobre visões, canal/fila/tenant e conflito concorrente. Sem bypass encontrado; lacunas de notificação/cross-channel e revisão semântica total continuam. Evidência no `SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`.
+
+## PRM-R10 · minimização do card de contato · 2026-12-14
+
+`contactCard` agora não busca dados sensíveis no PostgreSQL quando o ator não possui `contact.sensitive.read`: SELECT usa NULL tipado, não junta `contact_sensitive`/`contact_observations` e não calcula idade. Payload externo não mudou. `contact-search.test.ts` 21/21 e typecheck Node 22 aprovados. Evidência no inventário semântico; revisão global continua pendente.

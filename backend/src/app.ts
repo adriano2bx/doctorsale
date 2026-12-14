@@ -1904,7 +1904,8 @@ export function buildApp(
   async function contactCard(c: pg.PoolClient, p: Principal, id: string) {
     const sens = p.permissions.has('contact.sensitive.read');
     const r = (await c.query(
-      `SELECT ct.id, ct.full_name, ct.phone_digits, ct.email_norm, ct.email_type, ct.birth_date, ct.account_manager_id, am.full_name AS account_manager_name,
+      `SELECT ct.id, ct.full_name, ct.phone_digits, ct.email_norm, ct.email_type,
+              ${sens ? 'ct.birth_date' : 'NULL::date AS birth_date'}, ct.account_manager_id, am.full_name AS account_manager_name,
               CASE WHEN ($2::boolean OR (pq.id IS NOT NULL AND ($3::boolean OR pq.channel_id = ANY($4::uuid[])) AND ($5::boolean OR pq.id = ANY($6::uuid[])))) THEN pq.id END AS preferred_queue_id,
               CASE WHEN ($2::boolean OR (pq.id IS NOT NULL AND ($3::boolean OR pq.channel_id = ANY($4::uuid[])) AND ($5::boolean OR pq.id = ANY($6::uuid[])))) THEN pq.name END AS preferred_queue_name,
               ct.status, ct.origin, ct.relationship, ct.category,
@@ -1913,13 +1914,15 @@ export function buildApp(
               cp.work_mobile_digits, cp.work_phone_digits, cp.work_email_norm,
               csp.whatsapp AS social_whatsapp, csp.linkedin AS social_linkedin, csp.facebook AS social_facebook,
               csp.instagram AS social_instagram, csp.telegram AS social_telegram, csp.tiktok AS social_tiktok,
-              cs.cpf_digits, cs.convenio, cs.plano, cs.sex,
-              CASE WHEN ct.birth_date IS NULL OR ct.birth_date > CURRENT_DATE THEN NULL
-                   ELSE EXTRACT(YEAR FROM age(CURRENT_DATE, ct.birth_date))::int END AS health_age,
+              ${sens ? 'cs.cpf_digits, cs.convenio, cs.plano, cs.sex' : 'NULL::text AS cpf_digits, NULL::text AS convenio, NULL::text AS plano, NULL::text AS sex'},
+              ${sens && p.orgType === 'saude'
+                ? `CASE WHEN ct.birth_date IS NULL OR ct.birth_date > CURRENT_DATE THEN NULL
+                        ELSE EXTRACT(YEAR FROM age(CURRENT_DATE, ct.birth_date))::int END AS health_age`
+                : 'NULL::int AS health_age'},
               ${sens ? 'obs.observation' : 'NULL::text'} AS observations,
               consent.event_type AS consent_event_type, consent.collection_channel AS consent_channel,
               consent.occurred_at AS consent_occurred_at
-       FROM public.contacts ct LEFT JOIN public.contact_sensitive cs ON cs.contact_id = ct.id
+       FROM public.contacts ct ${sens ? 'LEFT JOIN public.contact_sensitive cs ON cs.contact_id = ct.id AND cs.organization_id=ct.organization_id' : ''}
        ${sens ? 'LEFT JOIN public.contact_observations obs ON obs.contact_id=ct.id AND obs.organization_id=ct.organization_id' : ''}
        LEFT JOIN public.users am ON am.id=ct.account_manager_id AND am.organization_id=ct.organization_id
        LEFT JOIN public.queues pq ON pq.id=ct.preferred_queue_id AND pq.organization_id=ct.organization_id
