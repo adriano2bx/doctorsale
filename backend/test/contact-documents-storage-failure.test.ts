@@ -12,21 +12,22 @@ const typeId='00000000-0000-4000-8000-000000000004';
 const pendingId='00000000-0000-4000-8000-000000000005';
 const principal={orgId,userId,contactView:'all'} as unknown as Principal;
 
-function harness(options:{putFails?:boolean;typeInactiveDuringFinalize?:boolean}={}) {
+function harness(options:{putFails?:boolean;typeInactiveDuringFinalize?:boolean;ownerVisible?:boolean;typeActive?:boolean}={}) {
   let transaction=0;
   const statements:Array<{transaction:number;sql:string;values?:unknown[]}>=[];
   const queuedKeys:string[]=[];
   const deletedPendingIds:string[]=[];
   const storedKeys:string[]=[];
+  let scannerCalls=0;
   const db={
     async connect(){
       return {
         async query(sql:string,values?:unknown[]){
           statements.push({transaction,sql,values});
           if(sql==='BEGIN'){transaction++;return {rows:[],rowCount:0}}
-          if(sql.startsWith('SELECT 1 FROM public.contacts ct'))return {rows:[{}],rowCount:1};
+          if(sql.startsWith('SELECT 1 FROM public.contacts ct'))return options.ownerVisible===false?{rows:[],rowCount:0}:{rows:[{}],rowCount:1};
           if(sql.startsWith('SELECT 1 FROM public.document_types')){
-            if(sql.includes('FOR SHARE')&&options.typeInactiveDuringFinalize)return {rows:[],rowCount:0};
+            if(options.typeActive===false||sql.includes('FOR SHARE')&&options.typeInactiveDuringFinalize)return {rows:[],rowCount:0};
             return {rows:[{}],rowCount:1};
           }
           if(sql.startsWith('INSERT INTO public.crm_documents'))return {rows:[{id:pendingId}],rowCount:1};
@@ -61,10 +62,10 @@ function harness(options:{putFails?:boolean;typeInactiveDuringFinalize?:boolean}
       async get(){return Buffer.alloc(0);},
       async delete(){},
     },
-    malwareScanner:{async scan(){}},
+    malwareScanner:{async scan(){scannerCalls++}},
     allowLocalStorage:false,
   });
-  return {app,queuedKeys,deletedPendingIds,storedKeys,statements};
+  return {app,queuedKeys,deletedPendingIds,storedKeys,statements,get scannerCalls(){return scannerCalls}};
 }
 
 async function upload(app:Fastify.FastifyInstance){
@@ -91,6 +92,23 @@ for(const scenario of [
       const remove=h.statements.find(x=>x.sql.startsWith('DELETE FROM public.crm_documents WHERE id=$1'));
       assert.ok(queue&&remove);
       assert.equal(queue.transaction,remove.transaction,'fila durável e remoção de pending compartilham a transação');
+    }finally{await h.app.close()}
+  });
+}
+
+for(const scenario of [
+  {name:'contato fora do escopo',options:{ownerVisible:false}},
+  {name:'tipo documental inativo',options:{typeActive:false}},
+] as const){
+  test(`CTT-22 S3: não chama scanner nem storage antes de validar ${scenario.name}`,async()=>{
+    const h=harness(scenario.options);
+    try{
+      const response=await upload(h.app);
+      assert.equal(response.statusCode,scenario.name==='contato fora do escopo'?404:400,response.body);
+      assert.equal(h.scannerCalls,0,'scanner não deve processar upload sem autorização/alvo válido');
+      assert.deepEqual(h.storedKeys,[],'storage não deve receber upload sem alvo válido');
+      assert.deepEqual(h.queuedKeys,[]);
+      assert.deepEqual(h.deletedPendingIds,[]);
     }finally{await h.app.close()}
   });
 }

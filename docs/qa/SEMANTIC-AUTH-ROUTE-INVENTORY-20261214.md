@@ -220,3 +220,7 @@ Seguimento PRM-R9: a inativação fazia a sessão falhar enquanto o usuário est
 ## Configurações da organização e bootstrap · 2026-12-14
 
 `company.ts` exige `org.view` para leitura e `org.manage` para escrita; `withTenant`, RLS, grants por coluna e ausência de `DELETE` protegem os catálogos de unidades/departamentos. `org_type` é imutável conforme a decisão de ativação. Não encontrei bypass neste recorte. O bootstrap aceita modo `evaluation` sintético ou `customer` com slug/nome/tipo validados; tenant real ainda não provisionado, dados não presumidos. CI push 49364852151 e PR 49364866319 passaram, incluindo integração `customer` com PostgreSQL descartável. Relatório `docs/qa/ORG-CONFIG-BOOTSTRAP-AUTH-REVIEW-20261214.md`; revisão global continua `false`.
+
+## CTT-22 · autorização de documento antes de scanner/storage · 2026-12-14
+
+Em `contact-documents.ts`, o scanner era chamado antes da checagem tenant/`contact_view` do proprietário e da validação do tipo documental ativo. A checagem agora precede scanner e armazenamento; a autorização é revalidada após o scanner e antes da persistência, incluindo lock do proprietário na finalização. Teste focal Node 22 4/4: alvo fora da visão e tipo inativo são recusados antes de scanner/storage; falhas parciais e tipo desativado concorrente continuam cobertos. Relatório `docs/qa/DOCUMENT-UPLOAD-AUTH-BEFORE-SCAN-QA-20261214.md`. CTT-22 permanece PARCIAL por provedor comercial, OCR/alertas, retenção e gates de privacidade; revisão semântica global segue `false`.

@@ -1,3 +1,9 @@
+## CTT-22 · autorização antes da varredura de documentos · 2026-12-14
+
+- Identificado que a API chamava scanner antimalware antes de validar acesso ao contato/empresa e tipo documental ativo. Agora faz checagem preliminar com tenant + `contact_view` antes de scanner/storage e mantém revalidação após o scanner antes da escrita, protegendo também a concorrência.
+- Teste focal `contact-documents-storage-failure.test.ts` passou 4/4 em Node 22; typecheck passou. Dois testes novos confirmam 404 para alvo fora da visão e 400 para tipo inativo, sem chamada ao scanner, objeto ou metadata. CI integrada com PostgreSQL pendente para o próximo commit.
+- CTT-22 continua PARCIAL; sem validação de provedor comercial ou dado real. Nenhuma alteração em servidor/EasyPanel/produção/outros serviços.
+
 ## Bootstrap configurável para primeiro tenant · 2026-12-14
 
 - `bootstrap-admin` agora exige modo explícito no CLI: `evaluation` mantém tenant sintético; `customer` exige slug, nome e tipo (`saude`/`negocios`) validados. Campos do cliente são inseridos parametrizados e não aparecem em logs. EasyPanel repassa os quatro campos só no perfil one-shot `bootstrap`; guia atualizado com remoção das variáveis após execução.

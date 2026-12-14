@@ -1,3 +1,8 @@
+## CTT-22 · autorização antes da varredura de documentos · 2026-12-14
+- [x] Valida tenant/visão do dono e tipo ativo antes de scanner/storage; revalida após scanner antes de persistir. Alvos negados não consomem scanner nem storage.
+- [x] Teste focal Node22 4/4, typecheck e diff check. Relatório `docs/qa/DOCUMENT-UPLOAD-AUTH-BEFORE-SCAN-QA-20261214.md`.
+- [ ] CI PostgreSQL integrada ainda pendente; CTT-22 global e primeiro cliente continuam NÃO LIBERADOS.
+
 ## Bootstrap configurável para primeiro tenant · 2026-12-14
 - [x] CLI e Compose têm modos explícitos `evaluation`/`customer`; customer valida slug/nome/tipo, mantém SQL parametrizado e não registra identificador no log. Guia EasyPanel documenta provisionamento one-shot e limpeza da configuração.
 - [x] Node 22 validação de configuração 3/3, typecheck, build para diretório temporário e Compose guard. CI push 49364852151 e PR 49364866319 passaram backend Node22/PostgreSQL16 (inclui criação customer), frontend, secret scan, Compose guards e OCI/SBOM.
