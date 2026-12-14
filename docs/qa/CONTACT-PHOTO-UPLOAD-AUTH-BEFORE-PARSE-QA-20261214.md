@@ -1,0 +1,19 @@
+# Upload de foto de contato antes do parse — QA focal — 2026-12-14
+
+## Achado e correção
+
+`PUT /api/contacts/:contactId/photo` usa parser que aceita corpos até 20 MiB, embora a validação funcional aceite fotos de no máximo 5 MiB. Antes da mudança, Fastify parseava o corpo antes de validar sessão, `contact.write` e `contact_view`; além disso, o scanner podia ser usado antes de confirmar novamente a visibilidade do contato.
+
+- O hook `preParsing` exige sessão/grant, valida UUID e verifica o contato por `contactVisibilitySql` dentro de `withTenant` antes de o parser materializar até 20 MiB.
+- Depois do parse e da validação sintática da imagem, o handler reautentica e revalida a visibilidade antes de chamar o scanner.
+- As verificações existentes antes de criar metadados e na finalização (com lock) permanecem, cobrindo alterações concorrentes posteriores.
+
+## Evidência local
+
+- `backend/test/contact-photos-upload-preparse-auth.test.ts`: 4/4; 401, 403 e 404 não chegam ao parser, scanner ou storage; contato removido do escopo entre os checks é recusado após parse e antes do scanner/storage.
+- Typecheck do backend com Node 22 passou.
+- Fixture PNG e identificadores são sintéticos; nenhum dado de paciente/cliente real.
+
+## Limites
+
+Falta CI oficial para validar o commit com regressão PostgreSQL. Os checks focais não simulam proxy real, scanner comercial, S3 nem stress concorrente. Não houve leitura/escrita em servidor, EasyPanel ou serviços de produção. CTT-13 continua PARCIAL e primeiro cliente NÃO LIBERADO enquanto os gates gerais persistirem.

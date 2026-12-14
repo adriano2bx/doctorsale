@@ -129,7 +129,17 @@ export function registerContactPhotoRoutes(app: FastifyInstance, deps: Deps): vo
     return reply.type(photo.mime_type).header('Content-Disposition', 'inline').header('Cache-Control', 'no-store').send(bytes);
   });
 
-  app.put<{ Params: { contactId: string }; Body: Buffer }>('/api/contacts/:contactId/photo', async (req, reply) => {
+  app.put<{ Params: { contactId: string }; Body: Buffer }>('/api/contacts/:contactId/photo', {
+    // Reject unauthenticated/out-of-scope targets before Fastify buffers up to 20 MiB;
+    // image validation later limits accepted photo files to 5 MiB.
+    preParsing: async (req, _reply, payload) => {
+      const principal = await requireAuth(req); need(principal, 'contact.write');
+      const contactId = UUID.test(req.params.contactId) ? req.params.contactId : null;
+      if (!contactId) notFound();
+      await withTenant(pool, principal.orgId, async (c) => checkContact(c, principal, contactId));
+      return payload;
+    },
+  }, async (req, reply) => {
     const principal = await requireAuth(req); need(principal, 'contact.write');
     const contactId = UUID.test(req.params.contactId) ? req.params.contactId : null;
     if (!contactId) notFound();
@@ -137,6 +147,8 @@ export function registerContactPhotoRoutes(app: FastifyInstance, deps: Deps): vo
     const localMode = allowLocalStorage && !objectStore;
     if (!objectStore && !localMode) throw new HttpError(503, 'private_storage_unavailable', 'Armazenamento privado indisponível');
     if (!malwareScanner && !localMode) throw new HttpError(503, 'malware_scan_unavailable', 'Varredura antimalware indisponível');
+    // Recheck contact visibility after parse and before scanning to cover concurrent scope changes.
+    await withTenant(pool, principal.orgId, async (c) => checkContact(c, principal, contactId));
     if (malwareScanner) {
       try { await malwareScanner.scan(image.bytes); }
       catch (error) {

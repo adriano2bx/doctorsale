@@ -1378,3 +1378,8 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 - `POST /api/products/:productId/files` agora verifica sessão, grant `products.files.manage` e existência do produto no tenant no hook Fastify `preParsing`, antes de materializar até 20 MiB. O handler reautentica e repete a checagem após o parse, antes do scanner; as verificações de persistência permanecem.
 - Teste focal Node 22 4/4; junto à validação de arquivos existente, 9/9; `npm run typecheck` passou. CI push `49369977562` e PR `49369992760` passaram os cinco jobs, incluindo regressão completa com PostgreSQL 16, frontend, secret scan, Compose guards e OCI/SBOM. Evidência e limites em `docs/qa/PRODUCT-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`.
 - Correção focal, não equivale a PRD-05 pronto: homologação do scanner/storage e gates globais seguem pendentes. Sem alteração em produção, EasyPanel ou outros serviços.
+## CTT-13 · autorização antes do parse de foto de contato · 2026-12-14
+
+- `PUT /api/contacts/:contactId/photo` agora valida sessão, `contact.write` e visibilidade tenant/contact_view no `preParsing`, antes de parsear a imagem. Reautentica e revalida após o parse e antes do scanner; checks de persistência/finalização permanecem.
+- Regressão sintética Node 22 passou 4/4: sessão/grant/contato fora do escopo sem parse/scanner/storage e remoção do escopo antes do scanner. Typecheck passou. CI oficial aguarda. Evidência `docs/qa/CONTACT-PHOTO-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`.
+- CTT-13 permanece parcial por gates de hospedagem, scanner/storage comercial e revisão global. Nenhuma alteração em produção, EasyPanel ou outros serviços.
