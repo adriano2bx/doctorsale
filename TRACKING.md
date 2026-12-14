@@ -17,6 +17,10 @@
 
 # Tracking — DoctorSale
 
+## Auditoria focal da timeline/foto de Contatos · 2026-12-14
+- [x] Leitura estática confirmou `contact_view`, permissões sensíveis para descrições/razões e visibilidade de conversa na timeline; foto exige gates de contato, valida bytes/dimensões e usa fila durável de exclusão privada. Sem bypass aparente. Relatório `docs/qa/CONTACT-TIMELINE-PHOTO-AUTHORIZATION-REVIEW-20261214.md`.
+- [ ] E2E mine/peer já existe; nenhum teste novo ou validação de S3/scanner comercial/interleaving nesta revisão. Storage/hosting e auditoria global permanecem abertos.
+
 ## Auditoria focal de qualificação/status de Contatos · 2026-12-14
 - [x] Leitura estática de CTT-09/12/16: tenant/RLS, `access.manage`, `contact_view`, validação HTTPS/host social e históricos conferidos; sem bypass aparente. Relatório `docs/qa/CONTACT-QUALIFICATION-STATUS-AUTHORIZATION-REVIEW-20261214.md`.
 - [ ] Atividades agendadas não entram no sweep de inatividade; scheduler API e tolerância/monitoramento dependem do gate de arquitetura/hosting. Nenhum teste novo; checker global continua `false`.

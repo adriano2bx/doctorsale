@@ -1,3 +1,8 @@
+## Auditoria focal · linha do tempo e foto de Contatos · 2026-12-14
+
+- Leitura estática: linha do tempo valida `contact_view`, `contact.read`, `contact.sensitive.read` para atividades/razões e `conv.view`/visibilidade nas conversas; foto valida tenant/visão, formato/tamanho/dimensões, scanner e fluxo privado com limpeza durável. Não identifiquei bypass nesta fatia. Relatório `docs/qa/CONTACT-TIMELINE-PHOTO-AUTHORIZATION-REVIEW-20261214.md`.
+- Prova mine/peer existente, sem teste novo; não houve validação de S3/scanner comercial ou interleaving de foto. Hosting, recuperação/observabilidade de storage e revisão global seguem abertos; primeiro cliente não liberado.
+
 ## Auditoria focal · qualificação e status de contatos · 2026-12-14
 
 - Leitura estática de CTT-09/12/16: catálogos e configuração de status são tenant-scoped; configuração usa `access.manage`; históricos validam `contact_view`; links sociais validam HTTPS/hosts permitidos. Não identifiquei bypass nesta fatia. Relatório `docs/qa/CONTACT-QUALIFICATION-STATUS-AUTHORIZATION-REVIEW-20261214.md`.
