@@ -401,6 +401,36 @@ test('P1-04: cookies de sessão duplicados são rejeitados e limpos sem resolver
   }
 });
 
+test('T-06: cookie seguro usa __Host-, Secure e Path=/ e é lido/expirado nesse nome', async () => {
+  const secureConfig: AppConfig = { ...CFG, env: 'production', publicOrigin: 'https://auth.example.test', cookieSecure: true };
+  const { pool } = fakePool(unknownHandler);
+  const app = buildApp(secureConfig, pool, 'x', dummyHash, quiet());
+  try {
+    const r = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie: '__Host-ds_session=token-sintetico-invalido' } });
+    assert.equal(r.statusCode, 401);
+    const setCookie = String(r.headers['set-cookie'] ?? '');
+    assert.match(setCookie, /^__Host-ds_session=;/);
+    assert.match(setCookie, /Path=\//);
+    assert.match(setCookie, /HttpOnly/);
+    assert.match(setCookie, /SameSite=Strict/);
+    assert.match(setCookie, /Max-Age=0/);
+    assert.match(setCookie, /Secure/);
+    assert.doesNotMatch(setCookie, /Domain=/i);
+  } finally { await app.close(); }
+});
+
+test('T-06: cookie sem prefixo de host não autentica em configuração segura', async () => {
+  const secureConfig: AppConfig = { ...CFG, env: 'production', publicOrigin: 'https://auth.example.test', cookieSecure: true };
+  const { pool, calls } = fakePool(unknownHandler);
+  const app = buildApp(secureConfig, pool, 'x', dummyHash, quiet());
+  try {
+    const r = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie: 'ds_session=token-antigo' } });
+    assert.equal(r.statusCode, 401);
+    assert.equal(r.headers['set-cookie'], undefined);
+    assert.equal(calls.some((call) => call.sql.includes('session_resolve')), false);
+  } finally { await app.close(); }
+});
+
 // ---------- P1-02: senha não é aparada no login ----------
 
 function accountWithHashHandler(hash: string): Handler {

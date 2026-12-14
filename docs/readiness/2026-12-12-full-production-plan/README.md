@@ -47,6 +47,10 @@ Follow-up local em 2026-12-13: migrations 0001–0070, S3 SigV4 PUT/GET/DELETE, 
 
 Verificação integrada CTT-22 em 2026-12-13: `scripts/verify-local.sh` passou em Compose isolado e Node 22.23.4 com DB 92/92; E2E 108 pass/0 fail/2 skips (incluindo documentos 2/2); custo sensível 1/1; UI CONV-39 7/7, BL-01 3/3, CONV-12 1/1, logout 10 cenários; persistência 1/1; readiness 503→200 e log scan 0. Imagens haviam sido compiladas a partir do mesmo worktree antes da rodada e foram reutilizadas após indisponibilidade de DNS do registry. Evidência `docs/qa/INTEGRATED-VERIFY-CTT22-20261213.md`; manifesto/hash em `artifacts/qa/20261213T071326Z/`. QA Compose parado com volumes preservados. Esta regressão não substitui aceite, provider comercial, privacidade/base legal ou go-live.
 
+## Follow-up local · T-06 cookie de sessão `__Host-` · 2026-12-14
+
+Quando `cookieSecure=true`, emissão, leitura, expiração e logout usam `__Host-ds_session` com `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` e sem `Domain`. HTTP local mantém `ds_session`. O handler não aceita o nome antigo em configuração segura. Focal auth-hardening passou 17/17 em Node 22, incluindo expiração/read-back do prefixo e recusa do cookie não prefixado; backend typecheck passou. Relatório `docs/qa/HOST-COOKIE-T06-QA-20261214.md`. A mudança não foi publicada: sessão antiga de `ds_session` não autentica sob o novo modo seguro e usuários terão de entrar novamente quando essa versão for implantada. Proxy/TLS/HSTS, cabeçalhos externos e verificação por domínio continuam pendentes; sem acesso ou mudança no EasyPanel/servidor.
+
 ## Evidência e limites
 
 Recontagem mecânica do mapa vigente: 15 `PRONTO`, 87 `PARCIAL`, 28 `AUSENTE` e 69 `GATED` entre 224 IDs de REC §1 (além de 19 `PENDENTE`, 5 `N/A` e 1 `MOCKUP`). `PRONTO` significa evidência local para um critério, não aptidão de produção. A recontagem não é reavaliação funcional requisito a requisito. Fontes, checagens e divergências constam em [evidence/manifest.md](evidence/manifest.md). Nenhum teste de carga, restore, integração real ou uso com dados reais foi executado para este plano.

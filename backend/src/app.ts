@@ -73,7 +73,6 @@ declare module 'fastify' {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SESSION_COOKIE = 'ds_session';
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 
@@ -145,8 +144,8 @@ function readCookie(header: string | undefined, name: string): string | null | u
   return value;
 }
 
-function sessionCookie(token: string, maxAge: number, secure: boolean): string {
-  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+function sessionCookie(name: string, token: string, maxAge: number, secure: boolean): string {
+  return `${name}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 }
 
 /**
@@ -323,6 +322,8 @@ export function buildApp(
   logStream?: NodeJS.WritableStream,
   privateFiles: { objectStore?: PrivateObjectStore; malwareScanner?: MalwareScanner } = {},
 ): FastifyInstance {
+  // `__Host-` requires Secure, Path=/ and no Domain; retain the non-prefixed name for HTTP local dev.
+  const sessionCookieName = cfg.cookieSecure ? '__Host-ds_session' : 'ds_session';
   const app = Fastify({
     logger: { level: 'info', serializers: LOG_SERIALIZERS, redact: LOG_REDACT, ...(logStream ? { stream: logStream } : {}) },
     // Desliga as linhas automáticas do Fastify (que incluem URL com query); a linha 'request' abaixo é a única por requisição.
@@ -378,7 +379,7 @@ export function buildApp(
 
   app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, req, reply) => {
     if (err instanceof HttpError) {
-      if (req.clearSessionCookie) reply.header('set-cookie', sessionCookie('', 0, cfg.cookieSecure));
+      if (req.clearSessionCookie) reply.header('set-cookie', sessionCookie(sessionCookieName, '', 0, cfg.cookieSecure));
       return reply.code(err.status).send({ error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } });
     }
     if (err.validation || err.statusCode === 400) {
@@ -426,7 +427,7 @@ export function buildApp(
 
   async function requireAuth(req: FastifyRequest): Promise<Principal> {
     if (req.principal) return req.principal;
-    const token = readCookie(req.headers.cookie, SESSION_COOKIE);
+    const token = readCookie(req.headers.cookie, sessionCookieName);
     if (token === null) {
       req.clearSessionCookie = true;
       throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
@@ -613,7 +614,7 @@ export function buildApp(
       throw new HttpError(401, 'invalid_credentials', 'Dados de acesso inválidos');
     }
     await audit(pool, { orgId: found.org_id, actorId: found.user_id, action: 'login_ok', objectType: 'user', objectId: found.user_id });
-    reply.header('set-cookie', sessionCookie(token, ttlSeconds, cfg.cookieSecure));
+    reply.header('set-cookie', sessionCookie(sessionCookieName, token, ttlSeconds, cfg.cookieSecure));
     const p = await loadPrincipal(found.org_id, found.user_id, '');
     await contactStatusScheduler.ensureOrganization(p.orgId);
     await activityReminderScheduler.ensureOrganization(p.orgId);
@@ -655,7 +656,7 @@ export function buildApp(
         objectType: 'user', objectId: redeemed.user_id });
     });
     const principal = await loadPrincipal(redeemed.org_id, redeemed.user_id, '');
-    reply.header('set-cookie', sessionCookie(sessionToken, ttlSeconds, cfg.cookieSecure));
+    reply.header('set-cookie', sessionCookie(sessionCookieName, sessionToken, ttlSeconds, cfg.cookieSecure));
     await contactStatusScheduler.ensureOrganization(principal.orgId);
     await activityReminderScheduler.ensureOrganization(principal.orgId);
     return me(principal);
@@ -675,7 +676,7 @@ export function buildApp(
     }
     const disposition = b.disposition as 'manter' | 'devolver_fila' | 'pendentes' | undefined;
     if (disposition === 'pendentes') need(p, 'conv.transfer');
-    const token = hashToken(readCookie(req.headers.cookie, SESSION_COOKIE) ?? '');
+    const token = hashToken(readCookie(req.headers.cookie, sessionCookieName) ?? '');
     await withTenant(pool, p.orgId, async (c) => {
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`logout:${p.userId}`]);
       const valid = (await c.query<{ session_id: string }>('SELECT session_id FROM public.session_resolve($1)', [token])).rows[0];
@@ -737,7 +738,7 @@ export function buildApp(
       await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'logout', objectType: 'user', objectId: p.userId,
         detail: { reason: disposition ? `logout_${disposition}` : 'logout_sem_conversas', count: open.length } });
     });
-    reply.header('set-cookie', sessionCookie('', 0, cfg.cookieSecure));
+    reply.header('set-cookie', sessionCookie(sessionCookieName, '', 0, cfg.cookieSecure));
     return reply.code(204).send();
   });
 

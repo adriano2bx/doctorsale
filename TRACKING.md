@@ -1948,3 +1948,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Busca estática local encontrou três parsers binários customizados no backend; documentos, produto e fotos têm gate `preParsing` antes de bufferizar corpo.
 - [x] Reconciliação adicional push 49373615639 e PR 49373627888: cinco jobs verdes cada.
 - [ ] Homologação de scanner/storage ainda pendente; CTT-13 e primeiro cliente não liberados. Sem produção/EasyPanel/servidor.
+### T-06 · cookie de sessão `__Host-` · 2026-12-14
+- [x] Usar `__Host-ds_session` quando `cookieSecure=true`; manter cookie local HTTP e alinhar emissão, leitura, logout e expiração.
+- [x] Focal auth-hardening 17/17 e typecheck Node 22; relatório `docs/qa/HOST-COOKIE-T06-QA-20261214.md`.
+- [ ] Deploy/relogin não executados. TLS/HSTS/headers/portas e validação pelo domínio externo seguem pendentes; sem alteração no servidor/EasyPanel.
