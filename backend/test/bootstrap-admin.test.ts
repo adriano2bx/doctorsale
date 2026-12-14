@@ -487,7 +487,7 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
       const res = await login(password200);
       assert.equal(res.statusCode, 200, `login recusado com status ${res.statusCode}`);
       const setCookie = String(res.headers['set-cookie'] ?? '');
-      assert.match(setCookie, /^ds_session=[^;]+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=28800; Secure$/);
+      assert.match(setCookie, /^__Host-ds_session=[^;]+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=28800; Secure$/);
       const cookie = setCookie.split(';')[0];
 
       const me = await app.inject({ method: 'GET', url: '/api/me', headers: { origin: PUBLIC_ORIGIN, cookie } });
@@ -504,7 +504,7 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
       const text = logs.join('');
       assert.ok(!text.includes(password200), 'log não pode conter a senha');
       assert.ok(!text.includes(EMAIL), 'log não pode conter o e-mail');
-      assert.ok(!text.includes(cookie.slice('ds_session='.length)), 'log não pode conter o token de sessão');
+      assert.ok(!text.includes(cookie.slice('__Host-ds_session='.length)), 'log não pode conter o token de sessão');
     } finally {
       await app.close();
       await pool.end();

@@ -151,10 +151,10 @@ describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, es
     };
     return { cookie, userId, orgId, label, principal };
   }
-  async function api(actor: Actor | null, method: string, url: string, payload?: unknown, target = app, origin = cfg.publicOrigin) {
+  async function api(actor: Actor | null, method: string, url: string, payload?: unknown, target = app, origin = cfg.publicOrigin, secureCookie = false) {
     return target.inject({
       method: method as any, url, headers: { origin },
-      cookies: actor ? { ds_session: actor.cookie } : undefined,
+      cookies: actor ? { [secureCookie ? '__Host-ds_session' : 'ds_session']: actor.cookie } : undefined,
       payload: (payload ?? (method === 'GET' ? undefined : {})) as any,
     });
   }
@@ -289,9 +289,9 @@ describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, es
     message: 'Iniciar conversa aguarda uma definição aprovada de permissão.',
   } };
 
-  async function assertBlocked(actor: Actor, id: string, body = startBody(chA, qA1), target = app, origin = cfg.publicOrigin) {
+  async function assertBlocked(actor: Actor, id: string, body = startBody(chA, qA1), target = app, origin = cfg.publicOrigin, secureCookie = false) {
     for (const method of ['GET', 'POST']) {
-      const res = await api(actor, method, `/api/flows/${id}/conversation-start`, method === 'POST' ? body : undefined, target, origin);
+      const res = await api(actor, method, `/api/flows/${id}/conversation-start`, method === 'POST' ? body : undefined, target, origin, secureCookie);
       assert.equal(res.statusCode, 403);
       assert.deepEqual(res.json(), blockedBody);
     }
@@ -349,7 +349,7 @@ describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, es
     ] satisfies AppConfig[]) {
       const target = await buildApp(runtime, pool, latestMigrationVersion(), passwordHash, ignoreLogs);
       try {
-        await assertBlocked(total, f1, startBody(chA, qA1), target, runtime.publicOrigin);
+        await assertBlocked(total, f1, startBody(chA, qA1), target, runtime.publicOrigin, runtime.cookieSecure);
       } finally {
         await target.close();
       }
