@@ -106,7 +106,7 @@ export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireA
     const responsibleId=body.responsibleUserId===undefined?p.userId:body.responsibleUserId;
     if(typeof responsibleId!=='string'||!UUID.test(responsibleId))return invalid('Responsável inválido');
     return withTenant(pool,p.orgId,async c=>{
-      const exists=(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount;
+      const exists=(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ${contactVisibilitySql('ct',p.contactView,2,3)} FOR UPDATE OF ct`,[id,p.orgId,p.userId])).rowCount;
       if(!exists)throw new HttpError(404,'not_found','Contato não encontrado');
       const responsible=(await c.query<{full_name:string;profile_id:string;profile_active:boolean}>("SELECT u.full_name,u.profile_id,p.active AS profile_active FROM public.users u JOIN public.access_profiles p ON p.id=u.profile_id WHERE u.id=$1 AND u.organization_id=$2 AND u.status='ativo'",[responsibleId,p.orgId])).rows[0];
       if(!responsible)throw new HttpError(400,'validation_error','Responsável ativo da organização não encontrado');
@@ -117,8 +117,10 @@ export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireA
       const row=(await c.query<ActivityRow>(`INSERT INTO public.contact_activities(organization_id,contact_id,activity_type,activity_type_id,description,occurred_at,responsible_user_id,recorded_by_user_id,state,reminder_offset_minutes)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,activity_type,activity_type_id,description,occurred_at,responsible_user_id,$11::text AS responsible_name,recorded_by_user_id,$12::text AS recorded_by_name,created_at,state,reminder_offset_minutes,completed_at,completed_by_user_id,NULL::text AS completed_by_name`,
         [p.orgId,id,snapshot,typeId,detail,when,responsibleId,p.userId,mode,scheduled?reminderOffset:null,responsible.full_name,p.userName])).rows[0];
+      const visibleRow=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',p.contactView,1,4)} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3`,[p.orgId,id,row.id,p.userId])).rows[0];
+      if(!visibleRow)throw new HttpError(404,'not_found','Contato não encontrado');
       await audit(c,{orgId:p.orgId,actorId:p.userId,action:scheduled?'contact_activity_scheduled':'contact_activity_recorded',objectType:'contact_activity',objectId:row.id,detail:{count:1}});
-      return reply.code(201).send(map(row,true));
+      return reply.code(201).send(map(visibleRow,true));
     });
   });
 

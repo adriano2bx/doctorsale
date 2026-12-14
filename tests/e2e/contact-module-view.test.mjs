@@ -130,6 +130,28 @@ test('PERM-04: Contatos e Empresas respeitam none/mine/group/all e isolamento do
     assert.equal(hiddenDuplicateImport.data.error.code,'contact_view_required');
     const privateActivity=await call('POST',`/api/contacts/${peer.id}/activities`,{cookie:master.cookie,body:{type:'Ligação',description:`PERM04 atividade privada ${suffix}`,occurredAt:new Date(Date.now()-60_000).toISOString()}});
     assert.equal(privateActivity.status,201,privateActivity.raw);
+    // Simula mudança de gerente dentro da transação entre a checagem de escopo e a resposta.
+    // A rota deve reler a atividade sob contact_view e reverter tanto atividade quanto mudança.
+    const activityRaceFn=`qa_activity_scope_race_${suffix}`;
+    const activityRaceDesc=`PERM04 atividade race ${suffix}`;
+    sql(`CREATE FUNCTION public.${activityRaceFn}() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $qa$
+      BEGIN
+        IF NEW.contact_id=${q(own.id)} AND NEW.description=${q(activityRaceDesc)} THEN
+          UPDATE public.contacts SET account_manager_id=${q(rowB.id)} WHERE id=${q(own.id)};
+        END IF;
+        RETURN NEW;
+      END
+    $qa$`);
+    sql(`CREATE TRIGGER ${activityRaceFn} AFTER INSERT ON public.contact_activities FOR EACH ROW EXECUTE FUNCTION public.${activityRaceFn}()`);
+    try {
+      const racedActivity=await call('POST',`/api/contacts/${own.id}/activities`,{cookie:agentA.cookie,body:{type:'Ligação',description:activityRaceDesc,occurredAt:new Date(Date.now()-60_000).toISOString()}});
+      assert.equal(racedActivity.status,404,'atividade não pode ser devolvida depois de perder contact_view durante a gravação');
+      assert.equal(sql(`SELECT count(*) FROM public.contact_activities WHERE organization_id=${q(master.me.org.id)} AND contact_id=${q(own.id)} AND description=${q(activityRaceDesc)}`),'0','negação reverte a atividade');
+      assert.equal(sql(`SELECT account_manager_id FROM public.contacts WHERE id=${q(own.id)}`),rowA.id,'negação reverte a mudança sintética do gerente');
+    } finally {
+      sql(`DROP TRIGGER IF EXISTS ${activityRaceFn} ON public.contact_activities`);
+      sql(`DROP FUNCTION IF EXISTS public.${activityRaceFn}()`);
+    }
     const privateScheduledActivity=await call('POST',`/api/contacts/${peer.id}/activities`,{cookie:master.cookie,body:{type:'Ligação',description:`PERM04 atividade agendada ${suffix}`,mode:'scheduled',occurredAt:new Date(Date.now()+86_400_000).toISOString(),reminderOffsetMinutes:0,responsibleUserId:master.me.user.id}});
     assert.equal(privateScheduledActivity.status,201,privateScheduledActivity.raw);
     assert.equal((await call('GET',`/api/contacts/${peer.id}/activities`,{cookie:agentA.cookie})).status,404,'atividade não revela contato fora da visão mine mesmo com permissão sensível');

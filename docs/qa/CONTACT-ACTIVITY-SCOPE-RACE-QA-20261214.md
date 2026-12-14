@@ -1,0 +1,17 @@
+# PERM-04 · revalidação de escopo ao criar atividade de contato · 2026-12-14
+
+## Correção
+
+A criação de atividade agora bloqueia a linha do contato visível enquanto grava e relê o registro pela consulta que aplica `contact_view` antes de responder. Se o contato não estiver mais visível, a transação falha com 404 e reverte a atividade. Isso fecha a janela entre a checagem inicial e a resposta com dados da atividade.
+
+O E2E instala um trigger sintético temporário que troca o gerente no mesmo transaction boundary da criação; a API retorna 404, a atividade não persiste e a troca sintética também é revertida. O trigger e a função são removidos em `finally`.
+
+## Verificações
+
+- `scripts/verify-local.sh`, projeto Compose QA exclusivo `doctorsale-ctt-activity-scope-race-20261214`: exit 0; PostgreSQL DB checks 102/102; E2E principal 117 testes, 115 pass, 0 fail e 2 skips declarados; demais focais e verificações integradas passaram, incluindo persistência, seed recusado em `production`, readiness 503 com DB parado e 200 após retorno, scan de logs sem ocorrências sensíveis.
+- No mesmo run, CONV-40 2/2, CONV-36 API 1/1 e UI 2/2, CONV-32 API 2/2 e UI 3/3, CONV-09/10 9/9, CTT-19 7/7, CTT-27 1/1, CTT-28 12/12, além dos demais alvos listados nos artefatos.
+- Artefatos: `artifacts/qa/20261214T124411Z/`; endpoint de escopo race está no `e2e-1.txt`. O projeto temporário foi encerrado com `docker compose down`; volumes sintéticos foram preservados. Nenhum outro projeto Docker ou serviço remoto foi alterado.
+
+## Limites
+
+O trigger prova fail-closed e rollback dentro da transação do handler. Não substitui concorrência multi-transação real, revisão semântica global de autorização dos 247 handlers, CI oficial para este diff, nem o aceite de PERM-04. PERM-04 continua PARCIAL; primeiro cliente segue **NÃO LIBERADO**. Sem deploy, servidor, EasyPanel ou alteração de serviço existente.

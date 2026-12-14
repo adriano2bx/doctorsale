@@ -1,3 +1,9 @@
+## PERM-04 · corrida de visibilidade na criação de atividade · 2026-12-14
+
+- A criação agora bloqueia o contato visível durante a transação e relê a atividade sob `contact_view` antes da resposta; se a visibilidade falhar, retorna 404 e reverte a escrita. E2E sintético com mudança de gerente verificou resposta negada e rollback.
+- Verificação integrada exclusiva `scripts/verify-local.sh`: DB 102/102; E2E principal 115 pass, 0 fail, 2 skips declarados (117 testes); focais, persistência, seed guard, readiness 503→200 e scan de logs sensíveis 0. Relatório `docs/qa/CONTACT-ACTIVITY-SCOPE-RACE-QA-20261214.md`; artefatos `artifacts/qa/20261214T124411Z/`.
+- Esta execução local não é CI oficial nem prova concorrência multi-transação. PERM-04 permanece PARCIAL e primeiro cliente NÃO LIBERADO. Nenhuma alteração em servidor/EasyPanel/produção/outros serviços.
+
 ## Produtos · correção do escopo do simulador de preços · 2026-12-14
 
 - Simulador agora seleciona apenas políticas e regras de pagamento globais ou do escopo categoria/família informado, herda categoria ao simular família e rejeita escopos incompatíveis ou IDs inválidos. Valores `numeric` do PostgreSQL são convertidos antes do cálculo; a criação recusa centavos fracionários, percentuais inválidos e faixas incoerentes.
