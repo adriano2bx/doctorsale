@@ -1661,3 +1661,8 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 - [ ] CTT-22 e PRD-05 seguem parciais: falta homologar/configurar fornecedor de storage e ClamAV, observabilidade/retention, resolver base legal e migrar objetos legados. Sem dados reais nem mudança em produção.
 
 - [x] CI oficial run 22 no commit `3f59159a9cd4771b0f692d77c1739f1c37587097`: backend 944/944 e demais jobs (frontend, secrets, OCI/SBOM, Compose) verdes. O hardening continua local à branch e não representa aprovação de storage real ou liberação de cliente.
+## CTT-22 · corrida de visibilidade no upload de documento · 2026-12-14
+
+- A finalização bloqueia o proprietário e o tipo documental ativo enquanto grava, serializando a alteração de gerente/inativação concorrente. Falha de upload S3 tenta enfileirar remoção e excluir apenas a linha `pending`; sweeper existente permanece como fallback de crash.
+- E2E determinístico com duas sessões PostgreSQL: troca de gerente aguarda lock, upload retorna 201 e mudança confirma depois; suíte integrada DB 102/102, E2E 115/0/2 skips declarados, readiness 503→200 e scan sensível 0. Evidência `docs/qa/CONTACT-DOCUMENT-OWNER-LOCK-QA-20261214.md` e `artifacts/qa/20261214T131639Z/`.
+- Sem integração de S3 nesta rodada. CTT-22 continua PARCIAL e primeiro cliente NÃO LIBERADO; nenhuma alteração no servidor/EasyPanel/produção/outros serviços.

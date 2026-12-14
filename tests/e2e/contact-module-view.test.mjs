@@ -243,6 +243,54 @@ test('PERM-04: Contatos e Empresas respeitam none/mine/group/all e isolamento do
       sql(`DROP TRIGGER IF EXISTS ${triggerFn} ON public.crm_documents; DROP FUNCTION IF EXISTS public.${triggerFn}();`);
     }
 
+    // Concorrência real: o upload mantém o lock do proprietário durante a finalização;
+    // uma troca de gerente iniciada durante a gravação só pode confirmar depois do 201.
+    const docLockFn=`qa_doc_scope_lock_${suffix}`;
+    const docLockName=`doc-scope-lock-${suffix}.pdf`;
+    const docLockApp=`qa_doc_scope_${suffix}`;
+    const docLockTypes=await call('GET','/api/document-types?ownerType=contact',{cookie:master.cookie});
+    assert.equal(docLockTypes.status,200,docLockTypes.raw);
+    let docLockUploadId=null,docLockRequest=null,managerUpdate=null,managerUpdateExit=null;
+    sql(`CREATE FUNCTION public.${docLockFn}() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $qa$
+      BEGIN
+        IF NEW.owner_type='contact' AND NEW.contact_id=${q(own.id)} AND NEW.original_name=${q(docLockName)} THEN
+          PERFORM set_config('application_name',${q(docLockApp)},true);
+          PERFORM pg_sleep(2);
+        END IF;
+        RETURN NEW;
+      END
+    $qa$;
+    CREATE TRIGGER ${docLockFn} AFTER INSERT ON public.crm_documents FOR EACH ROW EXECUTE FUNCTION public.${docLockFn}();`);
+    try {
+      docLockRequest=call('POST',`/api/contacts/${own.id}/documents`,{cookie:agentA.cookie,headers:{'content-type':'application/octet-stream','x-file-name':encodeURIComponent(docLockName),'x-document-type-id':docLockTypes.data.items[0].id},rawBody:Buffer.from('%PDF-1.4\n%synthetic concurrent document\n%%EOF\n')});
+      const triggerDeadline=Date.now()+10_000;
+      while(sql(`SELECT count(*) FROM pg_stat_activity WHERE application_name=${q(docLockApp)} AND state='active'`)==='0'&&Date.now()<triggerDeadline) await new Promise(resolve=>setTimeout(resolve,20));
+      assert.equal(sql(`SELECT count(*) FROM pg_stat_activity WHERE application_name=${q(docLockApp)} AND state='active'`),'1','upload alcança a finalização e mantém a transação aberta');
+      const managerUpdateApp=`qa_doc_update_${suffix}`;
+      managerUpdate=spawn('docker',['exec','-i','-e',`PGAPPNAME=${managerUpdateApp}`,DB,'psql','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','doctorsale'],{stdio:['pipe','pipe','pipe']});
+      managerUpdateExit=new Promise((resolve,reject)=>{
+        let stderr='';managerUpdate.stderr.setEncoding('utf8');managerUpdate.stderr.on('data',chunk=>{stderr+=chunk;});
+        managerUpdate.once('error',reject);
+        managerUpdate.once('exit',(code,signal)=>code===0?resolve({code,signal}):reject(new Error(`psql concorrente do documento falhou (${code??signal}): ${stderr}`)));
+      });
+      managerUpdateExit.catch(()=>undefined);
+      managerUpdate.stdin.end(`UPDATE public.contacts SET account_manager_id=${q(rowB.id)} WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)};\n`);
+      const blockedDeadline=Date.now()+10_000;
+      while(sql(`SELECT count(*) FROM pg_stat_activity WHERE application_name=${q(managerUpdateApp)} AND state='active' AND wait_event_type='Lock'`)==='0'&&Date.now()<blockedDeadline) await new Promise(resolve=>setTimeout(resolve,20));
+      assert.equal(sql(`SELECT count(*) FROM pg_stat_activity WHERE application_name=${q(managerUpdateApp)} AND state='active' AND wait_event_type='Lock'`),'1','a mudança de gerente espera pelo lock do proprietário');
+      const completedUpload=await docLockRequest;
+      assert.equal(completedUpload.status,201,completedUpload.raw);
+      docLockUploadId=completedUpload.data.id;
+      await managerUpdateExit;
+      assert.equal(sql(`SELECT account_manager_id FROM public.contacts WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)}`),rowB.id,'mudança concorrente confirma depois do upload');
+    } finally {
+      if(managerUpdate?.exitCode===null) managerUpdate.kill('SIGTERM');
+      await managerUpdateExit?.catch(()=>undefined);
+      await docLockRequest?.catch(()=>undefined);
+      if(docLockUploadId) await call('DELETE',`/api/documents/${docLockUploadId}`,{cookie:master.cookie});
+      sql(`UPDATE public.contacts SET account_manager_id=${q(rowA.id)} WHERE organization_id=${q(master.me.org.id)} AND id=${q(own.id)}; DROP TRIGGER IF EXISTS ${docLockFn} ON public.crm_documents; DROP FUNCTION IF EXISTS public.${docLockFn}();`);
+    }
+
     assert.equal((await call('PUT',`/api/contacts/${peer.id}/professional-tags`,{cookie:agentA.cookie,body:{tagIds:[professionalTag.id]}})).status,404,'tag profissional não pode ser aplicada fora da visão mine');
     assert.equal((await call('PUT',`/api/contacts/${peer.id}/tags`,{cookie:agentA.cookie,body:{tagIds:[contactTag.id]}})).status,404,'tag de contato não pode ser aplicada fora da visão mine');
     assert.equal((await assign(profileMine)).status,200);
