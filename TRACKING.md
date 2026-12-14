@@ -17,6 +17,10 @@
 
 # Tracking — DoctorSale
 
+## Auditoria focal de distribuição/inbound · 2026-12-14
+- [x] Revisão estática confirmou `conv.simulate`, fila/tenant e critérios de distribuição; configuração de production rejeita simulação e EasyPanel fixa `SIMULATED_CHANNEL=0`. Sem bypass cross-tenant/fila observado. Relatório `docs/qa/CONVERSATION-DISTRIBUTION-AUTHORIZATION-REVIEW-20261214.md`.
+- [ ] Simulação ainda pode vincular contato fora de `contact_view` no ambiente não produtivo; inbound real e aceite de CONV-08/BL-03 não estão prontos. Nenhum teste novo; global `semantic_authorization_reviewed:false`.
+
 ## Auditoria focal da timeline/foto de Contatos · 2026-12-14
 - [x] Leitura estática confirmou `contact_view`, permissões sensíveis para descrições/razões e visibilidade de conversa na timeline; foto exige gates de contato, valida bytes/dimensões e usa fila durável de exclusão privada. Sem bypass aparente. Relatório `docs/qa/CONTACT-TIMELINE-PHOTO-AUTHORIZATION-REVIEW-20261214.md`.
 - [ ] E2E mine/peer já existe; nenhum teste novo ou validação de S3/scanner comercial/interleaving nesta revisão. Storage/hosting e auditoria global permanecem abertos.

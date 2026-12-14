@@ -206,3 +206,7 @@ Leitura estática das rotas de qualificação, contatos e status: catálogos sã
 ## Linha do tempo e foto privada · CTT-13/20 · 2026-12-14
 
 Leitura estática: a timeline checa `contact_view` primeiro; atividades e razões ficam atrás de `contact.sensitive.read`; conversas exigem `conv.view` e `visibility()`. Foto exige `contact.read`/`contact.write`, tenant e `contact_view`, valida conteúdo/tamanho/dimensões e usa storage privado; uploads só são promovidos após revalidação do contato, exclusões S3 usam fila durável. Sem bypass aparente. Cobertura mine/peer existe, mas esta revisão não executou teste nem validou storage/scanner comerciais ou corrida de foto. Relatório `docs/qa/CONTACT-TIMELINE-PHOTO-AUTHORIZATION-REVIEW-20261214.md`; global permanece `false`.
+
+## Distribuição e inbound simulado · CONV-08/09/10 · 2026-12-14
+
+Leitura estática de `distribution.ts` e callsite: tenant/RLS, fila no escopo para `conv.simulate`, permissões/perfil/canais/filas/grupo/presença/capacidade para candidatos e locks por fila/usuário; não vi bypass cross-tenant/fila. `loadAppConfig` recusa simulação em produção e Compose EasyPanel fixa `SIMULATED_CHANNEL=0`. Limite: evento simulado pode referenciar contato do tenant fora de `contact_view`, pois representa recebimento externo e só está disponível em ambiente não produtivo. Inbound/provedor real e aceite CONV-08/BL-03 continuam pendentes. Relatório `docs/qa/CONVERSATION-DISTRIBUTION-AUTHORIZATION-REVIEW-20261214.md`; leitura estática sem novos testes; global permanece `false`.

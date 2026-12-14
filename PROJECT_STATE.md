@@ -1,3 +1,8 @@
+## Auditoria focal · distribuição e inbound simulado · 2026-12-14
+
+- Leitura estática de `distribution.ts`/canal: `conv.simulate` + fila no escopo, RLS/tenant, elegibilidade de usuário/grupo/canal/fila/capacidade e locks da distribuição foram conferidos; nenhum bypass cross-tenant/fila identificado. `SIMULATED_CHANNEL=1` é recusado em production e Compose EasyPanel fixa `0`. Relatório `docs/qa/CONVERSATION-DISTRIBUTION-AUTHORIZATION-REVIEW-20261214.md`.
+- O modo simulado aceita vínculo a contato de qualquer `contact_view` no tenant, mas fica indisponível em produção. Inbound real e aceite/roteamento permanecem gated. Sem teste novo; auditoria global continua `false`, primeiro cliente não liberado.
+
 ## Auditoria focal · linha do tempo e foto de Contatos · 2026-12-14
 
 - Leitura estática: linha do tempo valida `contact_view`, `contact.read`, `contact.sensitive.read` para atividades/razões e `conv.view`/visibilidade nas conversas; foto valida tenant/visão, formato/tamanho/dimensões, scanner e fluxo privado com limpeza durável. Não identifiquei bypass nesta fatia. Relatório `docs/qa/CONTACT-TIMELINE-PHOTO-AUTHORIZATION-REVIEW-20261214.md`.
