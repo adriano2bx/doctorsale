@@ -87,11 +87,18 @@
 
 # Estado do Projeto — DoctorSale
 
+## CTT-21 · consistência entre resposta 201 e commit · 2026-12-14
+
+- Corrigida corrida: criação de atividade agora aguarda o commit da transação antes de enviar HTTP 201.
+- Reproduzido antes em 1/80 leituras imediatas; depois da correção, 80/80 leituras imediatas. Evidência `docs/qa/CONTACT-ACTIVITY-COMMIT-BEFORE-RESPONSE-QA-20261214.md` e `artifacts/qa/20261214T213900Z/`.
+- `scripts/verify-local.sh` em QA isolado: DB 102/102; E2E 115 pass/0 fail/2 skips; focais de Flows/conversas, seed guard, persistência 1/1, readiness 503→200 e log scan 0. Serviços QA parados e volumes preservados.
+- Ainda sem revisão semântica global, homologação externa, privacidade/base legal, aceite de cliente ou go-live. Nenhum servidor, EasyPanel ou serviço existente alterado.
+
 ## CONV-31 · implementação local em validação · 2026-12-14
 
 - Correção de classificação: REC marca “Criar Flow manualmente” Validado, e PROP §3.3 marca a permissão com ✔; `flow.create` já existe. Não há gate de decisão para esta ação.
 - Implementado localmente: seleção de tipo/funil/etapa, título, valor e data na conversa; criação vincula contato/empresa/protocolo na mesma transação, usa gerente de conta como responsável nomeado, detecta duplicidade aberta visível e grava eventos nos dois históricos. O acesso a IDs de Flow e conversa é filtrado por visibilidade em cada linha do tempo.
-- Backend e frontend foram construídos no stack Compose QA Node 22; db-checks 102/102. API/PostgreSQL CONV-31 1/1 e Chrome sintético 1/1 passaram; o smoke final confirma que quem não tem `flow.view` recebe sucesso e continua no atendimento. A regressão ampla registrou 114 pass, 1 fail e 2 skips: `contact-activities.test.mjs` falhou ao ler `description` da resposta de criação de atividade; passou 9/9 quando isolada, e a divergência integrada ainda não tem causa determinada. Isso não substitui revisão independente nem aceite operacional; CONV-31 fica PARCIAL.
+- Backend e frontend foram construídos no stack Compose QA Node 22; db-checks 102/102. API/PostgreSQL CONV-31 1/1 e Chrome sintético 1/1 passaram; o smoke confirma que quem não tem `flow.view` recebe sucesso e continua no atendimento. A regressão ampla atual passou 115/117 (2 skips declarados, zero falhas), inclusive depois da correção CTT-21 registrada em `docs/qa/CONTACT-ACTIVITY-COMMIT-BEFORE-RESPONSE-QA-20261214.md`. CONV-31 permanece PARCIAL até revisão independente e aceite operacional.
 - QA focal e logins usaram dados sintéticos. Commit `27c83f0` enviado ao branch `codex/prod-readiness-local`; PR #1 segue draft/open. CI run `49396813879` passou 5/5 jobs; backend Node 22/PostgreSQL 16 passou 985/985. Sem merge, deploy, acesso ou alteração em EasyPanel/servidor/produção. Relatório: `docs/qa/CONV31-FLOW-FROM-CONVERSATION-QA-20261214.md`. A prontidão do primeiro cliente continua bloqueada por revisão semântica global de autorização e demais gates listados no plano.
 
 ## CONV-11 · transferência para fila inativa · 2026-12-14

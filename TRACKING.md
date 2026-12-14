@@ -1973,6 +1973,12 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Expor modal em Atendimento com tipo/funil/etapa/título/valor/data; links entre Flow e conversa preservam visibilidade dos dois módulos.
 - [x] Typecheck backend/frontend Node 22 passou.
 - [x] API/PostgreSQL 1/1 e Chrome sintético 1/1 passaram; a API cobre gerente de conta, duplicidade sem revelar ID a quem não tem `flow.view`, timeline e tenant vizinho. Build Compose QA Node 22 e db-checks 102/102 passaram.
-- [ ] Revisão independente de autorização e aceite operacional pendentes; manter PARCIAL. Regressão ampla: 114 pass, 1 fail, 2 skips. `contact-activities.test.mjs` falhou ao ler `description` da resposta de criação de atividade e passou 9/9 isoladamente; causa da divergência integrada indeterminada.
+- [ ] Revisão independente de autorização e aceite operacional pendentes; manter PARCIAL. A falha anterior da regressão em `contact-activities.test.mjs` foi diagnosticada e corrigida em CTT-21; regressão atual passou 115/117, com 2 skips declarados e zero falhas.
 - [x] Evidência focal `docs/qa/CONV31-FLOW-FROM-CONVERSATION-QA-20261214.md`; commit `27c83f0` no PR #1; CI run `49396813879` passou 5/5 jobs, backend Node 22/PostgreSQL 16 985/985.
 - [x] Sem merge/deploy nem acesso/alteração de servidor/EasyPanel/produção.
+
+### CTT-21 · commit de atividade antes de responder · 2026-12-14
+- [x] Corrigir `POST /api/contacts/:id/activities` para enviar 201 após o commit de `withTenant`, evitando leitura imediata anterior à persistência.
+- [x] Reproduzir falha anterior 1/80 e validar correção 80/80; execução integrada limpa passou DB 102/102, E2E 115 pass/0 fail/2 skips, focais, persistência 1/1, readiness 503→200 e log scan 0.
+- [x] Relatório `docs/qa/CONTACT-ACTIVITY-COMMIT-BEFORE-RESPONSE-QA-20261214.md`; QA parado, volumes sintéticos preservados. Sem alteração em produção/EasyPanel/serviços.
+- [ ] Executar CI oficial para a correção e seguir pelos gates globais do primeiro cliente.

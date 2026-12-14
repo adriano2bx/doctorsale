@@ -105,7 +105,7 @@ export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireA
     if(!scheduled&&reminderOffset!==undefined)return invalid('Lembrete só pode ser definido em atividade programada');
     const responsibleId=body.responsibleUserId===undefined?p.userId:body.responsibleUserId;
     if(typeof responsibleId!=='string'||!UUID.test(responsibleId))return invalid('Responsável inválido');
-    return withTenant(pool,p.orgId,async c=>{
+    const created=await withTenant(pool,p.orgId,async c=>{
       const exists=(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ${contactVisibilitySql('ct',p.contactView,2,3)} FOR UPDATE OF ct`,[id,p.orgId,p.userId])).rowCount;
       if(!exists)throw new HttpError(404,'not_found','Contato não encontrado');
       const responsible=(await c.query<{full_name:string;profile_id:string;profile_active:boolean}>("SELECT u.full_name,u.profile_id,p.active AS profile_active FROM public.users u JOIN public.access_profiles p ON p.id=u.profile_id WHERE u.id=$1 AND u.organization_id=$2 AND u.status='ativo'",[responsibleId,p.orgId])).rows[0];
@@ -120,8 +120,9 @@ export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireA
       const visibleRow=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',p.contactView,1,4)} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3`,[p.orgId,id,row.id,p.userId])).rows[0];
       if(!visibleRow)throw new HttpError(404,'not_found','Contato não encontrado');
       await audit(c,{orgId:p.orgId,actorId:p.userId,action:scheduled?'contact_activity_scheduled':'contact_activity_recorded',objectType:'contact_activity',objectId:row.id,detail:{count:1}});
-      return reply.code(201).send(map(visibleRow,true));
+      return map(visibleRow,true);
     });
+    return reply.code(201).send(created);
   });
 
   app.post('/api/contacts/:id/activities/:activityId/complete',async req=>{
