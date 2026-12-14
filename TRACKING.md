@@ -28,6 +28,11 @@
 
 # Tracking — DoctorSale
 
+## Revisão focal de prévia de similaridade de contatos · 2026-12-14
+- [x] Leitura estática confirmou tenant + `contact_view`; CPF só é consultado com `contact.sensitive.read`; IDs/nome/telefone ficam omitidos sem `contact.read`.
+- [ ] Perfil com `contact.write` sem `contact.read` ainda recebe razões/quantidade que indicam registro semelhante. O contrato local documenta o sinal; testes não exercitam write-only. É uma divulgação limitada e uma decisão de privacidade pendente frente à proposta PRM-R5 (`➕`), não uma regra aprovada. Não promover a proposta; alinhar requisito/contrato/UI/teste após decisão. Relatório `docs/qa/CONTACT-SIMILARITY-AUTHORIZATION-REVIEW-20261214.md`.
+- [ ] Auditoria semântica global e primeiro cliente seguem não liberados. Nenhum código, teste ou produção alterado nesta revisão.
+
 ## Auditoria focal de distribuição/inbound · 2026-12-14
 - [x] Revisão estática confirmou `conv.simulate`, fila/tenant e critérios de distribuição; configuração de production rejeita simulação e EasyPanel fixa `SIMULATED_CHANNEL=0`. Sem bypass cross-tenant/fila observado. Relatório `docs/qa/CONVERSATION-DISTRIBUTION-AUTHORIZATION-REVIEW-20261214.md`.
 - [ ] Simulação ainda pode vincular contato fora de `contact_view` no ambiente não produtivo; inbound real e aceite de CONV-08/BL-03 não estão prontos. Nenhum teste novo; global `semantic_authorization_reviewed:false`.

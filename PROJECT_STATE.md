@@ -93,6 +93,12 @@
 - REC marca CPB-27/ORC-02 `Validado`; PROP marca “Gerenciar flows” em Configurações `✔`, mas a linha de permissões “Requisição e Orçamento” segue `➕`. Não promover a proposta: a extensão de `flow.config.manage` para CPB-27/ORC-02 e os perfis do cliente precisam de mapeamento explícito. Relatório `docs/qa/REQUISITION-SETTINGS-AUTHORIZATION-REVIEW-20261214.md`.
 - Recontagem AST do backend: 47 arquivos TS, 252 rotas literais + 4 chamadas com template string; o inventário anterior registrava 247 no commit em que foi criado. Atualizado `docs/qa/SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`. Testes não executados nesta revisão estática; CI anterior no HEAD atual continua 985/985. Auditoria semântica global e primeiro cliente seguem NÃO LIBERADOS.
 
+## Revisão estática de autorização · prévia de similaridade de contatos · 2026-12-14
+
+- `POST /api/contacts/similar` limita candidatos ao tenant e `contact_view`; CPF exige `contact.sensitive.read` e valores não voltam. Porém, um perfil write-only é possível e recebe motivos/quantidade de candidatos, embora ID, nome e telefone sejam omitidos. O contrato local documenta esse indicador protegido; testes não cobrem o perfil write-only.
+- Isto é uma divulgação de existência limitada, com finalidade de preflight, e uma questão de política ainda não resolvida. Pode ser comparada à proposta PRM-R5 (`➕`), sem promover a proposta nem declarar violação de requisito aprovado. Decisão explícita de privacidade e revisão das demais rotas continuam pendentes. Relatório `docs/qa/CONTACT-SIMILARITY-AUTHORIZATION-REVIEW-20261214.md`.
+- Nenhum teste ou código foi alterado nesta leitura. Auditoria global `semantic_authorization_reviewed:false`; primeiro cliente segue NÃO LIBERADO.
+
 ## CTT-21 · consistência entre resposta 201 e commit · 2026-12-14
 
 - Corrigida corrida: criação de atividade agora aguarda o commit da transação antes de enviar HTTP 201.
