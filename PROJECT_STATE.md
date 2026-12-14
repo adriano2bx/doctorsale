@@ -1229,3 +1229,7 @@ GitHub Actions run 49317956361 concluiu success no HEAD `b7a388daa4ad3c8872e5963
 ### CI completo da reconciliação final · 2026-12-14
 
 Run 49317956361 passou no commit `b7a388daa4ad3c8872e59632e33f10e3c37fcb44`: backend Node22/PostgreSQL16 960/960 e frontend, secret scan, OCI/SBOM e Compose guards verdes. Esta é a última ponta de CI pendente desta rodada. Nenhuma integração a `main`, PR, deploy ou alteração no servidor. Cliente inicial segue bloqueado pelos gates explicitados no gap map.
+
+### PR de revisão · branch completa e recuperação Master · 2026-12-14
+
+PR draft #1 foi aberto da branch `codex/prod-readiness-local` para `main`: https://github.com/adriano2bx/doctorsale/pull/1. A diferença agrega 56 commits/285 arquivos; por isso está em rascunho para revisão, sem merge. CI da HEAD 576ce470 passou integralmente (run 49318615809, backend 960/960 e quatro jobs adicionais); CI de PR 49320137263 iniciou ao abrir o PR. O procedimento `reset-master-password` do branch é uma operação one-shot de recuperação, não está implantado e não foi executado. A conta de produção não pode ser recuperada sem o limite existente de não alterar o servidor. CTT-23 passou na rodada isolada 115/0/2 skips; relatório/inventário corrigidos. Main segue d5cd615; cliente não liberado por gaps de produto, revisão semântica, privacidade, provedores, aceite e go-live.

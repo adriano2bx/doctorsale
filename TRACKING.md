@@ -1732,3 +1732,11 @@ Run 49316694325 do commit de código foi cancelado por supersessão; run 4931692
 ### Fechamento CI · 2026-12-14
 
 Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960/960). Reconciliados GitHub/Orca/portfólio; `main` continua d5cd615 e este trabalho permanece branch sem PR/merge/deploy. Produção/EasyPanel/serviços existentes não tocados. Primeiro cliente não liberado.
+
+### PR draft e recuperação de acesso · 2026-12-14
+
+- [x] PR draft #1 aberto da branch completa para `main`: https://github.com/adriano2bx/doctorsale/pull/1; 56 commits/285 arquivos, sem merge.
+- [x] CI do HEAD 576ce470, run 49318615809, passou 5 jobs (backend 960/960); CI da PR 49320137263 iniciou após criação.
+- [x] Recuperação Master revisada estaticamente e registrada: one-shot em perfil isolado, sessão revogada/versionada, auditoria sem senha/e-mail, teste PostgreSQL existente. Ainda não implantada nem executada.
+- [x] Corrigido status documental do E2E CTT-23 e do runbook.
+- [ ] Primeiro cliente continua NÃO LIBERADO; gates de produto, autorização semântica global, privacidade, provedores, aceite e go-live pendentes. Sem alteração no servidor.
