@@ -1249,3 +1249,7 @@ HEAD `c0bfc2fd9acdb2db83d8bf553e40a0e965032fd7` passou ambos os workflows: runs 
 ### Revisão focal das rotas de Empresas · 2026-12-14
 
 Leitura estática de listagem/detalhe, contatos e timeline, filtros/cursor e mutações. Não foi encontrado bypass no recorte: gates por operação, tenant/`contact_view` na empresa e em cada contato, atividades sensíveis sob `contact.sensitive.read`, gerente limitado a tenant/visão. E2E CTT-23 cobre vínculo com contato fora do escopo. Relatório `docs/qa/COMPANY-AUTHORIZATION-REVIEW-20261214.md` e inventário atualizados. Não foram criados/executados testes. Revisão semântica global continua incompleta; primeiro cliente não liberado.
+
+### Correção PRM-R10 · leitura da Requisição · 2026-12-14
+
+A revisão encontrou que o GET de Requisição selecionava convênio/plano do banco mesmo ao mascará-los na resposta sem `contact.sensitive.read`. A query agora substitui ambos por `NULL::text` e mantém sem consulta os itens TUSS nesse caminho. Regressão sintética em Node 22 2/2; typecheck backend passou em container sem rede/read-only. Evidência `docs/qa/REQUISITION-SENSITIVE-READ-QA-20261214.md`. CONV-35 permanece PARCIAL em funcionalidades não relacionadas. Revisão global e gates de primeiro cliente seguem abertos; sem operação no servidor.

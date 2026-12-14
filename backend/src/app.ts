@@ -1786,11 +1786,13 @@ export function buildApp(
       if (!(await c.query(`SELECT 1 FROM public.conversations c WHERE c.id = $1 AND ${vis.sql}`, [id, ...vis.params])).rowCount) {
         throw new HttpError(404, 'not_found', 'Recurso não encontrado');
       }
+      // Determine the grant before reading the requisition so profiles without it never load health fields.
+      const sens = p.permissions.has('contact.sensitive.read');
       const r = (await c.query<{ id: string; version: number; convenio: string | null; plano: string | null; updated_at: Date }>(
-        'SELECT id, version, convenio, plano, updated_at FROM public.requisitions WHERE conversation_id = $1', [id])).rows[0];
+        `SELECT id, version, ${sens ? 'convenio, plano' : 'NULL::text AS convenio, NULL::text AS plano'}, updated_at
+           FROM public.requisitions WHERE conversation_id = $1`, [id])).rows[0];
       if (!r) return { exists: false };
       // Procedimentos e códigos TUSS são dados de saúde: só com contact.sensitive.read (contrato seção 4).
-      const sens = p.permissions.has('contact.sensitive.read');
       const items = sens
         ? (await c.query(
             `SELECT position, description, tuss_text, quantity, validation_status

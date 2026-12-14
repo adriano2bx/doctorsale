@@ -1767,3 +1767,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revisar rotas de leitura/escrita e helpers; nenhum bypass encontrado no recorte.
 - [x] Registrar relatório e atualizar inventário semântico.
 - [ ] Auditoria global, cobertura de todos os requisitos e gates externos/cliente continuam abertos.
+
+### PRM-R10 · requisição de Saúde · 2026-12-14
+
+- [x] Evitar SELECT de convênio/plano sem grant e manter TUSS fora do caminho negado.
+- [x] Regressão Node 22 2/2 e backend typecheck em container isolado read-only.
+- [x] Relatório QA e erratas no mapa/inventário.
+- [ ] CI do commit com a correção pendente; auditoria global e demais release gates continuam abertos.

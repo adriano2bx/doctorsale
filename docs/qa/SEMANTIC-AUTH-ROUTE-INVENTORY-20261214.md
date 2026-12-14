@@ -146,3 +146,7 @@ Revisadas as rotas de participantes, leitura paginada e envio em `backend/src/in
 ## Rotas de Empresas · CTT-07/23 · 2026-12-14
 
 Revisadas listagem/detalhe, paginação de contatos, timeline, criação/edição/exclusão e troca de gerente em `backend/src/contact-companies.ts`. Gates usam `contact.read`, `contact.write`, `contact.manager.edit` e `contact.sensitive.read`; empresa e paginação respeitam tenant + `contact_view`; contatos vinculados recebem filtro individual; destino de gerente fica no tenant e limitado à visão. E2E CTT-23 cobre vínculo com contato fora de `contact_view`, mantendo-o oculto. Não encontrei bypass neste recorte. Relatório `docs/qa/COMPANY-AUTHORIZATION-REVIEW-20261214.md`. Não reexecutei testes; revisão global `semantic_authorization_reviewed:false` permanece.
+
+## Leitura sensível da Requisição · CONV-35/PRM-R10 · 2026-12-14
+
+A revisão de `GET /api/conversations/:id/requisition` encontrou que o JSON era mascarado sem `contact.sensitive.read`, mas `convenio` e `plano` ainda eram selecionados. Corrigido para selecionar `NULL::text` nesses campos sem o grant; `requisition_items` já não era consultada nesse caminho e continua assim. Regressão fake-pool Node 22 2/2 e backend typecheck passaram. Evidência `docs/qa/REQUISITION-SENSITIVE-READ-QA-20261214.md`. Isso fecha somente a minimização desta leitura; CONV-35 mantém lacunas funcionais e auditoria global continua incompleta.

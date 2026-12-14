@@ -839,3 +839,7 @@ Recheck: IDs de fila padrão fora do escopo agora são omitidos, e save parcial 
 **CI final da rodada · 2026-12-14:** run 49317956361 passou os cinco jobs no HEAD `b7a388daa4ad3c8872e59632e33f10e3c37fcb44`, backend 960/960, frontend, secret scan, OCI/SBOM e Compose guards. A branch local está verificada e reconciliada; não foi integrada. Os gaps existentes mantêm seus estados e o primeiro cliente permanece NÃO LIBERADO.
 
 **Errata CTT-23/recuperação de acesso · 2026-12-14:** o E2E de empresa visível com contato associado fora de `contact_view` passou na rodada isolada 115/0/2 skips declarados. O procedimento local de recuperação Master está agora no PR draft #1, ainda sem merge/deploy e sem execução no servidor. A recuperação de produção permanece bloqueada pela restrição explícita de não alterar o servidor. Isso não muda os demais estados da tabela nem libera o primeiro cliente.
+
+### Errata PRM-R10 · leitura da Requisição · 2026-12-14
+
+`GET /api/conversations/:id/requisition` agora não seleciona convênio/plano sem `contact.sensitive.read` e não lê itens TUSS nesse caso; a resposta mantém metadados/versionamento e campos mascarados. Regressão synthetic fake-pool Node 22 2/2 e typecheck aprovados. Relatório `docs/qa/REQUISITION-SENSITIVE-READ-QA-20261214.md`. CONV-35 permanece PARCIAL pelas demais lacunas funcionais; primeiro cliente NÃO LIBERADO.
