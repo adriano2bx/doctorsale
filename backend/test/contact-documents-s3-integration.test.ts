@@ -98,8 +98,18 @@ describe('CTT-22 · compensação de documentos S3 com PostgreSQL', {skip:!READY
 
   const waitForDeletion=async(key:string)=>{
     const deadline=Date.now()+15_000;
-    while(!deletedKeys.includes(key)&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+    while(Date.now()<deadline){
+      if(deletedKeys.includes(key)){
+        const queued=await admin.query(
+          'SELECT 1 FROM public.private_object_deletion_queue WHERE organization_id=$1 AND object_key=$2',[orgId,key]);
+        if(queued.rowCount===0)return;
+      }
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
     assert.ok(deletedKeys.includes(key),'worker should delete the queued synthetic object');
+    assert.equal((await admin.query(
+      'SELECT 1 FROM public.private_object_deletion_queue WHERE organization_id=$1 AND object_key=$2',[orgId,key])).rowCount,0,
+      'worker should remove the completed queue item');
   };
 
   it('enfileira e apaga objeto parcial após falha do provider put',async()=>{
