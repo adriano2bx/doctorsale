@@ -1665,4 +1665,5 @@ Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhada
 
 - A finalização bloqueia o proprietário e o tipo documental ativo enquanto grava, serializando a alteração de gerente/inativação concorrente. Falha de upload S3 tenta enfileirar remoção e excluir apenas a linha `pending`; sweeper existente permanece como fallback de crash.
 - E2E determinístico com duas sessões PostgreSQL: troca de gerente aguarda lock, upload retorna 201 e mudança confirma depois; suíte integrada DB 102/102, E2E 115/0/2 skips declarados, readiness 503→200 e scan sensível 0. Evidência `docs/qa/CONTACT-DOCUMENT-OWNER-LOCK-QA-20261214.md` e `artifacts/qa/20261214T131639Z/`.
+- CI run 49296533641 passou integralmente no commit `3bb9c1466fa473b9de845093d483fc86bce48378`: backend 944/944, frontend 14/14, secret scan, OCI/SBOM e Compose guards.
 - Sem integração de S3 nesta rodada. CTT-22 continua PARCIAL e primeiro cliente NÃO LIBERADO; nenhuma alteração no servidor/EasyPanel/produção/outros serviços.
