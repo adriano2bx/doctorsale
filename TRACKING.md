@@ -1987,3 +1987,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ### Autenticação/proxy · reconciliação do estado atual · 2026-12-14
 - [x] Reconciliar achados históricos: throttle compartilhado por conta via PostgreSQL e `Cache-Control: no-store` em `/api/` existem; evidências e limites registrados no adendo de `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md`. CI oficial do commit `6acb497` passou 985/985 (run `49400895097`).
 - [ ] Homologar endereço do cliente/rate limit por origem, TLS/HSTS/cookie Secure/confiança de proxy no hosting, MFA/recuperação/convite inicial conforme decisões aprovadas. Revisão semântica global e liberação do primeiro cliente continuam abertas.
+
+### CTT-10 / isolamento de conversas · 2026-12-14
+- [x] Executar os 2 cenários que a regressão integrada havia pulado em PostgreSQL `tmpfs` com guardas, fora da stack com volume persistente: 3/3; repetir `scope-loss`: 1/1. Evidência `docs/qa/SCOPE-ISOLATION-SKIPPED-E2E-QA-20261214.md`, artefatos/hash em `artifacts/qa/20261214T220852Z/`.
+- [x] Tornar `scope-loss.test.mjs` repetível: contato com nome aleatório e encerramento da conversa em `finally`, após restaurar fila/canal. Os 2 casos permanecem skips na execução integrada padrão, pois exigem banco `tmpfs`; ver relatório para limite e setup.
+- [ ] Revisão semântica global, gaps aprovados e gates de primeiro cliente seguem abertos.

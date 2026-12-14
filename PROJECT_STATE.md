@@ -1420,3 +1420,8 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 
 - Relatório histórico `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md` recebeu reconciliação com o runtime atual: throttle por conta compartilhado no PostgreSQL (migration 0041) e `Cache-Control: no-store` no proxy `/api/` já existem; os adendos e testes existentes cobrem esses comportamentos. CI do código `6acb497`, run `49400895097`, passou backend 985/985 e 5/5 jobs.
 - Permanecem gates diferentes: rate limit por origem depende de endereço cliente confiável no proxy externo; HSTS/cookie Secure precisam homologação de HTTPS/hosting; MFA/recuperação/credencial inicial seguem sem definição aprovada. Revisão semântica global continua `false`; primeiro cliente não liberado. Sem alteração no servidor/EasyPanel.
+
+## CTT-10 / escopo de conversa · casos antes ignorados na regressão · 2026-12-14
+
+- Os 2 skips de `scripts/verify-local.sh` (segregação Saúde/Negócios e perda de fila/canal) foram executados em uma stack de teste separada, com PostgreSQL `tmpfs` e guardas de container. Resultado 3/3 sem falhas/skips; repetição de `scope-loss` passou 1/1 após o teste ganhar nome único e cleanup da conversa em `finally`.
+- Evidência redigida e hashes em `docs/qa/SCOPE-ISOLATION-SKIPPED-E2E-QA-20261214.md` e `artifacts/qa/20261214T220852Z/`. A regressão integrada histórica continua sendo reportada como 115/117 com 2 skips, agora cobertos focalmente em execução separada. Revisão semântica global permanece aberta; sem produção/EasyPanel.
