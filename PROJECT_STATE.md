@@ -1460,3 +1460,8 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 - Revisão estática do `reset-master-password.ts`, Compose e guia: job não é endpoint e só entra com perfil `account-recovery`; confirmation-before-secret-read, lock, alvo Master ativo único, atualização transacional, revogação de sessões e auditoria estão presentes.
 - O job usa `doctorsale_migrator` e depende de permissões reais do EasyPanel não verificadas. `DOCTORSALE_MASTER_RESET_OPERATOR` é referência declarada, não autenticação. Recuperação por UI/2FA permanece proposta. Não executamos job/teste nem acessamos servidor. Parecer `docs/qa/MASTER-PASSWORD-RESET-AUTHORIZATION-REVIEW-20261214.md`.
 - Primeiro cliente segue não homologado e a auditoria semântica global permanece `false`.
+
+## Auditoria focal · worker de exclusão de objetos privados · 2026-12-14
+
+- Leitura estática do worker, callsite, adapter e migrations: fila tenant-scoped, runtime só insere, funções estreitas fazem claim/retry/complete/sweep; sem bypass identificado. QA anterior com PostgreSQL/Garage sintéticos cobre o consumo do worker, sem reexecução nesta revisão.
+- Worker roda dentro da API; métricas/alertas, operação multi-instância e serviço comercial/restore seguem sem prova. PRD-05 permanece parcial. Parecer `docs/qa/PRIVATE-OBJECT-DELETION-WORKER-REVIEW-20261214.md`; sem teste ou mudança de runtime.

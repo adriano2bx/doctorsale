@@ -248,3 +248,7 @@ Leitura estática de `backend/src/dsp-lst.ts`, catálogo de permissões e contra
 ## Recuperação break-glass do Master · 2026-12-14
 
 Leitura estática de `reset-master-password.ts`, perfil Compose, guia, migration de segurança e testes existentes: não há endpoint; job é opt-in (`account-recovery`), exige confirmação literal antes de ler segredos/conectar, localiza uma conta Master ativa inequívoca e atualiza credencial, revoga sessões e audita em uma transação. Usa `doctorsale_migrator` (alto privilégio). O identificador do operador é declarativo, não autenticação; controle de acesso real do EasyPanel não foi verificado. Recuperação por UI/2FA continua proposta. Relatório `docs/qa/MASTER-PASSWORD-RESET-AUTHORIZATION-REVIEW-20261214.md`. Leitura estática; sem execução do job ou teste novo; revisão semântica global permanece `false`.
+
+## Worker de exclusão de objetos privados · 2026-12-14
+
+Leitura estática do worker, callsite, adapter e migrations 0070–0072: fila RLS tenant-scoped, acesso direto da API restrito a INSERT e funções estreitas SECURITY DEFINER para claim/retry/complete/sweep; claim usa SKIP LOCKED e lease. QA Garage/Postgres anterior já cobre consumo/retry/reclaim. Não identifiquei bypass ou leitura/listagem do bucket. Limites: worker no processo API, sem prova de operação multi-instância, alertas/limites e storage comercial. Relatório `docs/qa/PRIVATE-OBJECT-DELETION-WORKER-REVIEW-20261214.md`. Sem teste novo; auditoria global permanece `false`.

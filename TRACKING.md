@@ -2021,3 +2021,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revisão estática encontrou barreiras do job one-shot e não encontrou endpoint de recuperação acessível a usuário da aplicação.
 - [x] Alto privilégio `doctorsale_migrator`, permissões do EasyPanel não verificadas e operador declarado sem autenticação independente registrados; proposta de reset/2FA preservada.
 - [ ] Não habilitar/executar no servidor; auditoria global e primeiro cliente permanecem abertos. Relatório `docs/qa/MASTER-PASSWORD-RESET-AUTHORIZATION-REVIEW-20261214.md`.
+
+## Worker de exclusão de objetos privados · 2026-12-14
+- [x] Revisão estática de worker, callsite, adapter e funções SQL; tenant/queue gates observados, sem bypass identificado. QA existente de storage sintético referenciado.
+- [ ] Operação multi-instância, alertas/limites e storage comercial/restore não comprovados; PRD-05 permanece parcial. Relatório `docs/qa/PRIVATE-OBJECT-DELETION-WORKER-REVIEW-20261214.md`; auditoria global aberta.
