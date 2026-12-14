@@ -82,6 +82,21 @@ test('PERM-04: Contatos e Empresas respeitam none/mine/group/all e isolamento do
     const search=async(cookie,q)=>call('POST','/api/contacts/search',{cookie,body:{by:'term',q}});
     const profileMine=await makeProfile('mine',false,['contact.manager.edit']);
     assert.equal((await assign(profileMine)).status,200);
+    // Empresa visível não concede acesso aos contatos dela: o contato vinculado
+    // pertence a outro responsável e deve ser omitido tanto no cartão quanto na lista.
+    const companyWithHiddenContact=await call('POST','/api/companies',{cookie:master.cookie,body:{
+      name:`PERM04 Empresa visível contato oculto ${suffix}`,legalName:`PERM04 Empresa QA oculta ${suffix} Ltda`,cnpj:makeCnpj(`${suffix}1`),
+      relationship:'Cliente potencial',companySize:'10 a 20 funcionários',accountManagerId:rowA.id,
+    }});
+    assert.equal(companyWithHiddenContact.status,201,companyWithHiddenContact.raw);
+    const linkedHidden=await makeContact('vínculo oculto',rowB.id,companyWithHiddenContact.data.id);
+    const visibleCompanyCard=await call('GET',`/api/companies/${companyWithHiddenContact.data.id}`,{cookie:agentA.cookie});
+    assert.equal(visibleCompanyCard.status,200,visibleCompanyCard.raw);
+    assert.deepEqual(visibleCompanyCard.data.contacts,[],'cartão de empresa não deve revelar contato fora de contact_view');
+    const visibleCompanyContacts=await call('GET',`/api/companies/${companyWithHiddenContact.data.id}/contacts`,{cookie:agentA.cookie});
+    assert.equal(visibleCompanyContacts.status,200,visibleCompanyContacts.raw);
+    assert.deepEqual(visibleCompanyContacts.data.items,[],'lista de contatos da empresa não deve revelar contato fora de contact_view');
+    assert.ok(!visibleCompanyContacts.raw.includes(linkedHidden.fullName));
     assert.ok((await search(agentA.cookie,own.fullName)).data.items.some(x=>x.id===own.id));
     assert.equal((await search(agentA.cookie,peer.fullName)).data.items.length,0);
     assert.equal((await call('GET',`/api/contacts/${own.id}`,{cookie:agentA.cookie})).status,200);

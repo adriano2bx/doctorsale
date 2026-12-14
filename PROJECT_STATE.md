@@ -1191,3 +1191,9 @@ Corrigido `GET /api/contacts/:id`: sem `contact.sensitive.read`, o SQL deixa de 
 ## Minimização em exportação de Contatos · PRM-R10 · 2026-12-14
 
 Corrigido `POST /api/contacts/export.csv`: uma exportação sem filtro de convênio não junta mais `contact_sensitive`; o JOIN/predicado sensível só é incluído com filtro, e esse filtro exige `contact.sensitive.read` antes da consulta. Suíte focal de Contatos passou 24/24 em Node 22 e backend typecheck passou. Payload CSV inalterado. Inventário semântico atualizado; revisão global permanece incompleta.
+
+## Revisão focal CTT-23 · isolamento de contatos vinculados · 2026-12-14
+
+A leitura estática de cartão, lista paginada e timeline de empresa confirmou filtros de `contact_view` tanto nos contatos/atividades quanto na âncora do cursor; sem `contact.sensitive.read`, a timeline não consulta atividades. A cobertura existente não tinha cenário de empresa visível com contato vinculado fora do escopo. Acrescentei esse caso ao E2E PERM-04 para verificar omissão no cartão e endpoint paginado; **pendente executar no QA explícito**, portanto sem alegação de aprovação. Não encontrei bypass nesta leitura. Auditoria semântica global permanece `false`; sem alteração de produção.
+
+A execução focal do caso novo foi tentada no stack identificado `doctorsale-firstclient-authz2-20261214`; login Master sintético recebeu 403 antes do cenário, pois o seed de credencial do stack difere do checkout. Não repeti login nem troquei senha. O caso permanece não validado; erro pode contar no throttle sintético. Nenhum registro de negócio foi criado por essa tentativa.

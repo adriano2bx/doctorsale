@@ -1694,3 +1694,9 @@ Inspecionadas transfer e rotas CONV-12. Grant/owner/scope e elegibilidade de des
 ## PRM-R10 · minimização da exportação CSV · 2026-12-14
 
 Exportação comum de contatos deixou de consultar `contact_sensitive`. JOIN e filtro por convênio são gerados apenas para solicitação explícita e grant válido. Regressão focal 24/24 e typecheck Node 22 passaram; nenhuma alteração de resposta. Detalhes no inventário semântico; auditoria global segue aberta.
+
+## CTT-23 · contatos vinculados respeitam visibilidade independente · 2026-12-14
+
+A revisão estática dos endpoints de detalhe, paginação e timeline confirmou filtro de `contact_view` dos contatos associados e da âncora do cursor. Acrescentado E2E para empresa visível com contato de outro responsável, cobrindo cartão e lista. Execução pendente; não considerar validado até rodar no QA identificado. Nenhum bypass encontrado na inspeção focal. `semantic_authorization_reviewed:false` permanece.
+
+Tentativa do E2E no QA `doctorsale-firstclient-authz2-20261214` parou no login Master sintético (403), antes do cenário e de qualquer gravação de negócio; seed não corresponde ao checkout. Não repetir nesse stack nem redefinir credenciais. Caso novo continua pendente e pode haver contador de throttle atualizado.
