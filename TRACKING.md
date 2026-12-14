@@ -17,6 +17,10 @@
 
 # Tracking — DoctorSale
 
+## Auditoria focal de qualificação/status de Contatos · 2026-12-14
+- [x] Leitura estática de CTT-09/12/16: tenant/RLS, `access.manage`, `contact_view`, validação HTTPS/host social e históricos conferidos; sem bypass aparente. Relatório `docs/qa/CONTACT-QUALIFICATION-STATUS-AUTHORIZATION-REVIEW-20261214.md`.
+- [ ] Atividades agendadas não entram no sweep de inatividade; scheduler API e tolerância/monitoramento dependem do gate de arquitetura/hosting. Nenhum teste novo; checker global continua `false`.
+
 ## Auditoria focal de operações CSV/lote de Contatos · 2026-12-14
 - [x] Leitura estática de `contact-operations.ts`: visão global obrigatória antes da verificação tenant-wide de duplicidades; exportação limitada ao escopo e campos comuns; mutações em lote exigem gates próprios e validam tenant/estado. Nenhum bypass aparente neste recorte. Relatório `docs/qa/CONTACT-OPERATIONS-AUTHORIZATION-REVIEW-20261214.md`.
 - [ ] Grants específicos por tipo de tag e permissão de lista continuam pendentes; não promover propostas. Não foram executados testes nesta revisão; checker semântico global continua `false`. Primeiro cliente não liberado.

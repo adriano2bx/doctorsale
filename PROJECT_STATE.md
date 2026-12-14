@@ -1,3 +1,8 @@
+## Auditoria focal · qualificação e status de contatos · 2026-12-14
+
+- Leitura estática de CTT-09/12/16: catálogos e configuração de status são tenant-scoped; configuração usa `access.manage`; históricos validam `contact_view`; links sociais validam HTTPS/hosts permitidos. Não identifiquei bypass nesta fatia. Relatório `docs/qa/CONTACT-QUALIFICATION-STATUS-AUTHORIZATION-REVIEW-20261214.md`.
+- Limites locais mantidos: atividades agendadas não participam do cálculo de inatividade; scheduler em processo API sem prova de operação/monitoramento em hosting final. Nenhum teste novo ou mudança de comportamento; revisão semântica global permanece false e primeiro cliente não liberado.
+
 ## Auditoria focal · operações de contatos CSV/lote · 2026-12-14
 
 - Leitura estática de `contact-operations.ts` e `contactVisibilitySql`: importação requer visão `all` antes de consultar duplicidades; exportação usa escopo, omite dados sensíveis e neutraliza fórmulas; lote bloqueia contatos visíveis e exige grants/tenant/estado específicos. Não encontrei bypass neste recorte. Relatório `docs/qa/CONTACT-OPERATIONS-AUTHORIZATION-REVIEW-20261214.md`.
