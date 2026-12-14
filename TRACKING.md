@@ -1710,3 +1710,12 @@ Removida leitura/junção de `contact_sensitive` da checagem de similaridade sem
 Follow-up PRM-R10 na resposta de conflito de `POST /api/contacts`: removido JOIN sensível sem CPF; caminho autorizado continua testado. Focal atualizado 28/28 Node 22 e backend typecheck aprovados. CI 49312539286 validou o commit anterior 4d8b448; a extensão do catch segue no próximo commit/CI. Revisão semântica global permanece aberta.
 
 PRM-R10: busca paginada comum deixa de juntar/referenciar tabela sensível sem grant; busca autorizada por CPF e filtro de convênio preservam o escopo aprovado. `contact-search.test.ts` 30/30 e typecheck Node 22 passaram em container sem rede/read-only. CI pendente para o commit novo; revisar demais leitores antes de considerar PRM-R10 completo.
+
+## PRM-R10 · regressão de busca de Contatos · 2026-12-14
+
+- [x] Restaurar placeholder booleano de CPF no SQL autorizado e evitar alias de JOIN sensível no caminho sem grant.
+- [x] Focal Node 22 31/31 e typecheck.
+- [x] `scripts/verify-local.sh` QA isolado: PostgreSQL 102/102; E2E principal 115 aprovados/0 falhas/2 skips; grupo adicional 1/1; seed production guard, persistência, readiness 503→200 e scan sensível 0. E2E focal 6/6.
+- [x] Relatório `docs/qa/CONTACT-SEARCH-MINIMIZATION-QA-20261214.md`; evidência sanitizada `artifacts/qa/20261214T145949Z/`.
+- [ ] CI do commit `6e878c0f52aa299592ee0a8408510fc5d324fae7`, run 49316694325, ainda pendente.
+- [ ] Auditoria semântica completa, requisitos e validações externas, gates de privacidade/aceite/go-live continuam necessários; primeiro cliente NÃO LIBERADO.
