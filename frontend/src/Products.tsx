@@ -10,6 +10,9 @@ interface Product {
   categoryId: string;
   familyId: string;
   defaultValueCents?: number;
+  costCents?: number | null;
+  grossMarginCents?: number | null;
+  grossMarginPercent?: number | null;
   stockUnits?: number | null;
   capacityUnits?: number | null;
   /** Saldo/capacidade informados. Falso = "não informado", nunca zero conhecido (PRD-07). */
@@ -18,6 +21,7 @@ interface Product {
   stockLowThreshold?: number | null;
   stockLowThresholdEffective?: number;
   stockLow?: boolean;
+  fileCounts?: { photo: number; video: number; manual: number; presentation: number };
   active: boolean;
   createdAt: string;
   everUsed?: boolean;
@@ -26,7 +30,12 @@ interface Product {
 /** Configuração organizacional de estoque e vagas (PRD-07, REC §8.7). */
 interface StockSettingsView { useProductStock: boolean; useServiceCapacity: boolean; defaultLowThreshold: number }
 
-interface ProductFile { id: string; name: string; mimeType: string; sizeBytes: number; fileType: string; createdAt: string }
+type ProductFileType = 'photo' | 'video' | 'manual' | 'presentation';
+interface ProductFile { id: string; name: string; mimeType: string; sizeBytes: number; fileType: ProductFileType; createdAt: string }
+
+const PRODUCT_FILE_TYPE_LABELS: Record<ProductFileType, string> = {
+  photo: 'Foto', video: 'Vídeo', manual: 'Manual técnico', presentation: 'Apresentação comercial',
+};
 
 interface Category {
   id: string;
@@ -47,7 +56,7 @@ interface Family {
 
 interface PaymentRule {
   id: string;
-  categoryId?: string;
+  categoryId?: string | null;
   name: string;
   method: string;
   minValueCents: number;
@@ -57,6 +66,8 @@ interface PaymentRule {
   parcelMinValueCents: number;
   ratePercent: number;
   monthlyInterestPercent: number;
+  methodDiscountPercent?: number;
+  interestFreeParcelsMax?: number;
   isDefault: boolean;
   active: boolean;
   createdAt: string;
@@ -148,8 +159,8 @@ function useModalDialog(
   }, [open]);
 }
 
-export default function Products() {
-  const [tab, setTab] = useState<Tab>('products');
+export default function Products({ settingsOnly = false }: { settingsOnly?: boolean } = {}) {
+  const [tab, setTab] = useState<Tab>(settingsOnly ? 'payment' : 'products');
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [families, setFamilies] = useState<Family[]>([]);
@@ -163,6 +174,10 @@ export default function Products() {
   const [selectedFamily, setSelectedFamily] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'active' | 'inactive'>('all');
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importPreview, setImportPreview] = useState<{ file: File; csv: string; count: number } | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -184,6 +199,7 @@ export default function Products() {
     sku: '',
     description: '',
     defaultValueCents: 0,
+    costCents: null as number | null,
     /** null = saldo não informado (não é zero) */
     stockUnits: null as number | null,
     /** null = herda o padrão da organização */
@@ -197,6 +213,8 @@ export default function Products() {
   const [newPaymentRule, setNewPaymentRule] = useState({
     name: '',
     method: 'credit_card',
+    categoryId: '',
+    active: true,
     minValueCents: 0,
     maxValueCents: 1000000,
     parcelsMin: 1,
@@ -204,6 +222,8 @@ export default function Products() {
     parcelMinValueCents: 10000,
     ratePercent: 0,
     monthlyInterestPercent: 0,
+    methodDiscountPercent: 0,
+    interestFreeParcelsMax: 0,
   });
   const [newDiscountPolicy, setNewDiscountPolicy] = useState({
     name: '',
@@ -247,6 +267,90 @@ export default function Products() {
 
   function hasPermission(perm: string): boolean {
     return userContext.permissions.includes(perm);
+  }
+
+  async function exportCatalog() {
+    if (!hasPermission('products.export')) {
+      setError('Sem permissão para exportar o catálogo');
+      return;
+    }
+    setExporting(true);
+    setError('');
+    try {
+      const params = new URLSearchParams({ type: tab === 'products' ? 'product' : 'service' });
+      if (search.trim()) params.set('search', search.trim());
+      if (selectedCategory) params.set('categoryId', selectedCategory);
+      if (selectedFamily) params.set('familyId', selectedFamily);
+      if (selectedStatus !== 'all') params.set('status', selectedStatus);
+      const res = await authFetch(`/api/products/export.csv?${params.toString()}`);
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error?.message || 'Falha ao exportar o catálogo');
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `doctorsale-${tab === 'products' ? 'produtos' : 'servicos'}.csv`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setSuccess('Catálogo exportado. Campos sensíveis só são incluídos com permissão específica.');
+    } catch (err: any) {
+      setError(err?.message || 'Falha ao exportar o catálogo');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function downloadImportTemplate() {
+    const csv = '\uFEFFTipo,SKU,Nome,Descrição,Categoria,Família,Valor padrão (centavos)\r\nproduct,SKU-001,Exemplo,Descrição,Minha categoria,Minha família,10000\r\n';
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'doctorsale-modelo-importacao.csv';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  async function previewImport(file?: File) {
+    if (!file) return;
+    setError(''); setSuccess(''); setImportPreview(null);
+    if (file.size > 1024 * 1024) { setError('O arquivo CSV deve ter até 1 MiB.'); return; }
+    setImporting(true);
+    try {
+      const csv = await file.text();
+      const res = await authFetch('/api/products/import.csv?preview=true', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csv }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error?.message || 'Não foi possível validar o CSV');
+      setImportPreview({ file, csv, count: data.count });
+    } catch (err: any) {
+      setError(err?.message || 'Não foi possível validar o CSV');
+    } finally {
+      setImporting(false);
+      if (importInputRef.current) importInputRef.current.value = '';
+    }
+  }
+
+  async function commitImport() {
+    if (!importPreview) return;
+    setImporting(true); setError(''); setSuccess('');
+    try {
+      const res = await authFetch('/api/products/import.csv', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csv: importPreview.csv }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error?.message || 'Não foi possível importar o catálogo');
+      setSuccess(`${data.count} ${data.count === 1 ? 'item importado' : 'itens importados'}. Estoque e custo não foram alterados.`);
+      setImportPreview(null);
+      await loadAllData();
+    } catch (err: any) {
+      setError(err?.message || 'Não foi possível importar o catálogo');
+    } finally { setImporting(false); }
   }
 
   async function postProductFile(productId: string, file: File) {
@@ -338,13 +442,7 @@ export default function Products() {
     try {
       const res = await authFetch(`/api/products/files/${file.id}/content`);
       if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.error?.message || 'Falha ao abrir arquivo'); }
-      const blob = await res.blob();
-      const url = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Prévia indisponível'));
-        reader.onerror = () => reject(new Error('Falha ao preparar prévia'));
-        reader.readAsDataURL(blob);
-      });
+      const url = URL.createObjectURL(await res.blob());
       if (previewFile?.url.startsWith('blob:')) URL.revokeObjectURL(previewFile.url);
       setPreviewFile({ id: file.id, url, mimeType: file.mimeType, name: file.name });
     } catch (err: any) { setFilesError(err.message || 'Falha ao abrir arquivo'); }
@@ -484,7 +582,7 @@ export default function Products() {
   useEffect(() => {
     loadAllData();
     loadUserContext();
-    void loadStockSettings();
+    if (!settingsOnly) void loadStockSettings();
   }, []);
 
   async function loadStockSettings() {
@@ -510,6 +608,25 @@ export default function Products() {
     setLoading(true);
     setError('');
     const errors: string[] = [];
+
+    if (settingsOnly) {
+      try {
+        const [rulesRes, categoriesRes] = await Promise.all([
+          authFetch('/api/products/payment-rules'),
+          authFetch('/api/products/payment-rule-categories'),
+        ]);
+        if (rulesRes.ok) setPaymentRules((await rulesRes.json()).items || []);
+        else errors.push(rulesRes.status === 403 ? 'Sem permissão para gerenciar regras de pagamento' : 'Falha ao carregar regras de pagamento');
+        if (categoriesRes.ok) setCategories((await categoriesRes.json()).items || []);
+        else errors.push(categoriesRes.status === 403 ? 'Sem permissão para listar categorias' : 'Falha ao carregar categorias');
+        if (errors.length) setError(errors.join('; '));
+      } catch {
+        setError('Erro de conexão ao carregar regras de pagamento');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
 
     try {
       const [productsRes, categoriesRes, familiesRes, rulesRes, discountRes] = await Promise.all([
@@ -600,6 +717,7 @@ export default function Products() {
         categoryId: newProduct.categoryId,
         familyId: newProduct.familyId,
       };
+      if (hasPermission('products.cost.view')) body.costCents = newProduct.costCents;
       // Campos ocultos ficam fora do payload para preservar a posição e o limite armazenados.
       // F-02/F-03: campo em branco não é enviado (não informado). Só valor explícito inicializa; "Ilimitado" envia null.
       if (canEditItemStock && tab === 'products') {
@@ -884,6 +1002,8 @@ export default function Products() {
       setNewPaymentRule({
         name: '',
         method: 'credit_card',
+        categoryId: '',
+        active: true,
         minValueCents: 0,
         maxValueCents: 1000000,
         parcelsMin: 1,
@@ -891,6 +1011,8 @@ export default function Products() {
         parcelMinValueCents: 10000,
         ratePercent: 0,
         monthlyInterestPercent: 0,
+        methodDiscountPercent: 0,
+        interestFreeParcelsMax: 0,
       });
       await loadAllData();
     } catch (err: any) {
@@ -973,6 +1095,7 @@ export default function Products() {
       sku: '',
       description: '',
       defaultValueCents: 0,
+      costCents: null,
       stockUnits: null,
       stockLowThreshold: null,
       capacityUnits: null,
@@ -1023,6 +1146,7 @@ export default function Products() {
       sku: product.sku || '',
       description: product.description || '',
       defaultValueCents: product.defaultValueCents ?? 0,
+      costCents: product.costCents ?? null,
       stockUnits: product.stockInitialized === false ? null : (product.stockUnits ?? null),
       stockLowThreshold: product.stockLowThreshold ?? null,
       capacityUnits: product.capacityUnits ?? null,
@@ -1098,10 +1222,10 @@ export default function Products() {
 
   return (
     <div ref={rootRef} className="prd-root">
-      <header className="prd-header">
+      {!settingsOnly && <header className="prd-header">
         <h1>Produtos e Serviços</h1>
         <p>Catálogo, regras de pagamento e políticas de desconto usados em propostas e conversas</p>
-      </header>
+      </header>}
 
       {error && (
         <div className="prd-banner prd-banner-error" role="alert">
@@ -1116,7 +1240,7 @@ export default function Products() {
         </div>
       )}
 
-      <nav className="prd-tabs" aria-label="Seções de Produtos e Serviços">
+      {!settingsOnly && <nav className="prd-tabs" aria-label="Seções de Produtos e Serviços">
         {(['products', 'services', 'categories', 'payment', 'discount', 'simulator'] as Tab[]).map(t => (
           <button
             key={t}
@@ -1133,7 +1257,7 @@ export default function Products() {
             {t === 'simulator' && '📊 Simulador'}
           </button>
         ))}
-      </nav>
+      </nav>}
 
       {loading && tab !== 'simulator' && (
         <div className="prd-empty">Carregando...</div>
@@ -1190,12 +1314,37 @@ export default function Products() {
               <option value="active">Ativos</option>
               <option value="inactive">Descontinuados</option>
             </select>
+            {hasPermission('products.export') && (
+              <button type="button" onClick={() => void exportCatalog()} disabled={exporting}>
+                {exporting ? 'Exportando…' : 'Exportar CSV'}
+              </button>
+            )}
+            {hasPermission('products.import') && hasPermission('products.create') && (
+              <>
+                <input ref={importInputRef} className="prd-file-input" type="file" accept=".csv,text/csv" onChange={e => void previewImport(e.target.files?.[0])} aria-label="Selecionar arquivo CSV para importar" />
+                <button type="button" onClick={downloadImportTemplate}>Baixar modelo CSV</button>
+                <button type="button" onClick={() => importInputRef.current?.click()} disabled={importing}>
+                  {importing ? 'Validando…' : 'Importar CSV'}
+                </button>
+              </>
+            )}
             {hasPermission('products.create') && (
               <button type="button" className="primary" onClick={openNewProductForm}>
                 + {tab === 'products' ? 'Novo Produto' : 'Novo Serviço'}
               </button>
             )}
           </div>
+
+          {importPreview && (
+            <div className="prd-import-preview" role="status" aria-live="polite">
+              <p><b>{importPreview.file.name}</b>: {importPreview.count} {importPreview.count === 1 ? 'item válido' : 'itens válidos'}.</p>
+              <p>Serão criados somente itens novos. Custo, estoque, capacidade e outros metadados serão ignorados.</p>
+              <button type="button" className="primary" onClick={() => void commitImport()} disabled={importing}>
+                {importing ? 'Importando…' : `Confirmar importação (${importPreview.count})`}
+              </button>
+              <button type="button" onClick={() => setImportPreview(null)} disabled={importing}>Cancelar</button>
+            </div>
+          )}
 
           {/* Lista (PRD-01): foto, SKU, nome, categoria, família, descrição, Valor Padrão, estoque/vagas, status e ações */}
           {filteredProducts.length === 0 ? (
@@ -1214,6 +1363,8 @@ export default function Products() {
                     <th scope="col">Família</th>
                     <th scope="col">Descrição</th>
                     <th scope="col" className="num">Valor Padrão</th>
+                    {hasPermission('products.cost.view') && <><th scope="col" className="num">Custo</th><th scope="col" className="num">Margem bruta</th></>}
+                    {hasPermission('products.files.manage') && <th scope="col">Arquivos</th>}
                     {stockShown && <th scope="col" className="num">{tab === 'products' ? 'Estoque' : 'Posição de estoque'}</th>}
                     <th scope="col">Status</th>
                     <th scope="col"><span className="sr-only">Ações</span></th>
@@ -1235,6 +1386,13 @@ export default function Products() {
                         <td data-label="Família">{familyName(product.familyId)}</td>
                         <td className="prd-desc" data-label="Descrição" title={product.description || undefined}>{product.description || '—'}</td>
                         <td className="num" data-label="Valor Padrão">R$ {((product.defaultValueCents ?? 0) / 100).toFixed(2)}</td>
+                        {hasPermission('products.cost.view') && <>
+                          <td className="num" data-label="Custo">{product.costCents == null ? 'Não informado' : `R$ ${(product.costCents / 100).toFixed(2)}`}</td>
+                          <td className="num" data-label="Margem bruta">{product.grossMarginCents == null ? '—' : `R$ ${(product.grossMarginCents / 100).toFixed(2)} (${product.grossMarginPercent?.toFixed(2) ?? '—'}%)`}</td>
+                        </>}
+                        {hasPermission('products.files.manage') && <td data-label="Arquivos">{product.fileCounts ? <span aria-label={`Fotos ${product.fileCounts.photo}, vídeos ${product.fileCounts.video}, manuais técnicos ${product.fileCounts.manual}, apresentações comerciais ${product.fileCounts.presentation}`}>
+                          F {product.fileCounts.photo} · V {product.fileCounts.video} · M {product.fileCounts.manual} · A {product.fileCounts.presentation}
+                        </span> : '—'}</td>}
                         {stockShown && (
                           <td className="num" data-label={tab === 'products' ? 'Estoque' : 'Posição de estoque'}>
                             {product.stockInitialized === false
@@ -1338,18 +1496,19 @@ export default function Products() {
                   </div>}
                 </>}
                 {editingProductId && hasPermission('products.files.manage') ? <>
-                  <input ref={fileInputRef} className="prd-file-input" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" onChange={e => void uploadProductFile(e.target.files?.[0])} aria-label="Selecionar PDF ou imagem" />
-                  <p className="prd-note">PDF, PNG, JPEG ou WebP · até 20 MiB por arquivo.</p>
+                  <input ref={fileInputRef} className="prd-file-input" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.mp4,.webm,.pptx,application/pdf,image/png,image/jpeg,image/webp,video/mp4,video/webm,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={e => void uploadProductFile(e.target.files?.[0])} aria-label="Selecionar foto, vídeo, manual técnico ou apresentação comercial" />
+                  <p className="prd-note">Fotos (PNG, JPEG, WebP), vídeos (MP4, WebM), manuais técnicos (PDF) e apresentações comerciais (PPTX) · até 20 MiB por arquivo. Assinatura conferida no servidor; sem varredura antimalware.</p>
                   {filesError && <div className="prd-banner prd-banner-error" role="alert"><span>{filesError}</span><button type="button" onClick={() => void loadProductFiles(editingProductId)} disabled={filesLoading}>Tentar novamente</button></div>}
                   {filesLoading ? <div className="prd-empty" role="status">Carregando arquivos…</div> : productFiles.length === 0 ? <div className="prd-empty">Nenhum arquivo anexado</div> : <ul className="prd-file-list">
                     {productFiles.map(file => <li key={file.id} className="prd-file-row">
-                      <div className="prd-grow"><strong>{file.name}</strong><span>{file.mimeType} · {(file.sizeBytes / 1024 / 1024).toFixed(2)} MiB</span></div>
+                      <div className="prd-grow"><strong>{file.name}</strong><span>{PRODUCT_FILE_TYPE_LABELS[file.fileType]} · {file.mimeType} · {(file.sizeBytes / 1024 / 1024).toFixed(2)} MiB</span></div>
                       <div className="prd-row"><button type="button" className="prd-btn-sm" onClick={() => void previewProductFile(file)}>Visualizar</button><button type="button" className="prd-btn-sm" onClick={() => void downloadProductFile(file)}>Baixar</button><button type="button" className="prd-btn-sm prd-btn-danger" onClick={() => void removeProductFile(file)} disabled={fileBusy}>Remover</button></div>
                     </li>)}
                   </ul>}
                   {previewFile && <div className="prd-file-preview" aria-label={`Visualização de ${previewFile.name}`}>
                     <a href={previewFile.url} target="_blank" rel="noopener noreferrer">Abrir {previewFile.name}</a>
                     {previewFile.mimeType.startsWith('image/') && <img src={previewFile.url} alt={previewFile.name} />}
+                    {previewFile.mimeType.startsWith('video/') && <video src={previewFile.url} controls preload="metadata">Seu navegador não consegue reproduzir este vídeo.</video>}
                   </div>}
                 </> : editingProductId ? <p className="prd-note" id="prd-drawer-photo-note">Anexe arquivos depois de salvar o item, com a permissão de gerenciamento de arquivos.</p> : null}
               </section>
@@ -1439,6 +1598,22 @@ export default function Products() {
                     />
                   </label>
                 </div>
+
+                {hasPermission('products.cost.view') && <div className="prd-field">
+                  <label>
+                    Custo (R$)
+                    <input
+                      type="number"
+                      placeholder="Não informado"
+                      value={newProduct.costCents == null ? '' : newProduct.costCents / 100}
+                      onChange={e => setNewProduct({ ...newProduct, costCents: e.target.value === '' ? null : Math.round(Number(e.target.value) * 100) })}
+                      step="0.01"
+                      min="0"
+                      max="21474836.47"
+                    />
+                  </label>
+                  <small className="muted">Margem bruta calculada pelo preço padrão menos o custo.</small>
+                </div>}
 
                 {stockShown && tab === 'products' && (
                   <>
@@ -1800,7 +1975,7 @@ export default function Products() {
         <section className="prd-section" aria-label="Regras de pagamento">
           <div className="prd-panel prd-panel-info">
             <h3 className="prd-h3">Regras de Pagamento</h3>
-            <p className="prd-muted">Configure métodos de pagamento, valores mínimos/máximos, parcelamento e juros.</p>
+            <p className="prd-muted">Configure métodos aceitos, categoria, faixa do pedido, parcelamento, juros, taxa e desconto por forma de pagamento.</p>
           </div>
 
           {hasPermission('products.payment.manage') && (
@@ -1808,7 +1983,7 @@ export default function Products() {
               <button
                 type="button"
                 className="primary"
-                onClick={() => { setShowPaymentRuleForm(true); setEditingPaymentRuleId(null); setNewPaymentRule({ name: '', method: 'credit_card', minValueCents: 0, maxValueCents: 1000000, parcelsMin: 1, parcelsMax: 12, parcelMinValueCents: 10000, ratePercent: 0, monthlyInterestPercent: 0 }); }}
+                onClick={() => { setShowPaymentRuleForm(true); setEditingPaymentRuleId(null); setNewPaymentRule({ name: '', method: 'credit_card', categoryId: '', active: true, minValueCents: 0, maxValueCents: 1000000, parcelsMin: 1, parcelsMax: 12, parcelMinValueCents: 10000, ratePercent: 0, monthlyInterestPercent: 0, methodDiscountPercent: 0, interestFreeParcelsMax: 0 }); }}
               >
                 + Nova Regra
               </button>
@@ -1838,6 +2013,20 @@ export default function Products() {
                   </select>
                 </label>
                 <label>
+                  Categoria
+                  <select value={newPaymentRule.categoryId} onChange={e => setNewPaymentRule({ ...newPaymentRule, categoryId: e.target.value })}>
+                    <option value="">Todas as categorias</option>
+                    {categories.filter(category => category.active).map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+                  </select>
+                </label>
+                {editingPaymentRuleId && <label>
+                  Status
+                  <select value={newPaymentRule.active ? 'active' : 'inactive'} onChange={e => setNewPaymentRule({ ...newPaymentRule, active: e.target.value === 'active' })}>
+                    <option value="active">Ativa</option>
+                    <option value="inactive">Inativa</option>
+                  </select>
+                </label>}
+                <label>
                   Valor mínimo (R$)
                   <input type="number" placeholder="Valor mínimo (R$)" value={newPaymentRule.minValueCents / 100} onChange={e => setNewPaymentRule({ ...newPaymentRule, minValueCents: parseInt(e.target.value) * 100 })} step="0.01" min="0" />
                 </label>
@@ -1865,6 +2054,14 @@ export default function Products() {
                   Juros ao mês (%)
                   <input type="number" placeholder="Juros ao mês %" value={newPaymentRule.monthlyInterestPercent} onChange={e => setNewPaymentRule({ ...newPaymentRule, monthlyInterestPercent: parseFloat(e.target.value) })} step="0.1" min="0" max="100" />
                 </label>
+                <label>
+                  Parcelas sem juros até
+                  <input type="number" value={newPaymentRule.interestFreeParcelsMax} onChange={e => setNewPaymentRule({ ...newPaymentRule, interestFreeParcelsMax: parseInt(e.target.value, 10) || 0 })} min="0" max={newPaymentRule.parcelsMax} />
+                </label>
+                <label>
+                  Desconto por forma de pagamento (%)
+                  <input type="number" value={newPaymentRule.methodDiscountPercent} onChange={e => setNewPaymentRule({ ...newPaymentRule, methodDiscountPercent: parseFloat(e.target.value) || 0 })} step="0.1" min="0" max="100" />
+                </label>
               </div>
               <div className="prd-row">
                 <button type="button" className="primary" onClick={handleCreateOrUpdatePaymentRule} disabled={loading}>
@@ -1885,9 +2082,11 @@ export default function Products() {
                     <div className="prd-strong">{rule.name}</div>
                     <div className="prd-stack prd-small-gap">
                       <div>💳 Método: {rule.method}</div>
+                      <div>🏷️ Categoria: {rule.categoryId ? categories.find(category => category.id === rule.categoryId)?.name || 'Categoria inativa' : 'Todas'}</div>
                       <div>💰 Valor: R$ {(rule.minValueCents / 100).toFixed(2)} - R$ {(rule.maxValueCents / 100).toFixed(2)}</div>
                       <div>🔢 Parcelas: {rule.parcelsMin}x até {rule.parcelsMax}x (mín R$ {(rule.parcelMinValueCents / 100).toFixed(2)})</div>
                       <div>📊 Taxa: {rule.ratePercent}% + {rule.monthlyInterestPercent}% a.m.</div>
+                      <div>💸 Desconto: {rule.methodDiscountPercent || 0}% · Sem juros até {rule.interestFreeParcelsMax || 0}x</div>
                     </div>
                   </div>
                   {hasPermission('products.payment.manage') && (
@@ -1900,6 +2099,8 @@ export default function Products() {
                           setNewPaymentRule({
                             name: rule.name,
                             method: rule.method,
+                            categoryId: rule.categoryId || '',
+                            active: rule.active,
                             minValueCents: rule.minValueCents,
                             maxValueCents: rule.maxValueCents,
                             parcelsMin: rule.parcelsMin,
@@ -1907,6 +2108,8 @@ export default function Products() {
                             parcelMinValueCents: rule.parcelMinValueCents,
                             ratePercent: rule.ratePercent,
                             monthlyInterestPercent: rule.monthlyInterestPercent,
+                            methodDiscountPercent: rule.methodDiscountPercent || 0,
+                            interestFreeParcelsMax: rule.interestFreeParcelsMax || 0,
                           });
                           setShowPaymentRuleForm(true);
                         }}
@@ -2162,6 +2365,11 @@ export default function Products() {
 
     </div>
   );
+}
+
+/** Configurações › Produtos e Serviços › Regras de pagamento (C-11). */
+export function PaymentRulesSettingsPanel() {
+  return <Products settingsOnly />;
 }
 
 /**

@@ -1,4 +1,141 @@
+## CTT-09 · classificação de relacionamento por origem · 2026-12-14
+- [x] Contato manual preserva default `Paciente`; contato novo pela entrada simulada passa a `Paciente potencial` em Saúde (`Cliente potencial` em Negócios via código de opção estável). Inbound para contato existente mantém classificação. Opção indisponível falha fechada.
+- [x] E2E/API e regressão integrada passaram: DB 102/102; E2E 114/116, 0 falhas, 2 skips declarados; focais, persistência 1/1, readiness 503→200 e scan de logs 0. `docs/qa/CTT09-INBOUND-RELATIONSHIP-QA-20261214.md`; artefatos `artifacts/qa/20261214T024148Z/`, hashes validados.
+- [ ] Negócios não teve cenário runtime; agendamento real e inbound por provedor não existem neste fluxo e continuam sem prova/integração. Nenhuma publicação/deploy ou alteração no servidor.
+
+## CTT-06/CTT-07 · precisão do mapa de evidências · 2026-12-13
+- [x] Código confirma validação de nome/telefone e defaults dinâmicos por organização; teste de qualificação confirma defaults da API de configuração e criação. A matriz agora distingue isso de asserts diretos da resposta de criação.
+- [x] Teste E2E existente corrompe dígito verificador do CNPJ e espera 400; removida ressalva incorreta de que a validação não estava verificada.
+- [ ] Não reexecutei testes nesta atualização. Cobertura E2E dos defaults e campos obrigatórios passou em `scripts/verify-local.sh`: DB 102/102; E2E 114/116, 0 falhas, 2 skips declarados; persistência 1/1, readiness 503→200, log scan 0. Relatório `docs/qa/CTT06-CTT07-CONTACT-REQUIRED-DEFAULTS-QA-20261214.md`; hashes em `artifacts/qa/20261214T023221Z/`. Stack/redes exclusivas removidas; volumes preservados. Sem fechar readiness global.
+
 # Tracking — DoctorSale
+
+## CONV-11 · recusa de transferência para fila inativa · 2026-12-14
+- [x] `/transfer-targets` omite filas inativas e `/transfer` as rejeita, exigindo mesmo canal e `active`; `FOR SHARE` serializa com alterações da fila. Teste PostgreSQL original 13/13, typecheck e regressão Chrome logout 10/10; evidência/hash em `docs/qa/CONV11-INACTIVE-QUEUE-TRANSFER-QA-20261214.md`.
+- [ ] CONV-11 continua PARCIAL: anotação visível na transferência, mudança de canal e alerta ainda não estão entregues; desativação posterior de fila com conversa aberta segue fora desta correção.
+- [x] Compose QA próprio parado, imagens/redes/containers exclusivos removidos, volumes sintéticos preservados. O verificador integrado maior parou antes do fim por allowlist de nome QA; correção e focal passaram, mas não houve nova execução integral.
+
+## C-07 / PRD-08 · ciclo de vida de Produtos · 2026-12-14
+- [x] `products-lifecycle.test.ts` atual passou 13/13 em PostgreSQL 16; evidência/hash e limites em `docs/qa/C07-PRODUCT-LIFECYCLE-QA-20261214.md`.
+- [ ] C-07 continua PARCIAL por falta de ciclo uniforme em Flows e inventário dos demais catálogos.
+- [x] Reconciliado Orca/catalog: worktree exato segue `in-progress`, comment atualizado e lido de volta; Orca retornou zero agents e `linkedItems` vazio. CLI atual não expõe leitura de Run/Task; referências históricas foram mantidas abertas/não alteradas. Jira N/A por decisão; GitHub refs somente leitura.
+
+## C-06 · transições Perdido/Cancelado · 2026-12-14
+- [x] Teste original Fastify/PostgreSQL com build atual e migrations 0001–0085 passou 27/27; TAP/hash e limite da fixture em `docs/qa/C06-FLOW-TERMINAL-REASONS-QA-20261214.md`.
+- [ ] C-06 segue PARCIAL: matriz de acesso `flow.move`/`flow.close` permanece gated. Registro reconciliado na seção 10.3 do gap map (28 PRONTO, 119 PARCIAL, 24 AUSENTE, 76 GATED).
+
+## Regressão PostgreSQL do limitador de login · 2026-12-14
+- [x] Teste original em Node 22/PostgreSQL 16: 8/8, sem falhas/skips; TAP e hash em `docs/qa/LOGIN-THROTTLE-POSTGRES-QA-20261214.md`. Container DB QA parado após o teste; volumes sintéticos preservados.
+- [ ] Não substitui CI GitHub ou aceite de produção; prontidão do primeiro cliente segue bloqueada. Nenhuma alteração no servidor/EasyPanel ou serviços existentes.
+
+## Inventário preliminar de autorização por rota · 2026-12-14
+- [x] AST TypeScript local inventariou 247 registros em 45 arquivos, sem instalar dependências. Oito handlers não têm gate explícito de permissão: health/login/redeem são endpoints públicos esperados; `/api/me` e `close-reasons` exigem sessão; notificações de checklist limitam ao destinatário. Outros casos usam helpers/dados dinâmicos e foram anotados em `docs/qa/SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`.
+- [ ] Inventário não prova correspondência semântica com requisitos, cobertura de cada caminho nem minimização completa. `semantic_authorization_reviewed` continua false; revisar cada módulo e matriz aprovada antes de chamar auditoria concluída.
+
+## Revisão estática de autorização de Flows · 2026-12-14
+- [x] Leitura de handlers/helpers confirmou gates de tenant, escopo, ownership de tarefas/notificações, contato/empresa e ocultação condicional de valor/IDs relacionados; sem bypass evidente nesta fatia. Limites detalhados em `docs/qa/FLOW-AUTHORIZATION-REVIEW-20261214.md`.
+- [ ] Flows continua PARCIAL: REC FLW-13 é Validado, mas PROP marca `flow.edit` como sugestão e o código bloqueia a chave; `flow.move`/`flow.close` também indisponíveis, e a cobertura do conteúdo de FLW-15 e da matriz real do cliente não foi demonstrada. Nenhum rótulo foi alterado; checker semântico global segue `false`.
+
+## Checagem de disponibilidade pública · 2026-12-14
+- [x] Probes HTTPS somente leitura: `/`, `/healthz`, `/api/health/live` e `/api/health/ready` responderam HTTP 200; `/api/me` sem sessão respondeu 401. HTML identifica o produto como “MVP local (dados fictícios)” e `noindex`.
+- [ ] Health/readiness básicos não confirmam prontidão funcional/operacional nem liberação para clientes/dados reais. Não alterar o servidor por restrição explícita; sem deploy.
+
+## PRM-R4 · escopo de subrecursos de Contatos/Empresas · 2026-12-14
+- [x] Fotos: `contact_view` protege leitura, upload, finalização e exclusão; E2E mine/peer passa em leitura/escrita/exclusão.
+- [x] Atividades: leitura/criação e rota de conclusão aplicam `contact_view`; E2E mine/peer confirma 404 na conclusão cross-scope e preservação da atividade programada.
+- [x] Documentos: contato e empresa verificam visibilidade em listas, metadados, bytes, exclusão e finalização de upload; E2E mine/peer cobre lista/leitura/download/exclusão para ambos proprietários. Interleaving determinística via trigger QA altera gerente depois do INSERT: retorno 404, documento e troca de escopo revertidos; não simula gravação em storage externo sob concorrência real.
+- [x] `scripts/verify-local.sh` terminou código 0 no Compose QA exclusivo `doctorsale-verify-authrace-20261214`: DB 102/102; E2E 114/116, zero falhas/2 skips declarados; focais/UI; persistência 1/1; seed recusado em produção; readiness 503→200; log scan 0. Evidência `artifacts/qa/20261214T040037Z/`; manifesto SHA256 gerado e verificado. Containers/redes removidos por projeto exato; volumes sintéticos preservados.
+- [x] A E2E mine também confirma que `/api/contact-qualification-options` omite `used`, agregado tenant-wide mantido somente em Configurações (`access.view`). Regressão integrada final `artifacts/qa/20261214T034700Z/`: DB 102/102, E2E 114/116, focais, persistência, readiness, log scan 0 e checksums válidos.
+- [x] `contactCard` e `PATCH /api/contacts/:id` agora aplicam `contact_view`; `PATCH /api/companies/:id` revalida o escopo na resposta e recusa payload sem campos reconhecidos. E2E mine passa nas operações ocultas. Verificação integral final em `artifacts/qa/20261214T034700Z/`: DB 102/102; E2E 114/116; focais, persistência, readiness e log scan 0; SHA256SUMS válido. Uma tentativa intermediária teve só uma expectativa HTTP incorreta, registrada e corrigida no relatório.
+- [x] Stack, volumes e porta QA foram únicos. Após `docker compose -p doctorsale-ctt-scope-fix-20261214 down`, read-back confirmou containers/redes ausentes e volumes sintéticos preservados. Servidor, EasyPanel, demais serviços e GitHub remoto não foram alterados.
+- [ ] PRM-R4/PERM-04/CTT-13/21/22 continuam parciais; checker conserva `semantic_authorization_reviewed: false`. A nova prova cobre uma interleaving na transação de finalização, mas falta corrida real durante storage externo e revisão semântica integral. Primeiro cliente segue não liberado; sem commit/push/deploy. Jira N/A por decisão.
+
+## CONV-04 · composer protegido por aceite explícito · 2026-12-13
+- [x] Código existente confirmado: resposta só é apresentada em conversa atribuída e em atendimento, com `conv.message`.
+- [x] Chrome UI sintético confirmou ausência de campo/botão antes do aceite, presença após clique explícito e zero mensagem enviada pelo aceite; build TS/Vite e foco 1/1. Evidência `docs/qa/CONV04-REPLY-GATE-UI-20261213.md`, artefatos `artifacts/qa/conv04-reply-gate-ui-20261213/`.
+- [x] Mapa de gaps atualizado; API mockada neste smoke e regressões backend/PostgreSQL separadas. Prontidão global não alterada.
+
+## PERM-02 / BL-01 · ações com permissão proposta bloqueadas · 2026-12-13
+- [x] `npm audit --json` consultou os lockfiles do backend e frontend em 2026-12-13: 0 advisories em 106 e 119 dependências, respectivamente. Nenhuma dependência mudou; evidência/limites em `docs/qa/DEPENDENCY-AUDIT-20261213.md`.
+- [x] Workflow CI agora executa `node scripts/check-permission-references.mjs` depois da validação Compose. Mudança local sem execução CI remota; checker heurístico não prova autorização semântica.
+- [x] `sh deploy/easypanel/validate-compose.sh` passou (exit 0), cobrindo configuração renderizada/topologia estática, sem build ou containers; relatório `docs/qa/EASYPANEL-COMPOSE-STATIC-20261213.md`.
+- [x] D-42 bloqueou `products.discount.approve`: a antiga rota permitia autoaprovação direta sem pedido vinculado ou segundo aprovador. Nova concessão e execução são recusadas centralmente; gestão das políticas e simulador preservados.
+- [x] D-43 torna `products.delete` exclusivo do Master, porque a exclusão aprovada de item nunca usado não foi proposta para delegação. Novo grant comum recusado; `/api/me` filtra grant legado e runtime nega exclusão; UI explica e conserva grant legado sem efetivá-lo.
+- [x] Inventário corrigido: 54/70 permissões concedíveis a perfis comuns, 1/70 restrita ao Master (`products.delete`) e 15/70 indisponíveis. O verificador heurístico relata 14 chaves indisponíveis com código legado e `dsp.approve_volume` sem referência de backend. BL-01 semântico continua aberto.
+- [x] Migration 0085 e gate central originalmente deixaram indisponíveis 14/70 chaves; D-42 ampliou a lista para 15/70 incluindo `products.discount.approve`. Grants legados preservados, filtrados de `/api/me` e recusados na autorização; `lst.manage` permanece para criar rascunhos.
+- [x] Regressão integrada em `artifacts/qa/20261214T014522Z/`: DB 102/102, E2E 114/0/2 skips, focais aprovados, persistência 1/1, readiness 503→200 e log scan 0; `SHA256SUMS` verificado. Stack QA exata parada, volumes sintéticos preservados.
+- [x] Regressão integrada D-43 em `artifacts/qa/20261214T015902Z/`: DB 102/102, E2E 114/0/2 skips, BL-01 UI 6/6, restantes focais, persistência, readiness, logs 0 e follow-up de grant legado 1/1; hashes conferidos; stack parada e volumes QA preservados.
+- [x] `scripts/verify-local.sh` terminou código 0: DB 102/102, E2E 114/116 (0 falhas, 2 skips), todos os focais, persistência 1/1, readiness 503→200, seed de produção recusado e log scan 0. Evidência `artifacts/qa/20261214T012403Z/` com SHA256SUMS; relatório `docs/qa/PERM-02-BL-01-SUGGESTED-PERMISSIONS-QA-20261214.md`.
+- [x] Stack QA parado por projeto exato e volumes preservados. GitHub read-only confirma main d5cd615 e feature 87c9186; nada foi enviado. Sem alterações de produção/EasyPanel/serviços existentes, commit ou deploy.
+- [ ] BL-01 permanece parcial: falta revisão semântica da matriz completa. Consequência confirmada: movimentação manual de Flow e visão Global permanecem bloqueadas; a automação de oportunidade ganha não pode ser iniciada por essa movimentação enquanto `flow.move` seguir em proposta. O caminho autorizado por encerramento/tag (`conv.close`, D-40) permanece separado. Primeiro cliente continua bloqueado também por gaps de produto e gates de privacidade, fornecedor e aceite.
+
+## CONV-32 · criação e movimentação de Flow no encerramento · atualização 2026-12-13
+- [x] Migrations 0083/0084 e APIs versionadas: regra de criação por motivo e regra de movimentação por tag explícita `conversation`; validações tenant, revisão, versão, etapa compatível e checklist; fechamento atômico e timeline automatizada.
+- [x] UI de configuração em Motivos de encerramento; modal envia a tag à prévia, explica zero/um/múltiplos candidatos e bloqueia duplicidade. Prévia não expõe ID/título de Flow.
+- [x] Testes API/PostgreSQL 2/2: criação por motivo, movimento único com timeline, tag sem Flow e 409 sem encerrar em duplicidade. Backend Node 22 e frontend typecheck passaram.
+- [x] Verificador integrado completo em QA limpo: DB 102/102; E2E base 113/0/2 skips; CONV-32 API 2/2, configuração Chrome 1/1, prévia visual 3/3; focais, logout 10/10, persistência 1/1, readiness 503→200, scan sensível 0. Relatório `docs/qa/CONV32-CLOSE-FLOW-QA-20261213.md`; evidência `artifacts/qa/20261214T001540Z/` com SHA256SUMS. Uma corrida foi corrigida no teste Chrome antes da execução final. Stack QA parada; volumes preservados.
+- [ ] CONV-32 segue PARCIAL até revisão independente e aceite/integração operacional; smoke visual da prévia passou 3/3. Primeiro cliente continua não liberado globalmente; sem produção/EasyPanel, commit/push, deploy ou dados reais.
+
+## DSP-02 · indicadores por canal · 2026-12-13
+- [x] API local tenant-scoped e gate `dsp.report`; inclui WhatsApp, Telegram e e-mail mesmo sem campanhas, com contagem de campanhas, simulações/eventos e público simulado explicitamente não enviado.
+- [x] Interface mostra os três cartões e deixa nulas/indisponíveis métricas que exigem eventos reais de provedor; contrato e gap map atualizados sem tratar simulações como envio.
+- [x] Verificador integrado isolado: DB 100/100, E2E 113/0/2 skips, focais, persistência, readiness 503→200, scan 0; smoke HTTP 200 e UI sintética 2/2. Evidência `docs/qa/DSP02-CHANNEL-METRICS-QA-20261213.md` e `artifacts/qa/20261213T210424Z/`.
+- [x] Read-back adicional em dois tenants sintéticos: A viu sua campanha fixture; B viu zero; agente sem `dsp.report` recebeu 403. Fixture removida e QA Compose exato parado; volumes preservados.
+- [ ] O teste focado `backend/test/dsp-lst.test.ts` foi adicionado mas não executado porque `backend/node_modules/tsx` está ausente. DSP-02 segue PARCIAL porque métricas reais dependem do provedor aprovado; sem envio real, deploy, commit/push ou alteração no servidor.
+
+## C-11 / PRD-09 · Regras de pagamento em Configurações · 2026-12-13
+- [x] Navegação **Configurações › Cadastros › Regras de pagamento** e gestão sob `products.payment.manage`; campos de categoria/todas, método, faixa, parcelamento, juros/taxa, desconto por forma e status persistem em criação/edição.
+- [x] API valida categoria no tenant e lista categorias ativas apenas ao perfil com a permissão de gestão. Smoke Chrome/API 1/1 criou/alterou regra categorizada; teste encontrou e corrigiu PUT sem `active`.
+- [x] `scripts/verify-local.sh` completo no projeto QA exclusivo: db-checks 100/100, E2E 113/0/2 skips, C-11 1/1, focais, persistência 1/1, readiness 503→200, logs 0. Relatório `docs/qa/C11-PAYMENT-RULES-SETTINGS-QA-20261213.md`; artefatos `artifacts/qa/20261213T204906Z/`.
+- [ ] C-11 pronto localmente; PRD-09 parcial por falta de pedidos/orçamentos persistidos e aceite funcional. Nenhuma alteração em produção, demais serviços, GitHub ou EasyPanel; sem commit/push/deploy.
+
+## FLW-08/15 · D-02 checklist automático · 2026-12-13
+- [x] Migration 0080 materializa itens do checklist para responsável do flow, usuários e membros ativos dos grupos atribuídos; mudança de etapa, responsável, checklist, grupos e usuários reconcilia destinatários. Backfill de flows abertos.
+- [x] Minhas Tarefas e lembretes internos mostram tarefas sem prazo individual; acesso por atribuição permite concluir só o item atribuído sem expor o flow ao perfil que não tem `flow.view`.
+- [x] E2E Flows 7/7; teste confirmou usuário adicional via atualização de etapa após flow aberto e perfil sem `flow.view`. Verificação completa isolada: DB 100/100, E2E 113/0/2 skips, CTT-28 UI 12/12, persistence 1/1, readiness 503→200, logs 0. Relatório `docs/qa/FLW-D02-CHECKLIST-ASSIGNMENT-QA-20261213.md`; artefatos `artifacts/qa/20261213T201816Z/`.
+- [ ] FLW-08/15 seguem parciais por requisitos adjacentes, aceite do cliente e gates globais. Código local sem publicação; nenhum servidor/serviço preexistente foi alterado.
+
+## PRD-05 · quatro categorias e preview CSP · 2026-12-12
+- [x] API e interface cobrem fotos PNG/JPEG/WebP, vídeos MP4/WebM, manuais PDF e apresentação PPTX; contagens só com `products.files.manage`; preview baseado em Blob.
+- [x] Stack QA dedicada: migrations/seed idempotentes; `db-checks` 75/75; PRD-05 API E2E 1/1; Chrome desktop/mobile 1/1; backend puro 5/5; regressão E2E 81/83 (2 skips). Repetição da regressão passou após ampliar entropia no telefone sintético do teste; journey isolado 14/14. Typecheck/build web aprovados.
+- [x] Encontrada e corrigida CSP que bloqueava `blob:`; Nginx atualizado apenas no contêiner QA descartável e screenshot confirmou preview. Containers, redes e volumes próprios removidos; nenhuma outra stack ou servidor foi tocado.
+- [x] Relatório e capturas: `docs/qa/PRD05-FOUR-CATEGORIES-QA-20261212.md`, `artifacts/qa/products-files-browser-20261212-round2/`; stack geral em `artifacts/qa/20261212T230804Z/`.
+- [ ] PRD-05 continua PARCIAL: faltam antimalware, análise integral de arquivos e integração com Conversas/landpages, além de storage/retention de produção. Backup está dispensado como gate. Primeiro cliente continua sem liberação global por gaps e gates legais/comerciais/integração/go-live. Código local sem publicação; reconciliar Orca/catalog e preservar a proibição de deploy.
+- [x] Orca: comentário do worktree local atualizado e lido de volta pelo `orca-ide`; path, repo e head base conferidos. Nenhum agente ativo apareceu associado pelo filtro; Run/Task não foi criado nem alterado. Jira N/A por decisão.
+- [x] GitHub read-back manteve branch remota `87c9186561e1e519e121c334cdd944566b8a8f1e` e `main` `d5cd61570f767356c6ba91e914e8f789c7cc897e`; alterações locais sem publicação. Catálogo atualizado e revisão visual feita; `git diff --check` limpo. Parser YAML não disponível (Python YAML, Ruby e pacote Node não instalados), sem afirmar validação sintática.
+
+## Continuação obrigatória · onboarding · 2026-12-12
+- [x] PRM-R9 handoff local: inativação retorna conversas abertas/pendentes à fila e transfere Flows/tarefas para destino ativo autorizado, com trilha e auditoria; alteração de perfil que retiraria acesso operacional é bloqueada enquanto houver trabalho aberto. Esta evidência supersede o texto histórico abaixo que o marcava indefinido.
+- [x] Convites individuais: migration `0062`, lista/criação/revogação e aceitação no app; token aleatório de uso único, só hash persistido, expiração 24h, perfil Master vedado, senha 16–200, limites de emissão e sessão pós-aceite. Sistema não envia e-mail: administrador deve enviar o link exclusivamente ao endereço informado por canal corporativo aprovado e verificar identidade segundo o processo da organização.
+- [x] Migration `0001`–`0062` e integração PostgreSQL 16 descartável com runtime `doctorsale_app`: 10/10; backend/frontend typecheck e `git diff --check` aprovados. A primeira execução encontrou lacuna do teste (POST sem JSON); teste corrigido e repetido. Nenhum serviço preexistente ou servidor foi alterado.
+- [x] Stack completo em cópia temporária e Compose isolado: db-checks 75/75, E2E 81 pass/0 fail/2 skips, persistência 1/1, readiness 503/200 e varredura de logs 0; evidência sanitizada em `docs/qa/ONBOARDING-VERIFY-20261212.md`. Recursos exclusivos removidos por nome exato.
+- [x] Regressão backend integral repetida sobre 0062: 853 casos contabilizados, 846 aprovados, 0 falhas, 7 skips; Node 22.23.4, PostgreSQL 16 descartável. Evidência agregada em `docs/qa/BACKEND-REGRESSION-NODE22-20261212.md`.
+- [ ] Ainda não pronto para o primeiro cliente. Continuar PERM-02/BL-01 e demais lacunas aprovadas; levantar e resolver integração/contratos/credenciais, privacidade/base legal, aceite de produto/empresa, operação/observabilidade e revisão de release. Dados reais e deploy seguem bloqueados até essas decisões e autorização específica.
+- [ ] Alterações desta continuação são locais, sem commit/push/deploy. Reconciliação final de GitHub, Orca e catálogo fica para o marco de release; Jira dispensado. Manter o projeto ativo e seguir para o próximo bloqueio técnico independentemente dos gates externos.
+
+## Fechamento da rodada local · interface e reconciliação · 2026-12-12
+- [x] Smoke autenticado no Chrome headless, com usuário e tenant sintéticos: Configurações → Usuários e Acesso → Usuários; formulário de convite renderizado, chunk sob demanda carregado, zero exceções JS. Evidência agregada em `docs/qa/ONBOARDING-VERIFY-20261212.md`.
+- [x] Stack de verificação e perfil Chrome temporários removidos; nenhum container, volume ou rede EasyPanel/outro projeto alterado. `git diff --check` limpo.
+- [x] GitHub consultado em modo leitura: `origin/codex/prod-readiness-local` permanece em `87c9186561e1e519e121c334cdd944566b8a8f1e`; `origin/main` permanece em `d5cd61570f767356c6ba91e914e8f789c7cc897e`. Alterações locais ainda sem commit/push/merge/deploy.
+- [x] Catálogo do portfólio atualizado com a evidência do smoke visual e o estado das alterações locais.
+- [ ] Orca continua sem read-back: a skill `orca-cli` exige `orca-dev` quando `ORCA_DEV_REPO_ROOT` está definido; `orca-dev skills get orca-cli` falhou com `/bin/bash: orca-dev: command not found`, e a skill proíbe fallback silencioso para outra instalação. Jira N/A.
+- [ ] Não pronto para primeiro cliente. Prosseguir com requisitos aprovados locais; gates de privacidade/base legal, aceite da empresa, integração/contratos/credenciais e verificação operacional/release permanecem abertos. Não alterar o servidor, conforme instrução explícita.
+
+## Continuação F1 · CONV-25 e interface com permissão restrita · 2026-12-12
+- [x] Requisito aprovado em PROP §3.5 implementado com chave própria `conv.personal_quick_replies.manage`, independente de `conv.message`. Master recebe a chave para concedê-la deliberadamente; perfis não-Master não recebem grant implícito. Atualizados API, catálogo GAP, UI e contrato HTTP.
+- [x] Smoke Chrome headless com perfil sem `contact.read`/`conv.message`: a gestão própria aparece, modal abre, inserção fica oculta; resposta 403 ao resumo de contato gera estado neutro, sem exceções JS.
+- [x] Verificação Compose temporária após migrations `0001`–`0063`: E2E 81 aprovados/0 falhas/2 skips, db-checks 75/75, persistência 1/1, readiness 503→200, log scan 0, builds API/web aprovados. Containers, volumes, redes, imagens, segredo e cópia temporária removidos por nome exato.
+- [x] Evidência em `docs/qa/CONV25-PERSONAL-QUICK-REPLY-PERMISSION-20261212.md`; `git diff --check` pendente de read-back final.
+- [ ] Próxima execução continua a matriz BL-01/PERM-02 somente sobre itens aprovados. O novo grant não é publicado; perfis não-Master existentes precisam de atribuição explícita e o código segue sem commit/push/merge/deploy.
+
+## Regressão backend local e PRM-R6 · 2026-12-12 17:41 BRT
+
+- [x] Reexecutada a suíte completa após incluir os novos cenários PRM-R6, com Node 22.23.4 e PostgreSQL 16 descartável após aplicar migrations `0001`–`0061`: 843/850 aprovados, 0 falhas, 7 skips declarados; exit 0.
+- [x] Bootstrap/recuperação Master executado separadamente em cluster PostgreSQL limpo, loopback, tmpfs: 15/15 aprovados; exit 0. Containers e arquivos temporários de segredos foram removidos pelo cleanup; nenhum volume nomeado foi usado.
+- [x] Integração PRM-R6/R8 rodou como `doctorsale_app`: 7/7. Confirmou que perfil não-Master não cria/edita perfil com permissão ou visão superior, não atribui perfil escalado e não altera o usuário Master; integrações R8 anteriores continuam incluídas.
+- [x] Typecheck estrito do arquivo de teste de integração executado separadamente, pois o `tsconfig` de produção inclui apenas `src/**/*.ts` e não cobre `backend/test`.
+- [x] Diagnóstico da tentativa com `SIGSEGV`: ela usou Node 20.19.2, abaixo de `engines.node >=22`. A repetição compatível com CI concluiu sem `SIGSEGV`; não atribuir causalidade exclusiva sem reprodução controlada. Registro em `docs/qa/BACKEND-REGRESSION-NODE22-20261212.md`.
+- [ ] PRM-R8 segue apenas local, sem commit/publicação/deploy. O produto continua fora de prontidão para a primeira empresa: requisitos parciais/ausentes/gated e gates de privacidade, aceite, provedores, observabilidade e release permanecem.
 
 ## Reconciliação de produção · 2026-12-12 16:14 BRT
 - [x] CI run `49014285024` passou nos cinco jobs para `a29683fc8258947af8bb0254a2983acf0866511f`; backend 846/853 (sete skips), nenhum teste falhou.
@@ -11,7 +148,7 @@
 - [x] Registradas em `docs/readiness/2026-12-12-full-production-plan/coordinator-decisions.md`: TOTP (ainda não implementado), perfis REC §11.2 e negação por padrão, interpretação conservadora das divergências DV-01–19, critérios internos de ensaio e escolhas técnicas de provedores.
 - [x] Preservados os rótulos `Proposta`, `Sugestão`, `Pendente` e divergências normativas. Fontes atuais de Meta e Zernio foram consultadas para capacidades, preço e tratamento de conteúdo; nenhum serviço foi conectado ou contratado.
 - [ ] Continuam gates para dados reais: aprovação de privacidade/base legal/finalidade/retencão, aceite da primeira empresa, contratos/custos/credenciais, implementação e verificação de autorização/observabilidade e autorização específica de go-live. Rotação/backup e owner humano seguem dispensados com risco aceito. Ordem explícita de não alterar o servidor mantida.
-- [ ] Próximo trabalho local deve iniciar pelo gate F0→F1 no mapa, limitado a requisitos aprovados. Inventário 84 PARCIAL, 32 AUSENTE e 69 GATED é histórico, não reavaliado requisito a requisito.
+- [ ] Próximo trabalho local deve seguir F0→F1 no mapa, limitado a requisitos aprovados. Recontagem mecânica registrada: REC §1 tem 14 PRONTO, 85 PARCIAL, 31 AUSENTE e 69 GATED; não representa revalidação requisito a requisito. Revisão PRM-R11/C-12 confirma implementação de transferência opção A e cobertura Node 22; gap map registra PRONTO local. PRM-R9 continua parcial, pois destino de conversas e flows ao inativar um usuário não está definido.
 - [x] Reconciliação registrada: Orca `run_8c06d8510992`, sem task ativa no projeto; Jira N/A; `origin/main` `d5cd61570f767356c6ba91e914e8f789c7cc897e`; branch `a29683fc8258947af8bb0254a2983acf0866511f` confirmada por `git ls-remote`; CI verde no run `49014285024`. Sem merge/deploy.
 
 ## F1 · Perfis padrão · 2026-12-12 15:52 BRT
@@ -24,6 +161,24 @@
 - [ ] PERM-02/BL-01 seguem parciais: decisão não atribui matriz pronta a Admin/Gerente/Profissional de agenda/Analista/Financeiro; Master precisa configurar permissões no onboarding aprovado. Sem deploy/servidor; `main` permanece inalterado.
 - [x] Commit `a29683fc8258947af8bb0254a2983acf0866511f` publicado e confirmado por `git ls-remote` em `codex/prod-readiness-local`; `main` continua `d5cd61570f767356c6ba91e914e8f789c7cc897e`. CI deste commit aprovado no run `49014285024`. Orca `run_8c06d8510992` verificado sem task ativa; não houve delegação. Servidor intocado.
 
+## PRM-R9 · handoff em inativação · 2026-12-12
+- [x] Implementação local transfere conversas abertas/pendentes à fila e Flows/tarefas abertas a destino ativo com `flow.view`; sessão do usuário perde acesso na próxima requisição. Perfil com trabalho aberto não pode ter acesso operacional removido até os usuários serem tratados individualmente.
+- [x] Verificações desta rodada: backend typecheck; acesso Fastify 28/28; integração PostgreSQL 16 descartável 9/9 com Node 22.23.4 e migrations 0001–0061; frontend typecheck/build em scratchpad. Vite avisou chunk JS 687 kB. `git diff --check` limpo.
+- [x] Atualizados mapa de lacunas, contrato HTTP e QA de Acesso. Contêiner e segredos descartáveis removidos; nenhum serviço existente ou servidor tocado.
+- [ ] Trabalho permanece não commitado/não publicado. R9 é `PRONTO` localmente; catálogo Orca/GitHub e histórico remoto não mudaram nesta rodada. Não confundir esse item com prontidão global: restam 21 PARCIAL, 38 AUSENTE, 74 GATED na contagem atual, além de privacidade/base legal, aceite empresarial, contratos/provedores, operação/observabilidade e release. Rotação, backup e responsável humano seguem dispensados conforme instrução anterior.
+- [ ] Próxima fatia: PERM-02/BL-01, reavaliando somente permissões e capacidades aprovadas; manter dados sintéticos e sem deploy.
+
+## Regressão completa · 2026-12-12
+- [x] Suíte backend em PostgreSQL 16 descartável e Node 22.23.4: 845/852, 7 skips, zero falhas. Relatório anterior 843/850 atualizado por adendo em `docs/qa/BACKEND-REGRESSION-NODE22-20261212.md`.
+- [x] A tentativa sem DB foi descartada: suítes com `DATABASE_URL` requerido falharam em hooks. Não atribuir esses erros à implementação.
+- [ ] Sem E2E navegador, `db-checks`, carga ou revisão independente nesta rodada. Projeto continua sem aceite de produção.
+
+## Verificador Compose isolado · 2026-12-12
+- [x] `scripts/verify-local.sh` em projeto/porta/volumes/imagens exclusivos: serviços saudáveis, migrations/seed idempotentes, db-checks 69/69, E2E 81 pass/0 fail/2 skips, persistência 1/1, readiness 503/200 e scan de logs 0.
+- [x] `scripts/test-release-guards.sh`: 18/18. Evidência: `artifacts/qa/20261212T212313Z/`.
+- [x] Removidos somente os quatro containers, duas redes, dois volumes e cinco segredos sintéticos próprios do projeto exclusivo. Nenhuma pilha preexistente reiniciada/removida; servidor de produção intocado.
+- [ ] Isso comprova verificação de MVP local, não todos os itens aprovados, integração externa, aceite ou lançamento. Continuar lacunas do roadmap antes de qualquer go-live.
+
 
 ## Regressão total e diagnóstico seguro · 2026-12-12 14:03 BRT
 
@@ -31,7 +186,7 @@
 - [x] A regressão LST/DSP isolada passou 131/131. Duas regressões de CI anteriores expuseram erro SQLSTATE `23503` ao inserir família no fixture e o helper não conferia a resposta da rota de família. Agora verifica cada etapa; logs de erro interno podem carregar somente SQLSTATE e nome de constraint sob formato restrito, sem mensagem, SQL, stack ou valores.
 - [x] Estabilidade parcial confirmada: runs totais `49000941288` e `49001269507` passaram consecutivamente após duas falhas intermitentes em fixtures DSP; manter observabilidade do teste nas próximas execuções. Run dispatch `48999870603` falhou somente no secret scan completo por quatro falsos positivos históricos (dois IDs Orca e duas chaves sintéticas); `5c90f8e` substituiu literais de teste por valores construídos e adicionou allowlist estrita para IDs prefixados; execução por push passou.
 - [x] Git read-back: feature branch remota em `4711abfd961cfc19b689d4b812659690f924c676`; `origin/main` continua `d5cd61570f767356c6ba91e914e8f789c7cc897e`. Nenhuma alteração no servidor, deploy ou acesso aos outros serviços.
-- [ ] Produto ainda não pronto para empresa cliente: o mapa histórico registra 84 PARCIAL, 32 AUSENTE e 69 GATED; gates de privacidade/dados reais, provedores/contratos, aceite funcional, operação/observabilidade e release continuam abertos. Contagens não foram reexecutadas requisito a requisito nesta rodada. Rotação e backup/restore continuam riscos aceitos e não mitigados por dispensa da direção.
+- [ ] Produto ainda não pronto para empresa cliente: a recontagem mecânica do mapa registra 85 PARCIAL, 31 AUSENTE e 69 GATED (REC §1); não substitui reavaliação funcional requisito a requisito. Gates de privacidade/dados reais, provedores/contratos, aceite funcional, operação/observabilidade e release continuam abertos. Rotação e backup/restore continuam riscos aceitos e não mitigados por dispensa da direção.
 
 ## Hardening local de credenciais · 2026-12-12
 
@@ -74,6 +229,15 @@
 - Sem merge para `main`, sem deploy e sem acesso ao servidor, preservando a instrução explícita de não o alterar. O CI verde não constitui aceite de produção nem autorização para receber dados de cliente.
 
 Jira N/A por decisão da direção. Houve publicação do código/documentação e deploy restrito ao projeto DoctorSale. Credenciais ainda não foram rotacionadas.
+
+## CTT-27 local · 2026-12-13
+
+- [x] Decidido contrato seguro de backend para importação create-only, exportação básica e ações em lote (gerente/tag), com permissões independentes, validação tenant-scoped, limites, preview e auditoria sem PII.
+- [x] UI local cobre seleção em lista/cards, importação com confirmação/modelo CSV, exportação filtrada e associação/remoção de contatos em rascunhos; frontend typecheck/build aprovados em diretório temporário.
+- [x] Associação em tabela privada própria, revisão incrementada, bloqueio de mudança após publicar; simulação preserva consentimento/status/cooldown.
+- [x] Esbuild transpôs `backend/src/*.ts` e `backend/test/*.ts` para `/tmp/doctorsale-backend-syntax-audit` (sintaxe/imports locais; não typecheck nem execução). Frontend typecheck/build e YAML do catálogo passaram.
+- [x] PostgreSQL 16 descartável aplicou 75/75 migrations; read-back da 0075 confirmou RLS, trigger, 4 FKs tenant-scoped e ausência de UPDATE para `doctorsale_app`. Evidência `docs/qa/CTT27-MIGRATION-PREFLIGHT-20261213.md`; container sem rede/volume persistente removido. Typecheck suplementar passou com deps reaproveitadas e stub `argon2` temporário; não é o build oficial.
+- [x] Nota histórica superada pela seção `CTT-27 API/runtime` abaixo: API/PostgreSQL e UI desktop foram validados e CTT-27 é PRONTO local. Nenhum pacote foi instalado; sem publicação/deploy/alteração no servidor.
 
 ## Validação GitHub → Docker → Compose · 2026-12-11 10:57 BRT
 
@@ -956,3 +1120,511 @@ As funções existentes no MVP local de Saúde passaram por suíte serial de 21 
 - DSB-03 é Validado e implementável usando `flows.kind='opportunity'`, `created_at` e `closed_at`, mas sua série está ausente. Task `task_8644c8f6b318` / `ctx_4be55ff694bd` ativa com Claude Haiku 5.5, independente das migrations FLW. Spec `artifacts/coordination/production-loop-20261209/specs/dsb03-opportunity-series-20261210.md` exige tenant/visibilidade, UTC, `flow.view`, só contagens, Postgres descartável e browser E2E, sem filtros de fila/canal/agente ou valores.
 - Semântica local segue LOCAL-DASHBOARDS §4.3: geradas por criação, fechadas por oportunidades ganhas (`status='won'`), sem misturar perdas/cancelamentos. DSB-07/08 Proposta continuam fora.
 - FLW grants 0048 `task_ff259eeace41` / `ctx_0bec3bbeba5c` segue ativo; nenhum resultado novo recebido nesta leitura.
+
+## PRM-R8 · revogação administrativa de sessões · 2026-12-12
+
+- Contrato de `POST /api/access/users/:id/revoke-sessions` registrado em `docs/contracts/MVP-LOCAL-HTTP.md`; implementação Fastify e botão confirmado em `frontend/src/Acesso.tsx`. Migration 0061 cria função `SECURITY DEFINER` tenant-scoped para preservar `sessions` sem `UPDATE` direto do runtime. Requer `access.manage`, Master-only ao atingir outro Master, 409 para autoalvo, auditoria com contagem sem credenciais ou dados pessoais.
+- Testes sintéticos de rota 28/28; typecheck e build do backend em `/tmp` aprovados; typecheck e build do frontend aprovados com dependências existentes e lockfile idêntico (bundle >500 kB persiste). Build backend no destino padrão não pôde substituir `backend/dist` por permissões preexistentes; nenhum `dist` foi alterado.
+- PostgreSQL 16 descartável/tmpfs com migrations `0001`–`0061`: integração real como `doctorsale_app` passou 4/4, cobrindo revogação de sessões ativas, preservação de expiradas, tokens invalidados, auditoria mínima, idempotência, ausência de `UPDATE` direto, grant `EXECUTE`, aplicação imediata de mudança de permissão e isolamento tenant. `db-checks` 69/69; testes Fastify 28/28; `verify-local.sh` E2E 81 pass/0 fail/2 skips, persistência 1/1, readiness 503/200 e scan de logs 0; Chrome/Playwright confirmou a UI e 401 após revogar sessão sintética. Builds/typechecks aprovados. PRM-R8 agora PRONTO localmente; outras lacunas de Acesso e segurança permanecem. Evidências em `artifacts/qa/20261212T201155Z/` e `artifacts/qa/prm-r8-browser-20261212/`. Sem commit/push/PR/merge/deploy ou alteração do servidor.
+- **Errata 2026-12-12 17:41 BRT:** a execução acima usou o Node do sistema v20.19.2, abaixo do requisito `>=22`. Regressão compatível com CI em Node v22.23.4 passou 843/850 (7 skips declarados, 0 falhas); bootstrap/recuperação passou 15/15 em outro cluster descartável. Resumo em `docs/qa/BACKEND-REGRESSION-NODE22-20261212.md`.
+
+## Reconciliação transversal · 2026-12-12 19:01 BRT
+- [x] GitHub read-back: branch `codex/prod-readiness-local` = `87c9186561e1e519e121c334cdd944566b8a8f1e`; `main` = `d5cd61570f767356c6ba91e914e8f789c7cc897e`. Alterações atuais são uncommitted; nenhuma publicação foi feita.
+- [x] Catálogo de portfólio local atualizado na entrada DoctorSale; sintaxe revisada visualmente, parser indisponível (PyYAML, Ruby/YAML, yq e dependências JS YAML ausentes).
+- [ ] Orca read-back pendente: a skill selecionou `orca-dev` via `ORCA_DEV_REPO_ROOT`; comando retornou `command not found`. Não foi usado executável alternativo. Jira N/A por decisão.
+
+## Otimização de carregamento e verificação final · 2026-12-12 19:08 BRT
+- [x] Módulos carregam sob demanda com fallback acessível; entrada caiu para 255,54 kB minificado/79,40 kB gzip, todos os chunks JS abaixo de 100 kB e sem aviso de 500 kB.
+- [x] Verificação em Compose isolado após o split: db-checks 75/75, E2E 81 pass/0 fail/2 skips, persistência 1/1, readiness 503/200, scan 0. Projeto, containers, volumes, redes e segredos específicos removidos. Detalhes em `docs/qa/ONBOARDING-VERIFY-20261212.md`.
+- [ ] Permanecem os requisitos e gates globais do plano: BL-01, BL-02 parcial, módulos aprovados incompletos, privacidade/base legal, aceite da empresa, provedores e credenciais, observabilidade, revisão/aceite de produto e autorização de go-live. Servidor segue intocado.
+
+## F1 · Dashboards com acesso por página · 2026-12-12
+- Migration local `0064_dashboard_page_permissions.sql` adiciona permissões de página para Visão rápida, Atendimento e Vendas; `dashboard.view` continua gate geral. Os grants anteriores são preservados e o Master futuro recebe as páginas existentes.
+- Shell, abas e rotas API verificam os novos grants; demais gates de dados e escopo continuam ativos. Página sem grant não é mostrada; teste de regressão de Vendas inclui perfil autorizado a Flow, mas sem acesso à página Vendas.
+- Typechecks backend/frontend passaram. PostgreSQL descartável aplicou `0001`–`0064`; quatro suítes de Dashboard passaram 150/150; build Vite e `git diff --check` passaram. Dependências já existentes de lockfile idêntico foram ligadas temporariamente e removidas, sem instalação. Smoke visual pendente. Estado da fatia: PARCIAL. Produção segue bloqueada por outros gaps e gates, servidor intocado e alterações sem publicação. Evidência: `docs/qa/DASHBOARD-PAGE-PERMISSION-QA-20261212.md`.
+- Reconciliação final: GitHub read-back manteve feature `87c9186561e1e519e121c334cdd944566b8a8f1e` e `main` `d5cd61570f767356c6ba91e914e8f789c7cc897e`; diffs atuais continuam locais. Catálogo do portfólio atualizado. Orca read-back segue pendente porque o executável exigido pela skill `orca-cli` (`orca-dev`) não existe no ambiente; Jira N/A. Nenhuma alteração em serviço/servidor.
+
+## F1 · Configuração de motivos de encerramento · 2026-12-12
+- [x] Criados endpoints tenant-scoped para consultar, criar, renomear e inativar motivos; CRUD de configuração protegido por `access.manage`, leitura por `access.view`, auditoria e sem exclusão física. Migration `0065` limita INSERT/UPDATE por coluna, revoga DELETE/TRUNCATE e bloqueia renomear motivos usados via trigger.
+- [x] UI em Configurações; build frontend e typecheck backend aprovados; Fastify inject `access-routes.test.ts` 30/30 com Node 22.23.4; nomes de motivos já usados são imutáveis; integração PostgreSQL confirmou criação, renomeação de motivo não usado, inativação e isolamento tenant; `git diff --check` aprovado.
+- [x] Migration `0065` aplicada e grants/RLS exercitados em PostgreSQL descartável; tags de conversão no encerramento adicionadas em `0066`.
+- [x] Smoke visual da página de motivos em Chrome headless com fixture sintética: formulário, motivos ativo/inativo, sem overflow horizontal ou exceções JS; `artifacts/qa/20261213-conv38-visual/close-reasons-settings-desktop.png`.
+- [ ] Matriz de permissão por seção permanece aberta. BL-01 e prontidão do primeiro cliente continuam incompletos. Sem commit, push, deploy ou toque no servidor.
+
+## F1 · Tag de conversão em CONV-38 · 2026-12-13
+- [x] `0066_conversation_conversion_tags.sql` adiciona referência tenant-scoped, valida tag de conversa ativa e protege a escolha após encerramento com trigger.
+- [x] Tela de encerramento lista tags autorizadas; API persiste a tag no protocolo, detalhe, timeline e auditoria. Jornada E2E cobre escolha, persistência e rejeição de tag inválida sem fechar; typecheck/builds aprovados.
+- [x] Stack QA Compose exclusivo: migrations, db-checks 75/75, E2E 81/83 (2 skips, 0 falhas), persistência 1/1, readiness 503/200, log scan 0; trigger direto testado em transação revertida. Containers, redes e volumes removidos. Relatório `docs/qa/CONV38-CONVERSION-TAG-QA-20261212.md`; evidência `artifacts/qa/20261213T000048Z/`.
+- [x] Smoke visual do modal em Chrome headless com fixture sintética: motivo obrigatório e tag opcional visíveis, sem overflow horizontal e sem exceções JS; captura `artifacts/qa/20261213-conv38-visual/close-modal-desktop.png`. O escopo visual cobre somente o modal.
+- [ ] CONV-38 ainda parcial: BL-05/DV-15 não define se tag de conversão tem tipo próprio; código local reutiliza tag `conversation` sem resolver essa decisão. Também faltam observação, pesquisa de satisfação, resposta rápida pós-encerramento, razões por canal e integração de Flow. Prontidão do primeiro cliente continua incompleta.
+
+## Reconciliação atual · CONV-39 encerramento na Entrada · 2026-12-12
+- O mapa antigo dizia AUSENTE, mas a rota/UI e follow-up de 0049 implementam motivos MK-29, grant exclusivo, histórico, visibilidade e encerramento versionado. Corrigido para PRONTO focal após verificação atual.
+- PostgreSQL tmpfs exclusivo, migrations `0001`–`0066`: `conversation-close-in-queue.test.ts` 21/21, zero skips; Chrome headless fixture: `conversation-close-in-queue.test.mjs` 7/7; screenshots desktop/mobile em `artifacts/qa/20261213-conv39-ui/`. O teste agora aceita `CONV39_EVIDENCE_DIR`, evitando sobrescrever evidência histórica em futuras execuções.
+- Relatório `docs/qa/CONV39-CLOSE-IN-QUEUE-QA-20261212.md`; mapa e totais recalculados para 24 PRONTO / 112 PARCIAL / 37 AUSENTE / 74 GATED / 20 PENDENTE / 5 N/A / 1 MOCKUP.
+- Grant não é concedido implicitamente aos perfis padrão; Master deve configurar `conv.close_in_queue`. Canais reais e prontidão integral continuam parciais. Container efêmero removido; stacks preexistentes intocados. Sem commit/push/PR/deploy.
+
+
+## CONV-39 no verificador integrado · 2026-12-12
+- O teste `tests/e2e/conversation-close-in-queue.test.mjs` usa o `BASE_URL` do app de QA quando fornecido; `scripts/verify-local.sh` agora compila/serve a UI da própria execução antes do teste e grava evidências no diretório único por execução. Nenhum endpoint real é chamado: API interceptada por fixtures.
+- Execução Compose isolada `doctorsale-prod-readiness-conv39-20261212`: `db-checks` 75/75; regressão E2E 81 aprovados/0 falhas/2 skips; CONV-39 UI 7/7; persistência 1/1; readiness 503/200; scan de logs 0. Evidência: `artifacts/qa/20261213T002545Z/`; manifestos de screenshots ao lado. Recursos identificados por esse projeto foram verificados ausentes após cleanup.
+- Apenas validação local focal. CONV-39 permanece PRONTO localmente; módulo Conversas e prontidão global seguem incompletos. Nenhuma alteração no servidor, publicação ou commit. Orca read-back pendente (`orca-dev` ausente conforme regra da skill); Jira N/A.
+
+
+## Errata DV-15/BL-05 · 2026-12-12
+- A decisão D-15 já existia em `docs/readiness/2026-12-12-full-production-plan/coordinator-decisions.md`, mas o gap map e o relatório CONV-38 ainda a tratavam como não decidida. Reconciliado: atributo explícito da conversa encerrada associado a tag `conversation`, separado do motivo livre; sem novo tipo global. Rótulos da REC/PROP preservados.
+- BL-05 deixa de bloquear a implementação técnica; a empresa piloto poderá validar a interpretação no aceite do módulo. CONV-38 continua PARCIAL por observação/pesquisa, resposta rápida, escopo por canal e regra de Flow (CONV-32). Não houve alteração de código nem no servidor.
+
+
+## BL-01 · grant sem implementação · 2026-12-12
+- Auditoria estática encontrou `dsp.approve_volume` declarada e oferecida no editor, sem endpoint ou fluxo de aprovação, e marcada como proposta ➕. D-22: manter visível e rotulada, impedir novas concessões na API/UI e preservar grants antigos sem efeito operacional; não criar limiar ou fluxo por inferência. O catálogo contém 63 chaves e 62 concedíveis.
+- Mudanças em `permissions.ts`, `access-policy.ts`, `app.ts`, `Acesso.tsx`, testes focais e E2E. Typecheck backend; política/API 49/49; Compose integrado: db-checks 75/75, regressão 82 pass/0 fail/2 skips, UI CONV-39 7/7, UI BL-01 1/1, persistência 1/1, readiness 503/200, scan 0. Evidência `artifacts/qa/20261213T005314Z/` com hashes verificados; recursos da execução removidos. GitHub remoto segue inalterado (feature `87c9186`, main `d5cd615`), catálogo atualizado/read-back feito; Orca read-back pendente por `orca-dev` indisponível conforme skill, Jira N/A. BL-01 global permanece PARCIAL. Nenhuma alteração de servidor.
+
+## Salvaguarda de data de nascimento · 2026-12-12
+
+- [x] Corrigido vazamento de data de nascimento em cards, histórico e escrita sem `contact.sensitive.read`, sob decisão D-23/PRM-R10. UI evita reenviar ou limpar o campo sem permissão; rótulo da permissão agora inclui nascimento.
+- [x] Backend focal 2/2, typecheck e E2E Compose `sensitive-hidden` 5/5 passaram; o E2E verifica card e histórico. Verificador completo em `artifacts/qa/20261213T011925Z/`: db-checks 75/75, E2E 82 pass/0 fail/2 skips, CONV-39 UI 7/7, BL-01 UI 1/1, persistência 1/1, readiness 503/200 e log scan 0; checksums validados e recursos exclusivos removidos.
+- [x] Corrigidas colisões de nomes sintéticos por fuzzy match em `contact-email-type.test.mjs` e `journey.test.mjs`, usando prefixos aleatórios únicos; nova execução completa passou.
+- [ ] Mudanças permanecem locais, sem commit/publicação. GitHub e Orca sem read-back nesta atualização; BL-01 e PRM-R10 permanecem parciais.
+
+## BL-01 · concessões sem ação · adendo D-24 · 2026-12-12
+
+- [x] Auditoria estática encontrou `products.cost.view` e `products.export` no catálogo sem uso no backend/endpoint. As duas seguem não concedíveis; grants legados sem efeito permanecem ao editar perfil. Rótulos de REC/PROP preservados.
+- [x] Catálogo atual: 65 chaves, 62 concedíveis, 3 indisponíveis. API/UI, testes de política/rota 50/50 e typecheck aprovados.
+- [x] Compose completo `artifacts/qa/20261213T012557Z/`: db-checks 75/75, E2E 82 pass/0 fail/2 skips, UI CONV-39 7/7, UI BL-01 1/1 para as três chaves, persistência 1/1, readiness 503/200, logs 0; hashes validados e recursos removidos.
+- [ ] BL-01 segue parcial: permissões ausentes para outras capacidades e revisão integral da matriz ainda pendentes. Nenhuma mudança no servidor.
+
+## CONV-12 · lembrete interno de pendência · 2026-12-13
+- [x] Implementação local: migration `0067_conv_pending_reminders.sql`, parser de data/hora ISO futura com fuso, campo opcional `Lembrar em`, alerta interno de sino atribuído ao criador e marcação como lido. Sem dado do contato no alerta e sem integração externa. Decisão D-25 registrada; REC continua `Validado`.
+- [x] Backend typecheck/build e frontend typecheck/build (Node 22); parser unitário 2/2; DB checks 77/77; UI/API Chrome headless 12/12; verificador integrado 82 pass/0 fail/2 skips, persistência 1/1, readiness 503→200, log scan 0; `sh -n` e `git diff --check`.
+- [x] Migration 0067 presente em banco fresh; SQL focal aplicada sobre tabela sintética pré-0067 preservou linhas existentes, criou índice e grants esperados. E2E provou alerta privado ao criador, sem ID/conteúdo, e baixa de leitura. Relatório `docs/qa/CONV12-REMINDER-QA-20261213.md`; evidência `artifacts/qa/20261213T020917Z/` com manifestos conferidos.
+- [x] Projeto Compose QA, volumes e redes exclusivos removidos e conferidos ausentes; nenhum serviço preexistente tocado.
+- [ ] CONV-12 segue PARCIAL pela pendência no logout ausente; snapshot completo oficial 0066→0067, navegadores/dispositivos reais e aceite da primeira empresa continuam pendentes; template/envio real GATED. Sem commit, publicação ou alteração no servidor.
+
+## Regressão backend integral em PostgreSQL 16 · 2026-12-13
+
+- [x] Oito grupos de testes, em DB descartável migrado até 0067: 867 testes, 860 pass, zero falhas e 7 skips nos casos login-throttle sem URLs dedicadas; `db-checks` 77/77.
+- [x] Evidência e hashes: `docs/qa/BACKEND-REGRESSION-NODE22-0067-20261213.md`, `artifacts/qa/20261213T025935Z/backend-regression-node22/`. Stack, volumes, redes e porta 18477 removidos/conferidos ausentes.
+- [x] Read-back Orca confirmado para worktree `prod-readiness-local`. GitHub feature remota em `87c9186`, `main` em `d5cd615`; mudanças locais não commitadas. Jira N/A por decisão.
+- [ ] Prontidão do primeiro cliente segue incompleta; gaps funcionais aprovados e gates externos listados no plano continuam abertos. Servidor de produção intocado.
+
+
+## Errata de escopo · CTT-12 · 2026-12-13
+
+As notas históricas de 2026-12-11/12 que proibiam campos manuais antecedem a decisão técnica D-27. D-27 autoriza somente links HTTPS informados manualmente, sem selo de canal ativo; automação e validação Telegram seguem gated por BL-08. Implementação local e evidência focal em `docs/qa/CTT12-MANUAL-SOCIAL-PROFILES-QA-20261213.md`. Parser 2/2, E2E social 1/1, db-checks 80/80, E2E integrado 83/0/2 skips, browser focal 13/13. Verificador completo mais recente teve 1 falha transitória de timing em CONV-39 (6/7); teste focal repetido passou após ajuste, sem nova execução completa. CTT-12 permanece PARCIAL; readiness do primeiro cliente permanece incompleta. Sem publicação, deploy ou alteração de servidor.
+
+
+## CTT-12 · verificador integrado repetido · 2026-12-13
+
+A execução completa após o ajuste de timing passou: db-checks 80/80, E2E 83/0/2 skips, CONV-39 UI 7/7, BL-01 1/1, CONV-12 UI/API 1/1, logout UI/API 10/10, persistência 1/1, readiness 503→200 e log scan 0. Evidência `artifacts/qa/20261213T033913Z/`. O projeto QA exclusivo e seus volumes, redes e imagens foram removidos e conferidos ausentes; nenhum stack preexistente foi alterado. Isso supersede a nota de falha transitória descrita acima. CTT-12 permanece parcial e readiness para primeiro cliente continua incompleta.
+
+
+## PERM-05 · resultado integrado · 2026-12-13 01:02 BRT
+
+- [x] Implementada prévia somente leitura do acesso efetivo via `loadUserAccess`, sem impersonação ou conteúdo; exige `access.view`, oculta alvo fora do tenant, evidencia grants implementados e separa chaves sem ação. D-28; fonte normativa mantém rótulo; PERM-05 fica PARCIAL.
+- [x] Verificador Compose isolado `artifacts/qa/20261213T035734Z/`: DB checks 80/80; E2E 84/0/2 skips; browser UI 2/2 para PERM-05/BL-01; CONV-39 7/7; CONV-12 UI/API 1/1; logout UI/API 10/10; persistência 1/1; readiness 503→200; scan de logs 0. Regressão EML-14 2/2 depois de tornar CPF sintético aleatório e com checksum inválido. Recursos exclusivos removidos/conferidos ausentes.
+- [x] Backend typecheck, build integrado Docker e `git diff --check`/`sh -n` aprovados. Typecheck frontend direto não disponível por ausência de `node_modules`; nenhuma dependência instalada.
+- [ ] Global primeiro cliente continua aberto: matriz de permissões, restantes requisitos aprovados, privacidade/base legal, aceite da empresa, contratos e credenciais de provedores, e-mail, revisão e autorização de go-live.
+- [ ] Somente local e não commitado; GitHub `main` d5cd615 e feature 87c9186 inalterados. Sem publicação/deploy/alteração de servidor ou serviços existentes.
+
+
+## CTT-01/08 · telefone e e-mail nativos · 2026-12-13 01:16 BRT
+
+- [x] D-29 habilita `tel:` e `mailto:` no card completo, com clique explícito; ausência/invalidez desabilita ação. Não inicia chamada/envio; nada novo é exposto na lista. Iniciar conversa continua gated.
+- [x] Docker frontend build + Chrome headless 8/8 em Node 22; ações verificadas com fixture `.test`, 1440×900/390×844. Evidência `artifacts/qa/20261213T041840Z/` e QA `docs/qa/CTT01-NATIVE-CONTACT-ACTIONS-QA-20261213.md`.
+- [x] `git diff --check` passou. Containers/volumes/imagens QA exclusivos removidos após execução; outros projetos conferidos preservados.
+- [ ] CTT-01/08 permanecem parciais; integrações reais, iniciar conversa e demais lacunas não concluídas.
+- [ ] Verificador integrado adicional `artifacts/qa/20261213T041143Z/` foi interrompido com 143 em CONV-12 após seis cenários PASS; não declarar full-green. Sem publish/deploy ou alteração no servidor.
+
+## QA de integração local · 2026-12-13
+- [x] Node 22: migrations/seed, DB 80/80, E2E 84 pass/0 fail/2 skips, CONV-39 UI 7/7, BL-01 UI 2/2, CONV-12 UI/API 1/1, logout 10 casos PASS e seed recusado em produção: `artifacts/qa/20261213T042608Z/`.
+- [x] Persistência repetida em projeto limpo separado: jornada sintética 14/14, reinício DB/API/web, persistência 1/1, readiness 503→200 e log scan 0; `artifacts/qa/20261213-persistence-r8/`, manifestos conferidos; recurso/marker sintético removidos.
+- [ ] O verificador amplo não concluiu a etapa final de reinício na mesma execução; não registrar aprovação integral. Relatório `docs/qa/LOCAL-VERIFY-PERSISTENCE-20261213.md`.
+- [ ] Primeiro cliente permanece bloqueado por gaps aprovados e gates de privacidade/base legal, aceite da empresa, provedores/contratos e autorização de go-live. Sem commit/push/deploy ou alteração no servidor.
+- [x] Reconciliação: catálogo YAML parseado e lido de volta; comentário Orca do worktree atualizado e lido de volta; `origin/main` d5cd615 e feature 87c9186 conferidos. Jira N/A.
+
+
+## PRM-R10 · privacidade de atividades CTT-21 · 2026-12-13
+- [x] D-30 aplicada no código local: catálogo, atividades, timeline e lembretes exigem `contact.sensitive.read`; responsável precisa de perfil ativo com a permissão. Lembretes de conversas preservados como fluxo independente.
+- [x] Backend typecheck + compilação em `/tmp`, frontend TypeScript/Vite build em `/tmp`, `git diff --check`; DB checks 80/80; regressão E2E 105 pass/0 fail/2 skips; UI CONV-39 7/7, BL-01 2/2, CONV-12 12/12, logout 10/10; persistência 1/1, readiness 503→200 e scan de logs 0. Evidências em `artifacts/qa/20261213T050008Z/` e `artifacts/qa/20261213T050400Z/`.
+- [ ] PRM-R10 permanece parcial: revisão de outros módulos, documentos e valores/margens. Relato D-30: `docs/qa/ACTIVITY-SENSITIVE-ACCESS-D30-20261213.md`.
+- [ ] Ainda faltam revisão de outros módulos, documentos e valores/margens. Nenhuma alteração no servidor.
+
+
+## Follow-up local D-30 · timeline de empresa CTT-23 · 2026-12-13
+
+A auditoria de privacidade identificou exposição residual de metadados da atividade na timeline de empresa CTT-23. A API agora retorna timeline vazia para perfil sem `contact.sensitive.read`, após validar a empresa. Backend typecheck/build e E2E focal sintético passaram (1/1). Evidência com manifesto: `artifacts/qa/20261213T051713Z/`. Compose isolado e seus recursos foram removidos; serviços preexistentes permaneceram intocados. A decisão D-30 e o contrato cobrem timelines de contato e empresa. PRM-R10 e prontidão global continuam parciais. Sem commit, push, deploy ou alteração no servidor.
+
+
+## Integração local completa · 2026-12-13
+
+Verificador `scripts/verify-local.sh` em Node 22.23.4 e Compose QA exclusivo: DB checks 80/80; E2E 106 pass, 0 fail, 2 skips declarados; CONV-39 UI 7/7; BL-01 UI 2/2; CONV-12 UI/API 1/1; logout UI/API 10 cenários PASS; seed recusado em `production`; persistência 1/1; readiness 503→200; scan de logs 0. Evidência e manifestos: `artifacts/qa/20261213T052410Z/`. Uma tentativa anterior parou no guard allowlist do próprio teste e foi removida; registro em `artifacts/qa/20261213T052211Z/`. Projeto, volumes, redes e imagens exatos foram removidos; `doctorsale-verify` permaneceu saudável. Isso comprova a regressão local coberta, não aceite global de produção. Nenhuma alteração no servidor ou publicação.
+
+## Continuação local · D-31 PRM-R10 · 2026-12-13
+- [x] Implementado custo/margem sensível de Produto/Serviço sob `products.cost.view`, migration 0069, leitura/escrita protegidas e UI condicional; sem inferir custos existentes.
+- [x] Verificação integrada isolada: db-checks 80/80, E2E 106/108 (0 falhas, 2 skips), foco D-31 1/1, UI grantability 3/3, persistência 1/1, readiness 503/200 e scan de log 0. Evidência bruta com SHA256 em `artifacts/qa/20261213T053816Z/`; stack removida, `doctorsale-verify` saudável.
+- [x] Contrato, gap map e decisão atualizados. D-31 supersede D-24 somente para `products.cost.view`; ainda duas permissões indisponíveis. PRM-R10 permanece parcial por documentos/CTT-22 e revisão integral.
+- [ ] Ainda não pronto para primeiro cliente. Continuar gaps aprovados sem tocar no servidor; aceite legal/privacidade, empresa, provedores/contratos e autorização de go-live permanecem pendentes. Sem commit/push/deploy.
+
+## Auditoria de dependencias CTT-22/BL-07 · 2026-12-13
+- [x] Corrigida a descricao desatualizada de BL-07: T-05 ja decide storage privado compativel com S3, criptografia em transito/repouso e antimalware.
+- [x] CTT-22 continua AUSENTE; documentados os entregaveis pendentes: adapter/storage e varredura, provedor/contrato, motor OCR/processamento e UI de tipos/validade, com acesso sensivel protegido por PRM-R10.
+- [ ] Proxima fatia: implementar/testar adapter e varredura somente em QA descartavel, sem escolha/contratacao de provedor e sem servidor; respeitar pendencias de OCR, retencao, base legal e dados reais.
+- [x] Plano CTT-22 decomposto em critérios verificáveis (adapter S3, scanner, metadados e tipos/validade, UI/alertas, OCR após decisão) mantendo rótulo REC/PROP e gates externos.
+
+## CTT-22 · follow-up de protocolo · 2026-12-13
+- [x] Migrations `0001`–`0070` aplicadas em PostgreSQL descartável 16.16. A assinatura SigV4 inicialmente falhou contra Garage; terminação dos cabeçalhos canônicos corrigida e PUT/GET/DELETE repetidos aprovados.
+- [x] ClamAV INSTREAM aprovou arquivo sintético limpo e bloqueou EICAR. Migration 0070: enqueue/claim/retry/backoff/reclaim/complete e sweep de upload `pending` vencido → outbox durável aprovados com papel/escopo tenant de QA.
+- [x] Typecheck Node 22.23.4 e `git diff --check`. Evidência `docs/qa/PRIVATE-STORAGE-ANTIMALWARE-QA-20261213.md`. Stack/volume/rede e segredos sintéticos removidos pelo nome único; `doctorsale-verify` saudável antes e depois.
+- [x] Follow-up com stack de nome exclusivo: runtime `PrivateObjectDeletionWorker` removeu objeto no Garage e concluiu job persistido, sem erros. Recursos removidos; serviços existentes preservados.
+- [ ] As stacks testaram Garage e ClamAV locais; não representam provedor comercial, EasyPanel, contrato, retenção, TLS/proxy, carga ou aceite para dados reais. Worker foi validado localmente, mas sua configuração operacional EasyPanel permanece pendente.
+- [ ] CTT-22 continua AUSENTE: documentos de contato/empresa, UI, tipos/validade/alertas e OCR. Arquivos locais existentes não foram migrados. Nenhum servidor/serviço existente foi tocado.
+
+## CTT-22 · adapters locais iniciais · 2026-12-13
+- [x] Implementados `S3CompatibleObjectStore` e `ClamAvScanner`; configuração/startup e arquivos de Produtos consomem os adapters. Produção falha fechado sem storage e scanner; sem dependência nova.
+- [x] Migration 0070 e worker adicionam outbox durável para exclusão de objetos; função de claim retorna apenas chave opaca e API não recebe SELECT/UPDATE/DELETE direto na fila.
+- [x] Backend typecheck Node 22.23.4 e `git diff --check` passaram.
+- [ ] Migração SQL, S3/ClamAV e worker ainda não foram exercitados. Configuração EasyPanel/provedor pendente; arquivos locais legados exigem migração verificada. Rotas/UI de CTT-22, tipos, validade, alertas e OCR não existem. CTT-22 continua AUSENTE; produção não pode aceitar arquivo até configurar e validar os serviços. Próximo: verificação em stack descartável e implementar APIs tenant-scoped.
+
+## CTT-22 · documentos CRM locais · 2026-12-13
+- [x] Migration 0071 adiciona tipos por tenant e owner, defaults Saúde/Negócios, documentos de contato/empresa, validade, RLS/FKs compostas e sweep de uploads S3 pendentes.
+- [x] APIs para tipos, upload/lista, metadados, download autenticado e remoção pela outbox; leitura exige `contact.sensitive.read`, escrita também `contact.write`. OCR fica `not_configured`.
+- [x] UI de documentos nos cards de contato/empresa, com upload, seleção de tipo, validade, download, remoção e alerta visual de validade. A UI oculta conteúdo sem permissão sensível.
+- [x] QA em stack local exclusiva: DB checks 92/92; E2E API 2/2; UI drawer 10/10; builds Node 22, smoke dos cabeçalhos web e `git diff --check`. Evidência `docs/qa/CTT22-DOCUMENTS-QA-20261213.md`. Stack parada; volumes preservados.
+- [ ] CTT-22 agora PARCIAL, não produção: OCR/progresso e alertas agendados não existem; configuração comercial S3/ClamAV, retenção/base legal/aceite, migração dos arquivos locais de Produtos e gate de go-live continuam. Nenhum servidor, serviço preexistente ou GitHub foi alterado.
+
+## Regressão integrada com CTT-22 · 2026-12-13
+- [x] `verify-local.sh` executado em Node 22.23.4 e Compose exclusivo: DB 92/92; E2E 108 pass/0 fail/2 skips; CTT-22 API 2/2; PRM-R10 1/1; UI CONV-39 7/7, BL-01 3/3, CONV-12 1/1, logout 10 cenários; persistência 1/1; readiness 503→200; logs 0.
+- [x] Imagens foram compiladas antes do teste inicial; tentativa subsequente de rebuild falhou por DNS do registry, então a execução integrada final usou `DOCTORSALE_QA_BUILD=0` com os IDs registrados. Evidência `docs/qa/INTEGRATED-VERIFY-CTT22-20261213.md`, artefatos/hashes `artifacts/qa/20261213T071326Z/`.
+- [x] Stack `doctorsale-verify-ctt22-20261213` parada após execução, volumes preservados; `doctorsale-verify` permaneceu healthy. Sem ação em servidor ou outros serviços.
+- [ ] Resultado local não representa rebuild final, homologação externa ou aceite para primeiro cliente. CTT-22 e prontidão global seguem parciais; itens legais, privacidade/retenção, integração/provedor, aceite empresarial e go-live permanecem gates.
+
+## CTT-13 · foto manual e limite do proxy · 2026-12-13
+- [x] Migration 0072, API privada tenant-scoped e upload manual no drawer; mídia permitida PNG/JPEG/WebP com limites e validação de assinatura/dimensão, armazenamento privado fail-closed em produção.
+- [x] Corrigida regex Nginx da rota de foto após teste >32 KiB expor uso acidental do limite global. Regressão API via proxy: foto e documentos maiores que 32 KiB passaram; db-checks 96/96; UI drawer 11/11.
+- [x] Gap map: CTT-13 AUSENTE → PARCIAL; CTT-02 removida referência obsoleta de foto ausente. Relatório `docs/qa/CTT13-PHOTO-PROXY-QA-20261213.md`.
+- [ ] Não houve reexecução verde completa: segunda rodada no mesmo volume teve uma falha em jornada por duplicidade de fixture após a primeira execução; teste focal adicional bateu no limitador de login (429). Nova stack QA foi impedida pelo esgotamento do pool de redes Docker. CTT-13/22 e primeiro cliente continuam parciais.
+- [ ] Sem commit/push/deploy/servidor. Seguir sem alterar serviços de produção; integrações EasyPanel/provedor, fotos de canal, OCR/alertas, privacidade/retenção, aceite e go-live seguem pendentes.
+
+## Verificação integrada limpa · 2026-12-13
+- [x] Repetida com prefixo aceito pela allowlist e banco QA novo: Node 22.23.4, PostgreSQL 16, imagens construídas do worktree; db-checks 96/96, E2E 109/0/2 skips, PRM-R10/D-31 1/1, CONV-39 7/7, BL-01 3/3, CONV-12 1/1, logout 10 cenários, seed production recusado, persistência 1/1, readiness 503→200, log scan 0.
+- [x] CTT-13 foto e CTT-22 documentos >32 KiB passaram via proxy. Relatório `docs/qa/INTEGRATED-VERIFY-FIRSTCLIENT-20261213.md`, artefatos `artifacts/qa/20261213T083311Z/`; SHA256SUMS verificado.
+- [x] Projeto QA parado e redes próprias removidas; volumes preservados. `doctorsale-verify` permaneceu saudável. Relato anterior de bloqueio por pool de redes fica supersedido por esta execução limpa.
+- [ ] Ainda não há homologação do EasyPanel/provedor, decisão e aceite de privacidade/base legal/retensão, aceite do cliente ou autorização de go-live. Produto não está liberado para o primeiro cliente. Sem commit/push/deploy ou alteração em produção.
+
+## Regressão backend e guardas do release · 2026-12-13
+- [x] `backend/npm test` em Node 22.23.4/PostgreSQL 16.16 após migrations 0001–0072: 870 contabilizados, 863 pass, 0 fail, 7 skips declarados.
+- [x] Focais PostgreSQL omitidos por padrão: login throttle 8/8; runtime-role com cluster vazio 17/17; bootstrap Master em cluster vazio 15/15. Um ensaio combinado tentou runtime-role num cluster já migrado, e o hook corretamente não conseguiu remover `doctorsale_app`; foi preservado como tentativa não aceita e repetido em cluster limpo. Nenhuma alteração de produção.
+- [x] Backend typecheck passou; `scripts/test-release-guards.sh` 18/18; auditorias read-only dos lockfiles (`npm audit --package-lock-only --omit=dev` API, sem `--omit=dev` web) reportaram zero vulnerabilidades em 2026-12-13; dependências não foram instaladas/atualizadas.
+- [x] Relatório `docs/qa/BACKEND-REGRESSION-NODE22-0072-20261213.md`; TAP/migração e SHA256SUMS em `artifacts/qa/backend-regression-20261213/`. Nenhuma senha apareceu nos logs testados.
+- [ ] Esta evidência técnica não satisfaz integrações reais, aceite funcional/privacidade do cliente ou autorização de go-live. Servidor permanece intocado e GitHub refs sem escrita.
+
+## D-07 · carga QA local · 2026-12-13
+- [x] Ensaio sustentado por 901 s com 10 usuários sintéticos e 9.000 buscas somente leitura: 100% HTTP 200, 0 erros, p95 30,7 ms; critérios 10 usuários/900 s, p95 <1 s e 5xx <0,5% aprovados.
+- [x] Relatório `docs/qa/D07-LOCAL-LOAD-QA-20261213.md`; NDJSON e SHA256SUMS `artifacts/qa/20261213T085157Z/`. Verificação dos hashes passou.
+- [x] Contêiner auxiliar, contêineres e redes da stack de carga removidos; volumes preservados; `doctorsale-verify` continua saudável.
+- [ ] Resultado não é teste de carga de produção/EasyPanel nem habilita dados reais ou go-live. Permanecem gates de produto, privacidade/legal, integração/provedor, aceite empresarial e autorização.
+
+## D-04 · inventário técnico preliminar de dados · 2026-12-13
+- [x] Inventariadas no código as categorias de identidade, contatos/empresas, saúde/consentimento, mensagens, e-mail local, dados comerciais, arquivos, auditoria e segurança; registrados fluxos atuais/ausentes e controles observados. Documento `docs/privacy/TECHNICAL-DATA-INVENTORY-FIRST-CUSTOMER.md`.
+- [x] Corrigido `docs/operations/private-file-storage.md`: protocolo S3/ClamAV/outbox foi validado em stack descartável; CTT-22 já tem APIs/UI; EasyPanel/provider, retenção, região, observabilidade e aceite continuam abertos.
+- [ ] D-04 não fecha: finalidade/base legal, papéis das partes, transparência, retenção/eliminação, fornecedor/região/contratos, resposta a incidente e autorização para dados reais exigem aceite empresarial competente. O documento não é parecer jurídico.
+- [x] Somente leitura local de schema/código e atualização documental; nenhum teste, serviço, servidor ou configuração GitHub foi alterado.
+
+## Auditoria estática de permissões · 2026-12-13
+- [x] Auditoria estática do catálogo: 65 chaves declaradas; 63 concessíveis e 2 indisponíveis (`dsp.approve_volume`, `products.export`). As 2 chaves sem referências de rota foram confirmadas como indisponíveis; contagem de referências não substitui revisão semântica de cada autorização.
+- [x] Corrigida linha desatualizada de Produtos/Serviços no gap map: D-31 tornou `products.cost.view` concessível; `products.export` continua indisponível. Relatório BL-01 de 2026-12-12 permanece fotografia histórica D-24.
+- [ ] BL-01/perfis continuam parciais: não existe matriz aprovada por cliente de perfil × ação/escopo, e perfis padrão além dos grants técnicos explicitamente decididos exigem configuração deliberada no onboarding. Não inferir acesso por nome do perfil nem promover propostas.
+- [ ] Sem teste ou alteração de código nesta auditoria; sem deploy, servidor ou publicação.
+
+## Recontagem atual do mapa de lacunas · 2026-12-13
+- [x] Recalculei por faixa de IDs a seção 10.3 de `docs/qa/PRODUCTION-READINESS-GAP-MAP.md`, corrigindo totais desatualizados: REC §1 = 15 PRONTO, 88 PARCIAL, 27 AUSENTE, 69 GATED, 19 PENDENTE, 5 N/A e 1 MOCKUP; configurações §9 = 12 PARCIAL, 2 AUSENTE, 2 GATED e 1 PENDENTE; PERM/PRM-R/C = 9 PRONTO, 16 PARCIAL, 4 AUSENTE e 3 GATED. Total classificado: 273 IDs; linha agregada de mockup excluída.
+- [ ] A contagem é mecânica sobre classificações registradas, não revisão de aceite item a item. As 88 parciais, 27 ausentes e 69 gated em REC §1 mostram que o produto ainda está longe do alvo de todos os requisitos aprovados.
+
+## D-33 · exportação local de Produtos · 2026-12-13
+- [x] Endpoint CSV tenant-scoped com filtros por tipo/categoria/família/busca/status, permissão `products.view` + `products.export`, custo e estoque protegidos por grants próprios, CSV seguro, `no-store`, limite de 50.000 e auditoria sem conteúdo exportado. UI e concessibilidade implementadas. Decisão D-33 registrada.
+- [x] Backend focal 76/76, Produtos 25/25, E2E exportação/custo 1/1, E2E geral 109 pass/0 fail/2 skips, db-checks 96/96; typecheck passou. Harness Node 20 corrigido e CONV-39 UI 7/7.
+- [ ] Verificador integrado completo após a correção do harness: segunda rodada interrompida com código 143 durante E2E geral. Evidência detalhada em `docs/qa/PRODUCT-EXPORT-D33-20261213.md`; não inferir green completo.
+- QA usou três projetos/volumes/portas exclusivos; todos os projetos foram parados pelo nome exato, volumes preservados. Sem alterações no servidor, outros serviços, GitHub ou deploy.
+- Prontidão do primeiro cliente permanece incompleta; 88 itens REC §1 PARCIAL, 27 AUSENTE e 69 GATED, além dos gates de cliente/privacidade/provedores/go-live. Não fechar objetivo global.
+
+## D-34 · importação CSV de Produtos e Serviços · 2026-12-13
+- [x] Implementado fluxo create-only com `products.import`, migration 0073, prévia, validação integral, escopo tenant, atomicidade, deduplicação e exclusão explícita de custo/estoque/capacidade importados.
+- [x] Backend typecheck; migration 0073 em banco PostgreSQL descartável; PRD-Import 2/2; suíte Produtos 27/27; `git diff --check`.
+- [x] Build TypeScript/Vite do frontend passou em Node 22.
+- [x] Regressão integrada limpa com migration 0073: db-checks 96/96; E2E 109/0/2 skips; D-31 1/1; CONV-39 7/7; BL-01 5/5; CONV-12 1/1; logout 10 cenários; persistência 1/1; readiness 503→200; log scan 0. Evidência `artifacts/qa/20261213T105901Z/`, SHA256SUMS validado. Importação browser 1/1 (prévia, cancelar, confirmar) adicionada ao `scripts/verify-local.sh`. Produtos e Serviços e prontidão de primeiro cliente seguem parciais; nenhum deploy, push ou alteração no servidor.
+- Evidência: `docs/qa/PRODUCT-IMPORT-D34-20261213.md`.
+
+## D-35 · respostas após commit em Produtos · 2026-12-13
+- [x] Eliminados `reply.send()` dentro dos callbacks `withTenant` em `backend/src/products.ts`; scanner AST final encontrou zero ocorrências.
+- [x] Backend build/typecheck Node 22; Produtos + Regras 51/51; integração limpa após 0073, DB 96/96, E2E 109/0/2 skips, importação UI 1/1, D-31 1/1, CONV-39 7/7, BL-01 5/5, CONV-12 1/1, logout 10, persistência, readiness 503/200 e logs sem ocorrências. `git diff --check` passou.
+- Evidência `docs/qa/PRODUCT-TRANSACTION-REPLY-D35-20261213.md`; hashes `artifacts/qa/20261213T110509Z/`. QA exclusivo parado, volumes preservados.
+- [ ] A prontidão do primeiro cliente permanece incompleta por gaps de produto e gates de aceite empresarial/privacidade, integração real e go-live. Nenhum deploy/servidor/GitHub foi alterado.
+
+## PERM-04 · visão por módulo para Contatos e Empresas · 2026-12-13
+- [x] Implementados migration local 0076, níveis `none/mine/group/all`, grant ceiling para não Master, editor de perfis e escopo tenant-scoped em endpoints principais e agregações indiretas. Cadastros novos em `mine/group` ficam atribuídos ao usuário.
+- [x] Frontend build Vite em `/tmp` passou; teste sintético de política 19/19; backend supplemental typecheck com deps reutilizadas/stub Argon2 passou; build Docker API/web Node 22 passou.
+- [x] Revalidação posterior: migration 0076 aplicada em PostgreSQL 16; E2E `contact-module-view` e suíte completa cobriram none/mine/group/all, empresas, grupos e isolamento tenant; DB 96/96, E2E final 111/113 pass/0 fail/2 skips. Relatório `docs/qa/PERM04-CONTACT-VIEW-QA-20261213.md`, evidência `artifacts/qa/20261213T134203Z/`.
+- [ ] PERM-04 continua PARCIAL até aceite da matriz de perfis pelo cliente. Gaps de produto e aceites externos continuam bloqueando o primeiro cliente. Servidor, serviços, GitHub, commit/push/deploy não alterados.
+## Fechamento de revalidação local · 2026-12-13
+- [x] Reexecutada a validação integrada local com migrations 0001–0076: db-checks 96/96; E2E 111/113 pass, zero falhas, dois skips declarados; UI CTT-27 1/1; D-31 1/1; CONV-39 7/7; BL-01 5/5; D-34 browser 1/1; CONV-12 1/1; logout 10 cenários; persistência 1/1; readiness 503→200; log scan 0.
+- [x] Validada a migration 0076 e a cobertura `contact_view` com PostgreSQL/E2E. Corrigido erro de runtime não tratado em carregamento de timeline/histórico.
+- [x] Evidências em `docs/qa/INTEGRATED-VERIFY-FIRSTCLIENT-20261213.md`, `docs/qa/PERM04-CONTACT-VIEW-QA-20261213.md` e `artifacts/qa/20261213T134203Z/`. Ambiente QA isolado parado; volumes preservados. `git diff --check` aprovado após revisão.
+- [ ] Primeiro cliente ainda não está pronto: gaps de produto aprovado, aceites de cliente/privacidade, contratos e verificação de canais/provedores, revisão operacional e autorização explícita de go-live permanecem pendentes. Sem alteração de servidor/EasyPanel/serviços existentes, GitHub, commit, push ou deploy.
+
+## CTT-27 API/runtime · 2026-12-13
+- [x] `contact-operations.test.mjs` integrou API com PostgreSQL e verificou importação CSV create-only/atômica, prévia, duplicidade, exportação sem dados sensíveis e com proteção de fórmula, lote de gerente/tag e inclusão/remoção em lista rascunho com revisão incrementada.
+- [x] Integrado completo atualizado: 111/113 E2E pass, sem falhas, 2 skips declarados; DB checks 96/96 e gates focais passaram. Artefatos em `artifacts/qa/20261213T134203Z/`.
+- [x] UI CTT-27 passou smoke real desktop (importação, seleção, gerente, tag, listas e CSV); item PRONTO local, ainda sem aceite do cliente e teste móvel. Sem publicação/deploy/alteração no servidor.
+
+
+## CTT-19 · associação de Flows a empresas · 2026-12-13
+- [x] Implementado filtro `companyId` em `GET /api/flows` com permissão `contact.read`, validação de UUID, combinação AND, tenant e escopo de visibilidade; documentado em `docs/contracts/LOCAL-FLOWS.md`. UI lista Flows no card da empresa sem ultrapassar o escopo do usuário.
+- [x] Testes API/PostgreSQL de empresa, UUID inválido e isolamento de tenant; teste UI de empresa 6/6; FLW-18/CTT-19 6/6; integração limpa DB 96/96, E2E geral 111/113 pass/0 fail/2 skips, D-31 1/1, CONV-39 7/7, BL-01 5/5, D-34 1/1, CONV-12 1/1, logout 10, persistência, readiness 503→200, log scan 0. Evidência `artifacts/qa/20261213T140248Z/`.
+- [x] CTT-19 PRONTO local; CTT-23 continua PARCIAL por OCR, alertas e storage/provedor. Stack QA parado; volumes preservados.
+- [ ] Readiness de primeiro cliente continua bloqueada por gaps aprovados e gates de aceite/privacy/provedores/operação/go-live. Sem alterações no servidor/EasyPanel/serviços existentes/GitHub, commit, push ou deploy.
+
+
+## PERM-04 · proteção da timeline por `contact_view` · 2026-12-13
+- [x] Identificado e corrigido controle de acesso ausente em `GET /api/contacts/:id/timeline`; usa `contactVisibilitySql` antes de ler fontes. Teste de integração confirma own 200, colega fora de mine 404, `none` 404.
+- [x] Validação completa limpa PostgreSQL 16: DB 96/96; E2E 111/113, zero falhas e 2 skips declarados; CTT-19 6/6 e focais aprovados; persistência, readiness e log scan aprovados. Artefatos `artifacts/qa/20261213T142011Z/`.
+- [ ] PERM-04 parcial até aceite da matriz/perfis e escopos dos demais módulos. Nenhuma alteração externa, publicação ou deploy.
+
+## PERM-04 · vínculos respeitam `contact_view` · 2026-12-13
+- [x] Contato não pode ser criado/atualizado com empresa invisível; Flow não pode ser criado/editado com contato ou empresa invisível. Retorno uniforme 404.
+- [x] Regressão integrada limpa aprovada: DB 96/96; E2E 111 pass, 0 fail, 2 skips; CTT-19 6/6; demais verificações integradas sem falha. Artefato `artifacts/qa/20261213T142847Z/`.
+- [ ] Aceite da matriz/perfis e gates de cliente ainda pendentes; readiness global não foi declarada concluída.
+
+## PERM-04 · exportação e lote · 2026-12-13
+- [x] Cobertura E2E de visão `mine` para exportação CSV (sem contato peer) e ação em lote (peer retorna 404).
+- [x] Fixture CPF sintético ampliada para reduzir colisão entre execuções; integração limpa passou DB 96/96, E2E 111/113 (2 skips declarados), focais, persistência, readiness e log scan. Artefatos `artifacts/qa/20261213T143730Z/`.
+- [ ] Aceite de perfis/módulos e gates globais continuam abertos; nenhuma alteração externa.
+
+
+## PRM-R4 · histórico de Flow em conversas · 2026-12-13
+- [x] Evento de início não persiste o título do Flow; detalhe/timeline de conversa ocultam origem sem `flow.view`. Timeline do Flow oculta `conversationId` sem `conv.view` ou fora do escopo. Regressão API/PostgreSQL FLW-12 passou 26/26; fixture declara `contact_view=all`, coerente com 0076.
+- [x] QA integrado limpo reconstruído em `artifacts/qa/20261213T150949Z/`: DB 96/96, E2E 111/113 (2 skips declarados), focais e readiness passaram, log scan 0. Relatório `docs/qa/PRMR4-HISTORY-SENSITIVE-QA-20261213.md`.
+- [ ] PRM-R4 continua parcial: inventário dos demais eventos de histórico e aceites permanecem. QA será parado preservando volumes; sem ação em servidor/EasyPanel/GitHub, commit/push/deploy.
+
+## CONV-09 / CTT-18 · fila preferencial · 2026-12-13
+- [x] Decisão local BL-03 aplicada: gerente ativo e autorizado → fila preferencial compatível → fila padrão; gerente offline/em pausa espera na fila compatível; preferência incompatível é auditada e usa padrão, sem troca de canal silenciosa.
+- [x] Migration 0077, catálogo scoped, cadastro/edição e roteamento inbound simulado implementados. Focal PostgreSQL/API 9/9; integração migrations 0001–0077: DB 96/96, E2E geral 111 pass/0 fail/2 skips, focais e readiness/log scan aprovados. Evidência `docs/qa/CONV09-PREFERRED-QUEUE-QA-20261213.md`, `artifacts/qa/20261213T153530Z/`.
+- [ ] CONV-09/CTT-18 PARCIAIS até inbound real por provedores, configuração por canal e aceite do cliente. BL-03 está resolvido como decisão técnica local; CONV-08 e demais gaps seguem. Sem servidor/EasyPanel/GitHub/deploy, commit ou push.
+
+## PRM-R4 · visibilidade dos históricos de Contatos · 2026-12-13
+- [x] Corrigida autorização ausente em quatro endpoints (`status-history`, `change-history`, `first-contact-history`, `marketing-consent/history`): todos validam `contactVisibilitySql` antes de consultar eventos; fora do escopo retorna 404 uniforme.
+- [x] E2E `contact-module-view` agora verifica mine e none para os quatro endpoints. Verificação integrada migrations 0001–0077: DB 96/96; E2E 111 pass/0 fail/2 skips; CONV-09/10 9/9; CTT-19 6/6; D-31 1/1; CONV-39 UI 7/7; BL-01 UI 5/5; D-34 UI 1/1; CONV-12 UI 1/1; CTT-27 UI 1/1; logout 10 cenários; persistência 1/1; readiness 503→200; log scan 0. `git diff --check` passou.
+- Evidência `docs/qa/PRMR4-HISTORY-SCOPE-QA-20261213.md`, `artifacts/qa/20261213T154731Z/` com manifesto e SHA256SUMS. QA parado pelo projeto exato e volumes preservados.
+- [ ] PRM-R4 permanece PARCIAL enquanto os outros campos/eventos de histórico nos módulos não forem inventariados e comprovados. Nenhuma mudança em servidor/EasyPanel/serviços existentes/GitHub; sem commit/push/deploy.
+
+## PRM-R4 · históricos de contato e ocultação de motivo sensível · 2026-12-13
+- [x] Quatro endpoints de histórico agora validam `contactVisibilitySql` antes da consulta; `mine/none` fora de escopo retorna 404. Motivo livre de mudança de status é `null` sem `contact.sensitive.read` tanto em `status-history` quanto na timeline.
+- [x] E2E prova visão mine/none e marcador sintético ausente do corpo bruto. Corrigido bind SQL e teste de persistência para usar Master quando o contato inbound não tem gerente de conta.
+- [x] Verificador integrado limpo concluído com projeto/volumes novos: DB 96/96; E2E 111 pass/0 fail/2 skips; focais e UI passaram; persistência 1/1; seed production guard recusado; readiness 503→200; scan de logs 0. Evidência final `artifacts/qa/20261213T160645Z/`, relatório `docs/qa/PRMR4-HISTORY-SCOPE-QA-20261213.md`.
+- [ ] PRM-R4 ainda requer inventário dos outros campos/eventos de histórico nos demais módulos; não declarar prontidão global. QA final parado pelo projeto exato, volumes preservados; produção, servidor, EasyPanel, serviços existentes e GitHub intocados; sem commit/push/deploy.
+
+## Escopo das rotas de empresa · 2026-12-13
+- [x] Ficha, timeline, edição e exclusão de empresa agora aplicam `contact_view`, uniformizando com listagem, contatos vinculados e Flows. Contrato API atualizado; ação fora de escopo retorna 404 sem mutação.
+- [x] E2E `contact-module-view` passou 1/1 (também no grupo integrado: teste 32); `mine` nega leitura/timeline/escrita, preservando empresa, e `group` permite leitura autorizada. Atividades isoladas: 9/9.
+- [ ] Verificação integrada não concluída: execução nomeada fora da allowlist e tentativa com prefixo permitido teve falha intermitente em lembrete de atividade (110 pass, 1 fail, 2 skips); DB checks 96/96. Detalhes em `docs/qa/COMPANY-VIEW-SCOPE-20261213.md` e `artifacts/qa/20261213T163230Z/`. Typecheck local não executável por `tsc` ausente/Node 20; build API/web via Docker e `git diff --check` passaram.
+- [x] Somente os dois projetos Compose QA desta rodada foram encerrados por nome exato; volumes de QA preservados. Servidor/EasyPanel/serviços/GitHub e publicação intocados.
+- [ ] Primeiro cliente continua não pronto; seguir correções locais e inventário cross-module PRM-R4, sem declarar release completa.
+
+## CTT-21 · concorrência do lembrete interno · 2026-12-13
+- [x] Corrigida a corrida do `GET /api/notifications`: inbox aguarda `pg_advisory_xact_lock` se scheduler periódico detém o lock; periodic sweep mantém `pg_try_advisory_xact_lock`. Unit test novo cobre a escolha do lock.
+- [x] No Compose QA Node 22: db-checks 96/96, E2E principal 111 pass/0 fail/2 skips; o caso completo de lembretes passou 3/3 execuções adicionais. TAP e SHA256 em `artifacts/qa/20261213T164046Z/reminder-reruns/`.
+- [ ] Integração completa não fechou: a sessão do script terminou durante o terceiro caso da UI CONV-39, após registrar 2/7 casos e sem `summary.txt`. O unit test novo não rodou devido a dependências locais `tsx`/TypeScript ausentes; não instaladas. Relatório `docs/qa/ACTIVITY-REMINDER-SCHEDULER-RACE-QA-20261213.md` preserva limites e evidências.
+- [x] Somente a stack QA `doctorsale-prm-reminderlock-20261213` foi encerrada; containers/redes exatos ausentes e volumes QA preservados. Servidor/EasyPanel/serviços/GitHub intocados; sem commit/push/deploy.
+- [ ] CTT-21 e prontidão do primeiro cliente continuam sem aceite global; continuar gaps aprovados e verificação abrangente.
+
+## PRM-R4 · busca de histórico de conversa por contato · 2026-12-13
+- [x] `GET /api/contacts/:id/history`, com e sem `q`, valida `contact_view` antes de listar conversas ou devolver excertos de mensagens; fora do escopo retorna 404. Teste E2E cobre mine e none, contato próprio/peer e os dois modos.
+- [x] Revalidação limpa integral: DB 96/96; E2E 111 pass/0 fail/2 skips; focais/UI aprovados; persistência 1/1; production seed guard; readiness 503→200; logs 0. Evidência final `artifacts/qa/20261213T161326Z/`, relatório `docs/qa/PRMR4-HISTORY-SCOPE-QA-20261213.md`.
+- [ ] PRM-R4 segue parcial até inventário de históricos nos demais módulos. QA exato encerrado com volumes preservados; sem mudanças em produção, servidor, EasyPanel, serviços existentes, GitHub, commit, push ou deploy.
+- [ ] Tentativa integrada CTT-21 posterior: Compose validou configuração e construiu imagens, mas daemon Docker retornou `network … not found` na subida do DB; testes nem iniciaram. Projeto QA exato encerrado, volumes preservados. Registro atualizado em `docs/qa/ACTIVITY-REMINDER-SCHEDULER-RACE-QA-20261213.md`; integração e unit test permanecem pendentes.
+- [x] Revalidação integrada subsequente passou em stack limpa Node 22: DB 96/96; E2E 111/0/2 skips; CONV-09/10 9/9; CTT-19 6/6; D-31 1/1; CONV-39 7/7; BL-01 5/5; D-34 1/1; CONV-12 1/1; logout 10 PASS; CTT-27 1/1; seed guard, persistência, readiness 503→200 e scan logs 0. Artefatos/hash `artifacts/qa/20261213T165127Z/`. Stack QA exata encerrada com volumes preservados. Unit test CTT-21 passou 1/1 em container temporário Node 22, com origem read-only e sem instalação no worktree. Readiness do cliente segue globalmente incompleta.
+
+
+## FLW-19 · responsável padrão em modelos de processo · 2026-12-13
+
+Implementado localmente: migration 0078 associa responsável padrão ativo do mesmo tenant apenas a modelos de processo; API permite configurar/limpar, valida tenant/estado e herda na criação sem responsável explícito. Override explícito segue sujeito a `flow.assign`; mudanças não reatribuem flows existentes. Se o padrão ficar inativo, a criação falha com 409 até correção. UI mostra seleção e pré-seleciona padrão. Contrato atualizado; FLW-19 permanece PARCIAL pelos demais gaps, inclusive D-02 e configuração abrangente.
+
+Verificador integrado limpo `scripts/verify-local.sh`: DB 96/96; E2E 112 pass/0 fail/2 skips declarados; CONV-09/10 9/9; CTT-19 6/6; FLW-19 UI 1/1; D-31 1/1; CONV-39 7/7; BL-01 5/5; D-34 1/1; CONV-12 1/1; logout 10 PASS; CTT-27 1/1; seed guard, persistência 1/1, readiness 503→200 e scan de logs 0. Evidência `artifacts/qa/20261213T172035Z/` e `docs/qa/FLW19-DEFAULT-RESPONSIBLE-QA-20261213.md`. Stack de QA removida por nome exato, volumes preservados. Servidor/EasyPanel/serviços/GitHub remoto sem alterações; sem commit/push/deploy. Prontidão para primeiro cliente segue aberta.
+
+
+## CTT-28 · tags profissionais · 2026-12-13
+
+Implementado localmente vínculo de tags `professional` separado de tags `contact` (migration 0079, FK composta tenant/tipo, RLS e grants mínimos). API exige permissões de Contatos existentes e aplica `contact_view` em leitura/escrita; auditoria guarda só contagem. UI mostra tags roxas no bloco Profissional do card e cabeçalho de Conversas. Teste E2E cobre tipo, tenant, acesso, inativação e visão `mine`; Chrome cobre card 12/12 e cabeçalho dentro da suíte de Conversas.
+
+Verificação integrada limpa: DB 98/98; E2E 113 pass/0 fail/2 skips; focais CONV-09/10 9/9, CTT-19 6/6, FLW-19 1/1, D-31 1/1, CONV-39 7/7, BL-01 5/5, D-34 1/1, CTT-27 1/1, CTT-28 UI 12/12, logout 10 cenários; persistência, seed guard, readiness 503→200 e scan de logs 0. Evidência `docs/qa/CTT28-PROFESSIONAL-TAGS-QA-20261213.md` e `artifacts/qa/20261213T175107Z/` (SHA256SUMS verificado). Compose QA encerrado por nome exato; volumes sintéticos preservados.
+
+CTT-28 continua PARCIAL enquanto matriz de permissões por tipo (BL-01) não for resolvida e aceita. Sem alteração de servidor/EasyPanel/serviços/GitHub remoto, sem commit/push/deploy. Prontidão do primeiro cliente segue aberta.
+
+## CONV-40 · encerramento de conversas em lote · 2026-12-13
+
+Implementação local parcial: nova permissão `conv.close.bulk` Master-only por padrão (migration 0081), rota transacional limitada a 100 conversas da mesma fila, checagem de escopo/estado/versão, motivo obrigatório, tag de conversão opcional, evento e auditoria próprios por protocolo; UI com filtro de fila, seleção e confirmação explícita. Mensagem não vazia retorna `provider_unavailable`; não há envio simulado. CONV-40 permanece PARCIAL sem provedor real, verificação automatizada desta fatia e aceite funcional. Nenhuma alteração remota ou no servidor.
+
+- [x] CONV-40 validado localmente: API/UI 2/2; CONV-01 10/10; CTT-28 Chrome 12/12. Stack fresca DB 100/100, E2E 113/0/2 skips, persistência, seed guard, readiness e log scan aprovados. O script integrado foi encerrado pelo limite da sessão durante CTT-28; a etapa restante passou separadamente. Evidência `docs/qa/CONV40-BULK-CLOSE-QA-20261213.md`.
+- [ ] CONV-40 permanece PARCIAL por mensagem opcional sem provedor aprovado e aceite funcional do cliente. Primeiro cliente não liberado; privacidade/jurídico, provedores/contratos, aceite, revisão operacional, go-live ainda abertos. Sem mudança no servidor/EasyPanel/GitHub remoto, sem commit/push/deploy.
+
+## CONV-36 · tags manuais de conversa · 2026-12-13
+
+Migration 0082, API e UI locais implementam aplicação manual de tags `conversation` com `conv.tag.apply`, Master-only por padrão, permissão adicional, isolamento tenant, controle de versão, bloqueio após encerramento, evento/auditoria agregada e filtro na fila. QA isolado passou API/PostgreSQL 1/1 (Master concedeu pelo endpoint real e sessão do agente refletiu a chave; perfil seed restaurado e fixtures removidas), UI Chrome 2/2 e DB checks 102/102. Evidência `docs/qa/CONV36-CONVERSATION-TAGS-QA-20261213.md`, artefatos `artifacts/qa/20261213T222956Z-conv36/`. A cobertura foi adicionada a `scripts/verify-local.sh`; sintaxe validada.
+
+- [ ] CONV-36 permanece PARCIAL até aceite funcional e validação operacional no primeiro cliente; tags automáticas seguem GATED (BL-09). Compose exato parado, volumes preservados. Nenhuma alteração no servidor, EasyPanel, serviços preexistentes ou GitHub remoto; sem commit/push/deploy. Orca read-back reconciliado no worktree `prod-readiness-local` (in-progress, HEAD 87c9186).
+
+## Verificação integrada local · 2026-12-13
+
+`scripts/verify-local.sh` passou no Compose `doctorsale-readiness-20261213`: DB 102/102; E2E base 113/0/2 skips; CONV-36 API 1/1 + UI 2/2; focais CONV-40 2/2 API e UI, CONV-09/10 9/9, CTT-19 7/7, FLW-19 1/1, D-31 1/1, CONV-39 7/7, BL-01 5/5, D-34 1/1, C-11 1/1, CONV-12 1/1, logout 10 cenários, CTT-27 1/1 e CTT-28 12/12; seed guard, persistência, readiness e log scan aprovados. Verificador estático de referências achou 69 chaves, 68 concedíveis e apenas `dsp.approve_volume` explicitamente indisponível sem referência de backend; isso não certifica autorização semântica. Relatório `docs/qa/INTEGRATED-VERIFY-CONV36-20261213.md`; hashes finais em `artifacts/qa/20261213T224845Z/`. Primeiro cliente segue sem liberação por gaps/gates globais. Stack QA parada, volumes preservados; sem servidor, EasyPanel, serviços existentes, GitHub remoto, commit/push/deploy.
+
+## Revisão de testes de autorização Dashboard/Flows · 2026-12-14
+
+Fixtures antigas que pediam agregação usando `flow.view_global` foram alinhadas ao catálogo atual: os testes agregadores usam equipe sintética ampla com `flow.view_group`; novos testes para Vendas/série/funil verificam que grant legado sem equipe produz agregados vazios de escopo próprio; o teste de Flows comprova 403 no pedido global. TypeScript parse e `git diff --check` passaram. Não rodei a suíte backend por falta de dependências e pela regra de não instalar sem ordem específica. **Pendente antes da release:** execução em CI da suíte backend completa, revisão semântica cross-module de autorização, aceite do cliente e gates de privacidade/provedor/operacionais. Sem commit/push/deploy, sem mudanças em servidor/EasyPanel/serviços existentes.
+## PRM-R4 · fechamento local de subrecursos · 2026-12-14
+
+- [x] Fotos, documentos de contatos/empresas e atividades privadas validam `contact_view` nas consultas/mutações auditadas; importação CSV exige visão `all` para impedir inferência por duplicidade global. E2E mine cobre os caminhos de leitura/alteração descritos no relatório.
+- [x] `scripts/verify-local.sh` passou em duas execuções isoladas; final DB 102/102, E2E 114/116 (0 falhas, 2 skips declarados), focais, persistência 1/1, seed guard, readiness 503→200 e scanner de logs 0. `SHA256SUMS` validado em `artifacts/qa/20261214T031334Z/`.
+- [ ] PRM-R4/PERM-04 e CTT-13/21/22 permanecem PARCIAIS; semantic authorization reviewer segue false e upload-finalization/conclusão cross-scope não têm E2E dedicado. Relatório `docs/qa/PRM-R4-CONTACT-SUBRESOURCES-SCOPE-QA-20261214.md`.
+- [x] Stack QA removida por projeto exato, volumes sintéticos preservados. Servidor/EasyPanel/serviços preexistentes/GitHub remoto sem alterações; sem commit/push/deploy. Primeiro cliente não liberado.
+
+## Verificação integrada retomada · 2026-12-14
+
+- [x] DB 102/102; E2E principal 114/0/2 skips; focais listados no relatório; CONV-11 regressão PostgreSQL 13/13; persistência 1/1; seed guard, readiness 503→200 e scan de logs 0.
+- [x] O script agregado encerrou com código 143 após BL-01 6/6; as etapas restantes foram retomadas manualmente e passaram no mesmo Compose. Não registrar como wrapper único exit 0. Relatório `docs/qa/INTEGRATED-VERIFY-FIRSTCLIENT-RETRY-20261214.md`; evidências `artifacts/qa/20261214T070649Z/`.
+- [x] Projeto QA exato limpo; volumes sintéticos preservados, porta liberada e `doctorsale-verify` saudável. `main` GitHub continua `d5cd6157`; nenhuma escrita remota, produção/EasyPanel/serviços, commit/push/deploy.
+- [ ] Primeiro cliente continua NÃO LIBERADO: auditoria semântica global de autorização, CI regressiva verde, gaps e gates externos de privacidade/fornecedor/aceite/operação/go-live permanecem pendentes. Exceções do usuário: rotação de credenciais, backup externo e designação de responsável.
+
+## Simulação local do backend e read-back GitHub · 2026-12-14
+
+- [x] Backend local no container Node 22: TAP geral 888 (881 pass, 0 fail/cancelados, 7 skips declarados; exit 0); focais 187/187; npm ci/audit (0 findings)/typecheck/build/migrations 0001–0085 passaram. Relatório `docs/qa/LOCAL-BACKEND-CI-SIMULATION-20261214.md`, artefatos `artifacts/qa/backend-auth-review-20261214/`.
+- [ ] Não é CI oficial: read-back GitHub para main d5cd6157 e branch 87c9186 encontrou zero runs/status checks; alterações locais não integradas. Checker heurístico de permissões sem missing reference, mas ainda `semantic_authorization_reviewed:false`.
+- [ ] Primeiro cliente NÃO LIBERADO: auditoria semântica completa, CI oficial após integração, gaps aprovados e gates externos continuam pendentes. Servidor/EasyPanel/serviços/produção intocados; sem commit/push/deploy.
+
+## Read-back público read-only · 2026-12-14
+
+- [x] GET sem sessão em `/`, `/healthz`, `/api/health/live` e `/api/health/ready` respondeu HTTP 200; readiness publicou schema 0058. GitHub `main` está em 0058, branch feature remota em 0060 e worktree atual em 0085 (migrations 0061–0085 sem commit). O digest/commit implantado não foi identificado; readiness não significa aceite. Evidência `docs/qa/LOCAL-BACKEND-CI-SIMULATION-20261214.md`.
+- [x] Nenhum acesso ao painel ou alteração no servidor/EasyPanel/produção foi feito.
+- [ ] A versão pública não representa as mudanças locais de implementação. Primeiro cliente continua não liberado; integração/CI oficial e gates funcionais/externos seguem pendentes.
+
+## Repetição do wrapper integrada · 2026-12-14
+
+- [x] Stack QA nova alcançou health e DB checks 102/102; checker rodou sem referência inesperada ausente. Runner recebeu exit 143 durante o E2E principal, depois de iniciar subteste 33; artefatos parciais em `artifacts/qa/20261214T072434Z/`. Sem afirmar passe/falha da suíte interrompida.
+- [x] Containers/redes exatos removidos, volumes sintéticos preservados, porta 18475 liberada. Outros projetos/produção intocados.
+- [ ] O wrapper completo exit 0 permanece sem evidência. Passes da tentativa anterior são por etapa e estão registrados no relatório.
+
+## Produtos · escopo e cálculo do simulador · 2026-12-14
+
+- [x] Isolado o cálculo de políticas e regras de pagamento por escopo global/categoria/família; corrigida concatenação de `numeric` textual na soma e validado contrato monetário (centavos inteiros, percentuais e faixas). Evidência `docs/qa/PRODUCT-PRICING-SCOPE-QA-20261214.md`.
+- [x] Suíte focal PostgreSQL 28/28; typecheck/build Node 22; diff check aprovados.
+- [ ] PERM-03 continua PARCIAL; primeiro cliente não liberado por revisão semântica global, CI oficial e gates funcionais/externos ainda pendentes. Sem servidor/EasyPanel/GitHub remoto/commit/push/deploy.
+
+## PRM-R6 · escalada de visão por atribuição/convite · 2026-12-14
+
+- [x] `PUT /api/access/users/:id` e `POST /api/access/invitations` agora verificam `contact_view` do perfil-alvo contra a visão do ator antes de qualquer mutação.
+- [x] `access-routes.test.ts` 40/40; integração PostgreSQL `doctorsale_app`, migrations 0001–0085, 11/11; build/typecheck passaram. Prova negativa: gestor `mine` não atribui/convida perfil `all`, retorna 403, mantém associação e não insere convite. `docs/qa/PRM-R6-CONTACT-VIEW-ASSIGNMENT-QA-20261214.md`.
+- [ ] PRM-R6 continua parcial/proposto; auditoria semântica global, demais escopos, CI GitHub e gates de primeiro cliente continuam abertos. Sem produção/EasyPanel/GitHub writes, commit/push/deploy.
+
+### Revisão adicional: grupos Equipe e `contact_view=group` · 2026-12-14
+- [x] Gestor sem visão global de contatos não cria nem mantém grupos com `isEquipe=true`; pode rebaixar um grupo Equipe, reduzindo o acesso.
+- [x] Regressão Fastify 42/42 e integração PostgreSQL 16 com `doctorsale_app` 12/12 passaram; Master cria Equipe e gestor mine não cria nem amplia membros. Typecheck/build Node 22 aprovados. Evidência e cleanup em `artifacts/qa/20261215-prm-r6-team-postgres-case/README.md`.
+- [ ] PRM-R6 e revisão semântica global seguem parciais; nenhuma mudança em produção, EasyPanel ou GitHub remoto, sem commit/push/deploy.
+
+## Regressão integrada final local · 2026-12-14
+
+- [x] `scripts/verify-local.sh` chegou a `concluído` em stack nova/exclusiva: DB checks 102/102; E2E 114/116, zero falhas e dois skips declarados; todos os focais do script aprovados; seed guard; persistência 1/1; readiness 503→200; scan de logs 0. Imagens API/web e migrations 0001–0085 aprovadas. Evidência e manifesto validado: `docs/qa/INTEGRATED-VERIFY-FIRSTCLIENT-FINAL-20261214.md`, `artifacts/qa/20261214T085429Z/`.
+- [x] Stack QA exata parada; volumes sintéticos preservados. Diff do estado dos outros containers locais vazio antes/depois do stop. Nenhum serviço existente foi reiniciado/parado. Sem escrita em servidor, EasyPanel, DNS, banco de produção, credenciais, GitHub remoto, commit, push ou deploy.
+- [x] Reconciliação de contagem do mapa: REC §1 = 17 PRONTO, 90 PARCIAL, 21 AUSENTE, 71 GATED, 19 PENDENTE, 5 N/A e 1 MOCKUP; texto narrativo divergente corrigido para os totais da tabela.
+- [ ] Primeiro cliente continua **NÃO LIBERADO**: `semantic_authorization_reviewed:false`, alterações locais sem CI oficial, gaps aprovados e gates de privacidade/base legal/retensão, provedores/e-mail, aceite da empresa, operação e autorização de go-live. Exceções do usuário: rotação de credenciais, backup externo e designação de responsável.
+- [x] Read-back GitHub atualizado: `main` em `d5cd6157`, branch remota `codex/prod-readiness-local` em `87c9186`; CI #16 passou no commit anterior `a29683f` em 12/12. Isso não valida o worktree local corrente. Fonte pública: https://github.com/adriano2bx/doctorsale/actions.
+
+### Errata e reexecução após correções focais · 2026-12-14
+
+- [x] A evidência integrada anterior foi sucedida por `artifacts/qa/20261214T091757Z/`; manifesto SHA256SUMS conferido. DB 102/102, E2E 114 pass/0 fail/2 skips declarados, CTT-28 12/12, focais do verificador, seed guard, persistência 1/1, readiness 503→200 e scan de logs 0.
+- [x] A stack `doctorsale-firstclient-release2-20261214` foi parada por nome exato; volumes sintéticos preservados; diff dos estados dos outros containers antes/depois vazio.
+- [x] Inspeção focal de 16 famílias da administração de acessos corrigiu auto-remoção de `access.view`/`access.manage`; typecheck/build e rotas 43/43 passaram em Node 22 descartável. Relatório `docs/qa/ACCESS-ADMIN-SELF-LOCKOUT-QA-20261214.md`.
+- [ ] Isto não fecha a revisão semântica global (`semantic_authorization_reviewed:false`), CI GitHub para o worktree, lacunas aprovadas, privacidade/base legal/retenção, provedores/e-mail, aceite, operação ou go-live. Primeiro cliente não liberado. Sem produção/EasyPanel/GitHub remoto/commit/push/deploy.
+
+### Rechecagem npm audit · 2026-12-14
+
+- [x] Backend e frontend: `npm audit` (todas as dependências) e `npm audit --omit=dev --audit-level=high` sem vulnerabilidades; execução Node 22, lockfiles read-only, sem alterações. Evidência com SHA256SUMS em `artifacts/qa/20261214T093500Z-npm-audit/`.
+- [ ] Não substitui SBOM/scanner de imagem, CI oficial ou pentest; gaps e gates do primeiro cliente continuam abertos.
+
+### Reconfirmação pública read-only e Compose EasyPanel · 2026-12-14
+
+- [x] GET público `/`, `/healthz`, `/api/health/live`, `/api/health/ready`: 200; `/api/me` sem sessão: 401; homepage `noindex`, MVP local/dados fictícios; schema servido `0058_dsp_campaign_permanent_gate`.
+- [x] `sh deploy/easypanel/validate-compose.sh`: exit 0, 33 verificações estáticas.
+- [ ] Schema público permanece anterior ao worktree 0085; validação estática não prova deploy, proxy/SSL ou readiness funcional. Sem escrita em servidor/EasyPanel.
+
+### Revisão focal de outliers de autorização · 2026-12-14
+
+- [x] AST 247 rotas/45 fontes; quatro endpoints sem auth literal classificados como health/login/redeem. Sete handlers autenticados sem `need()` literal conferidos em código e testes: `/api/me`, settings/channels, checklist por atribuição atual, notificações por destinatário e flow-tasks por permissão/ownership/escopo.
+- [x] Não foi encontrado defeito adicional nesta amostra; evidência e limites em `docs/qa/SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`.
+- [ ] Revisão integral semântica dos 247 handlers ainda não concluída; `semantic_authorization_reviewed:false` e primeiro cliente não liberado.
+
+### Teste dedicado do gate de configuração de canais · 2026-12-14
+
+- [x] `GET /api/settings/channels`: perfil sem ambos grants recebe 403 sem nomes sintéticos; `channels.manage` e `queues.manage`, cada um isoladamente, recebem 200. Integração PostgreSQL 16, suíte 20/20, com TAP/SHA-256 em `artifacts/qa/20261214T095000Z-channels-get/`.
+- [x] Runner descartável saiu; DB QA sintético parado e volume preservado. Nenhum outro container local foi alterado; produção permaneceu intocada.
+- [ ] A revisão rota→requisito segue incompleta; esta evidência não libera o primeiro cliente.
+
+### Escopo da leitura de canais e filas · 2026-12-14
+
+- [x] `GET /api/settings/channels` passou a filtrar canais/filas por visão ou atribuição efetiva e a devolver cabeçalho mínimo de canal para ator com somente escopo de fila; UI não mostra controles de canal fora do escopo. Achado, implementação e limites em `docs/qa/CHANNELS-QUEUES-SCOPE-READ-QA-20261214.md`.
+- [x] PostgreSQL 16 focal 20/20; backend typecheck/build e frontend typecheck/build em Node 22. Evidências com SHA-256 nos diretórios listados no relatório. DB sintético parado, volume preservado; produção e serviços existentes intocados.
+- [x] Extensão de escopo: nomes de usuários/grupos filtrados; settings globais ocultos sem `queues.manage`; alteração de grupo exige escopo completo; capacidades preservam overrides de usuários ocultos e rejeitam alterações fora do escopo. Regressão PostgreSQL 16/schema 0085 22/22 e builds backend/frontend aprovados. Evidências finais em `artifacts/qa/20261214T101800Z-settings-owner-scope-final/` e `artifacts/qa/20261214T101900Z-owner-scope-build/`.
+- [ ] Isso fecha apenas a configuração de canais/distribuição; auditoria semântica global, CI oficial, reconciliação dos requisitos e gates do primeiro cliente continuam bloqueando liberação. Produção intocada.
+- [x] Fila padrão fora do escopo é mascarada em GET/PATCH; salvar outros campos omite mudança e preserva associação no banco. Regressão 20/20 em schema 0085; backend/frontend build passaram novamente. Relatório atualizado em `docs/qa/CHANNELS-QUEUES-SCOPE-READ-QA-20261214.md`.
+
+### C-10 · precedência de horários · 2026-12-14
+
+- [x] Resolver do payload confirma precedência aprovada REC §9 item 4 (canal > fila > geral); teste focado 1/1 e typecheck backend Node 22 passaram. Evidência `artifacts/qa/20261214T102200Z-hours-precedence/`.
+- [x] Decisão final da PROP §5 C-10 confirma canal > fila > geral e substitui a sugestão inicial de fila primeiro; teste do resolver do payload 1/1 + typecheck Node 22. C-10 PRONTO local; horários e mensagens por provedor continuam no gate de CONV-03.
+
+### C-09 · limites de distribuição · 2026-12-14
+
+- [x] Integração PostgreSQL 16/schema 0085 1/1 provou teto global, override individual acima do global, recusa de nova atribuição quando todos atingem capacidade e distribuição contínua quando global e override são nulos. Typecheck Node 22 passou. Evidência `artifacts/qa/20261214T103000Z-c09-capacity/`.
+- [x] Gap map reclassificado de PARCIAL para PRONTO local. Sem dependência de provedor real para esse mecanismo; aceite do cliente e prontidão global continuam abertos.
+
+### C-16 · aviso de Z-API · 2026-12-14
+
+- [x] Selo acessível “Não oficial” e alerta aparecem somente para Z-API; nenhum controle de ativação/conexão. Chrome headless/API sintética 1/1 e build Node 22 aprovados.
+- [x] C-16 classificado PRONTO localmente. Integração real continua GATED por BL-08. Relatório `docs/qa/ZAPI-NONOFFICIAL-BADGE-QA-20261214.md`; evidência/hashes `artifacts/qa/20261214T104500Z-c16-zapi-ui/`.
+- [ ] Primeiro cliente permanece não liberado; CI oficial, requisitos e gates externos ainda pendentes.
+
+### Grants indisponíveis · revisão estática · 2026-12-14
+
+- [x] Callsite review dos 15 grants indisponíveis: `need()` e helpers de Flows/Dashboards fazem bloqueio por `grantable:false`; `dsp.approve_volume` não tem ação. Nenhum bypass de grant legado foi identificado nesta checagem.
+- [ ] Revisão integral dos 247 handlers e campos/escopos ainda aberta; `semantic_authorization_reviewed:false`. Registro `docs/qa/SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`.
+
+### PRM-R1/R2 · escopo das opções de recursos · 2026-12-14
+
+- [x] `GET /api/access/resources` filtrado pelo escopo efetivo; exceções `channels.view_all` e `queues.view_all` são independentes. Rotas access 44/44, typecheck Node 22 aprovado.
+- [x] Evidência `docs/qa/PRM-R1-R2-ACCESS-RESOURCE-SCOPE-QA-20261214.md`, artefatos/hash `artifacts/qa/20261214T111000Z-access-resource-scope/`; sem PostgreSQL, CI oficial ou publicação.
+- [ ] Auditoria semântica global e gates do primeiro cliente continuam abertos.
+
+### CTT-18 / CONV-10 · permissão de gerente de contas · 2026-12-14
+
+- [x] Implementada `contact.manager.edit` conforme decisão delegada: grant inicial Master/Administrador, sem concessão aos demais perfis; options e candidatos filtrados por tenant e visão.
+- [x] Rotas dedicadas para contatos e empresas permitem editar gerente sem `contact.write`, com auditoria e histórico; criação/edição combinada exige a permissão para `accountManagerId` explícito.
+- [x] Backend focal Node 22 70/70, typecheck e frontend build aprovados; checker 71 declaradas/55 concedíveis/15 indisponíveis; `git diff --check` limpo. Relatório `docs/qa/CTT18-MANAGER-PERMISSION-QA-20261214.md`.
+- [x] Revalidação integrada em QA isolado: PostgreSQL 102/102; E2E 115/0/2 skips; persistência 1/1; readiness 503/200; logs sensíveis 0. Backend Node 22 em grupos 903/0/7 skips e os oito casos condicionais de throttle passaram 8/8. Typecheck backend e build frontend passaram; migration 0087 corrige histórico de gerente no contato. Evidência `artifacts/qa/20261214T112453Z/`.
+- [ ] Migrações 0086/0087 precisam passar pelo pipeline normal; aceite do cliente e provedores inbound reais continuam gates. Auditoria semântica global (247 handlers) segue aberta. Nada foi enviado ao servidor ou GitHub.
+
+### Auditoria semântica · Produtos e Serviços · 2026-12-14
+
+- [x] Revisão estática das 40 rotas: tenant, gates, custo/margem, estoque, import/export e simuladores. Sem bypass evidente nesta família. Relatório `docs/qa/PRODUCT-AUTHORIZATION-REVIEW-20261214.md`.
+- [x] Confirmado que `products.discount.approve` permanece indisponível e bloqueia a rota que atualmente autoaprovaria sem pedido/segundo aprovador. Nenhuma proposta promovida.
+- [ ] PRD-09–12 ainda parcial; revisão dos demais módulos e dos 247 handlers permanece aberta. Checker não será marcado semanticamente completo até reconciliação requisito/campo/escopo e evidência independente.
+
+
+### Regressão de escopo em mutações de Contatos · 2026-12-14
+
+- [x] Corrigidas as rotas de consentimento de marketing e remoção do primeiro contato, que não restringiam contato por `contact_view`.
+- [x] PERM-04 cobre mutação própria e negação sem efeitos para colega; verificação isolada DB 102/102, E2E 115/0/2 skips, persistência 1/1, readiness 503/200, scan sensível 0. Evidência `artifacts/qa/20261214T114805Z/`; relatório `docs/qa/CONTACT-MUTATION-SCOPE-QA-20261214.md`.
+- [ ] Revisão semântica dos 247 handlers, pipeline oficial, requisitos faltantes e gates externos/aceite continuam abertos. Nenhum deploy, push ou alteração no servidor.
+
+
+### Mensagens de Conversas · saída real ainda indisponível · 2026-12-14
+
+- [x] Revisão focal das rotas de saída, entrada simulada, entrega e retry; controles de permissão/visibilidade confirmados na evidência Node 22 `artifacts/qa/20261214T112453Z/backend-node22-batch-6.tap`. Relatório `docs/qa/CONVERSATION-OUTBOUND-SECURITY-QA-20261214.md`.
+- [ ] Provedor real, contrato de integração, credenciais configuradas e homologação não existem no runtime atual. Backend recusa saída real em produção (503, sem efeitos); aceite operacional do cliente segue aberto.

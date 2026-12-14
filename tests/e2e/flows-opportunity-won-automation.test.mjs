@@ -125,6 +125,25 @@ test('FLW-18 · API: regra nasce inativa; prévia não grava; ativação exige p
   assert.equal(cross.status, 404, 'tenant B não enxerga regra do tenant A');
 });
 
+test('CTT-19 · API: Flows filtrados por empresa respeitam UUID, tenant e escopo', async () => {
+  const cookie = S.master.cookie;
+  const seed = Date.now().toString().slice(-8);
+  const base = `12345678${seed.slice(-4)}`;
+  const digit = (value, weights) => { const n=[...value].reduce((sum,ch,i)=>sum+Number(ch)*weights[i],0)%11; return n<2?0:11-n; };
+  const cnpjBase = `${base}${digit(base,[5,4,3,2,9,8,7,6,5,4,3,2])}`;
+  const cnpj = `${cnpjBase}${digit(cnpjBase,[6,5,4,3,2,9,8,7,6,5,4,3,2])}`;
+  const company = await call('POST','/api/companies',{cookie,body:{name:`Empresa CTT19 ${S.stamp}`,legalName:`Empresa Sintética CTT19 ${S.stamp} LTDA`,cnpj,relationship:'Cliente potencial',accountManagerId:S.master.me.user.id}});
+  assert.equal(company.status,201,company.raw);
+  const linked = await call('POST','/api/flows',{cookie,body:{kind:'process',definitionId:S.proc.id,title:`Flow empresa CTT19 ${S.stamp}`,companyId:company.data.id}});
+  assert.equal(linked.status,201,linked.raw);
+  const found = await call('GET',`/api/flows?companyId=${company.data.id}&scope=global&limit=100`,{cookie});
+  assert.equal(found.status,403,found.raw,'scope Global está indisponível enquanto flow.view_global for sugestão');
+  assert.equal((await call('GET','/api/flows?companyId=invalido',{cookie})).status,400);
+  const other = await login(ORG_B,EMAIL.qaMaster);
+  const hidden = await call('GET',`/api/flows?companyId=${company.data.id}&scope=global`,{cookie:other.cookie});
+  assert.equal(hidden.status,403,'sem flow.view_global, a API nega o escopo antes de revelar dados de qualquer tenant');
+});
+
 test('FLW-18 · UI (Chrome): Configuração > Automações mostra a prévia e ativa a regra com feedback; desktop e celular', async () => {
   const page = await openDirectPage(chrome);
   await openFlowsConfig(page);
@@ -149,47 +168,82 @@ test('FLW-18 · UI (Chrome): Configuração > Automações mostra a prévia e at
   page.cdp.close();
 });
 
-test('FLW-18 · API: oportunidade ganha com contato cria processo; sem contato registra skipped; sem processo parcial', async () => {
+test('FLW-18 · API: flow.move indisponível bloqueia transição e impede efeitos de automação', async () => {
   const cookie = S.master.cookie;
   const withContact = await call('POST', '/api/flows', { cookie, body: { kind: 'opportunity', definitionId: S.opp.id, title: `Oportunidade FLW18 ${S.stamp}`, contactId: S.contactId } });
   assert.equal(withContact.status, 201, withContact.raw);
   const movedA = await call('POST', `/api/flows/${withContact.data.id}/move`, { cookie, body: { stageId: S.wonStage, expectedVersion: withContact.data.version } });
-  assert.equal(movedA.status, 200, movedA.raw);
-  assert.deepEqual(movedA.data.automations, [{ ruleId: S.rule, status: 'created', reasonCode: null }]);
-
-  const page = await call('GET', `/api/flows?kind=process&definitionId=${S.proc.id}&scope=global&limit=100`, { cookie });
-  const proc = page.data.items.find((i) => i.title.endsWith(withContact.data.id));
-  assert.ok(proc, 'processo criado para a oportunidade');
-  assert.equal(proc.status, 'open');
-  assert.equal(proc.contact.id, S.contactId, 'mesmo contato');
-  assert.equal(proc.stage.id, S.proc.open, 'primeira etapa aberta');
-  assert.equal(proc.valueCents, null, 'sem valor financeiro');
-  assert.equal(proc.responsible.userId, withContact.data.responsible.userId, 'mesmo responsável da origem');
-  S.createdProcess = proc.id;
+  assert.equal(movedA.status, 403, movedA.raw);
+  assert.equal(movedA.data.error.code, 'permission_unavailable');
 
   const noContact = await call('POST', '/api/flows', { cookie, body: { kind: 'opportunity', definitionId: S.opp.id, title: `Sem contato FLW18 ${S.stamp}` } });
   assert.equal(noContact.status, 201);
   const movedB = await call('POST', `/api/flows/${noContact.data.id}/move`, { cookie, body: { stageId: S.wonStage, expectedVersion: noContact.data.version } });
-  assert.equal(movedB.status, 200, 'fechamento não é bloqueado sem contato');
-  assert.deepEqual(movedB.data.automations, [{ ruleId: S.rule, status: 'skipped', reasonCode: 'no_contact' }]);
-  const none = await call('GET', `/api/flows?kind=process&definitionId=${S.proc.id}&scope=global&limit=100`, { cookie });
-  assert.equal(none.data.items.filter((i) => i.title.endsWith(noContact.data.id)).length, 0, 'sem processo parcial');
+  assert.equal(movedB.status, 403, movedB.raw);
+  assert.equal(movedB.data.error.code, 'permission_unavailable');
 
   const ex = await call('GET', `/api/flow-automations/${S.rule}/executions?limit=20`, { cookie });
-  const kinds = ex.data.items.map((i) => `${i.status}:${i.reasonCode ?? ''}`).sort();
-  assert.deepEqual(kinds, ['created:', 'skipped:no_contact']);
+  assert.equal(ex.status, 200, ex.raw);
+  assert.equal(ex.data.items.length, 0, 'transições recusadas não disparam nem registram automações');
   assert.ok(!ex.raw.includes(S.contactName), 'execuções sem dados de contato');
 
   const tl = await call('GET', `/api/flows/${withContact.data.id}/timeline?limit=50`, { cookie });
-  const run = tl.data.items.find((e) => e.eventType === 'automation_run');
-  assert.equal(run.automationOutcome, 'created');
-  assert.equal(run.automationRuleId, S.rule);
+  assert.equal(tl.data.items.some((e) => e.eventType === 'automation_run'), false,
+    'transição recusada não deixa evento parcial de automação');
+});
 
-  // Repetir o ganho do mesmo flow é recusado (flow encerrado); nenhum processo novo.
-  const again = await call('POST', `/api/flows/${withContact.data.id}/move`, { cookie, body: { stageId: S.wonStage, expectedVersion: movedA.data.version } });
-  assert.equal(again.status, 409);
-  const after = await call('GET', `/api/flows?kind=process&definitionId=${S.proc.id}&scope=global&limit=100`, { cookie });
-  assert.equal(after.data.items.filter((i) => i.title.endsWith(withContact.data.id)).length, 1);
+test('D-02 · responsável do flow recebe o item no Minhas tarefas e aviso interno, sem prazo individual', async () => {
+  const cookie = S.master.cookie;
+  const assignedUser = await login(ORG_A, EMAIL.agenteA);
+  const label = `Checklist D02 ${S.stamp}`;
+  const defStage = await call('POST', `/api/flow-definitions/${S.opp.id}/stages/${S.opp.open}/checklist-items`, { cookie, body: { label } });
+  assert.equal(defStage.status, 201, defStage.raw);
+  const flow = await call('POST', '/api/flows', { cookie, body: { kind: 'opportunity', definitionId: S.opp.id, title: `D02 ${S.stamp}`, contactId: S.contactId } });
+  assert.equal(flow.status, 201, flow.raw);
+
+  const tasks = await call('GET', '/api/flow-tasks?assignment=assigned&status=open&bucket=all&limit=100', { cookie });
+  assert.equal(tasks.status, 200, tasks.raw);
+  const item = tasks.data.items.find((t) => t.flowId === flow.data.id && t.checklistItemId === defStage.data.id);
+  assert.ok(item, 'item padrão aparece em Minhas tarefas para o responsável do flow');
+  assert.equal(item.activityType, 'Checklist');
+  assert.equal(item.dueAt, null, 'D-02 não cria prazo individual');
+  const stageConfig = await call('PATCH', `/api/flow-definitions/${S.opp.id}/stages/${S.opp.open}`, {
+    cookie, body: { userIds: [assignedUser.me.user.id], groupIds: [] },
+  });
+  assert.equal(stageConfig.status, 200, stageConfig.raw);
+  const assignedTasks = await call('GET', '/api/flow-tasks?assignment=assigned&status=open&bucket=all&limit=100', { cookie: assignedUser.cookie });
+  assert.equal(assignedTasks.status, 200, assignedTasks.raw);
+  assert.ok(assignedTasks.data.items.some((t) => t.flowId === flow.data.id && t.checklistItemId === defStage.data.id), 'usuário atribuído à etapa vê a tarefa sem precisar ser responsável do flow');
+
+  const inbox = await call('GET', '/api/flow-checklist-notifications', { cookie });
+  assert.equal(inbox.status, 200, inbox.raw);
+  const notice = inbox.data.items.find((n) => n.flowId === flow.data.id && n.itemLabel === label);
+  assert.ok(notice, 'responsável recebe notificação interna');
+  assert.equal(inbox.data.unreadCount > 0, true);
+  const assignedInbox = await call('GET', '/api/flow-checklist-notifications', { cookie: assignedUser.cookie });
+  assert.equal(assignedInbox.status, 200, assignedInbox.raw);
+  const assignedNotice = assignedInbox.data.items.find((n) => n.flowId === flow.data.id && n.itemLabel === label);
+  assert.ok(assignedNotice, 'usuário atribuído à etapa recebe aviso');
+  assert.equal(inbox.data.items.some((n) => n.id === assignedNotice.id), false, 'a caixa do responsável não inclui aviso destinado a outro usuário');
+  const crossRead = await call('POST', `/api/flow-checklist-notifications/${assignedNotice.id}/read`, { cookie });
+  assert.equal(crossRead.status, 404, 'outro usuário não pode marcar o aviso como lido');
+  const otherTenant = await login(ORG_B, EMAIL.qaMaster);
+  const foreignInbox = await call('GET', '/api/flow-checklist-notifications', { cookie: otherTenant.cookie });
+  assert.equal(foreignInbox.status, 200, foreignInbox.raw);
+  assert.equal(foreignInbox.data.items.some((n) => n.id === assignedNotice.id || n.flowId === flow.data.id), false,
+    'a caixa de outra organização não revela o flow nem suas notificações');
+  const crossTenantRead = await call('POST', `/api/flow-checklist-notifications/${assignedNotice.id}/read`, { cookie: otherTenant.cookie });
+  assert.equal(crossTenantRead.status, 404, 'outra organização não pode marcar o aviso como lido');
+  const stillUnread = await call('GET', '/api/flow-checklist-notifications', { cookie: assignedUser.cookie });
+  assert.equal(stillUnread.data.items.find((n) => n.id === assignedNotice.id)?.readAt, null, 'tentativa negada não altera a notificação do destinatário');
+
+  const done = await call('POST', `/api/flows/${flow.data.id}/checklist/${defStage.data.id}/complete`, { cookie: assignedUser.cookie, body: {} });
+  assert.equal(done.status, 200, done.raw);
+  const completed = await call('GET', '/api/flow-tasks?assignment=assigned&status=done&bucket=all&limit=100', { cookie });
+  assert.ok(completed.data.items.some((t) => t.flowId === flow.data.id && t.checklistItemId === defStage.data.id), 'estado da tarefa acompanha a conclusão do checklist');
+
+  const read = await call('POST', `/api/flow-checklist-notifications/${notice.id}/read`, { cookie });
+  assert.equal(read.status, 200, read.raw);
 });
 
 test('FLW-18 · UI (Chrome): execuções da regra aparecem com código e sem dados de contato', async () => {
@@ -197,9 +251,9 @@ test('FLW-18 · UI (Chrome): execuções da regra aparecem com código e sem dad
   await openFlowsConfig(page);
   await page.waitFor(`[...document.querySelectorAll('li.fl-rule')].some((l)=>l.textContent.includes(${JSON.stringify(S.oppName)}))`, { label: 'regra listada' });
   await page.evaluate(ruleClick(S.oppName, 'Ver execuções'));
-  await page.waitFor(`[...document.querySelectorAll('.fl-rule-runs')].some((u)=>u.textContent.includes('Processo iniciado') && u.textContent.includes('Não executada: oportunidade sem contato'))`, { label: 'execuções exibidas' });
+  await page.waitFor("document.body.textContent.includes('Nenhuma execução registrada.')", { label: 'ausência de execuções enquanto flow.move está indisponível' });
   const txt = await page.evaluate(`[...document.querySelectorAll('.fl-rule-runs')].map((u)=>u.textContent).join(' ')`);
-  assert.ok(!txt.includes(S.contactName));
+  assert.equal(txt, '', 'nenhuma automação executada por transição sem permissão');
   await screenshot(page, 'desktop-config-executions.png');
   page.cdp.close();
 });
@@ -211,8 +265,8 @@ test('FLW-18 · API: desativar interrompe novos ganhos; token antigo não reativ
   assert.equal(off.data.active, false);
   const opp = await call('POST', '/api/flows', { cookie, body: { kind: 'opportunity', definitionId: S.opp.id, title: `Após desativar FLW18 ${S.stamp}`, contactId: S.contactId } });
   const moved = await call('POST', `/api/flows/${opp.data.id}/move`, { cookie, body: { stageId: S.wonStage, expectedVersion: opp.data.version } });
-  assert.equal(moved.status, 200);
-  assert.deepEqual(moved.data.automations, []);
+  assert.equal(moved.status, 403, moved.raw);
+  assert.equal(moved.data.error.code, 'permission_unavailable');
   const pv = await call('GET', `/api/flow-automations/${S.rule}/preview`, { cookie });
   const re = await call('POST', `/api/flow-automations/${S.rule}/activate`, { cookie, body: { reviewToken: pv.data.reviewToken } });
   assert.equal(re.status, 200, 'prévia atual reativa');

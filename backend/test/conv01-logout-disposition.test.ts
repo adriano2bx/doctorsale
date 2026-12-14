@@ -162,7 +162,7 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
     const body = first.json() as any;
     assert.equal(body.error.code, 'logout_disposition_required');
     assert.equal(body.error.details.openConversations, 1);
-    assert.deepEqual(body.error.details.options, ['manter', 'devolver_fila']);
+    assert.deepEqual(body.error.details.options, ['manter', 'devolver_fila', 'pendentes']);
     assert.equal(await me(a.cookie), 200, 'sessão continua ativa após pedido sem escolha');
     assert.deepEqual(await convRow(c1), before1, 'nada alterado sem escolha');
     assert.equal(await returnEvents([c1]), 0, 'nenhum evento de linha do tempo em resposta 409');
@@ -321,19 +321,54 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
     assert.equal(ok.statusCode, 204, 'nova tentativa após a falha conclui');
   });
 
-  it('destino "pendentes" e valores inválidos são rejeitados sem efeito', async () => {
+  it('destino "pendentes" cria pendência privada para cada conversa antes de revogar sessão', async () => {
+    const a = await makeAgent(orgA, slugA);
+    const ids = [await conversation(orgA, fila, 'em_atendimento', a.userId), await conversation(orgA, filaOutra, 'em_atendimento', a.userId)];
+    const before = await Promise.all(ids.map(convRow));
+    const r = await logout(a.cookie, { disposition: 'pendentes' });
+    assert.equal(r.statusCode, 204);
+    assert.equal(await me(a.cookie), 401);
+    for (const [i, id] of ids.entries()) {
+      const row = await convRow(id);
+      assert.equal(row.status, 'pendente');
+      assert.equal(row.assigned_user_id, a.userId, 'pendência permanece com o agente que vai retomá-la');
+      assert.equal(row.queue_id, before[i].queue_id, 'fila de origem preservada');
+      assert.equal(row.version, before[i].version + 1);
+      const pending = (await admin.query(
+        `SELECT visibility, note, created_by_user_id FROM conversation_pendencies WHERE conversation_id=$1 AND resolved_at IS NULL`, [id])).rows[0];
+      assert.deepEqual(pending, { visibility: 'agente', note: null, created_by_user_id: a.userId });
+    }
+    assert.equal((await admin.query(`SELECT count(*)::int AS n FROM conversation_events WHERE conversation_id=ANY($1::uuid[]) AND kind='pendente'`, [ids])).rows[0].n, 2);
+    assert.equal((await admin.query(`SELECT count(*)::int AS n FROM audit_events WHERE organization_id=$1 AND action='conversation_pending' AND object_id=ANY($2::text[]) AND detail->>'reason'='logout_pendentes'`, [orgA, ids])).rows[0].n, 2);
+  });
+
+  it('destino "pendentes" exige conv.transfer e mantém sessão/conversa em 403', async () => {
+    await admin.query(`INSERT INTO access_profiles(organization_id, name, conversation_view) VALUES($1, 'Sem transferência', 'all')`, [orgA]);
+    await admin.query(
+      `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
+       SELECT $1, id, 'conv.view' FROM access_profiles WHERE organization_id=$1 AND name='Sem transferência'`, [orgA]);
+    const a = await makeAgent(orgA, slugA, 'Sem transferência');
+    const id = await conversation(orgA, fila, 'em_atendimento', a.userId);
+    const before = await convRow(id);
+    const r = await logout(a.cookie, { disposition: 'pendentes' });
+    assert.equal(r.statusCode, 403);
+    assert.equal(await me(a.cookie), 200, 'sessão continua ativa após negação de permissão');
+    assert.deepEqual(await convRow(id), before, 'conversa permanece inalterada');
+    assert.equal((await admin.query(`SELECT count(*)::int AS n FROM conversation_pendencies WHERE conversation_id=$1`, [id])).rows[0].n, 0);
+  });
+
+  it('valores inválidos são rejeitados sem efeito', async () => {
     const slug = slugA;
     const a = await makeAgent(orgA, slug);
     const c = await conversation(orgA, fila, 'em_atendimento', a.userId);
-    for (const disposition of ['pendente', 'enviar_pendentes', 'pendentes', 'DEVOLVER_FILA', 42, null]) {
+    for (const disposition of ['pendente', 'enviar_pendentes', 'DEVOLVER_FILA', 42, null]) {
       const r = await logout(a.cookie, { disposition });
       assert.equal(r.statusCode, 400, `destino ${String(disposition)} deve ser rejeitado`);
     }
     assert.equal(await me(a.cookie), 200);
     assert.equal((await convRow(c)).status, 'em_atendimento');
     const status = (await admin.query(`SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conrelid='conversations'::regclass AND contype='c' AND pg_get_constraintdef(oid) LIKE '%status%'`)).rows.map((r) => r.d).join(' ');
-    // CONV-12 (migração 0054) acrescentou o estado 'pendente' ao contrato de status. O logout continua sem destino de
-    // pendência: as tentativas acima seguem recusadas com 400. Esta asserção passou a verificar o novo contrato.
+    // CONV-12 (migração 0054) acrescentou o estado 'pendente' ao contrato de status.
     assert.ok(/pendente/.test(status), 'CONV-12: o estado pendente faz parte do contrato de status');
   });
 

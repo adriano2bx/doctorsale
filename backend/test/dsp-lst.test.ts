@@ -13,6 +13,7 @@ import type { AppConfig } from '../src/config.js';
 import { latestMigrationVersion } from '../src/migrations.js';
 import { hashPassword } from '../src/security.js';
 import { realSendBlockers, PROOF } from '../src/dsp-lst.js';
+import { enableImplementationPermissions } from './implementation-permission-gates.js';
 
 const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
 const cfg: AppConfig = {
@@ -25,6 +26,7 @@ const cfg: AppConfig = {
 interface Actor { cookie: string; userId: string }
 
 describe('LST/DSP · autorização, tenant, transições e simulação sem envio', () => {
+  let restoreImplementationPermissions = () => {};
   let app: FastifyInstance;
   let pool: pg.Pool;
   let admin: pg.Pool;
@@ -124,6 +126,9 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
   }
 
   before(async () => {
+    restoreImplementationPermissions = enableImplementationPermissions(
+      'lst.edit', 'dsp.pause', 'dsp.end', 'dsp.report', 'dsp.approve_volume', 'dsp.recipients.view',
+    );
     if (!process.env.DATABASE_URL || !process.env.DATABASE_APP_URL) {
       throw new Error('DATABASE_URL e DATABASE_APP_URL devem estar definidas');
     }
@@ -136,6 +141,13 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
     orgB = await makeOrg(`lst-b-${stamp}`);
     const masterProfileA = await profileId(orgA, 'Master');
     const masterProfileB = await profileId(orgB, 'Master');
+    for (const profileId of [masterProfileA, masterProfileB]) {
+      await admin.query(
+        `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
+         VALUES($1, $2, 'lst.edit') ON CONFLICT DO NOTHING`,
+        [profileId === masterProfileA ? orgA : orgB, profileId],
+      );
+    }
     const viewerProfile = await customProfile(orgA, 'Consulta DSP', ['lst.view', 'dsp.view', 'contact.read']);
     const agenteProfile = await profileId(orgA, 'Agente');
 
@@ -171,6 +183,7 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
     if (app) await app.close();
     if (pool) await pool.end();
     if (admin) await admin.end();
+    restoreImplementationPermissions();
   });
 
   describe('autorização', () => {
@@ -192,13 +205,13 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       assert.equal((await api(viewerA, 'GET', `/api/dsp/campaigns/${crypto.randomUUID()}/recipients`)).statusCode, 403);
     });
 
-    it('Master recebe as permissões LST/DSP no perfil padrão', async () => {
+    it('fixture Master recebe as permissões de implementação somente para esta suíte', async () => {
       const n = await countRows(
         `SELECT count(*)::int AS n FROM access_profile_permissions ap JOIN access_profiles p ON p.id = ap.profile_id
           WHERE p.organization_id = $1 AND p.is_master AND (ap.permission LIKE 'lst.%' OR ap.permission LIKE 'dsp.%')`,
         [orgA],
       );
-      assert.equal(n, 11);
+      assert.equal(n, 12);
     });
   });
 
@@ -545,6 +558,31 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
         'aprovacao_volume_nao_configurada', 'envio_externo_nao_configurado',
       ]);
       assert.equal(PROOF.localCandidateRule, 'local_only');
+    });
+  });
+
+  describe('CTT-27 · contatos manuais em rascunho de lista', () => {
+    it('complementa filtros sem contornar consentimento, status ativo ou imutabilidade após publicar', async () => {
+      const listRes=await api(masterA,'POST','/api/lst/lists',await fullListPayload('Lista manual sintética',[productA],{audience:{statuses:['Perdido']}}));
+      assert.equal(listRes.statusCode,201,listRes.body);const listId=listRes.json().id;
+      assert.equal((await api(masterA,'GET',`/api/lst/lists/${listId}/audience`)).json().matched,0);
+      const add=await api(masterA,'POST','/api/contacts/bulk',{contactIds:[consentedActiveContact,noConsentContact,consentedInactiveContact],action:'add_to_list',listId});
+      assert.equal(add.statusCode,200,add.body);assert.equal(add.json().count,3);
+      const list=await api(masterA,'GET',`/api/lst/lists/${listId}`);assert.equal(list.json().revision,2);
+      const audience=(await api(masterA,'GET',`/api/lst/lists/${listId}/audience`)).json();
+      assert.equal(audience.matched,3);assert.equal(audience.localCandidates,1);
+      assert.equal(audience.excluded.withoutPromotionalConsent,1);assert.equal(audience.excluded.inactiveOrLostStatus,1);
+      for(const forbidden of [consentedActiveContact,noConsentContact,consentedInactiveContact,'Alfa Teste','Bravo Teste','Charlie Teste','11911112222'])assert.ok(!JSON.stringify(audience).includes(forbidden));
+      const crossTenant=await api(masterB,'POST','/api/contacts/bulk',{contactIds:[consentedActiveContact],action:'add_to_list',listId});
+      assert.equal(crossTenant.statusCode,404);
+      const remove=await api(masterA,'POST','/api/contacts/bulk',{contactIds:[noConsentContact],action:'remove_from_list',listId});
+      assert.equal(remove.statusCode,200,remove.body);assert.equal(remove.json().count,1);
+      assert.equal((await api(masterA,'GET',`/api/lst/lists/${listId}`)).json().revision,3);
+      assert.equal((await api(masterA,'POST',`/api/lst/lists/${listId}/publish`)).statusCode,201);
+      const immutable=await api(masterA,'POST','/api/contacts/bulk',{contactIds:[noConsentContact],action:'add_to_list',listId});
+      assert.equal(immutable.statusCode,409);assert.equal(immutable.json().error.code,'list_not_draft');
+      const denied=await api(viewerA,'POST','/api/contacts/bulk',{contactIds:[consentedActiveContact],action:'add_to_list',listId});
+      assert.equal(denied.statusCode,403);
     });
   });
 
@@ -1118,6 +1156,22 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       assert.equal((await api(masterA, 'GET', `/api/dsp/campaigns/${scheduledId}/metrics`)).statusCode, 200);
     });
 
+    it('DSP-02: agrega indicadores locais por canal, sem confundir simulação com envio e isolando tenant', async () => {
+      assert.equal((await api(viewerA, 'GET', '/api/dsp/metrics/by-channel')).statusCode, 403);
+      for (const actor of [masterA, masterB]) {
+        const response = await api(actor, 'GET', '/api/dsp/metrics/by-channel');
+        assert.equal(response.statusCode, 200);
+        const body = response.json();
+        assert.equal(body.scope, 'organization_all_time');
+        assert.equal(body.notSent, true);
+        assert.deepEqual(body.items.map((item: any) => item.channel), ['whatsapp', 'telegram', 'email']);
+        assert.ok(body.items.every((item: any) => [item.delivered, item.read, item.clicks, item.responses, item.conversions, item.failures, item.costCents].every((v: unknown) => v === null)));
+        const orgId = actor === masterA ? orgA : orgB;
+        const expected = Number((await admin.query("SELECT count(*)::int AS n FROM dsp_campaigns WHERE organization_id = $1 AND channel = 'whatsapp'", [orgId])).rows[0].n);
+        assert.equal(body.items[0].campaigns, expected);
+      }
+    });
+
     it('dsp.end: sem a permissão, encerrar responde 403 e a campanha permanece agendada', async () => {
       assert.equal((await api(pausaSemEncerrar, 'POST', `/api/dsp/campaigns/${scheduledId}/end`)).statusCode, 403);
       assert.equal((await admin.query('SELECT status FROM dsp_campaigns WHERE id = $1', [scheduledId])).rows[0].status, 'scheduled');
@@ -1209,7 +1263,12 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       const slug = `lst-cc-${stamp}`;
       const orgId = await makeOrg(slug);
       const email = `master-${stamp}@test.local`;
-      await makeUser(orgId, await profileId(orgId, 'Master'), 'master', email);
+      const masterProfile = await profileId(orgId, 'Master');
+      await admin.query(
+        `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
+         VALUES($1, $2, 'lst.edit') ON CONFLICT DO NOTHING`, [orgId, masterProfile],
+      );
+      await makeUser(orgId, masterProfile, 'master', email);
       const master: Actor = { cookie: await login(slug, email), userId: '' };
       const productId = await createProduct(master, `Serviço ${tag}`, 9000);
       const contacts: string[] = [];
@@ -1546,6 +1605,9 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
 //   c1 Cliente / 10 a 20 funcionários / gerente m1;  c2 Parceiro / Acima de 200 funcionários / gerente m2;  c3 Cliente / sem porte / gerente m1.
 //   k1→c1 consentido · k2→c2 consentido · k3→c3 consentido · k4 sem empresa, consentido · k5→c1 sem consentimento · k6→c2 consentido e Inativo.
 describe('LST-05 · filtros de empresas no público', () => {
+  // Exercita a implementação atrás do gate de proposta. A negação real de produção
+  // permanece coberta por tests/e2e/proposal-permissions.test.mjs.
+  let restoreImplementationPermissions = () => {};
   let app5: FastifyInstance;
   let pool5: pg.Pool;
   let admin5: pg.Pool;
@@ -1617,6 +1679,12 @@ describe('LST-05 · filtros de empresas no público', () => {
     await admin5.query('SELECT public.access_create_default_profiles($1)', [orgId]);
     const masterEmail = `master-${slug}@test.local`;
     const masterId = await user5(orgId, await profile5(orgId, 'Master'), 'master', masterEmail);
+    const masterProfileId = await profile5(orgId, 'Master');
+    await admin5.query(
+      `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
+       VALUES($1, $2, 'lst.edit'), ($1, $2, 'dsp.recipients.view') ON CONFLICT DO NOTHING`,
+      [orgId, masterProfileId],
+    );
     const agenteProfile = await profile5(orgId, 'Agente');
     const m1 = await user5(orgId, agenteProfile, 'agente', `gerente-a-${slug}@test.local`);
     const m2 = await user5(orgId, agenteProfile, 'agente', `gerente-b-${slug}@test.local`);
@@ -1702,6 +1770,7 @@ describe('LST-05 · filtros de empresas no público', () => {
   let productS: string;
 
   before(async () => {
+    restoreImplementationPermissions = enableImplementationPermissions('lst.edit', 'dsp.end', 'dsp.recipients.view');
     if (!process.env.DATABASE_URL || !process.env.DATABASE_APP_URL) {
       throw new Error('DATABASE_URL e DATABASE_APP_URL devem estar definidas');
     }
@@ -1718,6 +1787,7 @@ describe('LST-05 · filtros de empresas no público', () => {
     if (app5) await app5.close();
     if (pool5) await pool5.end();
     if (admin5) await admin5.end();
+    restoreImplementationPermissions();
   });
 
   describe('contrato: persistência, validação e compatibilidade', () => {

@@ -14,6 +14,7 @@ describe('Produtos e Serviços · Bloqueios corrigidos', () => {
   let orgId: string;
   let userId: string;
   let token: string;
+  let catalogExporterToken: string;
   let otherOrgToken: string;
   let categoryId: string;
   let familyId: string;
@@ -47,6 +48,21 @@ describe('Produtos e Serviços · Bloqueios corrigidos', () => {
           [slug, 'Test PRD Org', 'saude']
         );
         orgId = orgRes.rows[0].id;
+
+        const exporterProfile = (await client.query(
+          "INSERT INTO access_profiles(organization_id, name, conversation_view) VALUES($1, 'CSV export reader', 'none') RETURNING id",
+          [orgId],
+        )).rows[0].id;
+        await client.query(
+          `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
+           VALUES($1, $2, 'products.view'), ($1, $2, 'products.export')`,
+          [orgId, exporterProfile],
+        );
+        await client.query(
+          `INSERT INTO users(organization_id, email_norm, full_name, password_hash, role, profile_id, created_at)
+           VALUES($1, $2, 'Catalog Export Reader', $3, 'agente', $4, now())`,
+          [orgId, `exporter-${slug}@test.local`, await hashPassword(TEST_PASSWORD), exporterProfile],
+        );
 
         const otherOrg = (await client.query(
           'INSERT INTO organizations(slug, name, org_type) VALUES($1, $2, $3) RETURNING id',
@@ -86,6 +102,12 @@ describe('Produtos e Serviços · Bloqueios corrigidos', () => {
         });
         const cookie = loginRes.cookies.find(c => c.name === 'ds_session');
         token = cookie?.value || '';
+
+        const exporterLogin = await instance.inject({
+          method: 'POST', url: '/api/auth/login',
+          payload: { orgSlug: slug, email: `exporter-${slug}@test.local`, password: TEST_PASSWORD },
+        });
+        catalogExporterToken = exporterLogin.cookies.find(c => c.name === 'ds_session')?.value || '';
 
         const otherLogin = await instance.inject({
           method: 'POST', url: '/api/auth/login',
@@ -450,6 +472,95 @@ describe('Produtos e Serviços · Bloqueios corrigidos', () => {
         cookies: { ds_session: token }
       });
       assert.strictEqual(res.statusCode, 200);
+    });
+  });
+
+  describe('PRD-Export · CSV tenant-scoped e sensível por permissão', () => {
+    it('exporta os filtros solicitados, neutraliza fórmulas e exclui custo sem grant', async () => {
+      const sku = `CSV-EXP-${Date.now()}`;
+      const created = await instance.inject({
+        method: 'POST', url: '/api/products', cookies: { ds_session: token },
+        payload: {
+          type: 'product', categoryId, familyId, name: '=2+2', sku,
+          description: '  @SUM(1,1)', defaultValueCents: 12345, costCents: 4321,
+        },
+      });
+      assert.equal(created.statusCode, 201);
+
+      const denied = await instance.inject({ method: 'GET', url: '/api/products/export.csv' });
+      assert.equal(denied.statusCode, 401);
+
+      const withoutCost = await instance.inject({
+        method: 'GET', url: `/api/products/export.csv?type=product&categoryId=${categoryId}&familyId=${familyId}&search=${encodeURIComponent(sku)}&status=active`,
+        cookies: { ds_session: catalogExporterToken },
+      });
+      assert.equal(withoutCost.statusCode, 200);
+      assert.match(withoutCost.headers['content-type'] || '', /text\/csv/i);
+      assert.match(withoutCost.headers['content-disposition'] || '', /attachment; filename="doctorsale-produtos-/);
+      assert.equal(withoutCost.headers['x-exported-count'], '1');
+      assert.match(withoutCost.body, /'\=2\+2/);
+      assert.match(withoutCost.body, /'@SUM/);
+      assert.doesNotMatch(withoutCost.body, /Custo \(centavos\)|4321/);
+
+      const withCost = await instance.inject({
+        method: 'GET', url: `/api/products/export.csv?search=${encodeURIComponent(sku)}`,
+        cookies: { ds_session: token },
+      });
+      assert.equal(withCost.statusCode, 200);
+      assert.match(withCost.body, /Custo \(centavos\)/);
+      assert.match(withCost.body, /4321/);
+    });
+  });
+
+  describe('PRD-Import · CSV create-only e tenant-scoped', () => {
+    it('pré-valida o arquivo, ignora custo/estoque exportados e cria o item somente após confirmação', async () => {
+      const sku = `CSV-IMP-${Date.now()}`;
+      const csv = [
+        'Tipo,SKU,Nome,Descrição,Categoria,Família,Valor padrão (centavos),Ativo,Criado em,Custo (centavos),Estoque (unidades),Capacidade (vagas)',
+        `product,${sku},"'=2+2","Descrição, ""com aspas""",Test Category,Test Family,12345,Não,2026-01-01,999,77,55`,
+      ].join('\r\n');
+      const denied = await instance.inject({
+        method: 'POST', url: '/api/products/import.csv?preview=true', payload: { csv }, cookies: { ds_session: catalogExporterToken },
+      });
+      assert.equal(denied.statusCode, 403);
+
+      const preview = await instance.inject({
+        method: 'POST', url: '/api/products/import.csv?preview=true', payload: { csv }, cookies: { ds_session: token },
+      });
+      assert.equal(preview.statusCode, 200, preview.body);
+      assert.deepEqual(preview.json(), { count: 1, preview: true });
+      assert.equal((await pool.query('SELECT count(*)::integer AS n FROM products WHERE organization_id = $1 AND sku = $2', [orgId, sku])).rows[0].n, 0);
+
+      const committed = await instance.inject({
+        method: 'POST', url: '/api/products/import.csv', payload: { csv }, cookies: { ds_session: token },
+      });
+      assert.equal(committed.statusCode, 201, committed.body);
+      assert.deepEqual(committed.json(), { count: 1, preview: false });
+      const stored = (await pool.query('SELECT name, description, default_value_cents, cost_cents, stock_units, stock_initialized, active FROM products WHERE organization_id = $1 AND sku = $2', [orgId, sku])).rows[0];
+      assert.equal(stored.name, '=2+2');
+      assert.equal(stored.description, 'Descrição, "com aspas"');
+      assert.equal(stored.default_value_cents, 12345);
+      assert.equal(stored.cost_cents, null);
+      assert.equal(stored.stock_units, null);
+      assert.equal(stored.stock_initialized, false);
+      assert.equal(stored.active, true);
+    });
+
+    it('recusa duplicidade e não grava nenhuma linha do arquivo', async () => {
+      const duplicateSku = `CSV-DUP-${Date.now()}`;
+      const newSku = `CSV-NEW-${Date.now()}`;
+      const create = await instance.inject({
+        method: 'POST', url: '/api/products', cookies: { ds_session: token },
+        payload: { type: 'product', categoryId, familyId, name: 'Existing item', sku: duplicateSku, defaultValueCents: 1 },
+      });
+      assert.equal(create.statusCode, 201);
+      const row = (sku: string, name: string) => `product,${sku},${name},,Test Category,Test Family,100`;
+      const csv = ['Tipo,SKU,Nome,Descrição,Categoria,Família,Valor padrão (centavos)', row(newSku, 'New item'), row(duplicateSku, 'Duplicate item')].join('\n');
+      const res = await instance.inject({
+        method: 'POST', url: '/api/products/import.csv', payload: { csv }, cookies: { ds_session: token },
+      });
+      assert.equal(res.statusCode, 409);
+      assert.equal((await pool.query('SELECT count(*)::integer AS n FROM products WHERE organization_id = $1 AND sku = $2', [orgId, newSku])).rows[0].n, 0);
     });
   });
 

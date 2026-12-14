@@ -8,8 +8,9 @@
 // sem overflow horizontal em 1440×900 e 390×844.
 // Contrato (MVP-LOCAL-HTTP.md, CONV-39): queueReason aceita somente os códigos da Entrada spam, contato_engano,
 // mensagem_duplicada e resolvido_outro_canal. O endpoint não consulta /api/close-reasons (motivos CONV-38).
-// Evidência: capturas em artifacts/qa/conversation-close-in-queue-e2e-adaptation-20261210/ui/.
-// Pré-requisitos: frontend/dist construído ("npm run build" em frontend/) e Chrome instalado (CHROME_BIN).
+// Evidência: defina CONV39_EVIDENCE_DIR ou use o diretório único gerado por execução.
+// Com BASE_URL, navega no web do stack QA e intercepta todas as chamadas /api; sem BASE_URL, serve frontend/dist local.
+// Chrome instalado é requerido (CHROME_BIN).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -19,7 +20,11 @@ import { assertDistBuilt, launchChrome, openPage, serveDist } from './ui-harness
 
 const ok = (json) => ({ status: 200, json });
 const err = (status, code, message) => ({ status, json: { error: { code, message } } });
-const SHOTS = fileURLToPath(new URL('../../artifacts/qa/conversation-close-in-queue-e2e-adaptation-20261210/ui/', import.meta.url));
+const QA_BASE_URL = process.env.BASE_URL;
+const DEFAULT_SHOTS = `conversation-close-in-queue-${new Date().toISOString().replace(/[^0-9TZ]/g, '')}-${process.pid}`;
+const SHOTS = process.env.CONV39_EVIDENCE_DIR
+  ? path.resolve(process.env.CONV39_EVIDENCE_DIR)
+  : fileURLToPath(new URL(`../../artifacts/qa/${DEFAULT_SHOTS}/`, import.meta.url));
 
 // Códigos e rótulos da Entrada (frontend/src/Atendimento.tsx QUEUE_CLOSE_REASONS; backend app.ts QUEUE_CLOSE_REASON_BY_CODE).
 const QUEUE_REASONS = [
@@ -88,8 +93,10 @@ function makeMock(s) {
 let chrome;
 let dist;
 before(async () => {
-  assertDistBuilt();
-  dist = await serveDist();
+  if (!QA_BASE_URL) {
+    assertDistBuilt();
+    dist = await serveDist();
+  }
   chrome = await launchChrome();
   await mkdir(SHOTS, { recursive: true });
 });
@@ -106,7 +113,7 @@ async function shot(page, name) {
   await writeFile(path.join(SHOTS, name), Buffer.from(data, 'base64'));
 }
 async function openAtendimento(page) {
-  await page.goto(`${dist.url}/`);
+  await page.goto(`${QA_BASE_URL ?? dist.url}/`);
   await page.waitFor('[...document.querySelectorAll(".nav")].some((b) => b.textContent.includes("Atendimento"))', { label: 'menu Atendimento' });
   await page.click('.nav', 'Atendimento', { exact: false });
   await page.waitFor('document.querySelectorAll(".q-item").length > 0', { label: 'lista da Entrada' });
@@ -198,6 +205,7 @@ test('CONV-39 UI · sucesso envia {queueReason, expectedVersion}, remove a conve
   await page.waitFor(modalClosed, { label: 'modal fechado após sucesso' });
   await page.waitFor('[...document.querySelectorAll(".notice.ok")].some((n) => n.textContent.includes("Conversa encerrada na entrada"))', { label: 'confirmação de sucesso' });
   assert.deepEqual(s.closeRequests, [{ id: CONV_ID, body: { queueReason: 'spam', expectedVersion: 3 } }]);
+  await page.waitFor(`[...document.querySelectorAll(".q-item .qc .nm")].every((n) => n.textContent !== ${JSON.stringify(CONTACT.name)})`, { label: 'conversa saiu da Entrada' });
   assert.equal(await page.evaluate(`[...document.querySelectorAll(".q-item .qc .nm")].some((n) => n.textContent === ${JSON.stringify(CONTACT.name)})`), false, 'conversa saiu da Entrada');
   const paths = page.requests.map((r) => `${r.method} ${r.path}`);
   assert.equal(paths.some((p) => /\/messages|\/accept|\/flows|\/reply|\/send/i.test(p)), false, 'sem mensagem, aceite ou Flow');

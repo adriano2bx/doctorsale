@@ -18,6 +18,7 @@ import { HttpError, withTenant } from '../src/db.js';
 import { flowConversationDraft, registerFlowRoutes } from '../src/flows.js';
 import { latestMigrationVersion } from '../src/migrations.js';
 import { hashPassword } from '../src/security.js';
+import { enableImplementationPermissions } from './implementation-permission-gates.js';
 
 const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
 const cfg: AppConfig = {
@@ -62,6 +63,7 @@ it('FLW-12 autentica e bloqueia ambos os métodos sem consultar o pool de negóc
 describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, escopo, CONV-05, idempotência e rollback', {
   skip: !(process.env.DATABASE_URL && process.env.DATABASE_APP_URL) && 'defina DATABASE_URL e DATABASE_APP_URL',
 }, () => {
+  let restoreImplementationPermissions = () => {};
   let app: FastifyInstance;
   let pool: pg.Pool;
   let admin: pg.Pool;
@@ -70,6 +72,7 @@ describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, es
   let orgB = '';
   let total: Actor;
   let escopo: Actor;
+  let flowOutsideConversationScope: Actor;
   const withoutPermission = new Map<string, Actor>();
   let masterB: Actor;
   let defOpp = '';
@@ -119,7 +122,8 @@ describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, es
     return r.rows[0].id;
   }
   async function customProfile(orgId: string, name: string, perms: string[], view: string): Promise<string> {
-    const r = await admin.query('INSERT INTO access_profiles(organization_id, name, conversation_view) VALUES($1, $2, $3) RETURNING id',
+    const r = await admin.query(`INSERT INTO access_profiles(organization_id, name, conversation_view, contact_view)
+      VALUES($1, $2, $3, 'all') RETURNING id`,
       [orgId, name, view]);
     for (const perm of perms) {
       await admin.query('INSERT INTO access_profile_permissions(organization_id, profile_id, permission) VALUES($1, $2, $3)', [orgId, r.rows[0].id, perm]);
@@ -141,7 +145,7 @@ describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, es
     const principal: Principal = {
       sessionId: '', userId, orgId, orgName: `Org ${slug}`, orgSlug: slug, orgType: 'negocios',
       userName: access.name, profile: { id: access.profileId, name: access.profileName, isMaster: access.isMaster },
-      conversationView: access.conversationView, permissions: access.permissions,
+      conversationView: access.conversationView, contactView: access.contactView, permissions: access.permissions,
       channelIds: access.channels.map((channel) => channel.id), queueIds: access.queues.map((queue) => queue.id),
       scope: { channels: access.channels, queues: access.queues },
     };
@@ -193,6 +197,7 @@ describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, es
   }
 
   before(async () => {
+    restoreImplementationPermissions = enableImplementationPermissions('flow.move', 'flow.close', 'flow.view_global');
     if (!process.env.DATABASE_URL || !process.env.DATABASE_APP_URL) throw new Error('DATABASE_URL e DATABASE_APP_URL devem estar definidas');
     pool = new pg.Pool({ connectionString: process.env.DATABASE_APP_URL });
     admin = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -233,6 +238,9 @@ describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, es
 
     total = await actorFor(slugA, orgA, uTotal, 'total');
     escopo = await actorFor(slugA, orgA, uEscopo, 'escopo');
+    const pFlowOutsideConvScope = await customProfile(orgA, 'FLW12 Flow global, conversas minhas', TOTAL_PERMS, 'mine');
+    const uFlowOutsideConvScope = await makeUser(orgA, pFlowOutsideConvScope, 'flow-global-conv-mine');
+    flowOutsideConversationScope = await actorFor(slugA, orgA, uFlowOutsideConvScope, 'flow-global-conv-mine');
     for (const perm of PREVIOUS_GATE_PERMS) {
       const profile = await customProfile(orgA, `FLW12 sem ${perm}`, TOTAL_PERMS.filter((key) => key !== perm), 'all');
       const label = `sem-${perm.replace('.', '-')}`;
@@ -272,6 +280,7 @@ describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, es
     await app?.close();
     await pool?.end();
     await admin?.end();
+    restoreImplementationPermissions();
     void logs;
   });
 
@@ -462,7 +471,8 @@ describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, es
     assert.equal(await count('SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1', [convF1]), 0, 'nenhuma mensagem gravada');
     const events = (await admin.query('SELECT kind, label FROM conversation_events WHERE conversation_id = $1 ORDER BY kind', [convF1])).rows;
     assert.deepEqual(events.map((e) => e.kind).sort(), ['aberta', 'iniciada_flow']);
-    assert.equal(events.find((e) => e.kind === 'iniciada_flow').label, 'Conversa iniciada a partir do flow Oportunidade Sintética 1');
+    assert.equal(events.find((e) => e.kind === 'iniciada_flow').label, 'Conversa iniciada a partir de um Flow');
+    assert.equal(events.some((e) => e.label.includes('Oportunidade Sintética 1')), false, 'evento não persiste o título do Flow na timeline de conversa');
     const start = (await admin.query('SELECT flow_id, conversation_id, idempotency_key FROM flow_conversation_starts WHERE conversation_id = $1', [convF1])).rows[0];
     assert.equal(start.flow_id, f1);
     assert.equal(start.idempotency_key, key);
@@ -482,6 +492,22 @@ describe('FLW-12 · iniciar conversa a partir do flow · tenant, permissões, es
     const timeline = await ok(total, 'GET', `/api/flows/${f1}/timeline`);
     const item = timeline.items.find((i: { eventType: string }) => i.eventType === 'conversation_started');
     assert.equal(item.conversationId, convF1);
+
+    // A timeline da conversa exige conv.view, não flow.view: nem o evento nem a origem
+    // podem revelar o título do Flow a esse ator.
+    const noFlowView = withoutPermission.get('flow.view')!;
+    const conversation = await ok(noFlowView, 'GET', `/api/conversations/${convF1}`);
+    assert.deepEqual(conversation.origin, { type: 'flow', flowId: null, flowTitle: null });
+    const conversationTimeline = await ok(noFlowView, 'GET', `/api/conversations/${convF1}/timeline`);
+    assert.equal(conversationTimeline.items.some((e: { label: string }) => e.label.includes('Oportunidade Sintética 1')), false);
+    assert.equal(conversationTimeline.items.find((e: { kind: string }) => e.kind === 'iniciada_flow').label,
+      'Conversa iniciada a partir de um Flow');
+
+    const noConversationGrant = withoutPermission.get('conv.view')!;
+    const flowTimelineWithoutConversationGrant = await ok(noConversationGrant, 'GET', `/api/flows/${f1}/timeline`);
+    assert.equal(flowTimelineWithoutConversationGrant.items.find((e: { eventType: string }) => e.eventType === 'conversation_started').conversationId, null);
+    const flowTimelineOutsideConversationScope = await ok(flowOutsideConversationScope, 'GET', `/api/flows/${f1}/timeline`);
+    assert.equal(flowTimelineOutsideConversationScope.items.find((e: { eventType: string }) => e.eventType === 'conversation_started').conversationId, null);
   });
 
   it('CONV-05: outro flow do mesmo contato com conversa aberta → 409 conversation_in_progress, sem segundo protocolo', async () => {

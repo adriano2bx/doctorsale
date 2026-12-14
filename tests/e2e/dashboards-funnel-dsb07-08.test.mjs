@@ -13,9 +13,9 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const EVIDENCE = path.resolve(process.env.FUNNEL0708_EVIDENCE_DIR ?? path.join(ROOT, 'artifacts/qa/dashboards-funnel-dsb07-08-20261210'));
 const FROM = '2026-12-01T00:00:00.000Z';
 const TO = '2027-01-01T00:00:00.000Z';
-const PERMS_FULL = ['dashboard.view', 'conv.view', 'flow.view', 'flow.value.view'];
-const PERMS_NO_VALUE = ['dashboard.view', 'conv.view', 'flow.view'];
-const PERMS_NO_FLOW = ['dashboard.view', 'conv.view'];
+const PERMS_FULL = ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'conv.view', 'flow.view', 'flow.value.view'];
+const PERMS_NO_VALUE = ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'conv.view', 'flow.view'];
+const PERMS_NO_FLOW = ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'conv.view'];
 const FUNNEL_X = '00000000-0000-4000-8000-0000000000f1';
 const FUNNEL_Y = '00000000-0000-4000-8000-0000000000f2';
 

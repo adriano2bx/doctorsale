@@ -30,12 +30,12 @@ test('cadastro CRM de empresa e vínculo profissional de contato isolados por or
  const page1=await call('GET',`/api/companies/${cid}/timeline?limit=1`,{cookie:a.cookie});assert.equal(page1.status,200,page1.raw);assert.equal(page1.data.items.length,1);assert.equal(page1.data.hasMore,true);assert.ok(page1.data.nextCursor);assert.equal(page1.data.items[0].id,expectedOrder[0]);
  const page2=await call('GET',`/api/companies/${cid}/timeline?limit=1&cursor=${encodeURIComponent(page1.data.nextCursor)}`,{cookie:a.cookie});assert.equal(page2.status,200,page2.raw);assert.equal(page2.data.items.length,1);assert.equal(page2.data.hasMore,false);assert.equal(page2.data.nextCursor,null);assert.equal(page2.data.items[0].id,expectedOrder[1]);
  assert.equal((await call('GET',`/api/companies/${cid}/timeline?limit=101`,{cookie:a.cookie})).status,400);assert.equal((await call('GET',`/api/companies/${cid}/timeline?cursor=inv%C3%A1lido`,{cookie:a.cookie})).status,400);
- const restricted=await login(ORG_A,EMAIL.consulta);if(restricted.me.permissions.includes('contact.read')){const hidden=await call('GET',`/api/companies/${cid}/timeline`,{cookie:restricted.cookie});assert.equal(hidden.status,200,hidden.raw);if(!restricted.me.permissions.includes('contact.sensitive.read'))assert.ok(hidden.data.items.every(x=>x.description===null));}
+ const restricted=await login(ORG_A,EMAIL.consulta);if(restricted.me.permissions.includes('contact.read')){const hidden=await call('GET',`/api/companies/${cid}/timeline`,{cookie:restricted.cookie});assert.equal(hidden.status,200,hidden.raw);if(!restricted.me.permissions.includes('contact.sensitive.read'))assert.deepEqual(hidden.data,{items:[],hasMore:false,nextCursor:null});}
  assert.equal((await call('GET',`/api/companies/${cid}/timeline`,{cookie:b.cookie})).status,404);
  const blockedDelete=await call('DELETE',`/api/companies/${cid}`,{cookie:a.cookie});assert.equal(blockedDelete.status,409);assert.equal(blockedDelete.data.error.code,'company_in_use');
  const changed=await call('PATCH',`/api/companies/${cid}`,{cookie:a.cookie,body:{status:'Inativa',address:'Endereço sintético'}});assert.equal(changed.status,200);assert.equal(changed.data.status,'Inativa');
  const crossLink=await call('PATCH',`/api/contacts/${contact.data.id}`,{cookie:a.cookie,body:{companyId:otherOrg.data.id}});
- assert.equal(crossLink.status,400);
+ assert.equal(crossLink.status,404);
  const editContact=await call('PATCH',`/api/contacts/${contact.data.id}`,{cookie:a.cookie,body:{jobTitle:'Cargo Atualizado'}});
  assert.equal(editContact.status,200,editContact.raw);assert.equal(editContact.data.professional.jobTitle,'Cargo Atualizado');assert.equal(editContact.data.professional.companyId,cid);
  const unlink=await call('PATCH',`/api/contacts/${contact.data.id}`,{cookie:a.cookie,body:{companyId:null}});assert.equal(unlink.status,200);assert.equal(unlink.data.professional.companyId,null);

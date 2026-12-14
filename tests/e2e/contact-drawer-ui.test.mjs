@@ -38,12 +38,15 @@ const card = (id, fullName) => ({
   marketingConsent: { status: 'not_recorded', channel: null, recordedAt: null },
   cpf: '00000000001', convenio: null, plano: null, observations: null, sensitiveHidden: false, health: { sex: null, age: null },
   contactTags: [], contactTagsHidden: false,
+  professionalTags: [], professionalTagsHidden: false,
   professional: { activity: null, companyId: null, companyName: null, jobTitle: null, workMobile: null, workPhone: null, workEmail: null },
+  socialProfiles: { whatsapp: null, linkedin: 'https://www.linkedin.com/in/perfil-sintetico', facebook: null, instagram: null, telegram: null, tiktok: null },
 });
 
 function newState() {
   return {
-    patches: [], posts: [], filterByName: false,
+    patches: [], posts: [], professionalTags: [], filterByName: false,
+    documentTypes: [{ id: 'doc-type-synthetic', ownerType: 'contact', name: 'Termo sintético', active: true }],
     cards: { [C.A]: card(C.A, 'Ana Sintética'), [C.B]: card(C.B, 'Bruno Sintético') },
   };
 }
@@ -51,6 +54,10 @@ function newState() {
 function makeMock(s) {
   return async ({ method, path: p, body }) => {
     if (method === 'GET' && p === '/api/me') return ok(ME);
+    if (method === 'GET' && p === '/api/document-types') return ok({ items: s.documentTypes });
+    if (method === 'GET' && /^\/api\/(?:contacts|companies)\/[^/]+\/documents$/.test(p)) return ok({ items: [] });
+    if (method === 'GET' && /^\/api\/contacts\/[^/]+\/photo$/.test(p)) return fail(404, 'Foto não cadastrada');
+    if (method === 'POST' && p === '/api/document-types') { const item = { id: 'doc-type-added', ownerType: body.ownerType, name: body.name, active: true }; s.documentTypes.push(item); s.posts.push({ method, path: p, body }); return { status: 201, json: item }; }
     if (method === 'GET' && p === '/api/contact-qualification-options') return ok(OPTIONS);
     // Busca é POST /api/contacts/search com JSON no corpo; não é gravação e não entra em s.posts.
     if (method === 'POST' && p === '/api/contacts/search') {
@@ -64,7 +71,7 @@ function makeMock(s) {
     if (single && method === 'PATCH') {
       s.patches.push(body);
       const cur = s.cards[single[1]];
-      const next = { ...cur, fullName: body.fullName ?? cur.fullName };
+      const next = { ...cur, fullName: body.fullName ?? cur.fullName, socialProfiles: { ...cur.socialProfiles, ...Object.fromEntries(['whatsapp','linkedin','facebook','instagram','telegram','tiktok'].filter(k => Object.hasOwn(body, k)).map(k => [k, body[k]])) } };
       s.cards[single[1]] = next;
       return ok(next);
     }
@@ -84,6 +91,9 @@ function makeMock(s) {
     }
     if (method === 'GET' && p === '/api/contact-assignment-options') return ok({ items: [] });
     if (method === 'GET' && p === '/api/contact-tags') return ok({ items: [] });
+    if (method === 'GET' && p === '/api/professional-tags') return ok({ items: s.professionalTags.filter(t=>t.active) });
+    const professional = p.match(/^\/api\/contacts\/([^/]+)\/professional-tags$/);
+    if (professional && method === 'PUT') { const next=body.tagIds.map(id=>s.professionalTags.find(t=>t.id===id)).filter(Boolean);s.cards[professional[1]].professionalTags=next;s.posts.push({method,path:p,body});return ok({items:next}); }
     if (method === 'GET' && p === '/api/companies') return ok({ items: [], count: 0 });
     if (method === 'GET' && /^\/api\/companies\/[^/]+\/timeline$/.test(p)) return ok({ items: [], hasMore: false, nextCursor: null });
     if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
@@ -215,17 +225,64 @@ test('desktop 1440×900: drawer de 840 px sobre a lista, Lista/Cards, X, Escape,
   await page.close();
 });
 
+test('ações nativas de contato abrem somente discador e rascunho de e-mail', async () => {
+  const s = newState();
+  s.cards[C.A].email = 'ana@example.test';
+  const page = await openContatos(s, { width: 1440, height: 900 });
+  await openCard(page, 'Ana Sintética');
+  const actions = await page.evaluate(`({
+    phone: document.querySelector('.contact-drawer-actions a[aria-label="Ligar para o contato"]')?.getAttribute('href') ?? null,
+    email: document.querySelector('.contact-drawer-actions a[aria-label="Enviar e-mail ao contato"]')?.getAttribute('href') ?? null,
+    links: [...document.querySelectorAll('.contact-drawer-actions a')].map((a) => a.textContent.trim()),
+    note: document.querySelector('.contact-drawer-unavail')?.textContent ?? ''
+  })`);
+  assert.equal(actions.phone, 'tel:00900000001');
+  assert.equal(actions.email, 'mailto:ana@example.test');
+  assert.deepEqual(actions.links, ['Ligar', 'Enviar e-mail']);
+  assert.match(actions.note, /não enviam nem iniciam ações automaticamente/);
+  assert.deepEqual(s.posts, [], 'abrir o card não inicia ligação nem envia mensagem');
+  assert.deepEqual(page.pageErrors, []);
+  await page.close();
+});
+
+test('ações nativas ficam desabilitadas sem telefone ou e-mail válido', async () => {
+  const s = newState();
+  s.cards[C.A].phone = '';
+  s.cards[C.A].email = 'endereço inválido';
+  const page = await openContatos(s, { width: 1440, height: 900 });
+  await openCard(page, 'Ana Sintética');
+  const state = await page.evaluate(`({
+    phoneLink: !!document.querySelector('.contact-drawer-actions a[aria-label="Ligar para o contato"]'),
+    emailLink: !!document.querySelector('.contact-drawer-actions a[aria-label="Enviar e-mail ao contato"]'),
+    phoneDisabled: [...document.querySelectorAll('.contact-drawer-actions button')].some((b) => b.textContent.trim() === 'Ligar' && b.disabled),
+    emailDisabled: [...document.querySelectorAll('.contact-drawer-actions button')].some((b) => b.textContent.trim() === 'Enviar e-mail' && b.disabled)
+  })`);
+  assert.deepEqual(state, { phoneLink: false, emailLink: false, phoneDisabled: true, emailDisabled: true });
+  assert.deepEqual(s.posts, [], 'sem telefone/e-mail válido não dispara ação');
+  assert.deepEqual(page.pageErrors, []);
+  await page.close();
+});
+
 test('edição positiva: Salvar envia um PATCH, mostra o valor salvo e persiste ao reabrir', async () => {
   const s = newState();
   const page = await openContatos(s, { width: 1440, height: 900 });
   await openCard(page, 'Ana Sintética');
+  await page.evaluate(`document.querySelector('#s-red')?.scrollIntoView({block:'start'})`);
+  await page.waitFor(`!!document.querySelector('#s-red a[href="https://www.linkedin.com/in/perfil-sintetico"]')`, { label: 'link manual na seção de redes sociais' });
+  assert.equal(await page.evaluate(`document.querySelector('#s-red a[href="https://www.linkedin.com/in/perfil-sintetico"]')?.textContent === 'Abrir perfil'`), true, 'link manual fica visível no card');
+  assert.equal(await page.evaluate(`!document.querySelector('#s-red [data-channel-verified="true"]')`), true, 'link manual não recebe selo de canal validado');
+  await shot(page, '09-social-profiles-view-1440.png');
   await page.evaluate(`[...document.querySelectorAll('.contact-drawer-f button')].find((b) => b.textContent.trim() === 'Editar contato').click()`);
   await page.waitFor('!!document.querySelector(".contact-form")', { label: 'formulário de edição' });
   await page.setFieldByLabel('Nome completo', 'Ana Renomeada Sintética', { within: '.contact-form' });
+  await page.setFieldByLabel('Instagram', 'https://www.instagram.com/perfil_sintetico', { within: '.contact-form' });
+  await page.evaluate(`[...document.querySelectorAll('.contact-form fieldset')].find((f) => f.textContent.includes('Links sociais'))?.scrollIntoView({block:'center'})`);
+  await shot(page, '10-social-profiles-edit-1440.png');
   await page.evaluate(`[...document.querySelectorAll('.contact-drawer-f button')].find((b) => b.textContent.trim() === 'Salvar alterações').click()`);
   await page.waitFor(`document.querySelector('.contact-drawer-title h2')?.textContent === 'Ana Renomeada Sintética' && !document.querySelector('.contact-form')`, { label: 'valor salvo exibido' });
   assert.equal(s.patches.length, 1, 'exatamente um PATCH');
   assert.equal(s.patches[0].fullName, 'Ana Renomeada Sintética', 'PATCH com o nome editado');
+  assert.equal(s.patches[0].instagram, 'https://www.instagram.com/perfil_sintetico', 'PATCH inclui link manual');
   assert.equal(s.posts.length, 0, 'nenhuma outra escrita');
   await page.evaluate(`document.querySelector('.contact-drawer-x').click()`);
   await waitUntil(async () => !(await page.evaluate(`!!document.querySelector('.contact-drawer')`)), 'drawer fechado após gravar');
@@ -318,4 +375,62 @@ test('390×844: drawer ocupa a largura da tela, sem overflow horizontal, e fecha
   assert.ok(after.scrollW <= after.clientW, 'sem overflow horizontal após fechar em 390');
   assert.deepEqual(s.posts, []);
   await page.close();
+});
+
+test('seção Documentos carrega o catálogo e oferece upload protegido', async () => {
+  const s = newState();
+  const page = await openContatos(s, { width: 1440, height: 900 });
+  await openCard(page, 'Ana Sintética');
+  await page.click('.contact-secnav button', 'Documentos');
+  await page.waitFor('!!document.querySelector("#s-doc .crm-documents-upload")', { label: 'formulário de documentos' });
+  assert.equal(await page.evaluate('document.querySelector("#s-doc input[type=file]")?.accept.includes("application/pdf")'), true);
+  assert.equal(await page.evaluate('document.querySelector("#s-doc select")?.options.length === 1'), true);
+  assert.ok(page.requests.some(r => r.method === 'GET' && r.path === '/api/document-types' && r.query === '?ownerType=contact'));
+  assert.ok(page.requests.some(r => r.method === 'GET' && r.path === `/api/contacts/${C.A}/documents`));
+  assert.deepEqual(page.pageErrors, []);
+  assert.deepEqual(s.posts, []);
+  await page.close();
+});
+
+test('adiciona um tipo de documento configurável pela organização', async () => {
+  const s = newState();
+  const page = await openContatos(s, { width: 1440, height: 900 });
+  await openCard(page, 'Ana Sintética');
+  await page.click('.contact-secnav button', 'Documentos');
+  await page.waitFor('!!document.querySelector("#s-doc .crm-doc-type-form")', { label: 'formulário de tipos' });
+  await page.setFieldByLabel('Novo tipo de documento', 'Autorização sintética');
+  await page.click('.crm-doc-type-form button', 'Adicionar tipo');
+  await page.waitFor('document.querySelector("#s-doc select")?.textContent.includes("Autorização sintética")', { label: 'tipo adicionado ao catálogo' });
+  assert.deepEqual(s.posts, [{ method: 'POST', path: '/api/document-types', body: { ownerType: 'contact', name: 'Autorização sintética' } }]);
+  assert.deepEqual(page.pageErrors, []);
+  await page.close();
+});
+
+test('cabeçalho do contato oferece foto privada manual sem sincronização de canal', async () => {
+  const s = newState();
+  const page = await openContatos(s, { width: 1440, height: 900 });
+  await openCard(page, 'Ana Sintética');
+  await page.waitFor(`[...document.querySelectorAll('.contact-photo-actions button')].some((b) => b.textContent.trim() === 'Adicionar foto')`, { label: 'ação manual de foto' });
+  const input = await page.evaluate(`({accept:document.querySelector('.contact-photo-control input[type=file]')?.accept,hasRemoteImage:!!document.querySelector('.contact-photo-control img')})`);
+  assert.equal(input.accept, 'image/png,image/jpeg,image/webp');
+  assert.equal(input.hasRemoteImage, false);
+  assert.deepEqual(s.posts, []);
+  assert.deepEqual(page.pageErrors, []);
+  await page.close();
+});
+
+test('CTT-28: associa tag profissional roxa no bloco Profissional', async () => {
+  const s=newState();s.professionalTags=[{id:'pt-synthetic',name:'Médica QA',color:'#7c3aed',active:true}];
+  const page=await openContatos(s,{width:1440,height:900});await openCard(page,'Ana Sintética');
+  await page.click('.contact-secnav button','Profissional');
+  await page.waitFor('!!document.querySelector("#s-pro .professional-tags")',{label:'seção de tags profissionais'});
+  await page.waitFor('[...document.querySelectorAll("#s-pro .professional-tags button")].some((b)=>b.textContent.trim()==="Incluir Tag Profissional")',{label:'ação para editar tags profissionais'});
+  await page.click('#s-pro .professional-tags button','Incluir Tag Profissional');
+  await page.waitFor('!!document.querySelector("#s-pro .professional-tag-picker")',{label:'seletor de tags profissionais'});
+  await page.click('#s-pro .professional-tag-picker label','Médica QA');
+  await page.click('#s-pro .professional-tag-picker button','Salvar tags');
+  await page.waitFor('document.querySelector("#s-pro .professional-tag")?.textContent.includes("Médica QA")',{label:'tag profissional aplicada'});
+  assert.ok(s.posts.some(x=>x.method==='PUT'&&x.path===`/api/contacts/${C.A}/professional-tags`&&x.body.tagIds.includes('pt-synthetic')));
+  assert.equal(await page.evaluate('getComputedStyle(document.querySelector("#s-pro .professional-tag")).color'), 'rgb(91, 33, 182)');
+  assert.deepEqual(page.pageErrors,[]);await page.close();
 });

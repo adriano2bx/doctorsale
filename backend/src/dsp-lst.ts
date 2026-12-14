@@ -17,6 +17,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { HttpError, withTenant } from './db.js';
+import { contactVisibilitySql } from './access-scope.js';
 import { audit } from './audit.js';
 import { escapeLike, maskPhone } from './security.js';
 import type { Permission } from './permissions.js';
@@ -433,8 +434,8 @@ function channelBlockReason(channel: string): string | null {
   return null;
 }
 
-// Parâmetros: $1 organização (uuid), $2 canal (text), $3 status de público (text[]),
-// $4 relacionamento da empresa (text[]), $5 gerentes de conta (uuid[]), $6 porte da empresa (text[]).
+// Parâmetros: $1 organização, $2 canal, $3 status, $4 relacionamento da empresa,
+// $5 gerente da empresa, $6 porte, $7 lista (para contatos adicionados manualmente).
 // Filtro de empresa: o contato precisa estar vinculado a uma empresa da organização que satisfaça TODOS os critérios
 // preenchidos (AND entre dimensões, OR dentro de cada dimensão). Sem critério de empresa, contato sem empresa segue incluído.
 // Candidato local: contato Ativo, último evento promocional `granted`, fora da janela local de 7 dias no mesmo canal.
@@ -454,15 +455,21 @@ company_match AS (
      AND (cardinality($5::uuid[]) = 0 OR co.account_manager_id = ANY($5::uuid[]))
      AND (cardinality($6::text[]) = 0 OR co.company_size = ANY($6::text[]))
 ),
+manual_members AS (
+  SELECT contact_id FROM public.lst_list_contacts
+   WHERE organization_id=$1::uuid AND list_id=$7::uuid
+),
 base AS (
   SELECT c.id, c.status, COALESCE(l.event_type = 'granted', false) AS has_consent
     FROM public.contacts c
     LEFT JOIN latest l ON l.contact_id = c.id
-   WHERE c.organization_id = $1::uuid AND c.status = ANY($3::text[])
-     AND (
+   WHERE c.organization_id = $1::uuid AND (
+     c.id IN (SELECT contact_id FROM manual_members)
+     OR (c.status = ANY($3::text[]) AND (
        (cardinality($4::text[]) = 0 AND cardinality($5::uuid[]) = 0 AND cardinality($6::text[]) = 0)
        OR c.id IN (SELECT contact_id FROM company_match)
-     )
+     ))
+   )
 ),
 cooldown AS (
   SELECT DISTINCT cand.contact_id
@@ -479,11 +486,11 @@ interface CandidateCounts {
 }
 
 /** Parâmetros posicionais compartilhados pela contagem e pela fotografia (mesma ordem de CANDIDATE_CTE). */
-function candidateParams(orgId: string, channel: string, f: AudienceFilter): unknown[] {
-  return [orgId, channel, f.statuses, f.companies.relationships, f.companies.accountManagerIds, f.companies.sizes];
+function candidateParams(orgId: string, channel: string, f: AudienceFilter, listId:string): unknown[] {
+  return [orgId, channel, f.statuses, f.companies.relationships, f.companies.accountManagerIds, f.companies.sizes, listId];
 }
 
-async function candidateCounts(c: Client, orgId: string, channel: string, f: AudienceFilter): Promise<CandidateCounts> {
+async function candidateCounts(c: Client, orgId: string, channel: string, f: AudienceFilter, listId:string): Promise<CandidateCounts> {
   const r = (await c.query<any>(
     `${CANDIDATE_CTE}
      SELECT count(*)::int AS matched,
@@ -492,7 +499,7 @@ async function candidateCounts(c: Client, orgId: string, channel: string, f: Aud
             count(*) FILTER (WHERE b.has_consent AND b.status = 'Ativo' AND b.id IN (SELECT contact_id FROM cooldown))::int AS cooldown,
             count(*) FILTER (WHERE b.has_consent AND b.status = 'Ativo' AND b.id NOT IN (SELECT contact_id FROM cooldown))::int AS candidates
        FROM base b`,
-    candidateParams(orgId, channel, f),
+    candidateParams(orgId, channel, f, listId),
   )).rows[0];
   return {
     matched: Number(r.matched),
@@ -506,21 +513,21 @@ async function candidateCounts(c: Client, orgId: string, channel: string, f: Aud
 }
 
 /** Insere a fotografia de candidatos (somente referências) usando a mesma regra da contagem. */
-async function snapshotCandidates(c: Client, orgId: string, campaignId: string, channel: string, f: AudienceFilter): Promise<void> {
+async function snapshotCandidates(c: Client, orgId: string, campaignId: string, channel: string, f: AudienceFilter, listId:string): Promise<void> {
   await c.query(
     `${CANDIDATE_CTE}
      INSERT INTO public.dsp_campaign_candidates (organization_id, campaign_id, contact_id, channel, state)
-     SELECT $1::uuid, $7::uuid, b.id, $2::text, 'simulated_not_sent'
+     SELECT $1::uuid, $8::uuid, b.id, $2::text, 'simulated_not_sent'
        FROM base b
       WHERE b.has_consent AND b.status = 'Ativo' AND b.id NOT IN (SELECT contact_id FROM cooldown)`,
-    [...candidateParams(orgId, channel, f), campaignId],
+    [...candidateParams(orgId, channel, f, listId), campaignId],
   );
 }
 
 /** Prévia agregada: candidatos locais separados dos bloqueios de envio real. Sem IDs, nomes ou contagens por empresa. */
 async function audiencePreview(c: Client, orgId: string, list: any): Promise<Record<string, unknown>> {
   const filter = audienceOf(list);
-  const counts = await candidateCounts(c, orgId, list.channel ?? SIMULABLE_CHANNEL, filter);
+  const counts = await candidateCounts(c, orgId, list.channel ?? SIMULABLE_CHANNEL, filter, list.id);
   const simulable = list.channel === SIMULABLE_CHANNEL;
   const companyFilterActive = filter.companies.relationships.length + filter.companies.sizes.length + filter.companies.accountManagerIds.length > 0;
   return {
@@ -533,7 +540,7 @@ async function audiencePreview(c: Client, orgId: string, list: any): Promise<Rec
     simulationBlockedBy: list.channel ? channelBlockReason(list.channel) : 'canal_nao_definido',
     realSendBlockedBy: realSendBlockers(),
     proofs: PROOF,
-    note: 'Candidatos são fotografia local de simulação. Não são destinatários de envio real e nenhuma mensagem é enviada.',
+    note: 'Contatos adicionados manualmente complementam os filtros da lista. A simulação ainda exige contato ativo, consentimento promocional registrado e fora da janela local de 7 dias. Candidatos são fotografia local; nenhuma mensagem é enviada.',
   };
 }
 
@@ -579,7 +586,7 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
     });
   });
 
-  // Listas: criar rascunho
+  // Listas: criar rascunho (aprovado em PROP §3.5)
   app.post<{ Body: unknown }>('/api/lst/lists', async (req, reply) => {
     const p = await requireAuth(req);
     need(p, 'lst.manage');
@@ -616,7 +623,7 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
   // Listas: editar rascunho (publicada não é editada; LST-08)
   app.put<{ Params: { id: string }; Body: unknown }>('/api/lst/lists/:id', async (req, reply) => {
     const p = await requireAuth(req);
-    need(p, 'lst.manage');
+    need(p, 'lst.edit');
     const id = uuidParam(req.params.id);
     const expectedRevision = parseRevision(req.body);
     const input = parseListBody(req.body);
@@ -660,7 +667,7 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
   // Listas: duplicar (cria rascunho; a original não muda)
   app.post<{ Params: { id: string } }>('/api/lst/lists/:id/duplicate', async (req, reply) => {
     const p = await requireAuth(req);
-    need(p, 'lst.manage');
+    need(p, 'lst.edit');
     const id = uuidParam(req.params.id);
     reply.code(201);
     return withTenant(pool, p.orgId, async (c) => {
@@ -686,6 +693,8 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
           [p.orgId, row.id, id],
         );
       }
+      await c.query(`INSERT INTO public.lst_list_contacts(organization_id,list_id,contact_id,added_by_user_id)
+        SELECT organization_id,$2,contact_id,added_by_user_id FROM public.lst_list_contacts WHERE organization_id=$1 AND list_id=$3`,[p.orgId,row.id,id]);
       await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'lst_list_duplicated', objectType: 'lst_list', objectId: row.id, detail: { itemCount: items.length, version: 1 } });
       return (await listDetail(c, p.orgId, row.id));
     });
@@ -801,6 +810,45 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
       )).rows;
       const hasMore = rows.length > limit;
       return { items: rows.slice(0, limit).map(mapCampaign), limit, offset, hasMore };
+    });
+  });
+
+  // DSP-02: agregados organizacionais por canal. Não interpreta simulações como envios reais.
+  app.get('/api/dsp/metrics/by-channel', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'dsp.report');
+    return withTenant(pool, p.orgId, async (c) => {
+      const rows = (await c.query<{
+        channel: string; campaigns: number; simulated_campaigns: number; simulated_runs: number; simulated_audience: number;
+      }>(
+        `WITH channels(channel) AS (VALUES ('whatsapp'::text), ('telegram'::text), ('email'::text))
+         SELECT ch.channel,
+                count(d.id)::int AS campaigns,
+                count(d.id) FILTER (WHERE d.status = 'simulated')::int AS simulated_campaigns,
+                count(ev.id)::int AS simulated_runs,
+                coalesce(sum(d.audience_size) FILTER (WHERE d.status = 'simulated'), 0)::int AS simulated_audience
+           FROM channels ch
+           LEFT JOIN public.dsp_campaigns d
+             ON d.organization_id = $1 AND d.channel = ch.channel
+           LEFT JOIN public.dsp_campaign_events ev
+             ON ev.organization_id = d.organization_id AND ev.campaign_id = d.id AND ev.event_type = 'simulated'
+          GROUP BY ch.channel
+          ORDER BY CASE ch.channel WHEN 'whatsapp' THEN 1 WHEN 'telegram' THEN 2 ELSE 3 END`,
+        [p.orgId],
+      )).rows;
+      return {
+        scope: 'organization_all_time',
+        notSent: true,
+        items: rows.map((r) => ({
+          channel: r.channel,
+          campaigns: Number(r.campaigns),
+          simulatedCampaigns: Number(r.simulated_campaigns),
+          simulatedRuns: Number(r.simulated_runs),
+          simulatedAudienceNotSent: Number(r.simulated_audience),
+          delivered: null, read: null, clicks: null, responses: null, conversions: null, failures: null, costCents: null,
+        })),
+        unavailableReason: 'sem eventos reais de provedor persistidos',
+      };
     });
   });
 
@@ -1029,19 +1077,23 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
     return withTenant(pool, p.orgId, async (c) => {
       const row = await loadCampaign(c, p.orgId, id);
       if (!row) throw new HttpError(404, 'not_found', 'Campanha não encontrada');
+      // $4/$5 are LIMIT/OFFSET; keep visibility parameters after them.
+      const countVisible = contactVisibilitySql('ct',p.contactView,4,5);
+      const visible = contactVisibilitySql('ct',p.contactView,6,7);
       const count = (await c.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM public.dsp_campaign_candidates cand
-          WHERE cand.organization_id = $1 AND cand.campaign_id = $2 AND ($3::text IS NULL OR cand.state = $3::text)`,
-        [p.orgId, id, state],
+          JOIN public.contacts ct ON ct.id=cand.contact_id AND ct.organization_id=cand.organization_id
+          WHERE cand.organization_id = $1 AND cand.campaign_id = $2 AND ($3::text IS NULL OR cand.state = $3::text) AND ${countVisible}`,
+        [p.orgId, id, state,p.orgId,p.userId],
       )).rows[0].n;
       const rows = (await c.query<any>(
         `SELECT ct.full_name, ct.phone_digits, ct.category, cand.channel, cand.state
            FROM public.dsp_campaign_candidates cand
            JOIN public.contacts ct ON ct.id = cand.contact_id AND ct.organization_id = cand.organization_id
-          WHERE cand.organization_id = $1 AND cand.campaign_id = $2 AND ($3::text IS NULL OR cand.state = $3::text)
+          WHERE cand.organization_id = $1 AND cand.campaign_id = $2 AND ($3::text IS NULL OR cand.state = $3::text) AND ${visible}
           ORDER BY ct.full_name, cand.id
           LIMIT $4 OFFSET $5`,
-        [p.orgId, id, state, limit, offset],
+        [p.orgId, id, state, limit, offset,p.orgId,p.userId],
       )).rows;
       return {
         items: rows.map((r) => ({
@@ -1202,11 +1254,11 @@ async function simulateCampaign(c: Client, p: Principal, row: any): Promise<{ ro
   // Serializa simulações da organização para que a janela de 7 dias seja aplicada sem corrida.
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`dsp-sim:${p.orgId}`]);
   const filter = audienceOf(list);
-  const counts = await candidateCounts(c, p.orgId, row.channel, filter);
+  const counts = await candidateCounts(c, p.orgId, row.channel, filter, list.id);
   if (counts.candidates === 0) {
     throw new HttpError(409, 'audience_empty', 'Nenhum candidato local após exclusões', { excluded: counts.excluded, matched: counts.matched });
   }
-  await snapshotCandidates(c, p.orgId, row.id, row.channel, filter);
+  await snapshotCandidates(c, p.orgId, row.id, row.channel, filter, list.id);
   const snap = (await c.query<{ id: string }>(
     'SELECT id FROM public.lst_list_snapshots WHERE organization_id = $1 AND list_id = $2 ORDER BY published_at DESC LIMIT 1',
     [p.orgId, list.id],

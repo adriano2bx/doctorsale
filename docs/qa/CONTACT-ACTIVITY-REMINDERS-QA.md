@@ -11,3 +11,11 @@
 **Limites:** CTT-20 está parcial: não há número de protocolo no modelo, nem eventos dos módulos E-mails, Flows e Agenda de Serviços. Esta fatia não implementa a opção de automação que aparece no mockup: envio por canais, templates e consentimento promocional permanecem gated por integração/autorização. Também não implementa edição/cancelamento de atividade programada nem integração de atividades no cálculo CTT-16. CTT-20, FLW-09/10, restantes requisitos e gates globais de arquitetura/produção continuam como registrados. Isto não certifica prontidão global para produção.
 
 **Evidências:** `artifacts/qa/2026-12-07-contact-activity-reminders/` (E2E, readiness, checks de banco e manifesto) e `artifacts/qa/2026-12-07-contact-activity-ui/` (revisão visual complementar).
+
+## Adendo D-30 · privacidade de atividades · 2026-12-13
+
+A implementação anterior ocultava somente a descrição. D-30 altera o contrato: catálogo C-08 exige `contact.sensitive.read`; sem ela, lista de atividades e inbox de atividade ficam vazias, timeline omite os eventos e leitura individual do lembrete retorna 404. A atribuição exige destinatário com perfil ativo e a mesma permissão. Lembretes de conversas continuam independentes. Validação e evidências atuais: `docs/qa/ACTIVITY-SENSITIVE-ACCESS-D30-20261213.md` e `artifacts/qa/20261213T050400Z/`. PRM-R10 global permanece parcial.
+
+### Follow-up D-30 · timeline de empresa
+
+O acesso a eventos de atividade na timeline de empresa também exige `contact.sensitive.read`. Sem a permissão, a API preserva a validação de existência/tenant da empresa e responde `{items:[],hasMore:false,nextCursor:null}`. O caso integrado em `company-professional.test.mjs` passou 1/1 em Compose descartável; logs e manifesto estão em `artifacts/qa/20261213T051713Z/`. Ver relato D-30 para contexto e limites.

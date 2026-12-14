@@ -44,6 +44,23 @@ test('PRD-05: sessão, menor privilégio, MIME, CRUD e isolamento tenant de arqu
   assert.equal(created.raw.includes('/var/lib/doctorsale/product-files'), false);
   const fileId = created.data.id;
   assert.equal((await call('GET', listPath, { cookie: master.cookie })).data.items[0].id, fileId);
+  const mp4 = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
+  const webm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x00]);
+  const pptx = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]);
+  const manual = await upload(master.cookie, 'manual.pdf', Buffer.from('%PDF-1.7\nsynthetic'));
+  const video = await upload(master.cookie, 'video.mp4', mp4);
+  const presentation = await upload(master.cookie, 'presentation.pptx', pptx);
+  assert.equal(manual.status, 201, manual.raw);
+  assert.equal(manual.data.fileType, 'manual');
+  assert.equal(video.status, 201, video.raw);
+  assert.equal(video.data.fileType, 'video');
+  assert.equal(presentation.status, 201, presentation.raw);
+  assert.equal(presentation.data.fileType, 'presentation');
+  assert.equal((await upload(master.cookie, 'mismatch.webm', mp4)).status, 415);
+  assert.deepEqual((await call('GET', listPath, { cookie: master.cookie })).data.items.map((item) => item.fileType).sort(), ['manual', 'photo', 'presentation', 'video']);
+  const productList = await call('GET', `/api/products?search=${encodeURIComponent(`FILE-${suffix.toUpperCase()}`)}`, { cookie: master.cookie });
+  const listedProduct = productList.data.items.find((item) => item.id === productId);
+  assert.deepEqual(listedProduct.fileCounts, { photo: 1, video: 1, manual: 1, presentation: 1 });
   assert.equal((await call('GET', `/api/products/files/${fileId}/content`, { cookie: other.cookie })).status, 404);
   assert.equal((await call('GET', `/api/products/files/${fileId}/content`)).status, 401);
   assert.equal((await call('DELETE', `/api/products/files/${fileId}`)).status, 401);
@@ -59,8 +76,9 @@ test('PRD-05: sessão, menor privilégio, MIME, CRUD e isolamento tenant de arqu
   assert.equal(foreignList.status, 404);
   assert.equal((await call('DELETE', `/api/products/files/${fileId}`, { cookie: other.cookie })).status, 404);
   assert.ok((await call('GET', listPath, { cookie: master.cookie })).data.items.some((item) => item.id === fileId));
-  const removed = await call('DELETE', `/api/products/files/${fileId}`, { cookie: master.cookie });
-  assert.equal(removed.status, 204);
+  for (const uploaded of [fileId, manual.data.id, video.data.id, presentation.data.id]) {
+    assert.equal((await call('DELETE', `/api/products/files/${uploaded}`, { cookie: master.cookie })).status, 204);
+  }
   assert.equal((await call('GET', listPath, { cookie: master.cookie })).data.items.length, 0);
   assert.equal((await call('GET', `/api/products/files/${fileId}/content`, { cookie: master.cookie })).status, 404);
 

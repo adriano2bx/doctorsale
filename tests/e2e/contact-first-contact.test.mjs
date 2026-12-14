@@ -18,6 +18,7 @@ test('selo de primeiro contato persiste, sai na segunda conversa ou manualmente'
   const found = await call('POST','/api/contacts/search',{body:{by:'phone',q:phone},cookie:master.cookie});
   assert.equal(found.status,200);
   const contact = found.data.items[0];
+  assert.equal(contact.relationship, 'Paciente potencial');
   assert.equal(contact.firstContact,true);
   const firstDate = contact.firstContactAt;
 

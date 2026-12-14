@@ -6,6 +6,9 @@
 const ALLOWED_DETAIL_KEYS = new Set([
   'by', 'count', 'reasonId', 'version', 'itemCount', 'reason', 'fields',
   'beforeProfile', 'afterProfile', 'status', 'channel', 'channels', 'queues', 'groups', 'users', 'active', 'distribution', 'permissions', 'conversationView',
+  'conversations', 'flows', 'tasks',
+  // CONV-36: contagens de tags alteradas, sem gravar rótulos ou IDs das tags.
+  'addedCount', 'removedCount',
   // C-08: comportamento é uma enumeração curta, não conteúdo livre de atividade.
   'behavior',
   // CONV-12: enumeração 'agente' | 'publica'. A observação da pendência nunca entra em auditoria.

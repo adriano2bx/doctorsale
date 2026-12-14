@@ -1,30 +1,43 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ApiError, SESSION_EXPIRED_EVENT, api, can, type Me } from './api';
-import { Flows } from './Flows';
-import { Atendimento } from './Atendimento';
-import { Contatos } from './Contatos';
-import Products, { ProductStockSettingsPanel } from './Products';
-import { Acesso } from './Acesso';
-import { SobreEmpresa } from './SobreEmpresa';
-import { CanaisAtendimento } from './CanaisAtendimento';
-import { Tags } from './Tags';
-import { ContactQualificationSettings } from './ContactQualificationSettings';
-import { ActivityTypeSettings } from './ActivityTypeSettings';
 import { Icon, ModuleInProgress, Sidebar, moduleByKey, type IconName, type ModuleKey } from './shell';
 import { ActivityNotifications } from './ActivityNotifications';
-import { CentralDisparos, ListasInteligentes } from './Dispatches';
-import { InternalChat } from './InternalChat';
-import { Dashboards } from './Dashboards';
-import { MeusEmails } from './EmailQueue';
+
+// Carrega cada módulo quando o usuário o abre; o shell e login ficam pequenos e rápidos no primeiro acesso.
+const Flows = lazy(() => import('./Flows').then((m) => ({ default: m.Flows })));
+const Atendimento = lazy(() => import('./Atendimento').then((m) => ({ default: m.Atendimento })));
+const Contatos = lazy(() => import('./Contatos').then((m) => ({ default: m.Contatos })));
+const Products = lazy(() => import('./Products'));
+const ProductStockSettingsPanel = lazy(() => import('./Products').then((m) => ({ default: m.ProductStockSettingsPanel })));
+const PaymentRulesSettingsPanel = lazy(() => import('./Products').then((m) => ({ default: m.PaymentRulesSettingsPanel })));
+const Acesso = lazy(() => import('./Acesso').then((m) => ({ default: m.Acesso })));
+const SobreEmpresa = lazy(() => import('./SobreEmpresa').then((m) => ({ default: m.SobreEmpresa })));
+const CanaisAtendimento = lazy(() => import('./CanaisAtendimento').then((m) => ({ default: m.CanaisAtendimento })));
+const Tags = lazy(() => import('./Tags').then((m) => ({ default: m.Tags })));
+const ContactQualificationSettings = lazy(() => import('./ContactQualificationSettings').then((m) => ({ default: m.ContactQualificationSettings })));
+const ActivityTypeSettings = lazy(() => import('./ActivityTypeSettings').then((m) => ({ default: m.ActivityTypeSettings })));
+const CloseReasonSettings = lazy(() => import('./CloseReasonSettings').then((m) => ({ default: m.CloseReasonSettings })));
+const CentralDisparos = lazy(() => import('./Dispatches').then((m) => ({ default: m.CentralDisparos })));
+const ListasInteligentes = lazy(() => import('./Dispatches').then((m) => ({ default: m.ListasInteligentes })));
+const InternalChat = lazy(() => import('./InternalChat').then((m) => ({ default: m.InternalChat })));
+const Dashboards = lazy(() => import('./Dashboards').then((m) => ({ default: m.Dashboards })));
+const MeusEmails = lazy(() => import('./EmailQueue').then((m) => ({ default: m.MeusEmails })));
 
 // Abaixo desta largura o menu inicia recolhido, para preservar a área de trabalho.
 const COLLAPSE_BELOW_PX = 1100;
+// O token no fragment não é enviado em requisições HTTP; removemos o fragmento do histórico ao carregar o app.
+const INVITATION_TOKEN = (() => {
+  if (typeof window === 'undefined' || window.location.pathname !== '/convite') return '';
+  const value = window.location.hash.slice(1);
+  window.history.replaceState(null, '', '/convite');
+  return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : '';
+})();
 
-type LogoutDisposition = 'manter' | 'devolver_fila';
+type LogoutDisposition = 'manter' | 'devolver_fila' | 'pendentes';
 interface LogoutChoice { openConversations: number; otherActiveSessions: number }
 
 // CONV-01: escolha obrigatória ao sair com conversas abertas. "Cancelar" mantém a sessão; Escape também cancela.
-// Não há opção de envio para pendentes (CONV-12 ainda não existe). O foco inicia em "Cancelar" e não sai do diálogo.
+// Enviar para pendentes cria pendências privadas "Do agente", sem observação ou envio externo.
 function LogoutDispositionDialog({ choice, error, busy, onCancel, onConfirm }: {
   choice: LogoutChoice;
   error: string | null;
@@ -82,6 +95,11 @@ function LogoutDispositionDialog({ choice, error, busy, onCancel, onConfirm }: {
             <b>Devolver à fila</b>
             <span className="muted small">As conversas voltam para a fila, sem responsável, e mantêm a fila de origem.</span>
           </button>
+          <button type="button" className="secondary-action" disabled={busy} onClick={() => onConfirm('pendentes')}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', gap: 2 }}>
+            <b>Enviar para pendentes</b>
+            <span className="muted small">Ficam em Pendentes, privadas para você retomar quando entrar novamente.</span>
+          </button>
         </div>
         {error && <p className="notice error" role="alert">{error}</p>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
@@ -122,6 +140,10 @@ export function App() {
   };
 
   useEffect(() => {
+    if (window.location.pathname === '/convite') {
+      setChecked(true);
+      return;
+    }
     api<Me>('GET', '/api/me')
       .then(setMe)
       .catch(() => setMe(null))
@@ -137,6 +159,10 @@ export function App() {
   }, []);
 
   if (!checked) return <div className="center muted">Carregando…</div>;
+  if (window.location.pathname === '/convite') return <InviteAccept onAccepted={(user) => {
+    window.history.replaceState(null, '', '/');
+    setMe(user);
+  }} />;
   if (!me) return <Login onLogin={setMe} />;
 
   // Recarrega a sessão no servidor: alterações de perfil e escopo aparecem sem novo login.
@@ -168,7 +194,7 @@ export function App() {
     }
   };
 
-  // Só 'manter' ou 'devolver_fila'. Falha antes do commit mantém a sessão e o diálogo, com erro visível.
+  // Falha antes do commit mantém a sessão e o diálogo, com erro visível.
   const confirmLogout = async (disposition: LogoutDisposition) => {
     setLogoutBusy(true);
     setLogoutChoiceError(null);
@@ -182,7 +208,11 @@ export function App() {
         endSession();
         return;
       }
-      setLogoutChoiceError('Não foi possível encerrar a sessão agora. Tente novamente.');
+      if (err instanceof ApiError && err.status === 403) {
+        setLogoutChoiceError('Seu perfil não permite enviar conversas para pendentes. A sessão e as conversas continuam ativas; escolha outro destino ou cancele.');
+      } else {
+        setLogoutChoiceError('Não foi possível encerrar a sessão agora. Tente novamente.');
+      }
     } finally {
       setLogoutBusy(false);
     }
@@ -202,7 +232,7 @@ export function App() {
     if (moduleKey === 'listas') return <ListasInteligentes me={me} />;
     if (moduleKey === 'disparos') return <CentralDisparos me={me} />;
     if (moduleKey === 'dashboards') {
-      if (me.org.orgType !== 'negocios' || !can(me, 'dashboard.view')) return null;
+      if (me.org.orgType !== 'negocios' || !can(me, 'dashboard.view') || !['dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view'].some((permission) => can(me, permission))) return null;
       return <Dashboards me={me} />;
     }
     // Flows trata a própria negação (flow.view ausente): mostra "Sem permissão" e não carrega dados.
@@ -256,11 +286,13 @@ export function App() {
           />
         )}
         <main className="view" aria-label={chatVisible ? 'Chat interno' : current.label}>
-          {chatVisible ? (
-            <div className="chat-host">
-              <InternalChat me={me} onSessionExpired={endSession} />
-            </div>
-          ) : renderModule()}
+          <Suspense fallback={<div className="center muted" role="status">Carregando módulo…</div>}>
+            {chatVisible ? (
+              <div className="chat-host">
+                <InternalChat me={me} onSessionExpired={endSession} />
+              </div>
+            ) : renderModule()}
+          </Suspense>
         </main>
       </div>
     </div>
@@ -309,7 +341,7 @@ function AgentPresence() {
   </div>;
 }
 
-type ConfigSection = 'empresa' | 'acesso' | 'canais' | 'tags' | 'contactLists' | 'activityTypes' | 'produtosEstoque';
+type ConfigSection = 'empresa' | 'acesso' | 'canais' | 'tags' | 'contactLists' | 'activityTypes' | 'produtosEstoque' | 'paymentRules' | 'closeReasons';
 
 interface ConfigNavItem {
   id: string;
@@ -318,6 +350,7 @@ interface ConfigNavItem {
   section?: ConfigSection;
   progress: 'in-progress' | 'pending';
   stateLabel: string;
+  requires?: string;
 }
 
 const CONFIG_GROUPS: Array<{ label: string; items: ConfigNavItem[] }> = [
@@ -329,6 +362,7 @@ const CONFIG_GROUPS: Array<{ label: string; items: ConfigNavItem[] }> = [
     { label: 'Canais e atendimento', items: [
     { id: 'canais', label: 'Canais', icon: 'mail', section: 'canais', progress: 'in-progress', stateLabel: 'Configuração local simulada; provedores externos desconectados' },
     { id: 'atendimento', label: 'Atendimento', icon: 'msgs', progress: 'in-progress', stateLabel: 'Filas, distribuição e horários locais' },
+    { id: 'closeReasons', label: 'Motivos de encerramento', icon: 'msgs', section: 'closeReasons', progress: 'in-progress', stateLabel: 'Catálogo local por organização' },
     { id: 'templates', label: 'Templates e mensagens', icon: 'mail', progress: 'pending', stateLabel: 'Em construção' },
     { id: 'tags', label: 'Tags', icon: 'spark', section: 'tags', progress: 'in-progress', stateLabel: 'Catálogo local; aplicação por tipo pendente' },
   ] },
@@ -336,6 +370,7 @@ const CONFIG_GROUPS: Array<{ label: string; items: ConfigNavItem[] }> = [
     { id: 'contactLists', label: 'Listas de contatos', icon: 'contact', section: 'contactLists', progress: 'in-progress', stateLabel: 'Listas por organização; prazo automático de status pendente' },
     { id: 'contatos', label: 'Contatos e Empresas', icon: 'contact', progress: 'pending', stateLabel: 'Em construção' },
     { id: 'produtosEstoque', label: 'Produtos e Serviços', icon: 'box', section: 'produtosEstoque', progress: 'in-progress', stateLabel: 'Estoque e vagas configuráveis local; baixa automática por pedido e ERP pendente' },
+    { id: 'paymentRules', label: 'Regras de pagamento', icon: 'box', section: 'paymentRules', requires: 'products.payment.manage', progress: 'in-progress', stateLabel: 'Regras locais; sem cobrança ou integração externa' },
     { id: 'activityTypes', label: 'Atividades', icon: 'flows', section: 'activityTypes', progress: 'in-progress', stateLabel: 'Catálogo local; execução e agenda em construção' },
     { id: 'requisicao', label: 'Requisição e Orçamento', icon: 'chart', progress: 'pending', stateLabel: 'Em construção' },
   ] },
@@ -364,7 +399,7 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
               <button key={item.id} className={section === item.section ? 'cfg-item active' : 'cfg-item'}
                 aria-current={section === item.section ? 'page' : undefined}
                 aria-label={`${item.label} · ${item.stateLabel}`} title={item.stateLabel}
-                disabled={!item.section} onClick={() => item.section && setSection(item.section)}>
+                disabled={!item.section || (!!item.requires && !can(me, item.requires))} onClick={() => item.section && setSection(item.section)}>
                 <Icon name={item.icon} size={16} />
                 <span className="cfg-label">{item.label}</span>
                 <span className={`cfg-dot ${item.progress}`} aria-hidden="true" />
@@ -387,8 +422,51 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
         {section === 'tags' && <Tags me={me} />}
         {section === 'contactLists' && <ContactQualificationSettings me={me} />}
         {section === 'activityTypes' && <ActivityTypeSettings me={me} />}
+        {section === 'closeReasons' && <CloseReasonSettings me={me} />}
         {section === 'produtosEstoque' && <ProductStockSettingsPanel permissions={me.permissions} />}
+        {section === 'paymentRules' && <PaymentRulesSettingsPanel />}
       </div>
+    </div>
+  );
+}
+
+function InviteAccept({ onAccepted }: { onAccepted: (me: Me) => void }) {
+  const token = INVITATION_TOKEN;
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(token ? null : 'Link de convite inválido. Solicite um novo convite ao administrador.');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!token) { setError('Link de convite inválido ou expirado.'); return; }
+    if (password.length < 16 || password.length > 200) { setError('A senha deve ter de 16 a 200 caracteres.'); return; }
+    if (password !== confirm) { setError('As senhas não coincidem.'); return; }
+    setBusy(true);
+    try {
+      const user = await api<Me>('POST', '/api/auth/invitations/redeem', { token, password });
+      setPassword(''); setConfirm(''); onAccepted(user);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível aceitar o convite. Tente novamente.');
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="login-wrap">
+      <form className="card login" onSubmit={(e) => void submit(e)}>
+        <div className="brand big">DoctorSale</div>
+        <h1>Aceitar convite</h1>
+        <p>Defina uma senha pessoal para ativar sua conta. Use uma senha exclusiva com pelo menos 16 caracteres.</p>
+        <label>Senha nova
+          <input type="password" autoComplete="new-password" minLength={16} maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </label>
+        <label>Confirme a senha
+          <input type="password" autoComplete="new-password" minLength={16} maxLength={200} value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+        </label>
+        {error && <p className="notice error" role="alert">{error}</p>}
+        <button className="primary" disabled={busy || !token}>{busy ? 'Ativando…' : 'Ativar conta'}</button>
+      </form>
     </div>
   );
 }

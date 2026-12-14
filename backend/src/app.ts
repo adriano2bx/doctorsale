@@ -5,12 +5,12 @@ import { HttpError, withTenant } from './db.js';
 import { assertNoSearchQuery, parseContactSearchBody } from './contact-search-input.js';
 import { audit } from './audit.js';
 import {
-  CONVERSATION_VIEW_LABELS, CONVERSATION_VIEWS, PERMISSION_CATALOG, PERMISSIONS, type ConversationView, type Permission,
-  isConversationView, isPermission,
+  CONTACT_VIEW_LABELS, CONTACT_VIEWS, CONVERSATION_VIEW_LABELS, CONVERSATION_VIEWS, PERMISSION_CATALOG, PERMISSIONS,
+  type ContactView, type ConversationView, type Permission, isContactView, isConversationView, isPermission,
 } from './permissions.js';
-import { loadUserAccess } from './access-scope.js';
+import { contactVisibilitySql, loadUserAccess } from './access-scope.js';
 import {
-  CONVERSATION_VIEW_ORDER, viewLevelAllowed, validatePermissionGrant, validateViewGrant,
+  CONVERSATION_VIEW_ORDER, viewLevelAllowed, assertPermissionAvailable, validatePermissionGrant, validateGrantablePermissions, validateMasterOnlyPermissionGrants, validateViewGrant, validateContactViewGrant,
   validateScopeAssignment, validateNoInvisibleMembersExpansion,
 } from './access-policy.js';
 import { randomUUID } from 'node:crypto';
@@ -21,16 +21,22 @@ import { registerChannelRoutes } from './channels.js';
 import { registerTagRoutes } from './tags.js';
 import { registerActivityTypeRoutes } from './activity-types.js';
 import { registerContactActivityRoutes } from './contact-activities.js';
+import type { MalwareScanner, PrivateObjectStore } from './private-file-services.js';
+import { PrivateObjectDeletionWorker } from './private-object-deletion-worker.js';
 import { registerContactTimelineRoutes } from './contact-timeline.js';
 import { registerProductRoutes } from './products.js';
+import { registerContactDocumentRoutes } from './contact-documents.js';
+import { registerContactPhotoRoutes } from './contact-photos.js';
 import { registerDspLstRoutes } from './dsp-lst.js';
 import { registerInternalChatRoutes } from './internal-chat.js';
 import { pendencyView, registerConvPendingRoutes } from './conv-pending.js';
 import { registerEmailQueueRoutes } from './email-queue.js';
-import { conversationOriginView, registerFlowRoutes } from './flows.js';
+import { conversationOriginView, moveOpenFlowByConversionTag, refreshChecklistAssignmentsForGroups, refreshChecklistAssignmentsForUsers, registerFlowRoutes } from './flows.js';
 import { registerDashboardRoutes } from './dashboards.js';
-import { registerContactTagRoutes } from './contact-tags.js';
+import { professionalTags, registerContactTagRoutes, registerProfessionalTagRoutes } from './contact-tags.js';
+import { registerContactOperations } from './contact-operations.js';
 import { contactQualificationDefaults, registerContactQualificationRoutes, requireContactOption, type ContactOptionKind } from './contact-qualification-options.js';
+import { parseContactSocialProfiles, type ContactSocialProfiles, type SocialProfileKey } from './contact-social-profiles.js';
 import { createContactStatusScheduler, registerContactStatusAutomationRoutes } from './contact-status-automation.js';
 import { createActivityReminderScheduler, registerActivityReminderRoutes } from './contact-activity-reminders.js';
 import { registerPersonalQuickReplyRoutes } from './personal-quick-replies.js';
@@ -51,6 +57,7 @@ export interface Principal {
   userName: string;
   profile: { id: string; name: string; isMaster: boolean };
   conversationView: ConversationView;
+  contactView: ContactView;
   permissions: ReadonlySet<Permission>;
   channelIds: string[];
   queueIds: string[];
@@ -67,6 +74,7 @@ declare module 'fastify' {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SESSION_COOKIE = 'ds_session';
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 
 function bad(message: string): never {
@@ -309,6 +317,7 @@ export function buildApp(
   latestMigration: string,
   dummyHash: string,
   logStream?: NodeJS.WritableStream,
+  privateFiles: { objectStore?: PrivateObjectStore; malwareScanner?: MalwareScanner } = {},
 ): FastifyInstance {
   const app = Fastify({
     logger: { level: 'info', serializers: LOG_SERIALIZERS, redact: LOG_REDACT, ...(logStream ? { stream: logStream } : {}) },
@@ -317,12 +326,18 @@ export function buildApp(
     bodyLimit: 16 * 1024,
     trustProxy: false,
   });
-  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: 20 * 1024 * 1024 }, (_req, body, done) => done(null, body));
+  for (const contentType of ['application/octet-stream', 'image/png', 'image/jpeg', 'image/webp']) {
+    app.addContentTypeParser(contentType, { parseAs: 'buffer', bodyLimit: 20 * 1024 * 1024 }, (_req, body, done) => done(null, body));
+  }
   const throttle = new LoginThrottleStore(pool, cfg.loginThrottleKey);
   const stopLoginSweeper = throttle.startSweeper(() => app.log.warn({ event: 'login_throttle_sweep_error' }, 'varredura do limite de login falhou'));
   const contactStatusScheduler = createContactStatusScheduler(pool);
   const activityReminderScheduler = createActivityReminderScheduler(pool);
-  app.addHook('onClose', async () => { stopLoginSweeper(); contactStatusScheduler.close(); activityReminderScheduler.close(); });
+  const privateObjectDeletionWorker = privateFiles.objectStore
+    ? new PrivateObjectDeletionWorker(pool, privateFiles.objectStore, () => app.log.error({ event: 'private_object_deletion_retry' }, 'limpeza de arquivo privado adiada'))
+    : undefined;
+  privateObjectDeletionWorker?.start();
+  app.addHook('onClose', async () => { stopLoginSweeper(); contactStatusScheduler.close(); activityReminderScheduler.close(); await privateObjectDeletionWorker?.close(); });
   // Qualquer erro do armazenamento do limite vira 503 sem causa, sem identificador e sem log de conteúdo.
   const guardLoginStorage = async <T,>(fn: () => Promise<T>): Promise<T> => {
     try {
@@ -348,7 +363,10 @@ export function buildApp(
     if (originError) return reply.code(403).send({ error: { code: 'origin_denied', message: 'Origem não permitida' } });
     const ct = req.headers['content-type'] ?? '';
     const hasBody = Number(req.headers['content-length'] ?? 0) > 0 || req.headers['transfer-encoding'] !== undefined;
-    const fileUpload = req.method === 'POST' && /^\/api\/products\/[0-9a-f-]{36}\/files$/.test(req.url) && ct.toLowerCase() === 'application/octet-stream';
+    const fileUpload = (req.method === 'POST' && (/^\/api\/products\/[0-9a-f-]{36}\/files$/.test(req.url)
+      || /^\/api\/(?:contacts|companies)\/[0-9a-f-]{36}\/documents$/.test(req.url)) && ct.toLowerCase() === 'application/octet-stream')
+      || (req.method === 'PUT' && /^\/api\/contacts\/[0-9a-f-]{36}\/photo$/.test(req.url)
+        && ['image/png', 'image/jpeg', 'image/webp'].includes(ct.split(';', 1)[0].trim().toLowerCase()));
     if (!(req.method === 'DELETE' && !hasBody) && !ct.toLowerCase().startsWith('application/json') && !fileUpload) {
       return reply.code(415).send({ error: { code: 'unsupported_media_type', message: 'Use application/json' } });
     }
@@ -390,6 +408,7 @@ export function buildApp(
         userId, userName: acc.name,
         profile: { id: acc.profileId, name: acc.profileName, isMaster: acc.isMaster },
         conversationView: acc.conversationView,
+        contactView: acc.contactView,
         permissions: acc.permissions,
         channelIds: acc.channels.map((x) => x.id),
         queueIds: acc.queues.map((x) => x.id),
@@ -402,6 +421,7 @@ export function buildApp(
   }
 
   async function requireAuth(req: FastifyRequest): Promise<Principal> {
+    if (req.principal) return req.principal;
     const token = readCookie(req.headers.cookie, SESSION_COOKIE);
     if (!token) throw new HttpError(401, 'unauthenticated', 'Sessão necessária');
     let p: Principal;
@@ -423,8 +443,35 @@ export function buildApp(
   }
 
   function need(p: Principal, perm: Permission): void {
+    assertPermissionAvailable(perm, p.profile.isMaster);
     if (!p.permissions.has(perm)) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
   }
+
+  // PERM-01/04: cada recurso de contato/empresa por ID passa pela visão do perfil antes de qualquer handler.
+  // A resposta 404 não revela se o registro existe fora do escopo.
+  app.addHook('preHandler', async (req) => {
+    const path = req.url.split('?', 1)[0];
+    const contactId = /^\/api\/contacts\/([0-9a-f-]{36})(?:\/|$)/i.exec(path)?.[1];
+    const companyId = /^\/api\/companies\/([0-9a-f-]{36})(?:\/|$)/i.exec(path)?.[1];
+    if (!contactId && !companyId) return;
+    const p = await requireAuth(req);
+    // Do not let this resource-existence probe override the route's permission response.
+    // A read, write, or sensitive grant is enough to require row scope; with no such grant,
+    // the route handler returns its normal 403 before any resource lookup.
+    if (!['contact.read', 'contact.write', 'contact.sensitive.read'].some((perm) => p.permissions.has(perm as Permission))) return;
+    const visible = await withTenant(pool, p.orgId, async (c) => {
+      const entity = contactId ? 'public.contacts' : 'public.companies';
+      const alias = contactId ? 'ct' : 'co';
+      const id = contactId ?? companyId;
+      const predicate = contactVisibilitySql(alias, p.contactView, 1, 3);
+      const result = await c.query(
+        `SELECT 1 FROM ${entity} ${alias} WHERE ${alias}.id = $2::uuid AND ${predicate}`,
+        [p.orgId, id, p.userId],
+      );
+      return (result.rowCount ?? 0) > 0;
+    });
+    if (!visible) throw new HttpError(404, 'not_found', contactId ? 'Contato não encontrado' : 'Empresa não encontrada');
+  });
 
   registerContactQualificationRoutes(app, { pool, requireAuth, need });
   registerContactStatusAutomationRoutes(app, { pool, requireAuth, need, scheduler: contactStatusScheduler });
@@ -439,7 +486,23 @@ export function buildApp(
   registerContactActivityRoutes(app, { pool, requireAuth, need });
   registerContactTimelineRoutes(app, { pool, requireAuth, need, visibility });
   registerContactTagRoutes(app, { pool, requireAuth, need });
-  registerProductRoutes(app, { pool, requireAuth, need, storageDir: cfg.productFilesDir ?? '/var/lib/doctorsale/product-files' });
+  registerProfessionalTagRoutes(app, { pool, requireAuth, need });
+  registerContactOperations(app, { pool, requireAuth, need });
+  registerProductRoutes(app, {
+    pool, requireAuth, need, storageDir: cfg.productFilesDir ?? '/var/lib/doctorsale/product-files',
+    objectStore: privateFiles.objectStore, malwareScanner: privateFiles.malwareScanner,
+    allowLocalStorage: cfg.env === 'development',
+  });
+  registerContactDocumentRoutes(app, {
+    pool, requireAuth, need, storageDir: cfg.productFilesDir ?? '/var/lib/doctorsale/product-files',
+    objectStore: privateFiles.objectStore, malwareScanner: privateFiles.malwareScanner,
+    allowLocalStorage: cfg.env === 'development',
+  });
+  registerContactPhotoRoutes(app, {
+    pool, requireAuth, need, storageDir: cfg.productFilesDir ?? '/var/lib/doctorsale/product-files',
+    objectStore: privateFiles.objectStore, malwareScanner: privateFiles.malwareScanner,
+    allowLocalStorage: cfg.env === 'development',
+  });
   registerDspLstRoutes(app, { pool, requireAuth, need });
   registerInternalChatRoutes(app, { pool, requireAuth, need });
   registerConvPendingRoutes(app, { pool, requireAuth, need });
@@ -549,19 +612,61 @@ export function buildApp(
     return me(p);
   });
 
+  app.post('/api/auth/invitations/redeem', async (req, reply) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const token = typeof b.token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(b.token) ? b.token : null;
+    const password = secretText(b, 'password', 16, 200);
+    if (!token) bad('Convite inválido ou expirado');
+    if (!password) bad('A senha deve ter de 16 a 200 caracteres');
+    const tokenHash = hashToken(token);
+    const valid = (await pool.query<{ valid: boolean }>(
+      'SELECT public.user_invitation_token_valid($1) AS valid', [tokenHash])).rows[0]?.valid;
+    if (!valid) throw new HttpError(400, 'invitation_invalid', 'Convite inválido, expirado ou já utilizado');
+    const reserved = (await pool.query<{ allowed: boolean }>(
+      'SELECT public.user_invitation_reserve_redeem($1) AS allowed', [tokenHash])).rows[0]?.allowed;
+    if (!reserved) throw new HttpError(400, 'invitation_invalid', 'Convite inválido, expirado ou já utilizado');
+
+    const passwordHash = await hashPassword(password);
+    const redeemed = (await pool.query<{ state: string; org_id: string | null; user_id: string | null }>(
+      'SELECT state, org_id, user_id FROM public.user_invitation_redeem($1, $2)', [tokenHash, passwordHash])).rows[0];
+    if (redeemed?.state !== 'accepted' || !redeemed.org_id || !redeemed.user_id) {
+      throw new HttpError(400, 'invitation_invalid', 'Convite inválido, expirado ou já utilizado');
+    }
+
+    const sessionToken = newSessionToken();
+    const ttlSeconds = cfg.sessionTtlHours * 3600;
+    await withTenant(pool, redeemed.org_id, async (c) => {
+      const created = await c.query<{ created: boolean }>(
+        `SELECT public.session_create_if_current($1, $2, 1, $3, $4, NULL) AS created`,
+        [redeemed.org_id, redeemed.user_id, hashToken(sessionToken), ttlSeconds]);
+      if (!created.rows[0]?.created) throw new HttpError(409, 'invitation_unavailable', 'Não foi possível ativar a conta');
+      await c.query(
+        `INSERT INTO public.agent_presence (organization_id,user_id,availability)
+         VALUES ($1,$2,'available') ON CONFLICT (organization_id,user_id) DO NOTHING`, [redeemed.org_id, redeemed.user_id]);
+      await audit(c, { orgId: redeemed.org_id, actorId: redeemed.user_id, action: 'user_invitation_accepted',
+        objectType: 'user', objectId: redeemed.user_id });
+    });
+    const principal = await loadPrincipal(redeemed.org_id, redeemed.user_id, '');
+    reply.header('set-cookie', sessionCookie(sessionToken, ttlSeconds, cfg.cookieSecure));
+    await contactStatusScheduler.ensureOrganization(principal.orgId);
+    await activityReminderScheduler.ensureOrganization(principal.orgId);
+    return me(principal);
+  });
+
   // CONV-01: com conversas em atendimento atribuídas ao ator, o destino precisa ser escolhido explicitamente.
   // Sem escolha: 409 recuperável (logout_disposition_required), sessão mantida, nada gravado. Contagem feita no servidor.
-  // 'manter' revoga a sessão e preserva atribuições. 'devolver_fila' revoga e, na mesma transação, põe as conversas
-  // em fila (queue_id preservado, responsável limpo) com auditoria por conversa. "Enviar para pendentes" não é aceito (CONV-12).
+  // 'manter' revoga a sessão e preserva atribuições. 'devolver_fila' põe conversas em fila. 'pendentes' cria pendências
+  // privadas do agente, sem observação/lembrete/envio externo, tudo na mesma transação que revoga a sessão.
   // Tudo ocorre sob lock por usuário e com a sessão revalidada: logouts concorrentes não geram estados contraditórios.
   // Sessões adicionais do mesmo usuário continuam ativas; a presença só vai a offline quando não resta nenhuma (regra anterior).
   app.post('/api/auth/logout', async (req, reply) => {
     const p = await requireAuth(req);
     const b = (req.body ?? {}) as Record<string, unknown>;
-    if (b.disposition !== undefined && b.disposition !== 'manter' && b.disposition !== 'devolver_fila') {
+    if (b.disposition !== undefined && b.disposition !== 'manter' && b.disposition !== 'devolver_fila' && b.disposition !== 'pendentes') {
       throw new HttpError(400, 'validation_error', 'Destino inválido para as conversas abertas');
     }
-    const disposition = b.disposition as 'manter' | 'devolver_fila' | undefined;
+    const disposition = b.disposition as 'manter' | 'devolver_fila' | 'pendentes' | undefined;
+    if (disposition === 'pendentes') need(p, 'conv.transfer');
     const token = hashToken(readCookie(req.headers.cookie, SESSION_COOKIE) ?? '');
     await withTenant(pool, p.orgId, async (c) => {
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`logout:${p.userId}`]);
@@ -577,7 +682,7 @@ export function buildApp(
           'SELECT count(*)::int AS n FROM public.sessions WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now()',
           [p.userId])).rows[0].n - 1;
         throw new HttpError(409, 'logout_disposition_required', 'Escolha o destino das conversas abertas antes de sair.', {
-          openConversations: open.length, options: ['manter', 'devolver_fila'], otherActiveSessions: others,
+          openConversations: open.length, options: ['manter', 'devolver_fila', 'pendentes'], otherActiveSessions: others,
         });
       }
       if (open.length > 0 && disposition === 'devolver_fila') {
@@ -593,6 +698,22 @@ export function buildApp(
             [p.orgId, r.id, p.userId]);
           await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_returned_to_queue', objectType: 'conversation', objectId: r.id,
             detail: { reason: 'logout_devolver_fila' } });
+        }
+      }
+      if (open.length > 0 && disposition === 'pendentes') {
+        await c.query(
+          `UPDATE public.conversations SET status = 'pendente', pending_visibility = 'agente', updated_at = now(), version = version + 1
+            WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND status = 'em_atendimento' AND assigned_user_id = $3`,
+          [p.orgId, open.map((r) => r.id), p.userId]);
+        for (const r of open) {
+          await c.query(
+            `INSERT INTO public.conversation_pendencies (organization_id, conversation_id, visibility, note, created_by_user_id)
+             VALUES ($1, $2, 'agente', NULL, $3)`, [p.orgId, r.id, p.userId]);
+          await c.query(
+            `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label)
+             VALUES ($1, $2, 'pendente', $3, 'Enviada para pendentes ao sair')`, [p.orgId, r.id, p.userId]);
+          await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_pending', objectType: 'conversation', objectId: r.id,
+            detail: { visibility: 'agente', reason: 'logout_pendentes' } });
         }
       }
       await c.query('SELECT public.session_revoke($1)', [token]);
@@ -653,7 +774,8 @@ export function buildApp(
       user: { id: p.userId, name: p.userName, profile: p.profile },
       org: { id: p.orgId, name: p.orgName, slug: p.orgSlug, orgType: p.orgType },
       conversationView: p.conversationView,
-      permissions: [...p.permissions].sort(),
+      // Legacy grants marked unavailable stay stored for traceability, but must not surface as effective UI rights.
+      permissions: [...p.permissions].filter((key) => PERMISSION_CATALOG[key].grantable !== false).sort(),
       features: { simulatedChannel: cfg.simulatedChannel },
       scope: p.scope,
     };
@@ -661,9 +783,257 @@ export function buildApp(
 
   app.get('/api/close-reasons', async (req) => {
     const p = await requireAuth(req);
+    need(p, 'conv.view');
+    if (p.permissions.has('conv.close')) need(p, 'conv.close');
+    else need(p, 'conv.close.bulk');
     const rows = await withTenant(pool, p.orgId, async (c) => (await c.query<{ id: string; name: string }>(
       'SELECT id, name FROM public.close_reasons WHERE active ORDER BY name')).rows);
     return { items: rows };
+  });
+
+  app.get('/api/conversation-conversion-tags', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'conv.view');
+    if (p.permissions.has('conv.close')) need(p, 'conv.close');
+    else need(p, 'conv.close.bulk');
+    return withTenant(pool, p.orgId, async (c) => ({ items: (await c.query<{id:string;name:string;color:string}>(
+      `SELECT id,name,color FROM public.tags
+       WHERE tag_type='conversation' AND active ORDER BY name`)).rows }));
+  });
+
+  // CONV-36 / D-38: catálogo do tenant para classificação manual; leitura acompanha acesso a conversas.
+  app.get('/api/conversation-tags', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'conv.view');
+    return withTenant(pool, p.orgId, async (c) => ({ items: (await c.query<{id:string;name:string;color:string}>(
+      `SELECT id,name,color FROM public.tags
+       WHERE tag_type='conversation' AND active ORDER BY name`)).rows }));
+  });
+
+  app.put('/api/conversations/:id/tags', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'conv.view');
+    need(p, 'conv.tag.apply');
+    const id = uuidParam((req.params as Record<string,string>).id);
+    const b = (req.body ?? {}) as Record<string,unknown>;
+    if (!Number.isInteger(b.expectedVersion) || (b.expectedVersion as number) < 1 ||
+        !Array.isArray(b.tagIds) || b.tagIds.length > 50 ||
+        b.tagIds.some((tagId) => typeof tagId !== 'string' || !UUID.test(tagId))) {
+      throw new HttpError(400, 'validation_error', 'Informe a versão atual e até 50 IDs de tags válidos.');
+    }
+    const tagIds = (b.tagIds as string[]).map((tagId) => tagId.toLowerCase());
+    if (new Set(tagIds).size !== tagIds.length) throw new HttpError(400, 'validation_error', 'Não repita IDs de tags.');
+    const vis = visibility(p, 'c', 2);
+    return withTenant(pool, p.orgId, async (c) => {
+      const conversation = (await c.query<{status:string;version:number}>(
+        `SELECT c.status,c.version FROM public.conversations c WHERE c.id=$1 AND ${vis.sql} FOR UPDATE OF c`,
+        [id, ...vis.params])).rows[0];
+      if (!conversation) throw new HttpError(404, 'not_found', 'Recurso não encontrado');
+      if (!['fila','em_atendimento','pendente'].includes(conversation.status)) {
+        throw new HttpError(409, 'conversation_not_available', 'Tags só podem ser alteradas enquanto a conversa estiver aberta.');
+      }
+      if (conversation.version !== b.expectedVersion) throw new HttpError(409, 'version_conflict', 'A conversa foi alterada. Atualize e tente novamente.');
+      const existing = (await c.query<{tag_id:string}>(
+        'SELECT tag_id FROM public.conversation_tags WHERE conversation_id=$1 ORDER BY tag_id', [id])).rows.map((r) => r.tag_id.toLowerCase());
+      const tags = tagIds.length ? (await c.query<{id:string;name:string;color:string}>(
+        `SELECT id,name,color FROM public.tags
+         WHERE organization_id=$1 AND tag_type='conversation' AND active AND id=ANY($2::uuid[]) ORDER BY name`,
+        [p.orgId, tagIds])).rows : [];
+      if (tags.length !== tagIds.length) throw new HttpError(400, 'tag_invalid', 'Uma ou mais tags estão inativas ou indisponíveis.');
+      const oldSet = new Set(existing), newSet = new Set(tagIds);
+      const addedCount = tagIds.filter((tagId) => !oldSet.has(tagId)).length;
+      const removedCount = existing.filter((tagId) => !newSet.has(tagId)).length;
+      if (addedCount === 0 && removedCount === 0) return { id, version: conversation.version, tags };
+      await c.query('DELETE FROM public.conversation_tags WHERE conversation_id=$1', [id]);
+      if (tagIds.length) await c.query(
+        `INSERT INTO public.conversation_tags(organization_id,conversation_id,tag_id,applied_by_user_id)
+         SELECT $1,$2,t.id,$4 FROM public.tags t
+         WHERE t.organization_id=$1 AND t.tag_type='conversation' AND t.active AND t.id=ANY($3::uuid[])`,
+        [p.orgId, id, tagIds, p.userId]);
+      const version = (await c.query<{version:number}>(
+        `UPDATE public.conversations SET version=version+1,updated_at=now()
+         WHERE id=$1 RETURNING version`, [id])).rows[0].version;
+      await c.query(
+        `INSERT INTO public.conversation_events(organization_id,conversation_id,kind,actor_user_id,label)
+         VALUES($1,$2,'tags_atualizadas',$3,'Tags da conversa atualizadas')`, [p.orgId,id,p.userId]);
+      await audit(c,{orgId:p.orgId,actorId:p.userId,action:'conversation_tags_updated',objectType:'conversation',objectId:id,
+        detail:{addedCount,removedCount}});
+      return { id, version, tags };
+    });
+  });
+
+  // Configuração local dos motivos; preserva referências históricas via inativação, sem exclusão.
+  app.get('/api/settings/close-reasons', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'access.view');
+    return withTenant(pool, p.orgId, async (c) => ({ items: (await c.query<{id:string;name:string;active:boolean}>(
+      'SELECT id,name,active FROM public.close_reasons ORDER BY active DESC, name')) .rows }));
+  });
+
+  app.post('/api/settings/close-reasons', async (req, reply) => {
+    const p = await requireAuth(req);
+    need(p, 'access.manage');
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof b.name !== 'string' || [...b.name.trim()].length < 3 || [...b.name.trim()].length > 80) {
+      throw new HttpError(400, 'validation_error', 'O motivo deve ter entre 3 e 80 caracteres');
+    }
+    const name = b.name.trim();
+    try {
+      return await withTenant(pool, p.orgId, async (c) => {
+        const row = (await c.query<{id:string;name:string;active:boolean}>(
+          `INSERT INTO public.close_reasons (organization_id,name) VALUES ($1,$2)
+           RETURNING id,name,active`, [p.orgId, name])).rows[0];
+        await audit(c, {orgId:p.orgId,actorId:p.userId,action:'close_reason_created',objectType:'close_reason',objectId:row.id,detail:{}});
+        return reply.code(201).send(row);
+      });
+    } catch (e) {
+      if ((e as {code?:string}).code === '23505') throw new HttpError(409, 'duplicate_name', 'Já existe um motivo com esse nome');
+      throw e;
+    }
+  });
+
+  app.put('/api/settings/close-reasons/:id', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'access.manage');
+    const id = uuidParam((req.params as Record<string,string>).id);
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof b.name !== 'string' || [...b.name.trim()].length < 3 || [...b.name.trim()].length > 80 || typeof b.active !== 'boolean') {
+      throw new HttpError(400, 'validation_error', 'Informe nome entre 3 e 80 caracteres e estado válido');
+    }
+    const name = b.name.trim();
+    const active = b.active;
+    try {
+      return await withTenant(pool, p.orgId, async (c) => {
+        const current = (await c.query<{name:string}>(
+          'SELECT name FROM public.close_reasons WHERE id=$1 AND organization_id=$2 FOR UPDATE', [id,p.orgId])).rows[0];
+        if (!current) throw new HttpError(404, 'not_found', 'Motivo de encerramento não encontrado');
+        if (current.name !== name) {
+          const used = (await c.query<{used:boolean}>(
+            'SELECT EXISTS (SELECT 1 FROM public.conversations WHERE organization_id=$1 AND close_reason_id=$2) AS used', [p.orgId,id])).rows[0]?.used;
+          if (used) throw new HttpError(409, 'close_reason_in_use', 'Motivos já utilizados não podem ser renomeados; inative o motivo para preservar o histórico.');
+        }
+        const row = (await c.query<{id:string;name:string;active:boolean}>(
+          `UPDATE public.close_reasons SET name=$3,active=$4
+           WHERE id=$1 AND organization_id=$2 RETURNING id,name,active`, [id,p.orgId,name,active])).rows[0];
+        if (!row) throw new HttpError(404, 'not_found', 'Motivo de encerramento não encontrado');
+        await audit(c, {orgId:p.orgId,actorId:p.userId,action:'close_reason_updated',objectType:'close_reason',objectId:id,detail:{active}});
+        return row;
+      });
+    } catch (e) {
+      const err = e as {code?:string;constraint?:string};
+      if (err.code === '23505') throw new HttpError(409, 'duplicate_name', 'Já existe um motivo com esse nome');
+      if (err.code === '23514' && err.constraint === 'close_reason_name_immutable') throw new HttpError(409, 'close_reason_in_use', 'Motivos já utilizados não podem ser renomeados; inative o motivo para preservar o histórico.');
+      throw e;
+    }
+  });
+
+  app.put('/api/settings/close-reasons/:id/flow-rule', async (req) => {
+    const p = await requireAuth(req); need(p, 'access.manage'); need(p, 'flow.config.manage');
+    const id = uuidParam((req.params as Record<string,string>).id);
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const active = b.active;
+    const definitionId = typeof b.definitionId === 'string' && UUID.test(b.definitionId) ? b.definitionId : null;
+    const stageId = typeof b.stageId === 'string' && UUID.test(b.stageId) ? b.stageId : null;
+    const responsibleUserId = typeof b.responsibleUserId === 'string' && UUID.test(b.responsibleUserId) ? b.responsibleUserId : null;
+    if (typeof active !== 'boolean' || typeof b.allowSkip !== 'boolean' || !Number.isInteger(b.expectedRevision) ||
+        (b.expectedRevision as number) < 0 || (active && (!definitionId || !stageId || !responsibleUserId))) {
+      throw new HttpError(400, 'validation_error', 'Regra inválida ou revisão ausente.');
+    }
+    return withTenant(pool, p.orgId, async (c) => {
+      const reason = (await c.query('SELECT id FROM public.close_reasons WHERE id=$1 AND organization_id=$2', [id,p.orgId])).rowCount;
+      if (!reason) throw new HttpError(404, 'not_found', 'Motivo de encerramento não encontrado.');
+      if (active) {
+        const valid = (await c.query(`SELECT 1 FROM public.flow_definitions d JOIN public.flow_stages s
+          ON s.definition_id=d.id AND s.organization_id=d.organization_id JOIN public.users u ON u.organization_id=d.organization_id
+          WHERE d.id=$1 AND d.organization_id=$2 AND d.active AND s.id=$3 AND s.active AND s.role='open'
+          AND u.id=$4 AND u.status='ativo'`, [definitionId,p.orgId,stageId,responsibleUserId])).rowCount;
+        if (!valid) throw new HttpError(400, 'flow_destination_invalid', 'Modelo, etapa aberta ou responsável inativo/inválido.');
+      }
+      const current = (await c.query<{id:string;revision:number}>(
+        'SELECT id,revision FROM public.close_reason_flow_rules WHERE organization_id=$1 AND close_reason_id=$2 FOR UPDATE', [p.orgId,id])).rows[0];
+      if ((current?.revision ?? 0) !== b.expectedRevision) throw new HttpError(409, 'revision_conflict', 'A regra foi alterada. Recarregue e tente novamente.');
+      let saved;
+      if (current) saved = (await c.query(`UPDATE public.close_reason_flow_rules SET definition_id=COALESCE($3,definition_id),stage_id=COALESCE($4,stage_id),
+          responsible_user_id=COALESCE($5,responsible_user_id),active=$6,allow_skip=$7,updated_at=now() WHERE id=$1 AND organization_id=$2
+          RETURNING id,active,allow_skip,revision,definition_id,stage_id,responsible_user_id`,
+        [current.id,p.orgId,definitionId,stageId,responsibleUserId,active,b.allowSkip])).rows[0];
+      else {
+        if ((b.expectedRevision as number) !== 0) throw new HttpError(409, 'revision_conflict', 'A regra ainda não existe.');
+        if (!definitionId || !stageId || !responsibleUserId) throw new HttpError(400, 'validation_error', 'Informe modelo, etapa e responsável.');
+        saved = (await c.query(`INSERT INTO public.close_reason_flow_rules
+          (organization_id,close_reason_id,definition_id,stage_id,responsible_user_id,active,allow_skip,created_by_user_id)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,active,allow_skip,revision,definition_id,stage_id,responsible_user_id`,
+          [p.orgId,id,definitionId,stageId,responsibleUserId,active,b.allowSkip,p.userId])).rows[0];
+      }
+      await audit(c,{orgId:p.orgId,actorId:p.userId,action:'close_reason_flow_rule_updated',objectType:'close_reason_flow_rule',objectId:saved.id,detail:{active,revision:saved.revision}});
+      return saved;
+    });
+  });
+
+  app.get('/api/settings/close-reasons/:id/flow-rule', async (req) => {
+    const p=await requireAuth(req); need(p,'access.view'); need(p,'flow.config.manage');
+    const id=uuidParam((req.params as Record<string,string>).id);
+    return withTenant(pool,p.orgId,async(c)=>{
+      const reason=(await c.query('SELECT id FROM public.close_reasons WHERE id=$1 AND organization_id=$2',[id,p.orgId])).rowCount;
+      if(!reason)throw new HttpError(404,'not_found','Motivo de encerramento não encontrado.');
+      const rule=(await c.query(`SELECT id,active,allow_skip,revision,definition_id,stage_id,responsible_user_id
+        FROM public.close_reason_flow_rules WHERE organization_id=$1 AND close_reason_id=$2`,[p.orgId,id])).rows[0]??null;
+      const definitions=(await c.query(`SELECT d.id,d.name,d.kind,s.id AS stage_id,s.name AS stage_name
+        FROM public.flow_definitions d JOIN public.flow_stages s ON s.definition_id=d.id AND s.organization_id=d.organization_id
+        WHERE d.organization_id=$1 AND d.active AND s.active AND s.role='open' ORDER BY d.kind,d.name,s.position`,[p.orgId])).rows;
+      const users=(await c.query("SELECT id,full_name AS name FROM public.users WHERE organization_id=$1 AND status='ativo' ORDER BY lower(full_name),id",[p.orgId])).rows;
+      return {rule,definitions,users};
+    });
+  });
+
+  app.get('/api/settings/conversion-flow-rules', async (req) => {
+    const p=await requireAuth(req);need(p,'access.view');need(p,'flow.config.manage');
+    return withTenant(pool,p.orgId,async(c)=>{
+      const tags=(await c.query(`SELECT t.id AS tag_id,t.name AS tag_name,t.color,t.active AS tag_active,r.id,r.active,r.revision,
+          r.definition_id,d.name AS definition_name,d.kind,r.target_stage_id,s.name AS target_stage_name
+        FROM public.tags t LEFT JOIN public.conversion_tag_flow_rules r ON r.tag_id=t.id AND r.organization_id=t.organization_id
+        LEFT JOIN public.flow_definitions d ON d.id=r.definition_id AND d.organization_id=r.organization_id
+        LEFT JOIN public.flow_stages s ON s.id=r.target_stage_id AND s.organization_id=r.organization_id
+        WHERE t.organization_id=$1 AND t.tag_type='conversation' ORDER BY t.active DESC,lower(t.name),t.id`,[p.orgId])).rows;
+      const destinations=(await c.query(`SELECT d.id AS definition_id,d.name AS definition_name,d.kind,s.id AS stage_id,s.name AS stage_name,s.role
+        FROM public.flow_definitions d JOIN public.flow_stages s ON s.definition_id=d.id AND s.organization_id=d.organization_id
+        WHERE d.organization_id=$1 AND d.active AND s.active
+          AND ((d.kind='opportunity' AND s.role IN ('open','won')) OR (d.kind='process' AND s.role IN ('open','finished')))
+        ORDER BY d.kind,lower(d.name),s.position,s.id`,[p.orgId])).rows;
+      return {items:tags.map(t=>({tag:{id:t.tag_id,name:t.tag_name,color:t.color,active:t.tag_active},rule:t.id?{id:t.id,active:t.active,revision:t.revision,definitionId:t.definition_id,definitionName:t.definition_name,kind:t.kind,targetStageId:t.target_stage_id,targetStageName:t.target_stage_name}:null})),destinations};
+    });
+  });
+
+  app.put('/api/settings/conversion-flow-rules/:tagId', async (req) => {
+    const p=await requireAuth(req);need(p,'access.manage');need(p,'flow.config.manage');
+    const tagId=uuidParam((req.params as Record<string,string>).tagId);const b=(req.body??{}) as Record<string,unknown>;
+    const active=b.active;const definitionId=typeof b.definitionId==='string'&&UUID.test(b.definitionId)?b.definitionId:null;
+    const targetStageId=typeof b.targetStageId==='string'&&UUID.test(b.targetStageId)?b.targetStageId:null;
+    if(typeof active!=='boolean'||!Number.isInteger(b.expectedRevision)||(b.expectedRevision as number)<0||(active&&(!definitionId||!targetStageId)))
+      throw new HttpError(400,'validation_error','Configuração da tag inválida ou revisão ausente.');
+    return withTenant(pool,p.orgId,async(c)=>{
+      const tag=(await c.query(`SELECT id FROM public.tags WHERE id=$1 AND organization_id=$2 AND tag_type='conversation' AND active`,[tagId,p.orgId])).rowCount;
+      if(!tag)throw new HttpError(404,'not_found','Tag de conversa ativa não encontrada.');
+      if(active){
+        const valid=(await c.query(`SELECT 1 FROM public.flow_definitions d JOIN public.flow_stages s ON s.definition_id=d.id AND s.organization_id=d.organization_id
+          WHERE d.id=$1 AND d.organization_id=$2 AND d.active AND s.id=$3 AND s.active
+            AND ((d.kind='opportunity' AND s.role IN ('open','won')) OR (d.kind='process' AND s.role IN ('open','finished')))`,[definitionId,p.orgId,targetStageId])).rowCount;
+        if(!valid)throw new HttpError(400,'flow_destination_invalid','Modelo ou etapa destino incompatível/inativo.');
+      }
+      const current=(await c.query<{id:string;revision:number}>('SELECT id,revision FROM public.conversion_tag_flow_rules WHERE organization_id=$1 AND tag_id=$2 FOR UPDATE',[p.orgId,tagId])).rows[0];
+      if((current?.revision??0)!==b.expectedRevision)throw new HttpError(409,'revision_conflict','A regra da tag foi alterada. Recarregue e tente novamente.');
+      let saved;
+      if(current){saved=(await c.query(`UPDATE public.conversion_tag_flow_rules SET definition_id=COALESCE($3,definition_id),target_stage_id=COALESCE($4,target_stage_id),active=$5,updated_at=now()
+        WHERE id=$1 AND organization_id=$2 RETURNING id,active,revision,definition_id,target_stage_id`,[current.id,p.orgId,definitionId,targetStageId,active])).rows[0];}
+      else{
+        if((b.expectedRevision as number)!==0)throw new HttpError(409,'revision_conflict','A regra ainda não existe.');
+        if(!definitionId||!targetStageId)throw new HttpError(400,'validation_error','Informe modelo e etapa destino.');
+        saved=(await c.query(`INSERT INTO public.conversion_tag_flow_rules(organization_id,tag_id,definition_id,target_stage_id,active,created_by_user_id)
+          VALUES($1,$2,$3,$4,$5,$6) RETURNING id,active,revision,definition_id,target_stage_id`,[p.orgId,tagId,definitionId,targetStageId,active,p.userId])).rows[0];
+      }
+      await audit(c,{orgId:p.orgId,actorId:p.userId,action:'conversion_tag_flow_rule_updated',objectType:'conversion_tag_flow_rule',objectId:saved.id,detail:{active,revision:saved.revision}});
+      return saved;
+    });
   });
 
   // ---------- Conversas ----------
@@ -676,11 +1046,19 @@ export function buildApp(
   app.get('/api/conversations', async (req) => {
     const p = await requireAuth(req);
     need(p, 'conv.view');
-    const view = String((req.query as Record<string, unknown>).view ?? 'entrada');
+    const query = req.query as Record<string, unknown>;
+    const view = String(query.view ?? 'entrada');
     const extra = VIEWS[view];
     if (!extra) bad('Visão inválida');
+    const rawTagId = query.tagId;
+    if (rawTagId !== undefined && typeof rawTagId !== 'string') bad('Filtro de tag inválido');
+    const tagId = typeof rawTagId === 'string' ? uuidParamOrNull(rawTagId) : null;
+    if (rawTagId !== undefined && tagId === null) bad('Filtro de tag inválido');
     const vis = visibility(p, 'c', 1, { closedByActor: true });
     const minhas = view === 'minhas' ? ' AND c.assigned_user_id = $3::uuid' : '';
+    const params: unknown[] = [...vis.params];
+    const tagFilter = tagId ? ` AND EXISTS (SELECT 1 FROM public.conversation_tags ctag
+      WHERE ctag.conversation_id=c.id AND ctag.organization_id=c.organization_id AND ctag.tag_id=$${params.push(tagId)}::uuid)` : '';
     const rows = await withTenant(pool, p.orgId, async (c) => (await c.query(
       `SELECT c.id, c.status, c.version, c.opened_at, c.accepted_at, c.closed_at, c.updated_at, c.queue_close_reason,
               q.id AS queue_id, q.name AS queue_name, ct.id AS contact_id, ct.full_name AS contact_name,
@@ -689,8 +1067,8 @@ export function buildApp(
        JOIN public.queues q ON q.id = c.queue_id
        JOIN public.contacts ct ON ct.id = c.contact_id
        LEFT JOIN public.users u ON u.id = c.assigned_user_id
-       WHERE ${vis.sql} AND ${extra}${minhas}
-       ORDER BY c.updated_at DESC LIMIT 100`, vis.params)).rows);
+       WHERE ${vis.sql} AND ${extra}${minhas}${tagFilter}
+       ORDER BY c.updated_at DESC LIMIT 100`, params)).rows);
     return { items: rows.map(listItem) };
   });
 
@@ -733,18 +1111,24 @@ export function buildApp(
     return withTenant(pool, p.orgId, async (c) => {
       const row = (await c.query(
         `SELECT c.id, c.status, c.version, c.opened_at, c.accepted_at, c.closed_at, c.assigned_user_id, c.queue_close_reason,
-                c.origin_flow_id,
+                c.origin_flow_id, c.conversion_tag_id,
                 q.id AS queue_id, q.name AS queue_name, ch.id AS channel_id, ch.name AS channel_name,
                 ct.id AS contact_id, ct.full_name AS contact_name, ct.phone_digits,
-                u.full_name AS assigned_name, cr.id AS reason_id, cr.name AS reason_name
+                u.full_name AS assigned_name, cr.id AS reason_id, cr.name AS reason_name,
+                convtag.name AS conversion_tag_name, convtag.color AS conversion_tag_color
          FROM public.conversations c
          JOIN public.queues q ON q.id = c.queue_id
          JOIN public.channels ch ON ch.id = c.channel_id
          JOIN public.contacts ct ON ct.id = c.contact_id
          LEFT JOIN public.users u ON u.id = c.assigned_user_id
          LEFT JOIN public.close_reasons cr ON cr.id = c.close_reason_id
+         LEFT JOIN public.tags convtag ON convtag.id = c.conversion_tag_id AND convtag.organization_id = c.organization_id
          WHERE c.id = $1 AND ${vis.sql}`, [id, ...vis.params])).rows[0];
       if (!row) throw new HttpError(404, 'not_found', 'Recurso não encontrado');
+      const conversationTags = (await c.query<{id:string;name:string;color:string}>(
+        `SELECT t.id,t.name,t.color FROM public.conversation_tags ct
+         JOIN public.tags t ON t.id=ct.tag_id AND t.organization_id=ct.organization_id
+         WHERE ct.conversation_id=$1 AND t.tag_type='conversation' ORDER BY t.name`, [id])).rows;
       let messages: Record<string, unknown>[];
       if (aroundId === null) {
         messages = (await c.query(
@@ -771,6 +1155,8 @@ export function buildApp(
         assignedTo: row.assigned_name ?? null,
         assignedToMe: row.assigned_user_id === p.userId,
         closeReason: row.reason_id ? { id: row.reason_id, name: row.reason_name } : null,
+        conversionTag: row.conversion_tag_id ? { id: row.conversion_tag_id, name: row.conversion_tag_name, color: row.conversion_tag_color } : null,
+        tags: conversationTags,
         queueCloseReason: queueCloseReasonView(row.queue_close_reason),
         messages: messages.map((m) => ({
           id: m.id, direction: m.direction, body: m.body, authorName: m.author_name ?? null, createdAt: m.created_at,
@@ -781,7 +1167,7 @@ export function buildApp(
         // FLW-12: origem do flow (título somente com flow.view e flow visível ao ator).
         origin: await conversationOriginView(c, p, row.origin_flow_id ?? null),
         // CONV-12: bloco da pendência (null fora de pendentes). A observação aparece só a quem já vê a conversa.
-        pendency: await pendencyView(c, id),
+        pendency: await pendencyView(c, id, p.userId),
       };
     });
   });
@@ -960,6 +1346,50 @@ export function buildApp(
     });
   });
 
+  app.get('/api/conversations/:id/close-flow-preview', async (req) => {
+    const p = await requireAuth(req); need(p,'conv.close');
+    const id = uuidParam((req.params as Record<string,string>).id);
+    const reasonId = (req.query as Record<string,unknown>).reasonId;
+    if (typeof reasonId !== 'string' || !UUID.test(reasonId)) throw new HttpError(400,'validation_error','Motivo inválido.');
+    const vis = visibility(p,'c',2);
+    return withTenant(pool,p.orgId,async(c)=>{
+      const conv=(await c.query<{version:number;status:string;contact_id:string}>(`SELECT c.version,c.status,c.contact_id FROM public.conversations c WHERE c.id=$1 AND ${vis.sql}`,[id,...vis.params])).rows[0];
+      if(!conv) throw new HttpError(404,'not_found','Conversa não encontrada.');
+      const rule=(await c.query<{id:string;revision:number;allow_skip:boolean;definition_id:string;definition_name:string;kind:string;stage_id:string;stage_name:string;responsible_user_id:string;responsible_name:string}>(
+        `SELECT r.id,r.revision,r.allow_skip,r.definition_id,d.name AS definition_name,d.kind,r.stage_id,s.name AS stage_name,
+          r.responsible_user_id,u.full_name AS responsible_name FROM public.close_reason_flow_rules r
+         JOIN public.flow_definitions d ON d.id=r.definition_id AND d.organization_id=r.organization_id
+         JOIN public.flow_stages s ON s.id=r.stage_id AND s.organization_id=r.organization_id
+         JOIN public.users u ON u.id=r.responsible_user_id AND u.organization_id=r.organization_id
+         WHERE r.organization_id=$1 AND r.close_reason_id=$2 AND r.active AND d.active AND s.active AND s.role='open' AND u.status='ativo'`,[p.orgId,reasonId])).rows[0];
+      const rawTagId=(req.query as Record<string,unknown>).conversionTagId;
+      let conversionFlow:null|Record<string,unknown>=null;
+      if(rawTagId!==undefined){
+        if(typeof rawTagId!=='string'||!UUID.test(rawTagId))throw new HttpError(400,'validation_error','Tag de conversão inválida.');
+        const tag=(await c.query(`SELECT id FROM public.tags WHERE id=$1 AND organization_id=$2 AND tag_type='conversation' AND active`,[rawTagId,p.orgId])).rowCount;
+        if(!tag)throw new HttpError(400,'conversion_tag_invalid','Tag de conversão inválida ou inativa.');
+        const mapping=(await c.query<{id:string;revision:number;definition_id:string;definition_name:string;kind:string;target_stage_id:string;target_stage_name:string}>(
+          `SELECT r.id,r.revision,r.definition_id,d.name AS definition_name,d.kind,r.target_stage_id,s.name AS target_stage_name
+           FROM public.conversion_tag_flow_rules r JOIN public.flow_definitions d ON d.id=r.definition_id AND d.organization_id=r.organization_id
+           JOIN public.flow_stages s ON s.id=r.target_stage_id AND s.organization_id=r.organization_id
+           WHERE r.organization_id=$1 AND r.tag_id=$2 AND r.active AND d.active AND s.active FOR SHARE OF r,d,s`,[p.orgId,rawTagId])).rows[0];
+        if(mapping){
+          const matches=(await c.query<{version:number;stage_id:string;stage_name:string}>(
+            `SELECT f.version,f.stage_id,s.name AS stage_name FROM public.flows f
+             JOIN public.flow_stages s ON s.id=f.stage_id AND s.organization_id=f.organization_id
+             WHERE f.organization_id=$1 AND f.contact_id=$2 AND f.definition_id=$3 AND f.status='open'
+             ORDER BY f.id LIMIT 2`,[p.orgId,conv.contact_id,mapping.definition_id])).rows;
+          conversionFlow={ruleId:mapping.id,ruleRevision:mapping.revision,definition:{id:mapping.definition_id,name:mapping.definition_name,kind:mapping.kind},targetStageId:mapping.target_stage_id,targetStageName:mapping.target_stage_name,candidateCount:matches.length,
+            candidate:matches.length===1?{version:matches[0].version,stageId:matches[0].stage_id,stageName:matches[0].stage_name}:null};
+        }
+      }
+      if(!rule) return {version:conv.version,flow:null,conversionFlow};
+      const stages=(await c.query<{id:string;name:string}>('SELECT id,name FROM public.flow_stages WHERE organization_id=$1 AND definition_id=$2 AND active AND role=\'open\' ORDER BY position,id',[p.orgId,rule.definition_id])).rows;
+      const users=(await c.query<{id:string;name:string}>('SELECT id,full_name AS name FROM public.users WHERE organization_id=$1 AND status=\'ativo\' ORDER BY lower(full_name),id',[p.orgId])).rows;
+      return {version:conv.version,flow:{ruleId:rule.id,ruleRevision:rule.revision,allowSkip:rule.allow_skip,definition:{id:rule.definition_id,name:rule.definition_name,kind:rule.kind},stageId:rule.stage_id,stageName:rule.stage_name,responsibleUserId:rule.responsible_user_id,responsibleName:rule.responsible_name,stages,users},conversionFlow};
+    });
+  });
+
   app.post('/api/conversations/:id/close', async (req) => {
     const p = await requireAuth(req);
     need(p, 'conv.close');
@@ -967,26 +1397,169 @@ export function buildApp(
     const b = (req.body ?? {}) as Record<string, unknown>;
     const reasonId = typeof b.reasonId === 'string' && UUID.test(b.reasonId) ? b.reasonId : null;
     if (!reasonId) throw new HttpError(400, 'reason_required', 'Informe o motivo de encerramento');
+    const conversionTagId = b.conversionTagId === undefined || b.conversionTagId === null || b.conversionTagId === ''
+      ? null : typeof b.conversionTagId === 'string' && UUID.test(b.conversionTagId) ? b.conversionTagId : null;
+    if (b.conversionTagId !== undefined && b.conversionTagId !== null && b.conversionTagId !== '' && !conversionTagId) {
+      throw new HttpError(400, 'validation_error', 'Tag de conversão inválida');
+    }
     const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
-      const row = (await c.query<{ status: string; assigned_user_id: string | null; version: number }>(
-        `SELECT c.status, c.assigned_user_id, c.version FROM public.conversations c WHERE c.id = $1 AND ${vis.sql} FOR UPDATE`,
+      const row = (await c.query<{ status: string; assigned_user_id: string | null; version: number; contact_id:string }>(
+        `SELECT c.status, c.assigned_user_id, c.version,c.contact_id FROM public.conversations c WHERE c.id = $1 AND ${vis.sql} FOR UPDATE`,
         [id, ...vis.params])).rows[0];
       if (!row) throw new HttpError(404, 'not_found', 'Recurso não encontrado');
       if (row.status !== 'em_atendimento' || row.assigned_user_id !== p.userId) {
         throw new HttpError(409, 'conversation_not_available', 'Só o agente atribuído pode encerrar a conversa');
       }
-      const reason = (await c.query('SELECT id FROM public.close_reasons WHERE id = $1 AND active', [reasonId])).rowCount;
+      const reason = (await c.query<{id:string;name:string}>(
+        'SELECT id,name FROM public.close_reasons WHERE id = $1 AND active FOR SHARE', [reasonId])).rows[0];
       if (!reason) throw new HttpError(400, 'reason_required', 'Motivo inválido ou inativo');
+      const rule = (await c.query<{id:string;definition_id:string;stage_id:string;responsible_user_id:string;allow_skip:boolean;revision:number;kind:string}>(
+        `SELECT r.id,r.definition_id,r.stage_id,r.responsible_user_id,r.allow_skip,r.revision,d.kind
+         FROM public.close_reason_flow_rules r JOIN public.flow_definitions d ON d.id=r.definition_id AND d.organization_id=r.organization_id
+         WHERE r.organization_id=$1 AND r.close_reason_id=$2 AND r.active FOR SHARE OF r,d`, [p.orgId,reasonId])).rows[0] ?? null;
+      let conversionTag: {id:string;name:string;color:string}|null = null;
+      let conversionRule: {id:string;revision:number;definition_id:string;target_stage_id:string}|null = null;
+      let conversionCandidate: {id:string;version:number}|null = null;
+      if(conversionTagId){
+        conversionTag=(await c.query<{id:string;name:string;color:string}>(`SELECT id,name,color FROM public.tags
+          WHERE id=$1 AND organization_id=$2 AND tag_type='conversation' AND active FOR SHARE`,[conversionTagId,p.orgId])).rows[0]??null;
+        if(!conversionTag)throw new HttpError(400,'conversion_tag_invalid','Tag de conversão inválida ou inativa');
+        conversionRule=(await c.query<{id:string;revision:number;definition_id:string;target_stage_id:string}>(
+          `SELECT r.id,r.revision,r.definition_id,r.target_stage_id FROM public.conversion_tag_flow_rules r
+           JOIN public.flow_definitions d ON d.id=r.definition_id AND d.organization_id=r.organization_id
+           JOIN public.flow_stages s ON s.id=r.target_stage_id AND s.organization_id=r.organization_id
+           WHERE r.organization_id=$1 AND r.tag_id=$2 AND r.active AND d.active AND s.active FOR SHARE OF r,d,s`,[p.orgId,conversionTagId])).rows[0]??null;
+        if(conversionRule){
+          const plan=b.conversionFlowPlan&&typeof b.conversionFlowPlan==='object'?b.conversionFlowPlan as Record<string,unknown>:null;
+          if(!Number.isInteger(b.expectedVersion)||b.expectedVersion!==row.version||!plan||plan.ruleRevision!==conversionRule.revision)
+            throw new HttpError(409,'version_conflict','A conversa ou a regra da tag mudou. Atualize a prévia antes de encerrar.');
+          const matches=(await c.query<{id:string;version:number}>(`SELECT id,version FROM public.flows
+            WHERE organization_id=$1 AND contact_id=$2 AND definition_id=$3 AND status='open' ORDER BY id LIMIT 2 FOR UPDATE`,
+            [p.orgId,row.contact_id,conversionRule.definition_id])).rows;
+          if(matches.length>1)throw new HttpError(409,'conversion_flow_ambiguous','Há mais de um Flow aberto desse modelo para o contato. Peça para resolver a duplicidade antes de encerrar com esta tag.');
+          const expectedFlowVersion=matches[0]?.version??null;
+          if(plan.flowVersion!==expectedFlowVersion)throw new HttpError(409,'conversion_flow_changed','Os Flows elegíveis mudaram. Atualize a prévia antes de encerrar.');
+          conversionCandidate=matches[0]??null;
+        }
+      } else if(b.conversionFlowPlan!==undefined) {
+        throw new HttpError(409,'conversion_flow_rule_changed','A tag de conversão selecionada mudou. Atualize a prévia.');
+      }
+      const plan = b.flowPlan && typeof b.flowPlan === 'object' ? b.flowPlan as Record<string,unknown> : null;
+      let flow: {id:string;title:string;stageId:string;responsibleUserId:string}|null = null;
+      if (rule) {
+        if (!Number.isInteger(b.expectedVersion) || b.expectedVersion !== row.version || !plan || plan.ruleRevision !== rule.revision) {
+          throw new HttpError(409, 'version_conflict', 'A conversa ou a regra mudou. Atualize a prévia antes de encerrar.');
+        }
+        if (plan.skip === true) {
+          if (!rule.allow_skip) throw new HttpError(400, 'flow_skip_not_allowed', 'Esta regra exige a criação do Flow.');
+        } else {
+          const title = typeof plan.title === 'string' ? plan.title.trim() : '';
+          const stageId = typeof plan.stageId === 'string' && UUID.test(plan.stageId) ? plan.stageId : rule.stage_id;
+          const responsibleUserId = typeof plan.responsibleUserId === 'string' && UUID.test(plan.responsibleUserId) ? plan.responsibleUserId : rule.responsible_user_id;
+          if (title.length < 3 || title.length > 120) throw new HttpError(400, 'flow_title_invalid', 'O título do Flow deve ter entre 3 e 120 caracteres.');
+          const destination = (await c.query(`SELECT 1 FROM public.flow_definitions d JOIN public.flow_stages s ON s.definition_id=d.id
+            JOIN public.users u ON u.organization_id=d.organization_id WHERE d.id=$1 AND d.organization_id=$2 AND d.active
+            AND s.id=$3 AND s.active AND s.role='open' AND u.id=$4 AND u.status='ativo'`,
+            [rule.definition_id,p.orgId,stageId,responsibleUserId])).rowCount;
+          if (!destination) throw new HttpError(409, 'flow_destination_changed', 'O destino do Flow ficou indisponível. Atualize a prévia.');
+          const created = (await c.query<{id:string}>(`INSERT INTO public.flows
+            (organization_id,kind,definition_id,stage_id,title,status,responsible_user_id,created_by_user_id,contact_id)
+            VALUES($1,$2,$3,$4,$5,'open',$6,$7,$8) RETURNING id`,
+            [p.orgId,rule.kind,rule.definition_id,stageId,title,responsibleUserId,p.userId,row.contact_id])).rows[0];
+          await c.query(`INSERT INTO public.flow_checklist_states(organization_id,flow_id,stage_id,item_id)
+            SELECT $1,$2,$3,id FROM public.flow_stage_checklist_items WHERE organization_id=$1 AND stage_id=$3 AND active`,
+            [p.orgId,created.id,stageId]);
+          await c.query(`INSERT INTO public.flow_timeline_events(organization_id,flow_id,actor_user_id,event_type,origin,to_stage_id,close_reason_flow_rule_id)
+            VALUES($1,$2,$3,'created','automation',$4,$5)`, [p.orgId,created.id,p.userId,stageId,rule.id]);
+          flow = {id:created.id,title,stageId,responsibleUserId};
+        }
+      }
+      if (b.flowPlan !== undefined && !rule) throw new HttpError(409, 'flow_rule_changed', 'A regra de Flow foi removida ou inativada. Atualize a conversa.');
+      let conversionMove:null|{id:string;status:string;version:number;stageId:string}=null;
+      if(conversionRule&&conversionCandidate) conversionMove=await moveOpenFlowByConversionTag(c,p,conversionCandidate.id,conversionRule.target_stage_id,conversionRule.id,conversionCandidate.version);
       const upd = await c.query<{ version: number }>(
-        `UPDATE public.conversations SET status = 'encerrada', close_reason_id = $2, closed_at = now(),
+        `UPDATE public.conversations SET status = 'encerrada', close_reason_id = $2, conversion_tag_id = $3, closed_at = now(),
                 updated_at = now(), version = version + 1
-         WHERE id = $1 RETURNING version`, [id, reasonId]);
+         WHERE id = $1 RETURNING version`, [id, reasonId, conversionTagId]);
       await c.query(
         `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label)
-         VALUES ($1, $2, 'encerrada', $3, 'Atendimento encerrado com motivo registrado')`, [p.orgId, id, p.userId]);
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_closed', objectType: 'conversation', objectId: id, detail: { reasonId } });
-      return { id, status: 'encerrada', version: upd.rows[0].version, closeReason: { id: reasonId } };
+         VALUES ($1, $2, 'encerrada', $3, $4)`, [p.orgId, id, p.userId,
+          `Atendimento encerrado · Motivo: ${reason.name}${conversionTag ? ` · Conversão: ${conversionTag.name}` : ''}`]);
+      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_closed', objectType: 'conversation', objectId: id,
+        detail: {reasonId,...(conversionTagId ? {conversionTagId} : {}),...(flow ? {flowCreated:true} : {}),...(conversionMove ? {flowMoved:true} : {})} });
+      return { id, status: 'encerrada', version: upd.rows[0].version, closeReason: { id: reason.id, name: reason.name },
+        conversionTag: conversionTag ? { id: conversionTag.id, name: conversionTag.name, color: conversionTag.color } : null, flow, conversionFlow:conversionMove };
+    });
+  });
+
+  // CONV-40 (parcial): fechamento coletivo atômico, sem envio externo de texto.
+  app.post('/api/conversations/close-bulk', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'conv.close.bulk');
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    if (b.message !== undefined && b.message !== null && typeof b.message !== 'string') {
+      throw new HttpError(400, 'validation_error', 'Mensagem de encerramento inválida.');
+    }
+    if (typeof b.message === 'string' && b.message.trim()) {
+      throw new HttpError(409, 'provider_unavailable', 'Mensagem de encerramento indisponível: nenhum provedor de envio está conectado. Nenhuma mensagem foi enviada.');
+    }
+    if (!Array.isArray(b.items) || b.items.length < 1 || b.items.length > 100) {
+      throw new HttpError(400, 'items_invalid', 'Informe de 1 a 100 conversas.');
+    }
+    const versions = new Map<string, number>();
+    for (const item of b.items) {
+      if (!item || typeof item !== 'object') throw new HttpError(400, 'items_invalid', 'Cada conversa deve conter id e versão.');
+      const row = item as Record<string, unknown>;
+      if (typeof row.id !== 'string' || !UUID.test(row.id) || !Number.isInteger(row.version) || (row.version as number) < 1 || versions.has(row.id.toLowerCase())) {
+        throw new HttpError(400, 'items_invalid', 'IDs devem ser únicos e cada versão deve ser um inteiro positivo.');
+      }
+      versions.set(row.id.toLowerCase(), row.version as number);
+    }
+    const queueId = typeof b.queueId === 'string' && UUID.test(b.queueId) ? b.queueId : null;
+    const reasonId = typeof b.reasonId === 'string' && UUID.test(b.reasonId) ? b.reasonId : null;
+    const conversionTagId = b.conversionTagId === undefined || b.conversionTagId === null || b.conversionTagId === ''
+      ? null : typeof b.conversionTagId === 'string' && UUID.test(b.conversionTagId) ? b.conversionTagId : null;
+    if (!queueId || !reasonId) throw new HttpError(400, 'validation_error', 'Informe a fila e o motivo de encerramento.');
+    if (b.conversionTagId !== undefined && b.conversionTagId !== null && b.conversionTagId !== '' && !conversionTagId) {
+      throw new HttpError(400, 'validation_error', 'Tag de conversão inválida.');
+    }
+    const ids = [...versions.keys()].sort();
+    const vis = visibility(p, 'c', 3);
+    return withTenant(pool, p.orgId, async (c) => {
+      const locked = await c.query<{ id: string; status: string; version: number; queue_id: string }>(
+        `SELECT c.id,c.status,c.version,c.queue_id FROM public.conversations c
+         WHERE c.id=ANY($1::uuid[]) AND c.queue_id=$2 AND ${vis.sql}
+         ORDER BY c.id FOR UPDATE OF c`, [ids, queueId, ...vis.params]);
+      if (locked.rowCount !== ids.length) throw new HttpError(404, 'not_found', 'Uma ou mais conversas não foram encontradas.');
+      for (const row of locked.rows) {
+        if (!['fila', 'em_atendimento'].includes(row.status)) throw new HttpError(409, 'conversation_not_available', 'Uma ou mais conversas não podem ser encerradas neste estado.');
+        if (row.version !== versions.get(row.id)) throw new HttpError(409, 'version_conflict', 'Uma ou mais conversas foram alteradas. Atualize a fila e tente novamente.');
+      }
+      const reason = (await c.query<{id:string;name:string}>(
+        'SELECT id,name FROM public.close_reasons WHERE id=$1 AND active FOR SHARE', [reasonId])).rows[0];
+      if (!reason) throw new HttpError(400, 'reason_required', 'Motivo inválido ou inativo.');
+      let conversionTag: {id:string;name:string;color:string}|null = null;
+      if (conversionTagId) {
+        conversionTag = (await c.query<{id:string;name:string;color:string}>(
+          `SELECT id,name,color FROM public.tags WHERE id=$1 AND tag_type='conversation' AND active FOR SHARE`, [conversionTagId])).rows[0] ?? null;
+        if (!conversionTag) throw new HttpError(400, 'conversion_tag_invalid', 'Tag de conversão inválida ou inativa.');
+      }
+      const results: Array<{id:string;status:string;version:number}> = [];
+      for (const row of locked.rows) {
+        const updated = await c.query<{version:number}>(
+          `UPDATE public.conversations SET status='encerrada',close_reason_id=$2,conversion_tag_id=$3,closed_at=now(),updated_at=now(),version=version+1
+           WHERE id=$1 AND version=$4 RETURNING version`, [row.id, reasonId, conversionTagId, versions.get(row.id)]);
+        if (updated.rowCount !== 1) throw new HttpError(409, 'version_conflict', 'Uma ou mais conversas foram alteradas.');
+        await c.query(
+          `INSERT INTO public.conversation_events(organization_id,conversation_id,kind,actor_user_id,label)
+           VALUES($1,$2,'encerrada',$3,$4)`, [p.orgId,row.id,p.userId,`Atendimento encerrado em lote · Motivo: ${reason.name}${conversionTag ? ` · Conversão: ${conversionTag.name}` : ''}`]);
+        await audit(c, { orgId:p.orgId, actorId:p.userId, action:'conversation_closed_bulk', objectType:'conversation', objectId:row.id,
+          detail: conversionTagId ? {reasonId,conversionTagId,batchSize:ids.length} : {reasonId,batchSize:ids.length} });
+        results.push({id:row.id,status:'encerrada',version:updated.rows[0].version});
+      }
+      return {count:results.length,items:results,closeReason:{id:reason.id,name:reason.name},conversionTag,
+        messageSent:false,message:'Nenhuma mensagem foi enviada ao contato.'};
     });
   });
 
@@ -1090,10 +1663,16 @@ export function buildApp(
             if(matches.length) throw new HttpError(409,'similar_contact','Há contatos parecidos. Revise antes de criar outro cadastro.',{items:presentSimilarContacts(matches,p)});
           }
           const defaults = await contactQualificationDefaults(c,p.orgId);
+          const inboundRelationshipCode = p.orgType === 'saude' ? 'relationship.patient_prospect' : 'relationship.prospect';
+          const inboundRelationship = (await c.query<{ name: string }>(
+            `SELECT name FROM public.contact_qualification_options
+             WHERE organization_id=$1 AND kind='relationship' AND system_code=$2 AND active`,
+            [p.orgId, inboundRelationshipCode])).rows[0];
+          if (!inboundRelationship) throw new HttpError(503, 'unavailable', 'Relacionamento potencial indisponível para novos contatos de entrada');
           cid = (await c.query<{ id: string }>(
             `INSERT INTO public.contacts (organization_id, full_name, phone_digits, status, relationship, category)
              VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-            [p.orgId, newName, newPhone, defaults.status, defaults.relationship, defaults.category])).rows[0].id;
+            [p.orgId, newName, newPhone, defaults.status, inboundRelationship.name, defaults.category])).rows[0].id;
           await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'contact_created', objectType: 'contact', objectId: cid, detail: { by: 'inbound' } });
         }
       }
@@ -1126,6 +1705,7 @@ export function buildApp(
         "SELECT id FROM public.conversations WHERE contact_id = $1 AND status IN ('fila', 'em_atendimento', 'pendente')", [cid])).rows[0];
       let convId: string;
       let reused = false;
+      let effectiveQueueId = queueId;
       if (anyOpen) {
         const vis = visibility(p, 'c', 2);
         const visible = (await c.query(`SELECT 1 FROM public.conversations c WHERE c.id = $1 AND ${vis.sql}`, [anyOpen.id, ...vis.params])).rowCount;
@@ -1133,9 +1713,21 @@ export function buildApp(
         convId = anyOpen.id;
         reused = true;
       } else {
+        const preference = (await c.query<{ preferred_queue_id: string | null; compatible_id: string | null }>(
+          `SELECT ct.preferred_queue_id,
+                  CASE WHEN q.active AND q.kind='entrada' AND q.channel_id=$3
+                              AND ($4::boolean OR q.channel_id=ANY($5::uuid[]))
+                              AND ($6::boolean OR q.id=ANY($7::uuid[])) THEN q.id END AS compatible_id
+             FROM public.contacts ct LEFT JOIN public.queues q ON q.id=ct.preferred_queue_id AND q.organization_id=ct.organization_id
+            WHERE ct.id=$1 AND ct.organization_id=$2`, [cid, p.orgId, q.channel_id, p.permissions.has('channels.view_all'), p.channelIds,
+            p.permissions.has('queues.view_all'), p.queueIds])).rows[0];
+        if (preference?.compatible_id) effectiveQueueId = preference.compatible_id;
+        else if (preference?.preferred_queue_id) await audit(c, { orgId: p.orgId, actorId: null,
+          action: 'contact_preferred_queue_not_applied', objectType: 'contact', objectId: cid,
+          detail: { reason: 'incompatible_or_inactive' } });
         convId = (await c.query<{ id: string }>(
           `INSERT INTO public.conversations (organization_id, contact_id, channel_id, queue_id, status)
-           VALUES ($1, $2, $3, $4, 'fila') RETURNING id`, [p.orgId, cid, q.channel_id, queueId])).rows[0].id;
+           VALUES ($1, $2, $3, $4, 'fila') RETURNING id`, [p.orgId, cid, q.channel_id, effectiveQueueId])).rows[0].id;
         await c.query(
           `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, label)
            VALUES ($1, $2, 'aberta', 'Conversa aberta pelo canal simulado')`, [p.orgId, convId]);
@@ -1167,7 +1759,7 @@ export function buildApp(
          VALUES ($1, $2, 'mensagem_entrada', 'Mensagem recebida')`, [p.orgId, convId]);
       await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'inbound_received', objectType: 'conversation', objectId: convId, detail: { count: 1 } });
       const distributedTo = reused ? null : await distributeInbound(c, {
-        organizationId: p.orgId, conversationId: convId, channelId: q.channel_id, queueId,
+        organizationId: p.orgId, conversationId: convId, channelId: q.channel_id, queueId: effectiveQueueId, defaultQueueId: queueId,
       });
       return { conversationId: convId, reused, distributed: distributedTo !== null };
     });
@@ -1298,7 +1890,8 @@ export function buildApp(
   });
 
   // ---------- Contatos ----------
-  const SENSITIVE_KEYS = ['cpf', 'convenio', 'plano', 'sex', 'observations'] as const;
+  // Data de nascimento é dado pessoal de alto impacto no cadastro e fica sob o mesmo gate de leitura sensível.
+  const SENSITIVE_KEYS = ['birthDate', 'cpf', 'convenio', 'plano', 'sex', 'observations'] as const;
   const HEALTH_KEYS = ['convenio', 'plano', 'sex'] as const;
   function maskedFromCard(row: Record<string, unknown>) {
     return { id: row.id, fullName: row.full_name, phoneMasked: maskPhone(String(row.phone_digits)),
@@ -1312,10 +1905,14 @@ export function buildApp(
     const sens = p.permissions.has('contact.sensitive.read');
     const r = (await c.query(
       `SELECT ct.id, ct.full_name, ct.phone_digits, ct.email_norm, ct.email_type, ct.birth_date, ct.account_manager_id, am.full_name AS account_manager_name,
+              CASE WHEN ($2::boolean OR (pq.id IS NOT NULL AND ($3::boolean OR pq.channel_id = ANY($4::uuid[])) AND ($5::boolean OR pq.id = ANY($6::uuid[])))) THEN pq.id END AS preferred_queue_id,
+              CASE WHEN ($2::boolean OR (pq.id IS NOT NULL AND ($3::boolean OR pq.channel_id = ANY($4::uuid[])) AND ($5::boolean OR pq.id = ANY($6::uuid[])))) THEN pq.name END AS preferred_queue_name,
               ct.status, ct.origin, ct.relationship, ct.category,
               ct.first_contact_active, ct.first_contact_at,
               cp.activity AS professional_activity, cp.company_id, co.name AS company_name, cp.job_title,
               cp.work_mobile_digits, cp.work_phone_digits, cp.work_email_norm,
+              csp.whatsapp AS social_whatsapp, csp.linkedin AS social_linkedin, csp.facebook AS social_facebook,
+              csp.instagram AS social_instagram, csp.telegram AS social_telegram, csp.tiktok AS social_tiktok,
               cs.cpf_digits, cs.convenio, cs.plano, cs.sex,
               CASE WHEN ct.birth_date IS NULL OR ct.birth_date > CURRENT_DATE THEN NULL
                    ELSE EXTRACT(YEAR FROM age(CURRENT_DATE, ct.birth_date))::int END AS health_age,
@@ -1325,7 +1922,9 @@ export function buildApp(
        FROM public.contacts ct LEFT JOIN public.contact_sensitive cs ON cs.contact_id = ct.id
        ${sens ? 'LEFT JOIN public.contact_observations obs ON obs.contact_id=ct.id AND obs.organization_id=ct.organization_id' : ''}
        LEFT JOIN public.users am ON am.id=ct.account_manager_id AND am.organization_id=ct.organization_id
+       LEFT JOIN public.queues pq ON pq.id=ct.preferred_queue_id AND pq.organization_id=ct.organization_id
        LEFT JOIN public.contact_professional cp ON cp.contact_id=ct.id AND cp.organization_id=ct.organization_id
+       LEFT JOIN public.contact_social_profiles csp ON csp.contact_id=ct.id AND csp.organization_id=ct.organization_id
        LEFT JOIN public.companies co ON co.id=cp.company_id AND co.organization_id=cp.organization_id
        LEFT JOIN LATERAL (
          SELECT event_type, collection_channel, occurred_at
@@ -1333,19 +1932,23 @@ export function buildApp(
           WHERE organization_id=ct.organization_id AND contact_id=ct.id
           ORDER BY revision DESC LIMIT 1
        ) consent ON true
-       WHERE ct.id = $1`, [id])).rows[0];
+       WHERE ct.id = $1 AND ct.organization_id = $7 AND ${contactVisibilitySql('ct',p.contactView,7,8)}`,
+      [id, p.permissions.has('queues.view_all') && p.permissions.has('channels.view_all'), p.permissions.has('channels.view_all'), p.channelIds,
+         p.permissions.has('queues.view_all'), p.queueIds,p.orgId,p.userId])).rows[0];
     if (!r) throw new HttpError(404, 'not_found', 'Contato não encontrado');
     const contactTags = sens ? (await c.query(
       `SELECT t.id,t.name,t.color,t.active FROM public.contact_tags ct JOIN public.tags t ON t.id=ct.tag_id AND t.organization_id=ct.organization_id
        WHERE ct.organization_id=$1 AND ct.contact_id=$2 ORDER BY lower(t.name),t.id`, [p.orgId,id])).rows : [];
+    const profTags = sens ? await professionalTags(c,p.orgId,id) : [];
     return {
       id: r.id,
       fullName: r.full_name,
       phone: r.phone_digits,
       email: r.email_norm,
       emailType: r.email_type,
-      birthDate: r.birth_date ? new Date(r.birth_date).toISOString().slice(0, 10) : null,
+      birthDate: sens && r.birth_date ? new Date(r.birth_date).toISOString().slice(0, 10) : null,
       accountManager: r.account_manager_id ? { id: r.account_manager_id, name: r.account_manager_name } : null,
+      preferredQueue: r.preferred_queue_id ? { id: r.preferred_queue_id, name: r.preferred_queue_name } : null,
       cpf: sens ? r.cpf_digits : null,
       convenio: sens && p.orgType === 'saude' ? r.convenio : null,
       plano: sens && p.orgType === 'saude' ? r.plano : null,
@@ -1357,6 +1960,8 @@ export function buildApp(
       category: r.category,
       professional: { activity:r.professional_activity??null, companyId:r.company_id??null, companyName:r.company_name??null,
         jobTitle:r.job_title??null, workMobile:r.work_mobile_digits??null, workPhone:r.work_phone_digits??null, workEmail:r.work_email_norm??null },
+      socialProfiles: { whatsapp:r.social_whatsapp??null, linkedin:r.social_linkedin??null, facebook:r.social_facebook??null,
+        instagram:r.social_instagram??null, telegram:r.social_telegram??null, tiktok:r.social_tiktok??null },
       firstContact: r.first_contact_active,
       firstContactAt: r.first_contact_at,
       marketingConsent: {
@@ -1367,12 +1972,45 @@ export function buildApp(
       sensitiveHidden: !sens,
       contactTags: sens ? contactTags : [],
       contactTagsHidden: !sens,
+      professionalTags: profTags,
+      professionalTagsHidden: !sens,
     };
+  }
+
+  app.get('/api/contact-preferred-queue-options', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'contact.write');
+    return withTenant(pool, p.orgId, async (c) => ({ items: (await c.query<{ id: string; name: string; channelId: string }>(
+      `SELECT q.id, q.name, q.channel_id AS "channelId"
+         FROM public.queues q JOIN public.channels ch ON ch.id=q.channel_id AND ch.organization_id=q.organization_id
+        WHERE q.organization_id=$1 AND q.active AND q.kind='entrada'
+          AND ($2::boolean OR q.channel_id=ANY($3::uuid[])) AND ($4::boolean OR q.id=ANY($5::uuid[]))
+        ORDER BY lower(q.name), q.id`, [p.orgId, p.permissions.has('channels.view_all'), p.channelIds,
+        p.permissions.has('queues.view_all'), p.queueIds])).rows }));
+  });
+
+  async function saveContactSocialProfiles(c: pg.PoolClient, p: Principal, contactId: string, profiles: ContactSocialProfiles): Promise<void> {
+    const keys = Object.keys(profiles) as SocialProfileKey[];
+    if (!keys.length) return;
+    const columns: Record<SocialProfileKey,string> = {
+      whatsapp:'whatsapp', linkedin:'linkedin', facebook:'facebook', instagram:'instagram', telegram:'telegram', tiktok:'tiktok',
+    };
+    const values = keys.map((key) => profiles[key]);
+    const updates = keys.map((key) => `${columns[key]}=EXCLUDED.${columns[key]}`);
+    await c.query(
+      `INSERT INTO public.contact_social_profiles (contact_id,organization_id,${keys.map((key) => columns[key]).join(',')},updated_by)
+       VALUES ($1,$2,${values.map((_,i) => `$${i+3}`).join(',')},$${values.length+3})
+       ON CONFLICT (contact_id) DO UPDATE SET ${updates.join(',')},updated_by=EXCLUDED.updated_by,updated_at=now()`,
+      [contactId,p.orgId,...values,p.userId]);
   }
 
   async function saveProfessional(c:pg.PoolClient,p:Principal,contactId:string,v:Record<string,unknown>):Promise<void> {
     const keys=Object.keys(v); if(!keys.length)return;
-    if(v.companyId){const valid=(await c.query('SELECT 1 FROM public.companies WHERE organization_id=$1 AND id=$2',[p.orgId,v.companyId])).rowCount;if(!valid)throw new HttpError(400,'validation_error','Empresa vinculada indisponível');}
+    if(v.companyId){
+      const visible=contactVisibilitySql('co',p.contactView,3,4);
+      const valid=(await c.query(`SELECT 1 FROM public.companies co WHERE co.organization_id=$1 AND co.id=$2 AND ${visible}`,[p.orgId,v.companyId,p.orgId,p.userId])).rowCount;
+      if(!valid)throw new HttpError(404,'not_found','Empresa não encontrada');
+    }
     const column:Record<string,string>={activity:'activity',companyId:'company_id',jobTitle:'job_title',workMobile:'work_mobile_digits',workPhone:'work_phone_digits',workEmail:'work_email_norm'};
     const names=keys.map(k=>column[k]); const vals=keys.map(k=>v[k]);
     const insCols=['contact_id','organization_id',...names,'updated_by'];
@@ -1396,6 +2034,7 @@ export function buildApp(
     // Baixo limiar apenas seleciona candidatos pelo índice; limiares por campo abaixo
     // reduzem alertas falsos sem bloquear o cadastro.
     await c.query("SELECT set_config('pg_trgm.similarity_threshold','0.25',true)");
+    const visible = contactVisibilitySql('ct', p.contactView, 6, 7);
     const rows = (await c.query<{
       id:string; full_name:string; phone_digits:string; name_similarity:number;
       phone_similarity:number; cpf_similarity:number; email_similarity:number;
@@ -1414,7 +2053,7 @@ export function buildApp(
          ($4::text IS NOT NULL AND ct.email_norm=$4) AS same_email
        FROM public.contacts ct
        LEFT JOIN public.contact_sensitive cs ON cs.organization_id=ct.organization_id AND cs.contact_id=ct.id
-       WHERE ct.organization_id=$1 AND (
+       WHERE ct.organization_id=$1 AND ${visible} AND (
          ($2::text IS NOT NULL AND public.contact_similarity_normalize(ct.full_name) OPERATOR(public.%) $2)
          OR ($3::text IS NOT NULL AND ct.phone_digits OPERATOR(public.%) $3)
          OR ($4::text IS NOT NULL AND ct.email_norm OPERATOR(public.%) $4)
@@ -1426,7 +2065,7 @@ export function buildApp(
          CASE WHEN $5::text IS NULL THEN 0 ELSE public.similarity(COALESCE(cs.cpf_digits,''),$5) END,
          CASE WHEN $4::text IS NULL THEN 0 ELSE public.similarity(COALESCE(ct.email_norm,''),$4) END
        ) DESC,ct.id LIMIT 50`,
-      [p.orgId,name,phone,email,cpf])).rows;
+      [p.orgId,name,phone,email,cpf,p.orgId,p.userId])).rows;
     return rows.map((r) => {
       const reasons:string[]=[];
       if(r.same_name) reasons.push('Nome igual'); else if(r.name_similarity>=0.82) reasons.push('Nome parecido');
@@ -1510,19 +2149,21 @@ export function buildApp(
   // ou fora dos filtros não existe para esta consulta: a subconsulta devolve NULL e a página fica vazia.
   // A comparação de linha (valor, id) preserva o desempate por UUID nos dois sentidos.
   async function contactSearchPage(c: pg.PoolClient, o: {
-    orgId: string; where: string; params: unknown[]; sort: ContactSortKey; dir: ContactSortDir;
+    orgId: string; userId: string; contactView: ContactView; where: string; params: unknown[]; sort: ContactSortKey; dir: ContactSortDir;
     cursor: { i: string } | null; paged: boolean; showConvenio: boolean;
   }): Promise<{ items: Record<string, unknown>[]; nextCursor: string | null }> {
     const expr = CONTACT_SORT_EXPR[o.sort];
     const dirSql = o.dir === 'asc' ? 'ASC' : 'DESC';
-    const params: unknown[] = [...o.params];
+    const params: unknown[] = [...o.params, o.orgId, o.userId];
+    const visible = contactVisibilitySql('ct', o.contactView, params.length - 1, params.length);
+    const where = `(${o.where}) AND (${visible})`;
     let keyset = '';
     if (o.cursor) {
       params.push(o.orgId, o.cursor.i);
       const orgParam = params.length - 1;
       const idParam = params.length;
       const anchorValue = `(SELECT ${expr} FROM ${CONTACT_SEARCH_FROM}
-           WHERE ct.id = $${idParam}::uuid AND ct.organization_id = $${orgParam}::uuid AND (${o.where}))`;
+           WHERE ct.id = $${idParam}::uuid AND ct.organization_id = $${orgParam}::uuid AND (${where}))`;
       keyset = ` AND (${expr}, ct.id) ${o.dir === 'asc' ? '>' : '<'} (${anchorValue}, $${idParam}::uuid)`;
     }
     params.push(o.paged ? CONTACT_PAGE_SIZE + 1 : CONTACT_PAGE_SIZE);
@@ -1532,7 +2173,7 @@ export function buildApp(
               ct.first_contact_active, ct.first_contact_at,
               am.full_name AS account_manager_name, co.name AS company_name${convenioColumn}
          FROM ${CONTACT_SEARCH_FROM}
-        WHERE (${o.where})${keyset}
+        WHERE (${where})${keyset}
         ORDER BY ${expr} ${dirSql}, ct.id ${dirSql}
         LIMIT $${params.length}`, params);
     const rows = r.rows;
@@ -1578,7 +2219,8 @@ export function buildApp(
         if (filters[key]) await requireContactOption(c, p.orgId, key as ContactOptionKind, filters[key]!, true);
       }
       const run = (where: string, params: unknown[]) =>
-        contactSearchPage(c, { orgId: p.orgId, where, params, sort, dir, cursor, paged, showConvenio });
+        contactSearchPage(c, { orgId: p.orgId, userId: p.userId, contactView: p.contactView,
+          where, params, sort, dir, cursor, paged, showConvenio });
       if (by === 'term') {
         if (q && (q.length < 3 || q.length > 254)) bad('Busca exige de 3 a 254 caracteres');
         const pat = q ? `%${escapeLike(q.toLowerCase())}%` : null;
@@ -1622,7 +2264,7 @@ export function buildApp(
     return { items: page.items.map(maskedFromCard), nextCursor: page.nextCursor };
   });
   function validateContactBody(b: Record<string, unknown>, partial: boolean) {
-    const out: { fullName?: string; phone?: string; email?: string | null; emailType?: string; birthDate?: string | null; cpf?: string | null; convenio?: string | null; plano?: string | null; sex?: string | null; observations?: string | null; status?: string; origin?: string | null; relationship?: string; category?: string; statusReason?: string } = {};
+    const out: { fullName?: string; phone?: string; email?: string | null; emailType?: string; birthDate?: string | null; cpf?: string | null; convenio?: string | null; plano?: string | null; sex?: string | null; observations?: string | null; status?: string; origin?: string | null; relationship?: string; category?: string; statusReason?: string; preferredQueueId?: string | null } = {};
     if (!partial || b.fullName !== undefined) out.fullName = text(b, 'fullName', 3, 120) ?? '';
     if (!partial || b.phone !== undefined) {
       const d = normalizeDigits(text(b, 'phone', 10, 20) ?? '');
@@ -1671,7 +2313,18 @@ export function buildApp(
       out[key] = value;
     }
     if (b.statusReason !== undefined) out.statusReason = text(b, 'statusReason', 3, 240) ?? '';
+    if (b.preferredQueueId !== undefined) out.preferredQueueId = b.preferredQueueId === null || b.preferredQueueId === '' ? null : uuidParam(b.preferredQueueId);
     return out;
+  }
+
+  async function validatePreferredQueue(c: pg.PoolClient, p: Principal, id: string | null | undefined) {
+    if (id === undefined || id === null) return;
+    const row = (await c.query<{ id: string }>(
+      `SELECT q.id FROM public.queues q
+        WHERE q.id=$1 AND q.organization_id=$2 AND q.active AND q.kind='entrada'
+          AND ($3::boolean OR q.channel_id=ANY($4::uuid[])) AND ($5::boolean OR q.id=ANY($6::uuid[]))`,
+      [id, p.orgId, p.permissions.has('channels.view_all'), p.channelIds, p.permissions.has('queues.view_all'), p.queueIds])).rows[0];
+    if (!row) throw new HttpError(404, 'not_found', 'Fila preferencial não encontrada');
   }
 
   app.post('/api/contacts', async (req, reply) => {
@@ -1681,11 +2334,18 @@ export function buildApp(
     if(b.confirmSimilar!==undefined&&typeof b.confirmSimilar!=='boolean') bad('Confirmação de similaridade inválida');
     const confirmSimilar=b.confirmSimilar===true;
     const v = validateContactBody(b, false);
+    let socialProfiles: ContactSocialProfiles;
+    try { socialProfiles = parseContactSocialProfiles(b); }
+    catch (error) { bad(error instanceof Error ? error.message : 'Link de rede social inválido'); }
     if (HEALTH_KEYS.some((k) => b[k] !== undefined) && p.orgType !== 'saude') bad('Dados de saúde só estão disponíveis para organizações Saúde');
     const professional=validateProfessional(b,false);
-    const managerId = b.accountManagerId === undefined || b.accountManagerId === null || b.accountManagerId === ''
+    const requestedManagerId = b.accountManagerId === undefined || b.accountManagerId === null || b.accountManagerId === ''
       ? null : uuidParam(b.accountManagerId);
-    if (managerId) need(p, 'contact.read');
+    if (b.accountManagerId !== undefined) need(p, 'contact.manager.edit');
+    const managerId = requestedManagerId ?? (p.contactView === 'mine' || p.contactView === 'group' ? p.userId : null);
+    if (requestedManagerId && p.contactView === 'mine' && requestedManagerId !== p.userId) {
+      throw new HttpError(403, 'forbidden', 'A visão Só os meus permite atribuir somente ao próprio usuário');
+    }
     if (SENSITIVE_KEYS.some((k) => b[k] !== undefined && b[k] !== null && b[k] !== '')) {
       need(p, 'contact.sensitive.read');
     }
@@ -1698,18 +2358,26 @@ export function buildApp(
         const category = v.category ?? defaults.category;
         for (const [kind, value] of [['status',status],['relationship',relationship],['category',category]] as const) await requireContactOption(c,p.orgId,kind,value);
         if (v.origin) await requireContactOption(c,p.orgId,'origin',v.origin);
+        await validatePreferredQueue(c, p, v.preferredQueueId);
         if (managerId && !(await c.query("SELECT 1 FROM public.users WHERE id=$1 AND organization_id=$2 AND status='ativo'",[managerId,p.orgId])).rowCount) {
           bad('Gerente de contas ativo não encontrado nesta organização');
+        }
+        if (requestedManagerId && p.contactView === 'group' && requestedManagerId !== p.userId && !(await c.query(
+          `SELECT 1 FROM public.group_members gm1 JOIN public.access_groups g ON g.id=gm1.group_id AND g.organization_id=$1 AND g.active AND g.is_equipe
+             JOIN public.group_members gm2 ON gm2.group_id=g.id WHERE gm1.user_id=$2 AND gm2.user_id=$3 LIMIT 1`,
+          [p.orgId,p.userId,requestedManagerId])).rowCount) {
+          throw new HttpError(403, 'forbidden', 'A visão Do meu grupo permite atribuir somente a membros de grupos Equipe ativos');
         }
         if(!confirmSimilar) {
           const matches=await findSimilarContacts(c,p,v);
           if(matches.length) throw new HttpError(409,'similar_contact','Há contatos parecidos. Revise antes de criar outro cadastro.',{items:presentSimilarContacts(matches,p)});
         }
         const id = (await c.query<{ id: string }>(
-          `INSERT INTO public.contacts (organization_id, full_name, phone_digits, email_norm, email_type, birth_date, account_manager_id, status, origin, relationship, category)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-          [p.orgId, v.fullName, v.phone, v.email ?? null, v.emailType ?? 'Individual', v.birthDate ?? null, managerId, status, v.origin ?? null, relationship, category])).rows[0].id;
+          `INSERT INTO public.contacts (organization_id, full_name, phone_digits, email_norm, email_type, birth_date, account_manager_id, preferred_queue_id, status, origin, relationship, category)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+          [p.orgId, v.fullName, v.phone, v.email ?? null, v.emailType ?? 'Individual', v.birthDate ?? null, managerId, v.preferredQueueId ?? null, status, v.origin ?? null, relationship, category])).rows[0].id;
         await saveProfessional(c,p,id,professional);
+        await saveContactSocialProfiles(c,p,id,socialProfiles);
         await c.query(
           `INSERT INTO public.contact_status_history (organization_id, contact_id, previous_status, new_status, reason, actor_user_id)
            VALUES ($1, $2, NULL, $3, 'Cadastro criado manualmente', $4)`, [p.orgId, id, status, p.userId]);
@@ -1769,15 +2437,16 @@ export function buildApp(
     need(p, 'contact.read');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
-      if (!(await c.query('SELECT 1 FROM public.contacts WHERE id=$1', [id])).rowCount) {
+      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount) {
         throw new HttpError(404, 'not_found', 'Contato não encontrado');
       }
       const items = (await c.query(
-        `SELECT h.previous_status AS "previousStatus", h.new_status AS "newStatus", h.reason,
+        `SELECT h.previous_status AS "previousStatus", h.new_status AS "newStatus",
+                CASE WHEN $3::boolean THEN h.reason ELSE NULL END AS reason,
                 COALESCE(u.full_name,'Sistema') AS "actorName", h.created_at AS "createdAt"
          FROM public.contact_status_history h
          LEFT JOIN public.users u ON u.id=h.actor_user_id AND u.organization_id=h.organization_id
-         WHERE h.organization_id=$1 AND h.contact_id=$2 ORDER BY h.created_at DESC, h.id DESC LIMIT 100`, [p.orgId,id])).rows;
+         WHERE h.organization_id=$1 AND h.contact_id=$2 ORDER BY h.created_at DESC, h.id DESC LIMIT 100`, [p.orgId,id,p.permissions.has('contact.sensitive.read')])).rows;
       return { items };
     });
   });
@@ -1787,13 +2456,15 @@ export function buildApp(
     need(p, 'contact.read');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
-      if (!(await c.query('SELECT 1 FROM public.contacts WHERE id=$1', [id])).rowCount) {
+      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount) {
         throw new HttpError(404, 'not_found', 'Contato não encontrado');
       }
       const visibleFields = [
-        'fullName','phone','email','emailType','birthDate','status','origin','relationship','category',
+        'fullName','phone','email','emailType','status','origin','relationship','category',
+        ...(p.permissions.has('contact.manager.edit') ? ['accountManager'] : []),
         'professionalActivity','companyId','jobTitle','workMobile','workPhone','workEmail',
-        ...(p.permissions.has('contact.sensitive.read') ? ['cpf','observations'] : []),
+        'social.whatsapp','social.linkedin','social.facebook','social.instagram','social.telegram','social.tiktok',
+        ...(p.permissions.has('contact.sensitive.read') ? ['birthDate','cpf','observations'] : []),
         ...(p.permissions.has('contact.sensitive.read') && p.orgType === 'saude' ? ['convenio','plano','sex'] : []),
       ];
       const rows = (await c.query<{ changed_fields: string[]; actor_name: string; created_at: Date }>(
@@ -1817,7 +2488,7 @@ export function buildApp(
     need(p, 'contact.read');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
-      if (!(await c.query('SELECT 1 FROM public.contacts WHERE id=$1', [id])).rowCount) {
+      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount) {
         throw new HttpError(404, 'not_found', 'Contato não encontrado');
       }
       const items = (await c.query(
@@ -1834,7 +2505,7 @@ export function buildApp(
     need(p, 'contact.read');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
-      if (!(await c.query('SELECT 1 FROM public.contacts WHERE id=$1', [id])).rowCount) {
+      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount) {
         throw new HttpError(404, 'not_found', 'Contato não encontrado');
       }
       const items = (await c.query(
@@ -1863,7 +2534,10 @@ export function buildApp(
     if (!granted && b.channel !== undefined && b.channel !== 'manual') bad('A revogação deve ser registrada manualmente');
     const collectionChannel = granted ? channel as 'whatsapp'|'chatbot'|'manual' : 'manual';
     return withTenant(pool, p.orgId, async (c) => {
-      if (!(await c.query('SELECT id FROM public.contacts WHERE id=$1 FOR UPDATE', [id])).rowCount) {
+      if (!(await c.query(
+        `SELECT ct.id FROM public.contacts ct
+          WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}
+          FOR UPDATE OF ct`, [id,p.orgId,p.userId])).rowCount) {
         throw new HttpError(404, 'not_found', 'Contato não encontrado');
       }
       const current = (await c.query<{revision:number;event_type:string;collection_channel:string|null;occurred_at:Date}>(
@@ -1892,10 +2566,12 @@ export function buildApp(
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
       const current = (await c.query<{ first_contact_active: boolean; first_contact_at: Date | null }>(
-        'SELECT first_contact_active, first_contact_at FROM public.contacts WHERE id=$1 FOR UPDATE', [id])).rows[0];
+        `SELECT ct.first_contact_active,ct.first_contact_at FROM public.contacts ct
+          WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}
+          FOR UPDATE OF ct`, [id,p.orgId,p.userId])).rows[0];
       if (!current) throw new HttpError(404, 'not_found', 'Contato não encontrado');
       if (current.first_contact_active) {
-        await c.query('UPDATE public.contacts SET first_contact_active=false, first_contact_removed_at=now() WHERE id=$1', [id]);
+        await c.query('UPDATE public.contacts SET first_contact_active=false, first_contact_removed_at=now() WHERE id=$1 AND organization_id=$2', [id,p.orgId]);
         await c.query(
           `INSERT INTO public.contact_first_contact_history (organization_id,contact_id,kind,actor_user_id)
            VALUES ($1,$2,'manually_removed',$3)`, [p.orgId,id,p.userId]);
@@ -1905,13 +2581,42 @@ export function buildApp(
     });
   });
 
+  app.patch('/api/contacts/:id/account-manager', async (req) => {
+    const p = await requireAuth(req); need(p, 'contact.manager.edit');
+    const id = uuidParam((req.params as Record<string, string>).id);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (!Object.hasOwn(body, 'accountManagerId')) bad('accountManagerId');
+    const managerId = body.accountManagerId === null || body.accountManagerId === '' ? null : uuidParam(body.accountManagerId);
+    return withTenant(pool,p.orgId,async(c)=>{
+      const contact=(await c.query<{account_manager_id:string|null}>(`SELECT ct.account_manager_id FROM public.contacts ct
+        WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)} FOR UPDATE`,[id,p.orgId,p.userId])).rows[0];
+      if(!contact)throw new HttpError(404,'not_found','Contato não encontrado');
+      if(managerId){const valid=await c.query(`SELECT 1 FROM public.users u WHERE u.id=$1 AND u.organization_id=$2 AND u.status='ativo'
+        AND ($3::text='all' OR ($3::text='mine' AND u.id=$4) OR ($3::text='group' AND (u.id=$4 OR EXISTS (
+          SELECT 1 FROM public.group_members gm1 JOIN public.access_groups g ON g.id=gm1.group_id AND g.organization_id=$2 AND g.active AND g.is_equipe
+          JOIN public.group_members gm2 ON gm2.group_id=g.id AND gm2.user_id=u.id WHERE gm1.user_id=$4))))`,[managerId,p.orgId,p.contactView,p.userId]);
+        if(!valid.rowCount)throw new HttpError(404,'not_found','Gerente ativo não encontrado no escopo permitido');}
+      if(contact.account_manager_id!==managerId){
+        await c.query('UPDATE public.contacts SET account_manager_id=$3,updated_at=now() WHERE id=$1 AND organization_id=$2',[id,p.orgId,managerId]);
+        await c.query(`INSERT INTO public.contact_change_history (organization_id,contact_id,actor_user_id,changed_fields) VALUES ($1,$2,$3,ARRAY['accountManager'])`,[p.orgId,id,p.userId]);
+        await audit(c,{orgId:p.orgId,actorId:p.userId,action:'contact_account_manager_changed',objectType:'contact',objectId:id});
+      }
+      return {id,accountManagerId:managerId};
+    });
+  });
+
   app.patch('/api/contacts/:id', async (req) => {
     const p = await requireAuth(req);
     need(p, 'contact.write');
     const id = uuidParam((req.params as Record<string, string>).id);
     const b = (req.body ?? {}) as Record<string, unknown>;
-    if (Object.hasOwn(b, 'accountManagerId')) throw new HttpError(403, 'manager_change_forbidden', 'Alterar gerente de contas depende de permissão ainda não definida');
+    if (Object.hasOwn(b, 'accountManagerId')) need(p, 'contact.manager.edit');
+    const managerId = Object.hasOwn(b, 'accountManagerId')
+      ? (b.accountManagerId === null || b.accountManagerId === '' ? null : uuidParam(b.accountManagerId)) : undefined;
     const v = validateContactBody(b, true);
+    let socialProfiles: ContactSocialProfiles;
+    try { socialProfiles = parseContactSocialProfiles(b); }
+    catch (error) { bad(error instanceof Error ? error.message : 'Link de rede social inválido'); }
     if (HEALTH_KEYS.some((k) => b[k] !== undefined) && p.orgType !== 'saude') bad('Dados de saúde só estão disponíveis para organizações Saúde');
     const professional=validateProfessional(b,true);
     if (SENSITIVE_KEYS.some((k) => b[k] !== undefined)) need(p, 'contact.sensitive.read');
@@ -1920,10 +2625,12 @@ export function buildApp(
         const current = (await c.query<{
           full_name:string;phone_digits:string;email_norm:string|null;email_type:string;birth_date:string|null;
           status:string;origin:string|null;relationship:string;category:string;
+          preferred_queue_id:string|null; account_manager_id:string|null;
         }>(
-          `SELECT full_name,phone_digits,email_norm,email_type,to_char(birth_date,'YYYY-MM-DD') AS birth_date,
-                  status,origin,relationship,category
-             FROM public.contacts WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+          `SELECT ct.full_name,ct.phone_digits,ct.email_norm,ct.email_type,to_char(ct.birth_date,'YYYY-MM-DD') AS birth_date,
+                  ct.status,ct.origin,ct.relationship,ct.category,ct.preferred_queue_id,ct.account_manager_id
+             FROM public.contacts ct
+            WHERE ct.id = $1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)} FOR UPDATE OF ct`, [id,p.orgId,p.userId])).rows[0];
         if (!current) {
           throw new HttpError(404, 'not_found', 'Contato não encontrado');
         }
@@ -1940,6 +2647,29 @@ export function buildApp(
         track('origin',b.origin!==undefined,current.origin,v.origin);
         track('relationship',v.relationship!==undefined,current.relationship,v.relationship);
         track('category',v.category!==undefined,current.category,v.category);
+        await validatePreferredQueue(c, p, v.preferredQueueId);
+        track('preferredQueue',v.preferredQueueId!==undefined,current.preferred_queue_id,v.preferredQueueId);
+        if (managerId !== undefined && managerId !== current.account_manager_id) {
+          if (managerId) {
+            const valid = await c.query(`SELECT 1 FROM public.users u WHERE u.id=$1 AND u.organization_id=$2 AND u.status='ativo'
+              AND ($3::text='all' OR ($3::text='mine' AND u.id=$4) OR ($3::text='group' AND (u.id=$4 OR EXISTS (
+                SELECT 1 FROM public.group_members gm1 JOIN public.access_groups g ON g.id=gm1.group_id AND g.organization_id=$2 AND g.active AND g.is_equipe
+                JOIN public.group_members gm2 ON gm2.group_id=g.id AND gm2.user_id=u.id WHERE gm1.user_id=$4))))`,
+              [managerId,p.orgId,p.contactView,p.userId]);
+            if (!valid.rowCount) throw new HttpError(404,'not_found','Gerente ativo não encontrado no escopo permitido');
+          }
+          changedFields.add('accountManager');
+        }
+
+        const socialColumns: Record<SocialProfileKey,string> = {
+          whatsapp:'whatsapp',linkedin:'linkedin',facebook:'facebook',instagram:'instagram',telegram:'telegram',tiktok:'tiktok',
+        };
+        const socialKeys = Object.keys(socialProfiles) as SocialProfileKey[];
+        if (socialKeys.length) {
+          const previous = (await c.query<Record<string,string|null>>(
+            'SELECT whatsapp,linkedin,facebook,instagram,telegram,tiktok FROM public.contact_social_profiles WHERE organization_id=$1 AND contact_id=$2', [p.orgId,id])).rows[0] ?? {};
+          for (const key of socialKeys) track(`social.${key}`,true,previous[socialColumns[key]],socialProfiles[key]);
+        }
 
         if (SENSITIVE_KEYS.some((key) => b[key] !== undefined)) {
           const sensitive = (await c.query<{cpf_digits:string|null;convenio:string|null;plano:string|null;sex:string|null}>(
@@ -1982,11 +2712,14 @@ export function buildApp(
                   email_norm = CASE WHEN $4::boolean THEN $5 ELSE email_norm END,
                   status = COALESCE($6, status), origin = CASE WHEN $7::boolean THEN $8 ELSE origin END,
                   relationship = COALESCE($9, relationship), category = COALESCE($10, category),
-                  email_type = COALESCE($11, email_type), birth_date = CASE WHEN $12::boolean THEN $13::date ELSE birth_date END, updated_at = now()
+                  email_type = COALESCE($11, email_type), birth_date = CASE WHEN $12::boolean THEN $13::date ELSE birth_date END,
+                  preferred_queue_id = CASE WHEN $14::boolean THEN $15::uuid ELSE preferred_queue_id END,
+                  account_manager_id = CASE WHEN $16::boolean THEN $17::uuid ELSE account_manager_id END, updated_at = now()
            WHERE id = $1`,
           [id, v.fullName ?? null, v.phone ?? null, v.email !== undefined, v.email ?? null, v.status ?? null,
             b.origin !== undefined, v.origin ?? null, v.relationship ?? null, v.category ?? null, v.emailType ?? null,
-            b.birthDate !== undefined, v.birthDate ?? null]);
+            b.birthDate !== undefined, v.birthDate ?? null, v.preferredQueueId !== undefined, v.preferredQueueId ?? null,
+            managerId !== undefined, managerId ?? null]);
         if (v.status !== undefined && v.status !== before.status) {
           await c.query(
             `INSERT INTO public.contact_status_history (organization_id, contact_id, previous_status, new_status, reason, actor_user_id)
@@ -2018,6 +2751,7 @@ export function buildApp(
           }
         }
         await saveProfessional(c,p,id,professional);
+        await saveContactSocialProfiles(c,p,id,socialProfiles);
         if (changedFields.size) {
           await c.query(
             `INSERT INTO public.contact_change_history (organization_id,contact_id,actor_user_id,changed_fields)
@@ -2038,6 +2772,7 @@ export function buildApp(
     need(p, 'contact.read');
     const id = uuidParam((req.params as Record<string, string>).id);
     const vis = visibility(p, 'c', 2);
+    const contactVis = contactVisibilitySql('ct',p.contactView,2,3);
     // CONV-37 (contrato local): com `q`, busca por palavra no corpo das mensagens dos protocolos visíveis.
     // Sem `q`, a resposta é a de antes. O termo nunca vai para auditoria, logs nem mensagens de erro.
     assertSingleQueryParams(req.url, ['q']);
@@ -2048,6 +2783,9 @@ export function buildApp(
       const len = Array.from(term).length;
       if (len < 2 || len > 100) bad('Termo de busca (q) deve ter de 2 a 100 caracteres');
       return withTenant(pool, p.orgId, async (c) => {
+        if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVis}`,[id,p.orgId,p.userId])).rowCount) {
+          throw new HttpError(404,'not_found','Contato não encontrado');
+        }
         // CONV-37 (MK-25, referência uHist): todos os hits de mensagem nos 50 protocolos visíveis mais recentes
         // (mesmo conjunto do índice). Protocolos do mais recente ao mais antigo; hits de cada protocolo em ordem
         // cronológica. strpos recebe o termo como texto, sem LIKE: % e _ são literais.
@@ -2081,6 +2819,9 @@ export function buildApp(
       });
     }
     return withTenant(pool, p.orgId, async (c) => {
+      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVis}`,[id,p.orgId,p.userId])).rowCount) {
+        throw new HttpError(404,'not_found','Contato não encontrado');
+      }
       const rows = (await c.query(
         `SELECT c.id, c.status, c.opened_at, c.closed_at, q.name AS queue_name, ch.name AS channel_name, u.full_name AS assigned_name
          FROM public.conversations c JOIN public.queues q ON q.id = c.queue_id
@@ -2139,8 +2880,9 @@ export function buildApp(
            WHERE id = $1 RETURNING status, version`, [id, targetUserId])).rows[0];
         await c.query('DELETE FROM public.conversation_hidden WHERE conversation_id = $1 AND user_id = $2', [id, targetUserId]);
       } else {
-        const sameChannel = (await c.query('SELECT 1 FROM public.queues WHERE id = $1 AND channel_id = $2', [targetQueueId, conv.channel_id])).rowCount;
-        if (!sameChannel) throw new HttpError(400, 'transfer_target_invalid', 'A fila de destino precisa estar no mesmo canal');
+        const eligibleQueue = (await c.query(
+          'SELECT 1 FROM public.queues WHERE id = $1 AND channel_id = $2 AND active FOR SHARE', [targetQueueId, conv.channel_id])).rowCount;
+        if (!eligibleQueue) throw new HttpError(400, 'transfer_target_invalid', 'A fila de destino precisa estar ativa e no mesmo canal');
         upd = (await c.query<{ status: string; version: number }>(
           `UPDATE public.conversations SET status = 'fila', assigned_user_id = NULL, queue_id = $2,
                   updated_at = now(), version = version + 1
@@ -2182,22 +2924,26 @@ export function buildApp(
   function profileInput(b: Record<string, unknown>) {
     const name = text(b, 'name', 3, 80) ?? '';
     if (!isConversationView(b.conversationView)) bad('Nível de visão inválido');
+    const contactView = b.contactView === undefined ? 'none' : b.contactView;
+    if (!isContactView(contactView)) bad('Nível de visão de contatos inválido');
     const perms = b.permissions;
     if (!Array.isArray(perms) || !perms.every(isPermission)) bad('Permissão inválida');
     const active = typeof b.active === 'boolean' ? b.active : true;
-    return { name, conversationView: b.conversationView as ConversationView, permissions: [...new Set(perms as Permission[])], active };
+    return { name, conversationView: b.conversationView as ConversationView, contactView,
+      permissions: [...new Set(perms as Permission[])], active };
   }
 
   async function profileRow(c: pg.PoolClient, id: string) {
     const r = (await c.query(
-      `SELECT pr.id, pr.name, pr.is_master, pr.active, pr.conversation_view,
+      `SELECT pr.id, pr.name, pr.is_master, pr.active, pr.conversation_view, pr.contact_view,
               COALESCE((SELECT array_agg(pp.permission::text ORDER BY pp.permission)
                         FROM public.access_profile_permissions pp WHERE pp.profile_id = pr.id), '{}'::text[]) AS permissions,
               (SELECT count(*)::int FROM public.users u WHERE u.profile_id = pr.id) AS users_count
        FROM public.access_profiles pr WHERE pr.id = $1`, [id])).rows[0];
     if (!r) throw new HttpError(404, 'not_found', 'Perfil não encontrado');
     return {
-      id: r.id, name: r.name, isMaster: r.is_master, active: r.active, conversationView: r.conversation_view,
+      id: r.id, name: r.name, isMaster: r.is_master, active: r.active,
+      conversationView: r.conversation_view, contactView: r.is_master ? 'all' : r.contact_view,
       permissions: r.permissions as string[], usersCount: r.users_count as number,
     };
   }
@@ -2206,8 +2952,14 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'access.view');
     return {
-      permissions: PERMISSIONS.map((key) => ({ key, module: PERMISSION_CATALOG[key].module, label: PERMISSION_CATALOG[key].label })),
+      permissions: PERMISSIONS.map((key) => ({
+        key, module: PERMISSION_CATALOG[key].module, label: PERMISSION_CATALOG[key].label,
+        grantable: PERMISSION_CATALOG[key].grantable !== false,
+        ...(PERMISSION_CATALOG[key].availabilityNote ? { availabilityNote: PERMISSION_CATALOG[key].availabilityNote } : {}),
+        ...(PERMISSION_CATALOG[key].masterOnly ? { masterOnly: true } : {}),
+      })),
       conversationViews: (Object.keys(CONVERSATION_VIEW_LABELS) as ConversationView[]).map((key) => ({ key, label: CONVERSATION_VIEW_LABELS[key] })),
+      contactViews: CONTACT_VIEWS.map((key) => ({ key, label: CONTACT_VIEW_LABELS[key] })),
     };
   });
 
@@ -2224,19 +2976,28 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'access.manage');
     const input = profileInput((req.body ?? {}) as Record<string, unknown>);
+    if (input.permissions.includes('conv.close.bulk') && !p.profile.isMaster) {
+      throw new HttpError(403, 'forbidden', 'Somente o perfil Master pode conceder encerramento em lote.');
+    }
+    if (input.permissions.includes('conv.tag.apply') && !p.profile.isMaster) {
+      throw new HttpError(403, 'forbidden', 'Somente o perfil Master pode conceder aplicação de tags em conversas.');
+    }
     // PRM-R6: Validate that actor can grant all requested permissions and view levels.
+    validateGrantablePermissions(input.permissions, []);
+    validateMasterOnlyPermissionGrants(input.permissions, []);
     validatePermissionGrant(input.permissions, p.profile.isMaster, p.permissions);
     validateViewGrant(input.conversationView, p.profile.isMaster, p.conversationView);
+    validateContactViewGrant(input.contactView, p.profile.isMaster, p.contactView);
     try {
       const card = await withTenant(pool, p.orgId, async (c) => {
         const id = (await c.query<{ id: string }>(
-          `INSERT INTO public.access_profiles (organization_id, name, conversation_view, active)
-           VALUES ($1, $2, $3, $4) RETURNING id`, [p.orgId, input.name, input.conversationView, input.active])).rows[0].id;
+          `INSERT INTO public.access_profiles (organization_id, name, conversation_view, contact_view, active)
+           VALUES ($1, $2, $3, $4, $5) RETURNING id`, [p.orgId, input.name, input.conversationView, input.contactView, input.active])).rows[0].id;
         await c.query(
           `INSERT INTO public.access_profile_permissions (organization_id, profile_id, permission)
            SELECT $1, $2, unnest($3::text[])`, [p.orgId, id, input.permissions]);
         await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'access_profile_created', objectType: 'profile', objectId: id,
-          detail: { permissions: input.permissions.length, conversationView: input.conversationView } });
+          detail: { permissions: input.permissions.length, conversationView: input.conversationView, contactView: input.contactView } });
         return profileRow(c, id);
       });
       return reply.code(201).send(card);
@@ -2251,24 +3012,73 @@ export function buildApp(
     need(p, 'access.manage');
     const id = uuidParam((req.params as Record<string, string>).id);
     const input = profileInput((req.body ?? {}) as Record<string, unknown>);
+    if (input.permissions.includes('conv.close.bulk') && !p.profile.isMaster) {
+      throw new HttpError(403, 'forbidden', 'Somente o perfil Master pode conceder encerramento em lote.');
+    }
+    if (input.permissions.includes('conv.tag.apply') && !p.profile.isMaster) {
+      throw new HttpError(403, 'forbidden', 'Somente o perfil Master pode conceder aplicação de tags em conversas.');
+    }
     // PRM-R6: Validate that actor can grant all requested permissions and view levels.
     validatePermissionGrant(input.permissions, p.profile.isMaster, p.permissions);
     validateViewGrant(input.conversationView, p.profile.isMaster, p.conversationView);
+    validateContactViewGrant(input.contactView, p.profile.isMaster, p.contactView);
     try {
       return await withTenant(pool, p.orgId, async (c) => {
-        const cur = (await c.query<{ is_master: boolean; name: string }>(
-          'SELECT is_master, name FROM public.access_profiles WHERE id = $1 FOR UPDATE', [id])).rows[0];
+        await c.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || $1::text, 0))",
+          [p.orgId],
+        );
+        const cur = (await c.query<{ is_master: boolean; name: string; active: boolean; conversation_view: ConversationView;
+          conv_view: boolean; flow_view: boolean }>(
+          `SELECT pr.is_master, pr.name, pr.active, pr.conversation_view,
+                  EXISTS (SELECT 1 FROM public.access_profile_permissions pp WHERE pp.profile_id=pr.id AND pp.permission='conv.view') AS conv_view,
+                  EXISTS (SELECT 1 FROM public.access_profile_permissions pp WHERE pp.profile_id=pr.id AND pp.permission='flow.view') AS flow_view
+           FROM public.access_profiles pr WHERE pr.id = $1 FOR UPDATE`, [id])).rows[0];
         if (!cur) throw new HttpError(404, 'not_found', 'Perfil não encontrado');
         if (cur.is_master) throw new HttpError(409, 'master_fixed', 'O perfil Master é fixo e não pode ser alterado');
-        if (!input.active && p.profile.id === id) throw new HttpError(409, 'self_lockout', 'Você não pode desativar o próprio perfil');
-        await c.query('UPDATE public.access_profiles SET name = $2, conversation_view = $3, active = $4 WHERE id = $1',
-          [id, input.name, input.conversationView, input.active]);
+        const currentPermissions = (await c.query<{ permission: Permission }>(
+          'SELECT permission::text AS permission FROM public.access_profile_permissions WHERE profile_id = $1', [id],
+        )).rows.map((row) => row.permission);
+        validateGrantablePermissions(input.permissions, currentPermissions);
+        validateMasterOnlyPermissionGrants(input.permissions, currentPermissions);
+        if (p.profile.id === id && (!input.active
+            || !input.permissions.includes('access.manage')
+            || !input.permissions.includes('access.view'))) {
+          throw new HttpError(409, 'self_lockout', 'Você não pode desativar o próprio perfil nem remover seu acesso de consulta e gestão');
+        }
+        const removesOperationalAccess = (cur.active && !input.active)
+          || (cur.conversation_view !== 'none' && input.conversationView === 'none')
+          || (cur.conv_view && !input.permissions.includes('conv.view'))
+          || (cur.flow_view && !input.permissions.includes('flow.view'));
+        if (removesOperationalAccess) {
+          const work = (await c.query<{ conversations: number; flows: number; tasks: number }>(
+            `SELECT
+               (SELECT count(*)::int FROM public.conversations cv JOIN public.users u ON u.id=cv.assigned_user_id
+                 WHERE cv.organization_id=$1 AND u.profile_id=$2 AND u.status='ativo'
+                   AND cv.status IN ('em_atendimento','pendente')) AS conversations,
+               (SELECT count(DISTINCT f.id)::int FROM public.flows f
+                 WHERE f.organization_id=$1 AND f.status='open'
+                   AND (EXISTS (SELECT 1 FROM public.users u WHERE u.id=f.responsible_user_id AND u.profile_id=$2 AND u.status='ativo')
+                     OR EXISTS (SELECT 1 FROM public.flow_assignments fa JOIN public.users u ON u.id=fa.user_id
+                                WHERE fa.organization_id=$1 AND fa.flow_id=f.id AND u.profile_id=$2 AND u.status='ativo')))
+                 AS flows,
+               (SELECT count(*)::int FROM public.flow_tasks ft JOIN public.users u ON u.id=ft.assignee_user_id
+                 WHERE ft.organization_id=$1 AND u.profile_id=$2 AND u.status='ativo' AND ft.status='open') AS tasks`,
+            [p.orgId, id])).rows[0];
+          if (work.conversations || work.flows || work.tasks) {
+            throw new HttpError(409, 'profile_work_reassignment_required',
+              'Antes de retirar acesso deste perfil, inative individualmente os usuários com trabalho aberto para devolver conversas à fila e transferir Flows e tarefas.',
+              work);
+          }
+        }
+        await c.query('UPDATE public.access_profiles SET name = $2, conversation_view = $3, contact_view = $4, active = $5 WHERE id = $1',
+          [id, input.name, input.conversationView, input.contactView, input.active]);
         await c.query('DELETE FROM public.access_profile_permissions WHERE profile_id = $1', [id]);
         await c.query(
           `INSERT INTO public.access_profile_permissions (organization_id, profile_id, permission)
            SELECT $1, $2, unnest($3::text[])`, [p.orgId, id, input.permissions]);
         await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'access_profile_updated', objectType: 'profile', objectId: id,
-          detail: { permissions: input.permissions.length, conversationView: input.conversationView, active: input.active } });
+          detail: { permissions: input.permissions.length, conversationView: input.conversationView, contactView: input.contactView, active: input.active } });
         return profileRow(c, id);
       });
     } catch (err) {
@@ -2293,6 +3103,107 @@ export function buildApp(
       await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'access_profile_deleted', objectType: 'profile', objectId: id });
     });
     return reply.code(204).send();
+  });
+
+  app.get('/api/access/invitations', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'access.view');
+    return withTenant(pool, p.orgId, async (c) => {
+      const rows = (await c.query<{ id: string; email_norm: string; full_name: string; profile_id: string; profile_name: string;
+        created_at: Date; expires_at: Date; accepted_at: Date | null; revoked_at: Date | null }>(
+        `SELECT i.id,i.email_norm,i.full_name,i.profile_id,pr.name AS profile_name,
+                i.created_at,i.expires_at,i.accepted_at,i.revoked_at
+           FROM public.user_invitations i JOIN public.access_profiles pr ON pr.id=i.profile_id
+          ORDER BY i.created_at DESC,i.id DESC LIMIT 200`)).rows;
+      return { items: rows.map((r) => ({
+        id: r.id, email: r.email_norm, fullName: r.full_name,
+        profile: { id: r.profile_id, name: r.profile_name },
+        createdAt: r.created_at, expiresAt: r.expires_at,
+        status: r.accepted_at ? 'accepted' : r.revoked_at ? 'revoked' : r.expires_at <= new Date() ? 'expired' : 'pending',
+      })) };
+    });
+  });
+
+  app.post('/api/access/invitations', async (req, reply) => {
+    const p = await requireAuth(req);
+    need(p, 'access.manage');
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const fullName = text(b, 'fullName', 3, 120) ?? '';
+    const email = normalizeEmail(text(b, 'email', 3, 254) ?? '');
+    if (!EMAIL_SHAPE.test(email)) bad('E-mail inválido');
+    const profileId = typeof b.profileId === 'string' && UUID.test(b.profileId) ? b.profileId : null;
+    if (!profileId) bad('profileId inválido');
+    const alreadyUser = (await pool.query<{ user_id: string }>(
+      'SELECT user_id FROM public.auth_find_user($1, $2)', [p.orgSlug, email])).rows[0];
+    if (alreadyUser) throw new HttpError(409, 'user_exists', 'Já existe uma conta com este e-mail nesta organização');
+
+    const token = newSessionToken();
+    const tokenHash = hashToken(token);
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60_000);
+    try {
+      const invitation = await withTenant(pool, p.orgId, async (c) => {
+        await c.query("SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:user-invitations:' || $1::text, 0))", [p.orgId]);
+        const limits = (await c.query<{ pending: number; recent_by_actor: number }>(
+          `SELECT count(*) FILTER (WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now())::int AS pending,
+                  count(*) FILTER (WHERE created_by_user_id=$2 AND created_at > now() - interval '1 hour')::int AS recent_by_actor
+             FROM public.user_invitations WHERE organization_id=$1`, [p.orgId, p.userId])).rows[0];
+        if (limits.pending >= 100 || limits.recent_by_actor >= 20) {
+          throw new HttpError(429, 'invitation_limit', 'Limite temporário de convites atingido; tente novamente mais tarde');
+        }
+        const target = (await c.query<{ id: string; name: string; is_master: boolean; active: boolean;
+          conversation_view: ConversationView; contact_view: ContactView; permissions: string[] }>(
+          `SELECT pr.id,pr.name,pr.is_master,pr.active,pr.conversation_view,pr.contact_view,
+                  COALESCE((SELECT array_agg(pp.permission::text ORDER BY pp.permission)
+                            FROM public.access_profile_permissions pp WHERE pp.profile_id=pr.id),'{}'::text[]) AS permissions
+             FROM public.access_profiles pr WHERE pr.id=$1`, [profileId])).rows[0];
+        if (!target || !target.active) throw new HttpError(400, 'invitation_profile_invalid', 'Escolha um perfil ativo desta organização');
+        if (target.is_master) throw new HttpError(400, 'master_invitation_forbidden', 'O perfil Master não pode ser atribuído por convite');
+        if (!p.profile.isMaster) {
+          validatePermissionGrant(target.permissions as Permission[], false, p.permissions);
+          validateViewGrant(target.conversation_view, false, p.conversationView);
+          validateContactViewGrant(target.contact_view, false, p.contactView);
+        }
+        const previous = (await c.query<{ id: string; expires_at: Date }>(
+          `SELECT id,expires_at FROM public.user_invitations
+            WHERE organization_id=$1 AND email_norm=$2 AND accepted_at IS NULL AND revoked_at IS NULL
+            FOR UPDATE`, [p.orgId, email])).rows[0];
+        if (previous && previous.expires_at > new Date()) {
+          throw new HttpError(409, 'invitation_exists', 'Já existe um convite pendente para este e-mail');
+        }
+        if (previous) await c.query('UPDATE public.user_invitations SET revoked_at=now() WHERE id=$1', [previous.id]);
+        const row = (await c.query<{ id: string; expires_at: Date }>(
+          `INSERT INTO public.user_invitations
+             (organization_id,email_norm,full_name,profile_id,token_hash,created_by_user_id,expires_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id,expires_at`,
+          [p.orgId, email, fullName, profileId, tokenHash, p.userId, expiresAt])).rows[0];
+        await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'user_invitation_created',
+          objectType: 'invitation', objectId: row.id, detail: { afterProfile: target.name } });
+        return { id: row.id, expiresAt: row.expires_at, profileName: target.name };
+      });
+      // O token é mostrado uma única vez; só seu hash fica no banco. O operador compartilha o link por canal próprio.
+      return reply.code(201).send({
+        id: invitation.id, email, fullName, profile: { id: profileId, name: invitation.profileName },
+        token, expiresAt: invitation.expiresAt,
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code === '23505') throw new HttpError(409, 'invitation_exists', 'Já existe uma conta ou convite para este e-mail');
+      throw err;
+    }
+  });
+
+  app.post('/api/access/invitations/:id/revoke', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'access.manage');
+    const id = uuidParam((req.params as Record<string, string>).id);
+    return withTenant(pool, p.orgId, async (c) => {
+      const row = (await c.query<{ id: string }>(
+        `UPDATE public.user_invitations SET revoked_at=now()
+          WHERE id=$1 AND accepted_at IS NULL AND revoked_at IS NULL RETURNING id`, [id])).rows[0];
+      if (!row) throw new HttpError(404, 'not_found', 'Convite pendente não encontrado');
+      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'user_invitation_revoked',
+        objectType: 'invitation', objectId: row.id });
+      return { id: row.id, status: 'revoked' as const };
+    });
   });
 
   async function groupRows(c: pg.PoolClient) {
@@ -2333,6 +3244,7 @@ export function buildApp(
     if (g.queueIds.length) {
       await c.query('INSERT INTO public.group_queues (organization_id, group_id, queue_id) SELECT $1, $2, unnest($3::uuid[])', [orgId, groupId, g.queueIds]);
     }
+    await refreshChecklistAssignmentsForGroups(c, orgId, [groupId]);
   }
 
   async function checkGroupRefs(c: pg.PoolClient, g: ReturnType<typeof groupInput>): Promise<void> {
@@ -2354,6 +3266,11 @@ export function buildApp(
     try {
       const card = await withTenant(pool, p.orgId, async (c) => {
         await checkGroupRefs(c, g);
+        // Equipe membership changes contact visibility for profiles with contact_view=group.
+        // Only a principal with organization-wide contact visibility may administer it.
+        if (!p.profile.isMaster && p.contactView !== 'all' && g.isEquipe) {
+          throw new HttpError(403, 'forbidden', 'Visão global de contatos necessária para administrar grupos Equipe');
+        }
         // Scope validation: non-Master can only assign resources within their scope.
         if (!p.profile.isMaster) {
           validateScopeAssignment(g.channelIds, [], p.channelIds, p.permissions.has('channels.view_all'), 'canais');
@@ -2381,8 +3298,13 @@ export function buildApp(
     const g = groupInput((req.body ?? {}) as Record<string, unknown>);
     try {
       return await withTenant(pool, p.orgId, async (c) => {
-        if (!(await c.query('SELECT 1 FROM public.access_groups WHERE id = $1 FOR UPDATE', [id])).rowCount) {
+        const currentGroup = (await c.query<{ is_equipe: boolean }>(
+          'SELECT is_equipe FROM public.access_groups WHERE id = $1 FOR UPDATE', [id])).rows[0];
+        if (!currentGroup) {
           throw new HttpError(404, 'not_found', 'Grupo não encontrado');
+        }
+        if (!p.profile.isMaster && p.contactView !== 'all' && g.isEquipe) {
+          throw new HttpError(403, 'forbidden', 'Visão global de contatos necessária para administrar grupos Equipe');
         }
         await checkGroupRefs(c, g);
         // Scope validation: non-Master can only assign resources within their scope (or retain existing invisible ones).
@@ -2438,6 +3360,109 @@ export function buildApp(
     });
   });
 
+  // PERM-05: projeção somente leitura do acesso efetivo. Usa loadUserAccess (mesma fonte da sessão),
+  // não cria sessão delegada nem devolve conversas, contatos, e-mails ou valores sensíveis do alvo.
+  app.get('/api/access/users/:id/visibility-preview', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'access.view');
+    const id = uuidParam((req.params as Record<string, string>).id);
+    return withTenant(pool, p.orgId, async (c) => {
+      const target = await loadUserAccess(c, id);
+      if (!target) throw new HttpError(404, 'not_found', 'Usuário não encontrado');
+
+      const active = target.userActive && target.profileActive;
+      const permissions = active ? target.permissions : new Set<Permission>();
+      const channelViewAll = permissions.has('channels.view_all');
+      const queueViewAll = permissions.has('queues.view_all');
+      const effectiveChannels = !active ? [] : channelViewAll
+        ? (await c.query<{ id: string; name: string }>('SELECT id, name FROM public.channels ORDER BY name')).rows
+        : target.channels;
+      const channelIds = new Set(effectiveChannels.map((x) => x.id));
+      const effectiveQueues = !active ? [] : queueViewAll
+        ? (await c.query<{ id: string; name: string; channel_id: string }>(
+          'SELECT id, name, channel_id FROM public.queues WHERE $1::boolean OR channel_id = ANY($2::uuid[]) ORDER BY name',
+          [channelViewAll, [...channelIds]])).rows.map((x) => ({ id: x.id, name: x.name, channelId: x.channel_id }))
+        : target.queues.filter((x) => channelViewAll || channelIds.has(x.channelId));
+      const conversationView = active && permissions.has('conv.view') ? target.conversationView : 'none';
+      const equipeGroups = conversationView === 'group'
+        ? (await c.query<{ name: string }>(
+          `SELECT g.name FROM public.access_groups g JOIN public.group_members gm ON gm.group_id = g.id
+           WHERE gm.user_id = $1 AND g.organization_id = $2 AND g.active AND g.is_equipe ORDER BY g.name`,
+          [id, p.orgId])).rows.map((x) => x.name)
+        : [];
+      const contactView = active && permissions.has('contact.read') ? target.contactView : 'none';
+      const canReadContacts = contactView !== 'none';
+      const canReadSensitive = canReadContacts && permissions.has('contact.sensitive.read');
+      const granted = [...permissions].filter((key) => PERMISSION_CATALOG[key].grantable !== false).sort();
+      const unavailable = active
+        ? [...target.permissions].filter((key) => PERMISSION_CATALOG[key].grantable === false).sort()
+        : [];
+
+      return {
+        user: { id: target.userId, name: target.name, status: target.userActive ? 'ativo' : 'inativo',
+          profile: target.profileName, profileActive: target.profileActive, isMaster: target.isMaster },
+        effective: active,
+        permissions: granted.map((key) => ({ key, module: PERMISSION_CATALOG[key].module, label: PERMISSION_CATALOG[key].label })),
+        unavailablePermissions: unavailable,
+        channels: { all: channelViewAll, items: effectiveChannels.map(({ id: resourceId, name }) => ({ id: resourceId, name })) },
+        queues: { all: queueViewAll, items: effectiveQueues.map(({ id: resourceId, name, channelId }) => ({
+          id: resourceId, name, channelName: effectiveChannels.find((channel) => channel.id === channelId)?.name ?? null,
+        })) },
+        conversations: {
+          canView: active && permissions.has('conv.view') && conversationView !== 'none',
+          view: conversationView,
+          viewLabel: CONVERSATION_VIEW_LABELS[conversationView],
+          teamGroups: equipeGroups,
+          rules: ['Somente dentro do escopo efetivo de canais e filas.',
+            'Transferências ocultadas para este usuário continuam fora da visão.',
+            'Pendências privadas ficam visíveis somente ao agente responsável.'],
+        },
+        contacts: {
+          canView: canReadContacts,
+          scope: CONTACT_VIEW_LABELS[contactView],
+          view: contactView,
+          rules: contactView === 'mine' ? ['Contatos e empresas atribuídos ao próprio usuário.']
+            : contactView === 'group' ? ['Atribuídos ao próprio usuário ou a membros de grupos Equipe ativos.']
+              : contactView === 'all' ? ['Todos os contatos e empresas da organização.'] : [],
+          sensitiveData: canReadSensitive,
+          sensitiveFields: canReadSensitive ? ['CPF', 'data de nascimento', 'convênio', 'plano', 'sexo', 'observações'] : [],
+        },
+        email: {
+          canViewOwnLocalMailbox: active && permissions.has('conv.view'),
+          canViewOtherUsers: false,
+          externalChannelConnected: false,
+          note: 'A prévia não abre mensagens. E-mail externo e visão de caixas alheias não estão disponíveis nesta configuração.',
+        },
+        contentLoaded: false,
+      };
+    });
+  });
+
+  app.post('/api/access/users/:id/revoke-sessions', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'access.manage');
+    const id = uuidParam((req.params as Record<string, string>).id);
+    return withTenant(pool, p.orgId, async (c) => {
+      const target = (await c.query<{ id: string; is_master: boolean }>(
+        `SELECT u.id, pr.is_master
+           FROM public.users u JOIN public.access_profiles pr ON pr.id = u.profile_id
+          WHERE u.id = $1 FOR UPDATE OF u`, [id])).rows[0];
+      if (!target) throw new HttpError(404, 'not_found', 'Usuário não encontrado');
+      if (target.is_master && !p.profile.isMaster) {
+        throw new HttpError(403, 'master_only', 'Somente o Master pode derrubar sessões de outro Master');
+      }
+      if (id === p.userId) {
+        throw new HttpError(409, 'self_session_revoke', 'Use Sair para encerrar sua sessão atual');
+      }
+      const revoked = (await c.query<{ revoked_count: number }>(
+        'SELECT public.session_revoke_user_sessions($1, $2)::int AS revoked_count', [p.orgId, id])).rows[0];
+      const revokedCount = revoked.revoked_count;
+      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'access_user_sessions_revoked',
+        objectType: 'user', objectId: id, detail: { count: revokedCount } });
+      return { revokedCount };
+    });
+  });
+
   app.put('/api/access/users/:id', async (req) => {
     const p = await requireAuth(req);
     need(p, 'access.manage');
@@ -2451,6 +3476,9 @@ export function buildApp(
     const groupIds = uuidList(b, 'groupIds');
     const channelIds = uuidList(b, 'channelIds');
     const queueIds = uuidList(b, 'queueIds');
+    const flowReplacementUserId = b.flowReplacementUserId === undefined || b.flowReplacementUserId === null || b.flowReplacementUserId === ''
+      ? null : (typeof b.flowReplacementUserId === 'string' && UUID.test(b.flowReplacementUserId)
+        ? b.flowReplacementUserId : bad('flowReplacementUserId inválido'));
 
     return withTenant(pool, p.orgId, async (c) => {
       // Serializa alterações de acesso dentro da organização para que duas remoções de Master
@@ -2464,8 +3492,9 @@ export function buildApp(
         `SELECT u.profile_id, u.status, pr.is_master, pr.name AS profile_name
          FROM public.users u JOIN public.access_profiles pr ON pr.id = u.profile_id WHERE u.id = $1 FOR UPDATE OF u`, [id])).rows[0];
       if (!cur) throw new HttpError(404, 'not_found', 'Usuário não encontrado');
-      const target = (await c.query<{ name: string; is_master: boolean; active: boolean; grants_manage: boolean; grants_view: boolean; conversation_view: ConversationView; permissions: string[] }>(
-        `SELECT pr.name, pr.is_master, pr.active, pr.conversation_view,
+      const target = (await c.query<{ name: string; is_master: boolean; active: boolean; grants_manage: boolean; grants_view: boolean;
+        conversation_view: ConversationView; contact_view: ContactView; permissions: string[] }>(
+        `SELECT pr.name, pr.is_master, pr.active, pr.conversation_view, pr.contact_view,
                 EXISTS (SELECT 1 FROM public.access_profile_permissions pp WHERE pp.profile_id = pr.id AND pp.permission = 'access.manage') AS grants_manage,
                 EXISTS (SELECT 1 FROM public.access_profile_permissions pp WHERE pp.profile_id = pr.id AND pp.permission = 'access.view') AS grants_view,
                 COALESCE((SELECT array_agg(pp.permission::text ORDER BY pp.permission)
@@ -2483,6 +3512,7 @@ export function buildApp(
       if (!p.profile.isMaster) {
         validatePermissionGrant(target.permissions as Permission[], false, p.permissions);
         validateViewGrant(target.conversation_view, false, p.conversationView);
+        validateContactViewGrant(target.contact_view, false, p.contactView);
       }
       // Sempre existe ao menos um Master ativo (REC §9 item 0).
       const keepsMaster = target.is_master && status === 'ativo';
@@ -2523,13 +3553,115 @@ export function buildApp(
         }
       }
 
+      const handoff = { conversations: 0, flows: 0, tasks: 0 };
+      if (cur.status === 'ativo' && status === 'inativo') {
+        // PRM-R9 / CONV-07: atendimentos do usuário inativado voltam à fila original;
+        // histórico e autor da transição são preservados na timeline e auditoria.
+        const openConversations = (await c.query<{ id: string }>(
+          `SELECT id FROM public.conversations
+           WHERE organization_id = $1 AND assigned_user_id = $2 AND status IN ('em_atendimento', 'pendente')
+           ORDER BY id FOR UPDATE`, [p.orgId, id])).rows;
+
+        // Flows e tarefas abertas formam uma única transferência de trabalho, sem mudar grants do usuário destino.
+        const affectedFlows = (await c.query<{ id: string }>(
+          `SELECT f.id FROM public.flows f
+           WHERE f.organization_id = $1 AND f.status = 'open'
+             AND (f.responsible_user_id = $2
+               OR EXISTS (SELECT 1 FROM public.flow_assignments fa
+                          WHERE fa.organization_id = f.organization_id AND fa.flow_id = f.id AND fa.user_id = $2)
+               OR EXISTS (SELECT 1 FROM public.flow_tasks ft
+                          WHERE ft.organization_id = f.organization_id AND ft.flow_id = f.id
+                            AND ft.assignee_user_id = $2 AND ft.status = 'open'))
+           ORDER BY f.id FOR UPDATE OF f`, [p.orgId, id])).rows;
+        const flowIds = affectedFlows.map((row) => row.id);
+        const openTasks = (await c.query<{ id: string }>(
+          `SELECT id FROM public.flow_tasks
+           WHERE organization_id = $1 AND assignee_user_id = $2 AND status = 'open'
+             AND (flow_id IS NULL OR flow_id = ANY($3::uuid[]))
+           ORDER BY id FOR UPDATE`, [p.orgId, id, flowIds])).rows;
+
+        if (affectedFlows.length > 0 || openTasks.length > 0) {
+          if (!flowReplacementUserId || flowReplacementUserId === id) {
+            throw new HttpError(409, 'flow_reassignment_required',
+              'Escolha um usuário ativo com acesso a Flows para receber o trabalho aberto.',
+              { openFlows: affectedFlows.length, openTasks: openTasks.length });
+          }
+          const eligible = (await c.query<{ id: string }>(
+            `SELECT u.id FROM public.users u
+             JOIN public.access_profiles pr ON pr.id = u.profile_id AND pr.active
+             JOIN public.access_profile_permissions pp ON pp.profile_id = pr.id AND pp.permission = 'flow.view'
+             WHERE u.id = $1 AND u.organization_id = $2 AND u.status = 'ativo' FOR SHARE OF u`,
+            [flowReplacementUserId, p.orgId])).rows[0];
+          if (!eligible) throw new HttpError(400, 'flow_reassignment_target_invalid',
+            'O destino precisa ser usuário ativo desta organização com permissão para ver Flows.');
+        }
+
+        if (openConversations.length > 0) {
+          const ids = openConversations.map((row) => row.id);
+          await c.query(
+            `UPDATE public.conversation_pendencies
+             SET note = NULL, resolved_at = now(), resolved_by_user_id = $3
+             WHERE organization_id = $1 AND conversation_id = ANY($2::uuid[]) AND resolved_at IS NULL`,
+            [p.orgId, ids, p.userId]);
+          await c.query(
+            `UPDATE public.conversations
+             SET status = 'fila', assigned_user_id = NULL, pending_visibility = NULL,
+                 updated_at = now(), version = version + 1
+             WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND assigned_user_id = $3
+               AND status IN ('em_atendimento', 'pendente')`, [p.orgId, ids, id]);
+          for (const conversationId of ids) {
+            await c.query(
+              `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label)
+               VALUES ($1, $2, 'transferida', $3, 'Devolvida à fila por inativação do responsável')`,
+              [p.orgId, conversationId, p.userId]);
+          }
+          handoff.conversations = ids.length;
+        }
+
+        if (flowIds.length > 0) {
+          await c.query(
+            `UPDATE public.flows SET responsible_user_id = $3, updated_at = now(), version = version + 1
+             WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND status = 'open'`,
+            [p.orgId, flowIds, flowReplacementUserId]);
+          await c.query(
+            'DELETE FROM public.flow_assignments WHERE organization_id = $1 AND flow_id = ANY($2::uuid[]) AND user_id = $3',
+            [p.orgId, flowIds, id]);
+          await c.query(
+            `INSERT INTO public.flow_assignments (organization_id, flow_id, user_id)
+             SELECT $1::uuid, f.id, $3::uuid FROM public.flows f WHERE f.organization_id = $1::uuid AND f.id = ANY($2::uuid[])
+             ON CONFLICT DO NOTHING`, [p.orgId, flowIds, flowReplacementUserId]);
+          await c.query(
+            `INSERT INTO public.flow_timeline_events
+               (organization_id, flow_id, actor_user_id, event_type, origin, changed_fields)
+             SELECT $1::uuid, f.id, $3::uuid, 'assigned', 'manual', ARRAY['responsible']::text[]
+             FROM public.flows f WHERE f.organization_id = $1::uuid AND f.id = ANY($2::uuid[])`,
+            [p.orgId, flowIds, p.userId]);
+        }
+        await c.query(
+          `UPDATE public.flow_tasks SET assignee_user_id = $3::uuid, updated_at = now()
+           WHERE organization_id = $1::uuid AND assignee_user_id = $2::uuid AND status = 'open'
+             AND (flow_id IS NULL OR flow_id = ANY($4::uuid[]))`,
+          [p.orgId, id, flowReplacementUserId ?? id, flowIds]);
+        handoff.flows = flowIds.length;
+        handoff.tasks = openTasks.length;
+        if (handoff.conversations || handoff.flows || handoff.tasks) {
+          await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'access_user_work_redistributed',
+            objectType: 'user', objectId: id, detail: {
+              conversations: handoff.conversations, flows: handoff.flows, tasks: handoff.tasks,
+            } });
+        }
+      }
+
       await c.query(
         'UPDATE public.users SET full_name = COALESCE($2, full_name), status = $3, profile_id = $4 WHERE id = $1',
         [id, fullName ?? null, status, profileId]);
+      const previousGroupIds = (await c.query<{ id: string }>('SELECT group_id AS id FROM public.group_members WHERE user_id = $1', [id])).rows.map(r => r.id);
       await c.query('DELETE FROM public.group_members WHERE user_id = $1', [id]);
       if (groupIds.length) {
         await c.query('INSERT INTO public.group_members (organization_id, group_id, user_id) SELECT $1, unnest($2::uuid[]), $3', [p.orgId, groupIds, id]);
       }
+      await refreshChecklistAssignmentsForGroups(c, p.orgId, [...new Set([...previousGroupIds, ...groupIds])]);
+      await refreshChecklistAssignmentsForUsers(c, p.orgId, [id]);
       await c.query('DELETE FROM public.user_channels WHERE user_id = $1', [id]);
       if (channelIds.length) {
         await c.query('INSERT INTO public.user_channels (organization_id, user_id, channel_id) SELECT $1, $2, unnest($3::uuid[])', [p.orgId, id, channelIds]);
@@ -2542,6 +3674,9 @@ export function buildApp(
       await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'access_user_updated', objectType: 'user', objectId: id, detail: {
         beforeProfile: cur.profile_name, afterProfile: target.name, status,
         groups: groupIds.length, channels: channelIds.length, queues: queueIds.length,
+        ...(cur.status === 'ativo' && status === 'inativo' ? {
+          handoffConversations: handoff.conversations, handoffFlows: handoff.flows, handoffTasks: handoff.tasks,
+        } : {}),
       } });
       return (await c.query(
         `SELECT u.id, u.full_name, u.status, pr.id AS profile_id, pr.name AS profile_name, pr.is_master
@@ -2556,11 +3691,25 @@ export function buildApp(
   app.get('/api/access/resources', async (req) => {
     const p = await requireAuth(req);
     need(p, 'access.view');
-    return withTenant(pool, p.orgId, async (c) => ({
-      channels: (await c.query<{ id: string; name: string }>('SELECT id, name FROM public.channels ORDER BY name')).rows,
-      queues: (await c.query<{ id: string; name: string; channel_id: string }>(
-        'SELECT id, name, channel_id FROM public.queues ORDER BY name')).rows.map((q) => ({ id: q.id, name: q.name, channelId: q.channel_id })),
-    }));
+    return withTenant(pool, p.orgId, async (c) => {
+      // R1/R2: access.view does not itself reveal every channel/queue. The access
+      // editor receives only assignable resources; explicit view_all grants are
+      // the organization-wide exceptions. Existing hidden assignments remain in
+      // the user's draft as opaque IDs and are retained unless explicitly changed.
+      const channels = p.permissions.has('channels.view_all')
+        ? await c.query<{ id: string; name: string }>('SELECT id, name FROM public.channels ORDER BY name')
+        : await c.query<{ id: string; name: string }>(
+          'SELECT id, name FROM public.channels WHERE id = ANY($1::uuid[]) ORDER BY name', [p.channelIds]);
+      const queues = p.permissions.has('queues.view_all')
+        ? await c.query<{ id: string; name: string; channel_id: string }>(
+          'SELECT id, name, channel_id FROM public.queues ORDER BY name')
+        : await c.query<{ id: string; name: string; channel_id: string }>(
+          'SELECT id, name, channel_id FROM public.queues WHERE id = ANY($1::uuid[]) ORDER BY name', [p.queueIds]);
+      return {
+        channels: channels.rows,
+        queues: queues.rows.map((q) => ({ id: q.id, name: q.name, channelId: q.channel_id })),
+      };
+    });
   });
 
   // Destinos elegíveis de transferência (C-12): quem pode enxergar a conversa depois de recebê-la.
@@ -2590,7 +3739,7 @@ export function buildApp(
         [p.orgId, eligible.map((u) => u.id)])).rows.map((r) => [r.user_id, r.availability]));
       const users = eligible.map((u) => ({ ...u, availability: presence.get(u.id) ?? 'offline' }));
       const queues = (await c.query<{ id: string; name: string }>(
-        'SELECT id, name FROM public.queues WHERE channel_id = $1 ORDER BY name', [conv.channel_id])).rows;
+        'SELECT id, name FROM public.queues WHERE channel_id = $1 AND active ORDER BY name', [conv.channel_id])).rows;
       return { users, queues };
     });
   });

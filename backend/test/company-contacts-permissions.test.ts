@@ -24,6 +24,7 @@ function principal(permissions: Permission[]): Principal {
     userName: 'Usuário sintético',
     profile: { id: 'perfil-sintetico', name: 'Perfil sintético', isMaster: false },
     conversationView: 'none',
+    contactView: 'all',
     permissions: new Set(permissions),
     channelIds: [],
     queueIds: [],
@@ -98,4 +99,56 @@ test('controle: com contact.read a rota alcança o pool, provando que a sonda fu
   } finally {
     await app.close();
   }
+});
+
+test('GET /api/account-manager-options exige contact.manager.edit antes de consultar usuários', async () => {
+  const { pool, reached } = guardedPool();
+  const app = await buildApp(principal(['contact.read']), pool);
+  try {
+    const res = await app.inject({ method: 'GET', url: '/api/account-manager-options' });
+    assert.equal(res.statusCode, 403);
+    assert.deepEqual(reached, []);
+  } finally { await app.close(); }
+});
+
+test('GET /api/contact-assignment-options preserva o contrato para responsáveis com contact.read', async () => {
+  const { pool, reached } = guardedPool();
+  const app = await buildApp(principal(['contact.read']), pool);
+  try {
+    const res = await app.inject({ method: 'GET', url: '/api/contact-assignment-options' });
+    assert.equal(res.statusCode, 500, 'a permissão existente deve alcançar a leitura');
+    assert.deepEqual(reached, ['connect']);
+  } finally { await app.close(); }
+});
+
+test('PATCH /api/companies/:id/account-manager exige contact.manager.edit antes de consultar a empresa', async () => {
+  const { pool, reached } = guardedPool();
+  const app = await buildApp(principal(['contact.read']), pool);
+  try {
+    const res = await app.inject({ method: 'PATCH', url: `/api/companies/${COMPANY_ID}/account-manager`, payload: { accountManagerId: null } });
+    assert.equal(res.statusCode, 403);
+    assert.deepEqual(reached, []);
+  } finally { await app.close(); }
+});
+
+test('contact.manager.edit altera gerente de empresa sem contact.write', async () => {
+  const statements: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      statements.push(sql);
+      if (sql.startsWith('SELECT 1 FROM public.users u')) return { rows: [{ '?column?': 1 }], rowCount: 1 };
+      if (sql.startsWith('UPDATE public.companies')) return { rows: [{ id: COMPANY_ID }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined,
+  };
+  const pool = { connect: async () => client } as unknown as pg.Pool;
+  const app = await buildApp(principal(['contact.manager.edit']), pool);
+  try {
+    const res = await app.inject({ method: 'PATCH', url: `/api/companies/${COMPANY_ID}/account-manager`, payload: { accountManagerId: USER_ID } });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.deepEqual(res.json(), { id: COMPANY_ID, accountManagerId: USER_ID });
+    assert.ok(statements.some(sql => sql.startsWith('UPDATE public.companies')));
+    assert.ok(statements.some(sql => sql.includes('audit_events')));
+  } finally { await app.close(); }
 });

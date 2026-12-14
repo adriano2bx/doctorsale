@@ -29,7 +29,7 @@ const ME_BASE = {
     queues: [{ id: QUEUE_ID, name: 'Fila Sintética', channelId: '00000000-0000-4000-8000-0000000000c1' }],
   },
 };
-const BASE_PERMS = ['dashboard.view', 'conv.view', 'contact.read'];
+const BASE_PERMS = ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'conv.view', 'contact.read'];
 const PERMS_FULL = [...BASE_PERMS, 'flow.view', 'flow.value.view'];
 const PERMS_NO_VALUE = [...BASE_PERMS, 'flow.view'];
 const PERMS_NO_FLOW = [...BASE_PERMS];

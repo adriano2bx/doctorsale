@@ -275,3 +275,18 @@ Evidência: `artifacts/qa/conv12-final-validation-round5/` (`MANIFEST.txt`, `REP
 **GATED (não validado nesta fatia):** "Lembrar em", alerta no sino, pendência no logout, template de retomada na janela 24 h e qualquer canal real. Não há envio externo, template nem janela de provedor real; o canal é `simulado`.
 
 **Limitações conhecidas, sem mudança nesta rodada:** A3 (pendência "Do agente" de usuário desativado) sem teste e sem registro em contrato; A8 (capacidade de distribuição ignora pendências) depende de decisão de produto; A5 (observação pública visível à fila) é decisão de produto. O E2E não cobre a corrida (ela é coberta pelos focais).
+
+
+## Atualização 2026-12-13 · lembrete interno em implementação
+
+A lacuna aprovada "Lembrar em" ganhou implementação local ainda **não validada** nesta rodada: migration `0067_conv_pending_reminders.sql`, campo opcional de data/hora ISO com fuso, consulta de avisos vencidos pelo criador e marcação como lido. A interface reutiliza o sino existente e não inclui nome, telefone, observação ou outro conteúdo do contato no alerta. Não há envio externo.
+
+QA focal concluído com aceite local: migration fresh, grants/RLS (db-checks), API e UI sintética 12/12; evidência em `docs/qa/CONV12-REMINDER-QA-20261213.md`. Não foi executada migration de upgrade partindo de snapshot 0066. CONV-12 segue PARCIAL pela opção de pendência no logout ausente. Template e envio real seguem GATED e sem autorização.
+
+## Atualização 2026-12-13 · pendência no logout
+
+A opção aprovada de CONV-01 “Enviar para pendentes” foi implementada localmente no logout com a decisão D-26: pendência privada “Do agente”, sem nota, lembrete ou envio externo; a atribuição é preservada para retomada pelo agente. A criação de todas as pendências, eventos/auditoria sem conteúdo e revogação da sessão ocorrem na mesma transação. A opção exige `conv.transfer`; sem essa permissão, a API recusa antes de qualquer gravação e a interface mantém a sessão ativa com orientação.
+
+Verificação focal: backend typecheck aprovado; build Docker Node 22 da API/web aprovado; DB checks 77/77; API/E2E geral 82 aprovados, zero falhas e dois skips conhecidos numa execução fresh; diálogo desktop/mobile e ação real de enviar para pendentes 10/10 em Chrome headless. E2E verificou estado `pendente`, atribuição/fila preservadas, visibilidade `agente`, nota ausente e sessão revogada. Evidência visual e `results.json`: `artifacts/qa/conv01-logout-evidence-r3/`; stack Compose QA era `doctorsale-convlogout20261213` (porta loopback 18476, volumes exclusivos). O relatório da suíte geral foi interrompido por código 143 durante uma etapa de UI alheia ao fluxo de logout; o resultado focal 10/10 foi executado separadamente e concluído.
+
+CONV-12 segue **PARCIAL** por limites que essa opção não resolve: template/retomada dentro da janela real do canal, integração de canal/provedor e autorização de envio continuam GATED. Não houve envio externo, deploy ou alteração no servidor.

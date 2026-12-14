@@ -780,5 +780,17 @@ Cada agregado aplica:
 ---
 
 **Contract prepared by:** Coordenador (delegação de direção, 2026-12-09)  
-**Contract status:** Specification only. No runtime, no deployment. Ready for implementation upon gate resolution.  
-**Last updated:** 2026-12-09
+**Contract status:** Runtime local documentado; ver aditivo de autorização abaixo. Não representa aceite do módulo nem autorização de produção.
+**Last updated:** 2026-12-12
+
+### Aditivo · autorização por página · 2026-12-12
+
+Este aditivo atualiza a matriz §1.1 e as referências antigas a G0 como “a implementar”. REC §11.4 aprova acesso por página. Migration `0064_dashboard_page_permissions.sql` e runtime local aplicam:
+
+| Página/rota | Permissão de página exigida além de `dashboard.view` | Gating de dados mantido |
+|---|---|---|
+| Visão rápida | `dashboard.quick.view` | `conv.view`, `contact.read`, `flow.view`, `flow.value.view`, conforme bloco |
+| Atendimento | `dashboard.attendance.view`; endpoints compartilhados com Visão rápida aceitam qualquer uma das duas chaves | `conv.view`, visão de conversas e escopo de fila/canal |
+| Vendas | `dashboard.sales.view` para ranking e funil; `/sales` também aceita `dashboard.quick.view` porque entrega o resumo mostrado na Visão rápida | `flow.view`, visão de Flows e `flow.value.view` |
+
+O menu só aparece quando o perfil tem `dashboard.view` e pelo menos uma chave de página. Os grants existentes de `dashboard.view` foram copiados às três páginas atuais na migração; novos Masters também recebem os grants. Não foram criadas permissões para páginas futuras. Exportação e controle de dados financeiros separados continuam fora do escopo implementado; o módulo permanece parcial.

@@ -11,6 +11,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import type { AppConfig } from '../src/config.js';
 import { latestMigrationVersion } from '../src/migrations.js';
+import { PERMISSION_CATALOG } from '../src/permissions.js';
 import { hashPassword } from '../src/security.js';
 
 const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
@@ -43,6 +44,7 @@ describe('DSB-05/06: Dashboard Business · Vendas', () => {
   let agent: Record<'a1' | 'a2' | 'a3' | 'a4', string> = { a1: '', a2: '', a3: '', a4: '' };
   let actors: Record<string, Actor> = {};
   let equipeGroupId = '';
+  const originalValueViewGrantability = PERMISSION_CATALOG['flow.value.view'].grantable;
   let userB = '';
 
   async function login(slug: string, email: string): Promise<string> {
@@ -167,12 +169,14 @@ describe('DSB-05/06: Dashboard Business · Vendas', () => {
     )).rows[0].id;
 
     const perm = (orgId: string, name: string, perms: string[]) => customProfile(orgId, name, perms);
-    const profileMine = await perm(orgA, 'Vendas mine', ['dashboard.view', 'flow.view', 'flow.value.view']);
-    const profileGlobal = await perm(orgA, 'Vendas global', ['dashboard.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
-    const profileGlobalNoValue = await perm(orgA, 'Vendas global sem valor', ['dashboard.view', 'flow.view', 'flow.view_global']);
-    const profileGroup = await perm(orgA, 'Vendas grupo', ['dashboard.view', 'flow.view', 'flow.view_group', 'flow.value.view']);
+    const profileMine = await perm(orgA, 'Vendas mine', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.value.view']);
+    const profileGlobal = await perm(orgA, 'Vendas equipe ampla', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_group', 'flow.value.view']);
+    const profileGlobalNoValue = await perm(orgA, 'Vendas equipe ampla sem valor', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_group']);
+    const profileGroup = await perm(orgA, 'Vendas grupo', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_group', 'flow.value.view']);
+    const profileLegacyGlobal = await perm(orgA, 'Vendas concessão global legada', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_global']);
+    const profileQuickOnly = await perm(orgA, 'Somente visão rápida', ['dashboard.view', 'dashboard.quick.view', 'flow.view', 'flow.view_global']);
     const profileNoDash = await perm(orgA, 'Sem dashboard', ['flow.view', 'flow.view_global', 'flow.value.view']);
-    const profileNoFlow = await perm(orgA, 'Sem flow', ['dashboard.view']);
+    const profileNoFlow = await perm(orgA, 'Sem flow', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view']);
 
     // A1 é também o viewer "Minhas": o mesmo usuário autenticado.
     actors.mine = await makeUser(orgA, slugA, profileMine, 'a1');
@@ -183,11 +187,18 @@ describe('DSB-05/06: Dashboard Business · Vendas', () => {
     actors.global = await makeUser(orgA, slugA, profileGlobal, 'global');
     actors.globalNoValue = await makeUser(orgA, slugA, profileGlobalNoValue, 'globalsv');
     actors.group = await makeUser(orgA, slugA, profileGroup, 'group');
+    actors.legacyGlobal = await makeUser(orgA, slugA, profileLegacyGlobal, 'legacyglobal');
+    actors.quickOnly = await makeUser(orgA, slugA, profileQuickOnly, 'quickonly');
     actors.noDash = await makeUser(orgA, slugA, profileNoDash, 'nodash');
     actors.noFlow = await makeUser(orgA, slugA, profileNoFlow, 'noflow');
 
     await admin.query('INSERT INTO group_members(organization_id, group_id, user_id) VALUES($1, $2, $3), ($1, $2, $4)',
       [orgA, equipeGroupId, actors.group.userId, agent.a3]);
+    const equipeWideGroupId = (await admin.query(
+      'INSERT INTO access_groups(organization_id, name, is_equipe, active) VALUES($1, $2, true, true) RETURNING id', [orgA, `Equipe Ampla Vendas ${d}`],
+    )).rows[0].id;
+    await admin.query('INSERT INTO group_members(organization_id, group_id, user_id) SELECT $1, $2, members.user_id FROM unnest($3::uuid[]) AS members(user_id)',
+      [orgA, equipeWideGroupId, [agent.a1, agent.a2, agent.a3, agent.a4, actors.global.userId, actors.globalNoValue.userId]]);
 
     // Fixtures (todas as datas em UTC; período [2026-12-01, 2027-01-01)).
     const f = (o: Partial<FlowSpec> & { title: string; status: FlowSpec['status']; responsible: string; createdAt: string }) => {
@@ -231,12 +242,14 @@ describe('DSB-05/06: Dashboard Business · Vendas', () => {
     defOppB = await definition(orgB, 'opportunity', `Funil Sintético B ${d}`);
     await stage(defOppB, orgB, 'open', 'opportunity', 1);
     stWonB = await stage(defOppB, orgB, 'won', 'opportunity', 2);
-    const profileB = await customProfile(orgB, 'Vendas B', ['dashboard.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
+    const profileB = await customProfile(orgB, 'Vendas B', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
     userB = (await makeUser(orgB, slugB, profileB, 'tenantb')).userId;
     await flow({ orgId: orgB, definitionId: defOppB, stageId: stWonB, title: 'Oportunidade Tenant B', status: 'won', responsible: userB, createdAt: '2026-12-05T10:00:00Z', closedAt: '2026-12-06T10:00:00Z', valueCents: 99999999999, closedBy: userB });
   }
 
   before(async () => {
+    // Exercita o caminho de cálculo atrás do gate; proposal-permissions.test.mjs cobre o bloqueio real.
+    PERMISSION_CATALOG['flow.value.view'].grantable = true;
     if (!process.env.DATABASE_URL || !process.env.DATABASE_APP_URL) {
       throw new Error('DATABASE_URL e DATABASE_APP_URL devem estar definidas');
     }
@@ -266,7 +279,7 @@ describe('DSB-05/06: Dashboard Business · Vendas', () => {
     orgS = await makeOrg(slugS, 'saude');
     await flowsSeed();
     // Saúde com todas as permissões relevantes: continua 404.
-    const profileS = await customProfile(orgS, 'Vendas saúde', ['dashboard.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
+    const profileS = await customProfile(orgS, 'Vendas saúde', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
     actors.saude = await makeUser(orgS, slugS, profileS, 'saude');
   });
 
@@ -274,6 +287,7 @@ describe('DSB-05/06: Dashboard Business · Vendas', () => {
     if (app) await app.close();
     if (pool) await pool.end();
     if (admin) await admin.end();
+    PERMISSION_CATALOG['flow.value.view'].grantable = originalValueViewGrantability;
   });
 
   describe('autorização e gates', () => {
@@ -297,6 +311,17 @@ describe('DSB-05/06: Dashboard Business · Vendas', () => {
       assert.equal((await api(actors.noFlow, RANK())).statusCode, 403);
     });
 
+    it('acesso à Visão rápida mantém o resumo, mas não libera ranking da página Vendas', async () => {
+      assert.equal((await api(actors.quickOnly, SALES)).statusCode, 200);
+      assert.equal((await api(actors.quickOnly, RANK())).statusCode, 403);
+    });
+
+    it('flow.view_global legado não amplia o escopo do Dashboard além de Minhas', async () => {
+      const body = await ok(actors.legacyGlobal, SALES);
+      assert.deepEqual(body.indicators.opportunities, { generated: 0, won: 0, lost: 0, cancelled: 0, lostOrCancelled: 0 });
+      assert.equal('revenue' in body.indicators, false);
+    });
+
     it('validação de período e paginação responde 400', async () => {
       assert.equal((await api(actors.global, '/api/dashboards/sales')).statusCode, 400);
       assert.equal((await api(actors.global, `/api/dashboards/sales?from=${TO}&to=${FROM}`)).statusCode, 400);
@@ -309,7 +334,7 @@ describe('DSB-05/06: Dashboard Business · Vendas', () => {
   });
 
   describe('indicadores de oportunidades (DSB-05)', () => {
-    it('visão global com flow.value.view: contagens, centavos exatos e perdidas+canceladas', async () => {
+    it('equipe ampla com flow.value.view: contagens, centavos exatos e perdidas+canceladas', async () => {
       const body = await ok(actors.global, SALES);
       const o = body.indicators.opportunities;
       assert.deepEqual(o, { generated: 10, won: 6, lost: 1, cancelled: 1, lostOrCancelled: 2 });
@@ -357,7 +382,7 @@ describe('DSB-05/06: Dashboard Business · Vendas', () => {
       assert.equal(body.indicators.revenue.closedWithoutValue, 1);
     });
 
-    it('tenant: oportunidade de outra organização não aparece', async () => {
+    it('equipe ampla: oportunidade de outra organização não aparece', async () => {
       const body = await ok(actors.global, SALES);
       assert.equal(JSON.stringify(body).includes('99999999999'), false);
       assert.equal(body.indicators.revenue.closedCents < 99999999999, true);

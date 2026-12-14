@@ -55,18 +55,19 @@ type Row = Record<string, unknown>;
 type Call = { sql: string; values: unknown[] };
 
 /** Pool falso com sessão válida. Cada consulta fica registrada; nenhuma conexão real é aberta. */
-function authPool(opts: { orgType: 'saude' | 'negocios'; permissions: string[] }) {
+function authPool(opts: { orgType: 'saude' | 'negocios'; permissions: string[]; contactExists?: boolean }) {
   const calls: Call[] = [];
   const respond = (sql: string): Row[] => {
     if (sql.includes('session_resolve')) return [{ session_id: SESSION_ID, org_id: ORG_ID, user_id: USER_ID }];
     if (sql.includes('FROM public.users u JOIN public.access_profiles p')) {
       return [{
         id: USER_ID, full_name: 'Usuário Sintético', status: 'ativo', profile_id: '44444444-4444-4444-8444-444444444444',
-        profile_name: 'Agente sintético', is_master: false, profile_active: true, conversation_view: 'none',
+        profile_name: 'Agente sintético', is_master: false, profile_active: true, conversation_view: 'none', contact_view: 'all',
       }];
     }
     if (sql.includes('access_profile_permissions')) return opts.permissions.map((permission) => ({ permission }));
     if (sql.includes('FROM public.organizations')) return [{ name: 'Organização Sintética', slug: 'org-sintetica', org_type: opts.orgType }];
+    if (opts.contactExists && sql.includes('FROM public.contacts')) return [{ '?column?': 1 }];
     return [];
   };
   const run = async (sql: string, values: unknown[] = []) => {
@@ -187,6 +188,43 @@ test('GET antigo com termos na URL não é mais rota de busca: responde 404 sem 
     });
     assert.equal(res.statusCode, 404);
     assert.equal(searchCalls(calls).length, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('data de nascimento exige contact.sensitive.read ao criar e editar contato', async () => {
+  const { pool } = authPool({ orgType: 'saude', permissions: ['contact.read', 'contact.write'], contactExists: true });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const created = await app.inject({
+      method: 'POST', url: '/api/contacts', headers: AUTH_HEADERS,
+      payload: { fullName: `Contato ${CANARY.term}`, phone: CANARY.phone, birthDate: '1990-01-02' },
+    });
+    assert.equal(created.statusCode, 403);
+
+    const updated = await app.inject({
+      method: 'PATCH', url: '/api/contacts/99999999-9999-4999-8999-999999999999', headers: AUTH_HEADERS,
+      payload: { birthDate: '1990-01-02' },
+    });
+    assert.equal(updated.statusCode, 403);
+  } finally {
+    await app.close();
+  }
+});
+
+test('histórico do contato filtra data de nascimento sem contact.sensitive.read', async () => {
+  const { pool, calls } = authPool({ orgType: 'saude', permissions: ['contact.read'], contactExists: true });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({
+      method: 'GET', url: '/api/contacts/99999999-9999-4999-8999-999999999999/change-history', headers: AUTH_HEADERS,
+    });
+    assert.equal(res.statusCode, 200);
+    const history = calls.find((call) => call.sql.includes('FROM public.contact_change_history h'));
+    assert.ok(history, 'consulta ao histórico ocorreu');
+    assert.ok(Array.isArray(history.values[2]));
+    assert.equal((history.values[2] as string[]).includes('birthDate'), false);
   } finally {
     await app.close();
   }

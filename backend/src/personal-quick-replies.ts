@@ -1,4 +1,4 @@
-/** CONV-25: private quick replies scoped to their owner and organization. */
+/** CONV-25: private quick replies scoped to their owner and organization. Management has its own approved permission. */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { audit } from './audit.js';
@@ -34,7 +34,7 @@ function duplicate(err: unknown): never {
 export function registerPersonalQuickReplyRoutes(app: FastifyInstance, { pool, requireAuth, need }: Deps): void {
   app.get('/api/personal-quick-replies', async (req) => {
     const p = await requireAuth(req);
-    need(p, 'conv.message');
+    need(p, 'conv.personal_quick_replies.manage');
     return withTenant(pool, p.orgId, async (c) => ({
       items: (await c.query<Row>(
         `SELECT id,name,body,created_at,updated_at FROM public.personal_quick_replies
@@ -45,7 +45,7 @@ export function registerPersonalQuickReplyRoutes(app: FastifyInstance, { pool, r
 
   app.post('/api/personal-quick-replies', async (req, reply) => {
     const p = await requireAuth(req);
-    need(p, 'conv.message');
+    need(p, 'conv.personal_quick_replies.manage');
     const b = (req.body ?? {}) as Record<string, unknown>;
     const name = text(b.name, 'name', 80);
     const body = text(b.body, 'body', 2000);
@@ -63,7 +63,7 @@ export function registerPersonalQuickReplyRoutes(app: FastifyInstance, { pool, r
 
   app.put('/api/personal-quick-replies/:id', async (req) => {
     const p = await requireAuth(req);
-    need(p, 'conv.message');
+    need(p, 'conv.personal_quick_replies.manage');
     const id = (req.params as { id: string }).id;
     if (!UUID.test(id)) throw new HttpError(404, 'not_found', 'Resposta rápida não encontrada');
     const b = (req.body ?? {}) as Record<string, unknown>;
@@ -85,7 +85,7 @@ export function registerPersonalQuickReplyRoutes(app: FastifyInstance, { pool, r
 
   app.delete('/api/personal-quick-replies/:id', async (req) => {
     const p = await requireAuth(req);
-    need(p, 'conv.message');
+    need(p, 'conv.personal_quick_replies.manage');
     const id = (req.params as { id: string }).id;
     if (!UUID.test(id)) throw new HttpError(404, 'not_found', 'Resposta rápida não encontrada');
     return withTenant(pool, p.orgId, async (c) => {

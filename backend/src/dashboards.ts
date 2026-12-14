@@ -2,7 +2,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { HttpError, withTenant } from './db.js';
-import type { Permission } from './permissions.js';
+import { contactVisibilitySql } from './access-scope.js';
+import { PERMISSION_CATALOG, type Permission } from './permissions.js';
 import type { Principal } from './app.js';
 import { visibility } from './app.js';
 
@@ -14,6 +15,10 @@ interface Deps {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function hasPermission(p: Principal, permission: Permission): boolean {
+  return PERMISSION_CATALOG[permission].grantable !== false && p.permissions.has(permission);
+}
 
 const RANKING_TYPES = ['agents', 'reasons', 'queues'] as const;
 type RankingType = (typeof RANKING_TYPES)[number];
@@ -76,8 +81,8 @@ const LST_UNAVAILABLE_REASON =
 /** Escopo de Flows para o painel: mesma regra de flows.ts (widestScope). Global exige flow.view_global; Do grupo exige flow.view_group. */
 type FlowScope = 'mine' | 'group' | 'global';
 function flowScope(p: Principal): FlowScope {
-  if (p.permissions.has('flow.view_global')) return 'global';
-  if (p.permissions.has('flow.view_group')) return 'group';
+  if (hasPermission(p, 'flow.view_global')) return 'global';
+  if (hasPermission(p, 'flow.view_group')) return 'group';
   return 'mine';
 }
 
@@ -259,10 +264,16 @@ export function funnelBands(rows: FunnelStageRow[], withValue: boolean) {
 }
 
 export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAuth, need, visibility: vis }: Deps): void {
+  const needDashboardPage = (p: Principal, ...pages: Permission[]) => {
+    need(p, 'dashboard.view');
+    if (!pages.some((page) => p.permissions.has(page))) {
+      throw new HttpError(403, 'forbidden', 'Acesso negado');
+    }
+  };
   // DSB-01: Atendimento quick view (TME, TMA, Entradas, Encerrados, Pendentes)
   app.get('/api/dashboards/attendance', async (req) => {
     const p = await requireAuth(req);
-    need(p, 'dashboard.view');
+    needDashboardPage(p, 'dashboard.quick.view', 'dashboard.attendance.view');
     need(p, 'conv.view');
 
     if (p.orgType === 'saude') throw new HttpError(404, 'not_found', 'Recurso não encontrado');
@@ -479,7 +490,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
   // DSB-04: "Ver todos" — classificações paginadas (agents | reasons | queues), mesma autorização e filtros de /attendance.
   app.get('/api/dashboards/attendance/rankings', async (req) => {
     const p = await requireAuth(req);
-    need(p, 'dashboard.view');
+    needDashboardPage(p, 'dashboard.quick.view', 'dashboard.attendance.view');
     need(p, 'conv.view');
 
     if (p.orgType === 'saude') throw new HttpError(404, 'not_found', 'Recurso não encontrado');
@@ -586,7 +597,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
   // DSB-03: Evolutivas (séries por hora/dia/mês)
   app.get('/api/dashboards/attendance/series', async (req) => {
     const p = await requireAuth(req);
-    need(p, 'dashboard.view');
+    needDashboardPage(p, 'dashboard.quick.view', 'dashboard.attendance.view');
     need(p, 'conv.view');
 
     if (p.orgType === 'saude') throw new HttpError(404, 'not_found', 'Recurso não encontrado');
@@ -720,7 +731,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
   // DSB-02: Conversão quick view (Novos leads)
   app.get('/api/dashboards/conversion', async (req) => {
     const p = await requireAuth(req);
-    need(p, 'dashboard.view');
+    needDashboardPage(p, 'dashboard.quick.view');
     need(p, 'contact.read');
 
     if (p.orgType === 'saude') throw new HttpError(404, 'not_found', 'Recurso não encontrado');
@@ -735,8 +746,9 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
         await c.query<{ count: number }>(
           `SELECT COUNT(DISTINCT con.id)::integer AS count
            FROM public.contacts con
-           WHERE con.organization_id = $1 AND con.first_contact_at >= $2 AND con.first_contact_at < $3`,
-          [p.orgId, from, to],
+           WHERE con.organization_id = $1 AND con.first_contact_at >= $2 AND con.first_contact_at < $3
+             AND ${contactVisibilitySql('con',p.contactView,4,5)}`,
+          [p.orgId, from, to,p.orgId,p.userId],
         )
       ).rows[0];
 
@@ -753,7 +765,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
   // Campos monetários só existem com flow.value.view (chaves omitidas, não zero).
   app.get('/api/dashboards/sales', async (req) => {
     const p = await requireAuth(req);
-    need(p, 'dashboard.view');
+    needDashboardPage(p, 'dashboard.quick.view', 'dashboard.sales.view');
     need(p, 'flow.view');
 
     if (p.orgType === 'saude') throw new HttpError(404, 'not_found', 'Recurso não encontrado');
@@ -763,7 +775,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
     const to = parseIsoDate((params.to ?? '') as string);
     if (from >= to) throw new HttpError(400, 'validation_error', 'from deve ser menor que to');
 
-    const canValue = p.permissions.has('flow.value.view');
+    const canValue = hasPermission(p, 'flow.value.view');
 
     return withTenant(pool, p.orgId, async (c) => {
       const b = salesBase(p, from, to);
@@ -834,7 +846,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
   // Comparação: intervalo imediatamente anterior de mesma duração, mesma regra de agregação.
   app.get('/api/dashboards/sales/series', async (req) => {
     const p = await requireAuth(req);
-    need(p, 'dashboard.view');
+    needDashboardPage(p, 'dashboard.quick.view');
     need(p, 'flow.view');
 
     if (p.orgType === 'saude') throw new HttpError(404, 'not_found', 'Recurso não encontrado');
@@ -879,7 +891,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
   // Top 10 da tela = primeira página com limit=10; "Ver todos" pagina a mesma ordenação.
   app.get('/api/dashboards/sales/rankings', async (req) => {
     const p = await requireAuth(req);
-    need(p, 'dashboard.view');
+    needDashboardPage(p, 'dashboard.sales.view');
     need(p, 'flow.view');
 
     if (p.orgType === 'saude') throw new HttpError(404, 'not_found', 'Recurso não encontrado');
@@ -891,7 +903,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
     const to = parseIsoDate((params.to ?? '') as string);
     if (from >= to) throw new HttpError(400, 'validation_error', 'from deve ser menor que to');
 
-    const canValue = p.permissions.has('flow.value.view');
+    const canValue = hasPermission(p, 'flow.value.view');
 
     return withTenant(pool, p.orgId, async (c) => {
       const b = salesBase(p, from, to);
@@ -941,7 +953,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
   // Sem flow.value.view nenhuma chave monetária é devolvida; em mode=value a permissão é exigida (403).
   app.get('/api/dashboards/sales/funnel', async (req) => {
     const p = await requireAuth(req);
-    need(p, 'dashboard.view');
+    needDashboardPage(p, 'dashboard.sales.view');
     need(p, 'flow.view');
 
     if (p.orgType === 'saude') throw new HttpError(404, 'not_found', 'Recurso não encontrado');
@@ -954,7 +966,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
     const modeRaw = (params.mode ?? 'count') as string;
     if (modeRaw !== 'count' && modeRaw !== 'value') throw new HttpError(400, 'validation_error', 'mode deve ser count ou value');
     const withValue = modeRaw === 'value';
-    if (withValue && !p.permissions.has('flow.value.view')) throw new HttpError(403, 'forbidden', 'Acesso negado');
+    if (withValue && !hasPermission(p, 'flow.value.view')) throw new HttpError(403, 'forbidden', 'Acesso negado');
 
     const definitionId = params.definitionId === undefined || params.definitionId === '' ? null : (params.definitionId as string);
     if (definitionId !== null && (typeof definitionId !== 'string' || !UUID.test(definitionId))) {

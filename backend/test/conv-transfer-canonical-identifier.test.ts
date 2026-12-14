@@ -97,6 +97,7 @@ describe('0056 · identificação estável de perfis canônicos (organizações 
     const r = await admin.query(`
       SELECT ap.name, ap.canonical_profile_kind, ap.conversation_view,
              (SELECT count(*)::int FROM access_profile_permissions pp WHERE pp.profile_id = ap.id) AS permissions_count,
+             EXISTS (SELECT 1 FROM access_profile_permissions pp WHERE pp.profile_id = ap.id AND pp.permission = 'contact.manager.edit') AS manager_edit_grant,
              EXISTS (SELECT 1 FROM access_profile_permissions pp WHERE pp.profile_id = ap.id AND pp.permission = 'contact.sensitive.read') AS sensitive_grant,
              (SELECT count(*)::int FROM access_profile_permissions pp WHERE pp.profile_id = ap.id AND pp.permission = 'conv.transfer') AS grants
       FROM access_profiles ap WHERE ap.organization_id = $1 ORDER BY ap.name`, [novaOrg]);
@@ -111,10 +112,13 @@ describe('0056 · identificação estável de perfis canônicos (organizações 
       { kind: null, grants: 0 });
     assert.equal(map['Agente'].sensitive_grant, false, 'Agente recebeu acesso sensível por padrão');
     assert.equal(map['Master'].sensitive_grant, true, 'Master perdeu a permissão sensível necessária para configuração');
-    for (const name of ['Administrador', 'Gerente', 'Profissional de agenda', 'Analista', 'Financeiro']) {
+    assert.equal(map['Administrador'].permissions_count, 1, 'Administrador recebe somente a permissão própria para gerenciar contas');
+    assert.equal(map['Administrador'].manager_edit_grant, true);
+    for (const name of ['Gerente', 'Profissional de agenda', 'Analista', 'Financeiro']) {
       assert.equal(map[name].permissions_count, 0, `${name} recebeu permissões implícitas`);
       assert.equal(map[name].conversation_view, 'none', `${name} recebeu nível de visão implícito`);
     }
+    assert.equal(map['Administrador'].conversation_view, 'none', 'Administrador recebeu nível de visão implícito');
   });
 
   it('custom com nome canônico: sem identificador canônico e sem conv.transfer automático', async () => {

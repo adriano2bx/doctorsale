@@ -108,3 +108,7 @@ Sensibilidade: antes da reescrita independente do seed, dois mutantes foram roda
 - `tests/e2e/conv10-account-manager-routing.test.mjs` (novo)
 - `docs/qa/CONV-10-ACCOUNT-MANAGER-ROUTING-QA.md` (novo)
 - `artifacts/qa/conv10-manager-routing-20261210/` (novo: script, logs, evidências, manifestos)
+
+## Aditivo C-09 · capacidade global e exceção individual · 2026-12-14
+
+No mesmo engine de distribuição, acrescentei um cenário de integração PostgreSQL que estabelece teto global 1 e exceção individual 2, confirma duas atribuições ao usuário com exceção, mantém a seguinte conversa na fila quando todos atingem os respectivos tetos e retoma as atribuições depois de remover o teto global e o override. Resultado 1/1 em PostgreSQL 16/schema 0085, runner Node 22; typecheck backend passou. Evidência com SHA-256 em `artifacts/qa/20261214T103000Z-c09-capacity/`. Teste usa somente organizações e dados sintéticos e roda dentro de transação com rollback; o banco QA dedicado foi parado e a senha temporária foi restaurada. C-09 muda de PARCIAL para PRONTO local; isso não representa aceite de cliente nem readiness de provedor/produção.

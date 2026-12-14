@@ -280,7 +280,7 @@ test('CTT-20 · ordenação cronológica DESC em todos os filtros, com posiçõe
   assert.ok(pos(f.ids.completed) < pos(f.ids.realized), 'concluída agora vem antes da realizada de 2 min atrás');
 });
 
-test('CTT-20 · descrição de atividade só aparece com contact.sensitive.read', opts, async (t) => {
+test('CTT-20 · atividades só aparecem com contact.sensitive.read', opts, async (t) => {
   const f = await fixture();
   const r = await timeline(f.actor.cookie, f.contactId, 'realized');
   const item = r.data.items.find((x) => x.id === f.ids.realized);
@@ -294,10 +294,12 @@ test('CTT-20 · descrição de atividade só aparece com contact.sensitive.read'
   }
   const v = await timeline(consulta.cookie, f.contactId, 'all');
   assert.equal(v.status, 200);
-  assert.deepEqual(activityIds(v.data.items), [f.ids.realized, f.ids.scheduled, f.ids.completed].sort(), 'visibilidade: mesmas atividades do contato');
   if (!consulta.me.permissions.includes('contact.sensitive.read')) {
-    for (const a of v.data.items.filter((x) => x.kind === 'activity')) assert.equal(a.description, null, 'sem sensível: description null');
-  } else t.diagnostic('consulta possui contact.sensitive.read: descrição não restringida neste alvo');
+    assert.deepEqual(activityIds(v.data.items), [], 'sem sensível: atividades completamente omitidas');
+  } else {
+    assert.deepEqual(activityIds(v.data.items), [f.ids.realized, f.ids.scheduled, f.ids.completed].sort(), 'visibilidade: mesmas atividades do contato');
+    t.diagnostic('consulta possui contact.sensitive.read: atividades visíveis neste alvo');
+  }
 });
 
 test('CTT-20 · conversas na linha do tempo exigem conv.view', opts, async (t) => {

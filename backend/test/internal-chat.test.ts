@@ -14,6 +14,7 @@ import type { AppConfig } from '../src/config.js';
 import { latestMigrationVersion } from '../src/migrations.js';
 import { hashPassword } from '../src/security.js';
 import { withTenant } from '../src/db.js';
+import { enableImplementationPermissions } from './implementation-permission-gates.js';
 
 const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
 const SENTINEL = 'CONTEUDO-SENTINELA-CHAT-NAO-LOGAR';
@@ -27,6 +28,7 @@ const cfg: AppConfig = {
 interface Actor { cookie: string; userId: string; orgId: string }
 
 describe('Chat interno (CHT-01) · autorização, par elegível, idempotência, paginação, auditoria', () => {
+  let restoreImplementationPermissions = () => {};
   let app: FastifyInstance;
   let pool: pg.Pool;
   let admin: pg.Pool;
@@ -142,6 +144,7 @@ describe('Chat interno (CHT-01) · autorização, par elegível, idempotência, 
   }
 
   before(async () => {
+    restoreImplementationPermissions = enableImplementationPermissions('conv.chat');
     if (!process.env.DATABASE_URL || !process.env.DATABASE_APP_URL) {
       throw new Error('DATABASE_URL e DATABASE_APP_URL devem estar definidas');
     }
@@ -208,6 +211,7 @@ describe('Chat interno (CHT-01) · autorização, par elegível, idempotência, 
     await app?.close();
     await pool?.end();
     await admin?.end();
+    restoreImplementationPermissions();
   });
 
   describe('sessão e permissão', () => {

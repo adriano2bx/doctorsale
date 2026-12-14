@@ -101,6 +101,13 @@ interface Metrics {
   delivered: number | null; read: number | null; clicks: number | null; responses: number | null; conversions: number | null;
   failures: number | null; costCents: number | null; unavailableReason: string;
 }
+interface ChannelMetrics {
+  channel: Channel; campaigns: number; simulatedCampaigns: number; simulatedRuns: number; simulatedAudienceNotSent: number;
+  delivered: null; read: null; clicks: null; responses: null; conversions: null; failures: null; costCents: null;
+}
+interface ChannelMetricsResponse {
+  scope: 'organization_all_time'; notSent: true; items: ChannelMetrics[]; unavailableReason: string;
+}
 interface Recipient { phoneMasked: string | null; category: string | null; channel: string; state: string }
 
 interface FormItem { productId: string; name: string; discountPercent: string; specialCondition: string }
@@ -376,6 +383,7 @@ function CompanyFilterFieldset({ value, onToggle, available, managers, managersB
 export function ListasInteligentes({ me }: { me: Me }) {
   const canView = can(me, 'lst.view');
   const canManage = can(me, 'lst.manage');
+  const canEdit = can(me, 'lst.edit');
   const canPublish = can(me, 'lst.publish');
   const canAudience = canView && can(me, 'contact.read');
   const canProducts = can(me, 'products.view');
@@ -856,8 +864,8 @@ export function ListasInteligentes({ me }: { me: Me }) {
               )}
 
               <div className="dsp-actions">
-                {canManage && detail.status === 'draft' && <button onClick={() => startEdit(detail)} disabled={busy}>Editar rascunho</button>}
-                {canManage && <button onClick={() => void duplicate(detail.id)} disabled={busy}>Duplicar</button>}
+            {canEdit && detail.status === 'draft' && <button onClick={() => startEdit(detail)} disabled={busy}>Editar rascunho</button>}
+            {canEdit && <button onClick={() => void duplicate(detail.id)} disabled={busy}>Duplicar</button>}
                 {canPublish && detail.status === 'draft' && (
                   <button onClick={() => setConfirmAction('publish')} disabled={busy || publishGaps(detail).length > 0}>Publicar localmente</button>
                 )}
@@ -951,6 +959,8 @@ export function CentralDisparos({ me }: { me: Me }) {
   const [campaignsHasMore, setCampaignsHasMore] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [listBusy, setListBusy] = useState(false);
+  const [channelMetrics, setChannelMetrics] = useState<ChannelMetricsResponse | null>(null);
+  const [channelMetricsError, setChannelMetricsError] = useState<string | null>(null);
 
   const [lists, setLists] = useState<ListSummary[] | null>(null);
   const [listsError, setListsError] = useState<string | null>(null);
@@ -998,6 +1008,17 @@ export function CentralDisparos({ me }: { me: Me }) {
       setListBusy(false);
     }
   }, []);
+
+  const loadChannelMetrics = useCallback(async () => {
+    if (!canReport) return;
+    try {
+      const result = await api<ChannelMetricsResponse>('GET', '/api/dsp/metrics/by-channel');
+      setChannelMetrics(result);
+      setChannelMetricsError(null);
+    } catch (err) {
+      setChannelMetricsError(errorText(err));
+    }
+  }, [canReport]);
 
   const loadLists = useCallback(async () => {
     if (!canLists) return;
@@ -1063,6 +1084,10 @@ export function CentralDisparos({ me }: { me: Me }) {
   useEffect(() => {
     if (canView) void loadCampaigns(filters, offset);
   }, [canView, filters, offset, loadCampaigns]);
+
+  useEffect(() => {
+    void loadChannelMetrics();
+  }, [loadChannelMetrics]);
 
   useEffect(() => {
     void loadLists();
@@ -1260,6 +1285,28 @@ export function CentralDisparos({ me }: { me: Me }) {
       </ModuleHead>
       <Notice kind="info">Não há botão de envio real. Envio externo, e-mail em massa e Telegram permanecem bloqueados.</Notice>
       {flash && <Notice kind={flash.kind}>{flash.text}</Notice>}
+
+      {canReport && (
+        <section className="card dsp-section" aria-labelledby="channel-metrics-title">
+          <h2 id="channel-metrics-title" className="dsp-h2">Indicadores por canal · desde o início</h2>
+          <p className="small muted">Campanhas locais e simulações. Público simulado não foi enviado; indicadores de entrega dependem de eventos reais do provedor.</p>
+          {channelMetricsError && <ErrorWithRetry message={channelMetricsError} onRetry={() => void loadChannelMetrics()} />}
+          {!channelMetrics && !channelMetricsError && <p className="small muted" role="status">Carregando indicadores…</p>}
+          {channelMetrics && <div className="dsp-filters" role="list" aria-label="Indicadores por canal">
+            {channelMetrics.items.map((item) => (
+              <article key={item.channel} className="card" role="listitem" aria-label={CHANNEL_LABEL[item.channel]}>
+                <h3 className="dsp-h4">{CHANNEL_LABEL[item.channel]}</h3>
+                <dl className="ctx-kv">
+                  <dt>Campanhas</dt><dd>{item.campaigns}</dd>
+                  <dt>Simulações locais · não enviadas</dt><dd>{item.simulatedRuns}</dd>
+                  <dt>Público simulado · não enviado</dt><dd>{item.simulatedAudienceNotSent}</dd>
+                </dl>
+                <p className="small muted">Entrega, leitura, cliques, respostas, conversões, falhas e custo: indisponíveis ({channelMetrics.unavailableReason}).</p>
+              </article>
+            ))}
+          </div>}
+        </section>
+      )}
 
       <div className="dsp-layout">
         <section className="card dsp-col" aria-labelledby="camp-title">

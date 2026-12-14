@@ -134,6 +134,14 @@ code { font-size: 12px; background: var(--surface-3); padding: 1px 4px; border-r
 .ch-id { min-width: 0; display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .ch-id h3 { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-id .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-tag-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.conversation-tag-badges .tag-badge { border: 1px solid; border-radius: 999px; padding: 1px 7px; font-size: 10px; line-height: 1.5; }
+.conversation-tag-editor { position: relative; }
+.conversation-tag-editor summary { cursor: pointer; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.conversation-tag-editor[open] { position: absolute; right: 12px; top: 100%; z-index: 5; min-width: 220px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 14%); }
+.conversation-tag-options { display: grid; gap: 6px; margin: 10px 0; }
+.conversation-tag-options label { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.conversation-tag-options input { width: auto; }
 .ch-r2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; padding-left: 52px; }
 .ch-acts { display: flex; gap: 6px; align-items: center; flex: none; margin-left: auto; }
 .msgs { flex: 1; min-height: 0; overflow: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; }
@@ -367,6 +375,12 @@ code { font-size: 12px; background: var(--surface-3); padding: 1px 4px; border-r
 /* CTT-01/02: alternância Lista/Cards; lista larga em desktop, empilhada no compacto. */
 @media (min-width: 1281px) { .ct.ct-wide { grid-template-columns: minmax(0, 1.4fr) minmax(500px, 1fr); } }
 .ct-results-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ct-operations { display: grid; gap: 8px; margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.ct-operations h3 { margin: 0; font-size: 14px; }
+.ct-operations-actions { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
+.ct-operations-actions label { display: grid; gap: 4px; color: var(--muted); font-size: 11px; }
+.ct-operations-actions select { min-width: 150px; height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.ct-card-select { display: flex; align-items: center; gap: 6px; margin: 8px 12px 0; color: var(--muted); font-size: 12px; }
 .ct-view-toggle { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
 .ct-view-toggle button { height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .ct-view-toggle button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
@@ -634,6 +648,11 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
 .contact-drawer-h { flex: none; padding: 18px 22px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
 .contact-drawer-top { display: flex; align-items: flex-start; gap: 16px; }
 .contact-drawer-photo { flex: none; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-ink); font-size: 28px; font-weight: 600; border: 1px solid var(--border); }
+.contact-photo-control { flex: none; width: 112px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.contact-drawer-photo img { width: 100%; height: 100%; display: block; border-radius: inherit; object-fit: cover; }
+.contact-photo-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 6px; }
+.contact-photo-actions button { min-height: 24px; padding: 0 3px; font-size: 10px; }
+.contact-photo-control .error { text-align: center; }
 .contact-drawer-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .contact-drawer-title h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .contact-drawer-title h2:focus { outline: none; }
@@ -643,6 +662,8 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
 .contact-drawer-x:hover:not(:disabled) { background: var(--surface-3); }
 .contact-drawer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
 .contact-drawer-actions button { height: 30px; padding: 0 10px; border-radius: 9px; font-size: 12px; }
+.contact-drawer-actions a { display: inline-flex; align-items: center; height: 30px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent); border-radius: 9px; background: var(--surface); color: var(--primary-ink); font-size: 12px; font-weight: 600; text-decoration: none; }
+.contact-drawer-actions a:hover { background: var(--primary-soft); }
 .contact-drawer-unavail { flex-basis: 100%; font-size: 11.5px; color: var(--muted); margin: 0; }
 .contact-drawer-b { flex: 1; min-height: 0; overflow: auto; padding: 0 22px 24px; display: flex; flex-direction: column; gap: 14px; background: var(--bg); }
 .contact-drawer-b .notice { margin: 0; }
@@ -668,6 +689,8 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
   .contact-drawer-b { padding: 0 14px 20px; }
   .contact-secnav { margin: 0 -14px; padding: 10px 14px; }
   .contact-drawer-photo { width: 64px; height: 64px; font-size: 20px; }
+  .contact-photo-control { width: 76px; }
+  .contact-photo-actions button { font-size: 9px; }
   .contact-drawer-f { padding: 10px 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .contact-drawer { animation: none; } }
@@ -957,3 +980,19 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
 .prd-settings-threshold { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 4px; }
 .prd-settings-threshold label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--text-2); }
 .prd-settings-threshold input { width: 110px; }
+
+.crm-documents-list{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}.crm-documents-list>li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--line,#ddd);border-radius:10px}.crm-documents-list p{margin:4px 0}.crm-documents-upload{display:grid;gap:12px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line,#ddd)}.crm-documents-upload h4{margin:0}.crm-documents-upload input[type=file]{max-width:100%}@media(max-width:600px){.crm-documents-list>li{align-items:flex-start;flex-direction:column}.crm-documents-list>li>.row{width:100%}}
+.crm-doc-type-form{display:flex;align-items:end;gap:12px;margin-top:10px}.crm-doc-type-form label{flex:1}@media(max-width:600px){.crm-doc-type-form{align-items:stretch;flex-direction:column}}
+
+/* CTT-28: família roxa independente das tags de qualificação do contato. */
+.professional-tags { display:flex; flex-direction:column; align-items:flex-start; gap:7px; margin:8px 0; }
+.professional-tags h4 { margin:0; font-size:13px; }
+.professional-tag-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.professional-tag-list { display:flex; flex-wrap:wrap; gap:5px; }
+.professional-tag { display:inline-flex; align-items:center; border-radius:999px; padding:3px 9px; color:#5b21b6; background:#f3e8ff; border:1px solid #d8b4fe; font-size:12px; line-height:1.4; }
+.professional-tag.inactive { color:#6b7280; background:#f3f4f6; border-color:#d1d5db; }
+.professional-tag-picker { width:100%; max-width:440px; display:flex; flex-direction:column; gap:8px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); }
+.professional-tag-picker fieldset { border:0; margin:0; padding:0; }
+.professional-tag-swatch { display:inline-block; width:10px; height:10px; border-radius:50%; background:#7c3aed; }
+.professional-tags.compact { margin:2px 0 0; }
+.professional-tags.compact .professional-tag { font-size:11px; padding:1px 7px; }

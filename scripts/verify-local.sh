@@ -5,7 +5,10 @@
 # Padrões: projeto doctorsale-verify, volume de banco doctorsale-verify-pgdata, volume de arquivos
 # doctorsale-verify-product-files, porta 18280.
 # Sobrescrita opcional: DOCTORSALE_QA_PROJECT, DOCTORSALE_QA_PGDATA_VOLUME, DOCTORSALE_QA_PRODUCT_FILES_VOLUME,
-# DOCTORSALE_QA_PORT. Os nomes de imagem derivam do projeto (<projeto>-api:local e <projeto>-web:local).
+# DOCTORSALE_QA_PORT, DOCTORSALE_QA_BACKEND_SUBNET, DOCTORSALE_QA_EDGE_SUBNET e DOCTORSALE_QA_BUILD
+# (1 força build; 0 reutiliza imagens já construídas). Em execuções paralelas, use duas sub-redes /24 livres
+# e diferentes por projeto; Docker recusa sobreposição antes de criar containers.
+# Os nomes de imagem derivam do projeto (<projeto>-api:local e <projeto>-web:local).
 # Os dois volumes de QA precisam ser distintos entre si e nunca podem usar o prefixo doctorsale-mvp.
 # Checkout limpo: todas as variáveis de QA são passadas explicitamente ao Compose, então o script não depende de .env.
 # Os segredos de QA são criados por scripts/local-secrets.sh (sem imprimir valores) e lidos só pelos passos de login
@@ -26,6 +29,9 @@ QA_PROJECT="${DOCTORSALE_QA_PROJECT:-doctorsale-verify}"
 QA_VOLUME="${DOCTORSALE_QA_PGDATA_VOLUME:-doctorsale-verify-pgdata}"
 QA_PRODUCT_FILES_VOLUME="${DOCTORSALE_QA_PRODUCT_FILES_VOLUME:-doctorsale-verify-product-files}"
 QA_PORT="${DOCTORSALE_QA_PORT:-18280}"
+QA_BUILD="${DOCTORSALE_QA_BUILD:-1}"
+QA_BACKEND_SUBNET="${DOCTORSALE_QA_BACKEND_SUBNET:-10.254.182.0/24}"
+QA_EDGE_SUBNET="${DOCTORSALE_QA_EDGE_SUBNET:-10.254.183.0/24}"
 
 refuse() { echo "RECUSADO antes de qualquer comando Docker: $1" >&2; exit 2; }
 case "$QA_PROJECT" in ''|*[!a-z0-9_-]*) refuse "projeto QA inválido ($QA_PROJECT); use minúsculas, dígitos, _ ou -";; esac
@@ -39,6 +45,8 @@ case "$QA_PRODUCT_FILES_VOLUME" in doctorsale-mvp*) refuse "volume de arquivos Q
 case "$QA_PORT" in ''|*[!0-9]*) refuse "porta QA não numérica ($QA_PORT)";; esac
 [ "$QA_PORT" -ge 1024 ] && [ "$QA_PORT" -le 65535 ] || refuse "porta QA fora de 1024–65535 ($QA_PORT)"
 [ "$QA_PORT" != "$MAIN_PORT" ] || refuse "a porta $MAIN_PORT pertence ao stack principal"
+[ "$QA_BUILD" = "0" ] || [ "$QA_BUILD" = "1" ] || refuse "DOCTORSALE_QA_BUILD deve ser 0 ou 1"
+[ "$QA_BACKEND_SUBNET" != "$QA_EDGE_SUBNET" ] || refuse "sub-redes QA backend/edge precisam ser diferentes"
 
 RUN="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="$ROOT/artifacts/qa/$RUN"
@@ -52,6 +60,8 @@ export DOCTORSALE_WEB_PORT="$QA_PORT"
 export DOCTORSALE_PGDATA_VOLUME="$QA_VOLUME"
 # Sem esta exportação o Compose raiz falha em "config" (variável obrigatória) num checkout limpo.
 export DOCTORSALE_PRODUCT_FILES_VOLUME="$QA_PRODUCT_FILES_VOLUME"
+export DOCTORSALE_QA_BACKEND_SUBNET="$QA_BACKEND_SUBNET"
+export DOCTORSALE_QA_EDGE_SUBNET="$QA_EDGE_SUBNET"
 export DOCTORSALE_COMPOSE_PROJECT="$QA_PROJECT"
 export DOCTORSALE_API_IMAGE="$QA_PROJECT-api:local"
 export DOCTORSALE_WEB_IMAGE="$QA_PROJECT-web:local"
@@ -74,6 +84,8 @@ assert_cfg "name: $QA_PROJECT" "projeto $QA_PROJECT"
 assert_cfg "name: $QA_VOLUME" "volume $QA_VOLUME"
 assert_cfg "name: $QA_PRODUCT_FILES_VOLUME" "volume de arquivos $QA_PRODUCT_FILES_VOLUME"
 assert_cfg "127.0.0.1:$QA_PORT" "porta $QA_PORT no loopback"
+assert_cfg "subnet: $QA_BACKEND_SUBNET" "sub-rede backend QA"
+assert_cfg "subnet: $QA_EDGE_SUBNET" "sub-rede edge QA"
 assert_cfg "PUBLIC_ORIGIN: http://127.0.0.1:$QA_PORT" "origem pública QA"
 if grep -qx -- "name: $MAIN_PROJECT" "$OUT/compose-config.yaml"; then fail "configuração renderizada usa o projeto principal $MAIN_PROJECT"; fi
 forbid_cfg "$MAIN_VOLUME" "volume principal"
@@ -100,8 +112,13 @@ console.log('segredo do limitador montado somente na API; projeto, volume e port
 NODE
 echo "configuração QA verificada: projeto, volumes (banco e arquivos), porta, origem e imagens exclusivos" | tee "$OUT/config-check.txt"
 
-step "subida (build + health)"
-dc up -d --build --wait --wait-timeout 300 > "$OUT/up.txt" 2>&1 || { cat "$OUT/up.txt"; fail "subida"; }
+if [ "$QA_BUILD" = "1" ]; then
+  step "subida (build + health)"
+  dc up -d --build --wait --wait-timeout 300 > "$OUT/up.txt" 2>&1 || { cat "$OUT/up.txt"; fail "subida"; }
+else
+  step "subida (imagens QA existentes + health; sem acesso externo ao registry)"
+  dc up -d --wait --wait-timeout 300 > "$OUT/up.txt" 2>&1 || { cat "$OUT/up.txt"; fail "subida"; }
+fi
 dc ps --format '{{.Service}} {{.State}} {{.Health}}' > "$OUT/ps.txt"
 cat "$OUT/ps.txt"
 
@@ -110,14 +127,113 @@ dc run --rm --no-deps migrate sh -c 'node dist/migrate.js && node dist/seed.js' 
 grep -E 'migrate_ok|seed_ok' "$OUT/migrate.txt"
 
 step "verificações de banco (papel de runtime, dentro da API)"
-ORG_A_ID=$(node -e "fetch('$BASE_URL/api/auth/login',{method:'POST',headers:{'content-type':'application/json',origin:'$BASE_URL'},body:JSON.stringify({orgSlug:'clinica-demo',email:'coordenacao@clinica-demo.example.test',password:require('fs').readFileSync('secrets/seed_password.txt','utf8').trim()})}).then(async r=>{const c=r.headers.getSetCookie()[0].split(';')[0];const m=await fetch('$BASE_URL/api/me',{headers:{cookie:c}});process.stdout.write((await m.json()).org.id)})")
-ORG_B_ID=$(node -e "fetch('$BASE_URL/api/auth/login',{method:'POST',headers:{'content-type':'application/json',origin:'$BASE_URL'},body:JSON.stringify({orgSlug:'clinica-qa',email:'coordenacao@clinica-qa.example.test',password:require('fs').readFileSync('secrets/seed_password.txt','utf8').trim()})}).then(async r=>{const c=r.headers.getSetCookie()[0].split(';')[0];const m=await fetch('$BASE_URL/api/me',{headers:{cookie:c}});process.stdout.write((await m.json()).org.id)})")
+ORG_A_ID=$(dc exec -T db psql -U postgres -d doctorsale -Atc "SELECT id FROM public.organizations WHERE slug='clinica-demo'")
+ORG_B_ID=$(dc exec -T db psql -U postgres -d doctorsale -Atc "SELECT id FROM public.organizations WHERE slug='clinica-qa'")
+[ -n "$ORG_A_ID" ] && [ -n "$ORG_B_ID" ] || fail "organizações sintéticas não encontradas no banco QA"
 dc exec -T -e CHECK_ORG_ID="$ORG_A_ID" -e CHECK_OTHER_ORG_ID="$ORG_B_ID" api node dist/db-checks.js > "$OUT/db-checks.json" 2>"$OUT/db-checks.err" || { cat "$OUT/db-checks.json"; fail "db-checks"; }
 cat "$OUT/db-checks.json"
 
-step "testes e2e (jornada, isolamento, acesso, empresa, invariantes e auth)"
-node --test --test-concurrency=1 tests/e2e/security.test.mjs tests/e2e/journey.test.mjs tests/e2e/conversation-message-replies.test.mjs tests/e2e/conversation-delivery-status.test.mjs tests/e2e/sensitive-hidden.test.mjs tests/e2e/scope-loss.test.mjs tests/e2e/acesso-usuarios.test.mjs tests/e2e/last-master-concurrency.test.mjs tests/e2e/sobre-empresa.test.mjs tests/e2e/contact-tags.test.mjs tests/e2e/contact-search.test.mjs tests/e2e/contact-filters.test.mjs tests/e2e/contact-first-contact.test.mjs tests/e2e/contact-marketing-consent.test.mjs tests/e2e/contact-email-type.test.mjs tests/e2e/contact-qualification-options.test.mjs tests/e2e/contact-similarity.test.mjs tests/e2e/contact-status-automation.test.mjs tests/e2e/personal-quick-replies.test.mjs tests/e2e/company-quick-replies.test.mjs tests/e2e/contact-health.test.mjs tests/e2e/contact-change-history.test.mjs > "$OUT/e2e-1.txt" 2>&1 || { tail -40 "$OUT/e2e-1.txt"; fail "e2e-1"; }
-grep -E '^# (tests|pass|fail)' "$OUT/e2e-1.txt"
+step "inventário estático de referências às permissões (não substitui revisão semântica)"
+node scripts/check-permission-references.mjs > "$OUT/permission-reference-check.json" || { cat "$OUT/permission-reference-check.json"; fail "permission-reference-check"; }
+cat "$OUT/permission-reference-check.json"
+
+step "testes e2e (jornada, isolamento, acesso, empresa, atividades, fotos, documentos, auth e modelo de processo)"
+DOCTORSALE_E2E_DB_CONTAINER="$(dc ps -q db)" DOCTORSALE_E2E_DB_NAME=doctorsale DOCTORSALE_E2E_QA_PROJECT="$QA_PROJECT" node --test --test-concurrency=1 tests/e2e/security.test.mjs tests/e2e/journey.test.mjs tests/e2e/conversation-message-replies.test.mjs tests/e2e/conversation-delivery-status.test.mjs tests/e2e/sensitive-hidden.test.mjs tests/e2e/scope-loss.test.mjs tests/e2e/acesso-usuarios.test.mjs tests/e2e/last-master-concurrency.test.mjs tests/e2e/sobre-empresa.test.mjs tests/e2e/contact-tags.test.mjs tests/e2e/contact-professional-tags.test.mjs tests/e2e/contact-search.test.mjs tests/e2e/contact-filters.test.mjs tests/e2e/contact-first-contact.test.mjs tests/e2e/contact-account-manager.test.mjs tests/e2e/contact-marketing-consent.test.mjs tests/e2e/contact-email-type.test.mjs tests/e2e/contact-qualification-options.test.mjs tests/e2e/contact-similarity.test.mjs tests/e2e/contact-status-automation.test.mjs tests/e2e/activity-types.test.mjs tests/e2e/contact-activities.test.mjs tests/e2e/contact-activity-reminders.test.mjs tests/e2e/contact-timeline-filters.test.mjs tests/e2e/company-professional.test.mjs tests/e2e/contact-module-view.test.mjs tests/e2e/contact-operations.test.mjs tests/e2e/contact-social-profiles.test.mjs tests/e2e/contact-photo.test.mjs tests/e2e/ctt22-documents.test.mjs tests/e2e/personal-quick-replies.test.mjs tests/e2e/company-quick-replies.test.mjs tests/e2e/contact-health.test.mjs tests/e2e/contact-change-history.test.mjs tests/e2e/flow-definition-default-responsible.test.mjs tests/e2e/proposal-permissions.test.mjs > "$OUT/e2e-1.txt" 2>&1 || { tail -40 "$OUT/e2e-1.txt"; fail "e2e-1"; }
+grep -E '^(#|ℹ) (tests|pass|fail)' "$OUT/e2e-1.txt"
+
+step "CONV-40: encerramento de conversas em lote (API/PostgreSQL, projeto QA isolado)"
+BASE_URL="$BASE_URL" DOCTORSALE_TEST_DB_CONTAINER="$(dc ps -q db)" DOCTORSALE_E2E_QA_PROJECT="$QA_PROJECT" \
+  node --test --test-concurrency=1 tests/e2e/conversation-bulk-close.test.mjs \
+  > "$OUT/conversation-bulk-close.txt" 2>&1 || { tail -80 "$OUT/conversation-bulk-close.txt"; fail "conversation-bulk-close"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conversation-bulk-close.txt"
+step "CONV-36: aplicação manual de tags com permissão dedicada (API/PostgreSQL, tenant sintético)"
+BASE_URL="$BASE_URL" DOCTORSALE_TEST_DB_CONTAINER="$(dc ps -q db)" DOCTORSALE_E2E_QA_PROJECT="$QA_PROJECT" \
+  node --test --test-concurrency=1 tests/e2e/conversation-tags.test.mjs \
+  > "$OUT/conversation-tags.txt" 2>&1 || { tail -80 "$OUT/conversation-tags.txt"; fail "conversation-tags"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conversation-tags.txt"
+step "CONV-36: interface de tags de conversa (Chrome sintético, sem dados reais)"
+BASE_URL="$BASE_URL" node --test --test-concurrency=1 tests/e2e/conversation-tags-ui.test.mjs \
+  > "$OUT/conversation-tags-ui.txt" 2>&1 || { tail -80 "$OUT/conversation-tags-ui.txt"; fail "conversation-tags-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conversation-tags-ui.txt"
+
+step "CONV-32: Flow por motivo de encerramento (API/PostgreSQL, tenant sintético)"
+BASE_URL="$BASE_URL" DOCTORSALE_TEST_DB_CONTAINER="$(dc ps -q db)" DOCTORSALE_E2E_QA_PROJECT="$QA_PROJECT" \
+  node --test --test-concurrency=1 tests/e2e/conversation-close-flow.test.mjs \
+  > "$OUT/conversation-close-flow.txt" 2>&1 || { tail -80 "$OUT/conversation-close-flow.txt"; fail "conversation-close-flow"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conversation-close-flow.txt"
+step "CONV-32/D-40: configuração da movimentação por tag (Chrome sintético)"
+BASE_URL="$BASE_URL" node --test --test-concurrency=1 tests/e2e/conversion-tag-flow-ui.test.mjs \
+  > "$OUT/conversion-tag-flow-ui.txt" 2>&1 || { tail -80 "$OUT/conversion-tag-flow-ui.txt"; fail "conversion-tag-flow-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conversion-tag-flow-ui.txt"
+step "CONV-32/D-40: prévia da movimentação no modal de encerramento (Chrome sintético)"
+BASE_URL="$BASE_URL" CONV32_PREVIEW_EVIDENCE_DIR="$OUT/conversion-preview" node --test --test-concurrency=1 tests/e2e/conversation-close-flow-preview-ui.test.mjs \
+  > "$OUT/conversation-close-flow-preview-ui.txt" 2>&1 || { tail -80 "$OUT/conversation-close-flow-preview-ui.txt"; fail "conversation-close-flow-preview-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conversation-close-flow-preview-ui.txt"
+step "CONV-40: interface de seleção e confirmação (Chrome sintético, sem envio)"
+BASE_URL="$BASE_URL" node --test --test-concurrency=1 tests/e2e/conversation-bulk-close-ui.test.mjs \
+  > "$OUT/conversation-bulk-close-ui.txt" 2>&1 || { tail -80 "$OUT/conversation-bulk-close-ui.txt"; fail "conversation-bulk-close-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conversation-bulk-close-ui.txt"
+
+step "CONV-09/10: fila preferencial e gerente offline (API/PostgreSQL, tenant sintético isolado)"
+BASE_URL="$BASE_URL" DOCTORSALE_TEST_DB_CONTAINER="$(dc ps -q db)" \
+  DOCTORSALE_TEST_API_CONTAINER="$(dc ps -q api)" DOCTORSALE_E2E_QA_PROJECT="$QA_PROJECT" \
+  node --test --test-concurrency=1 tests/e2e/conv10-account-manager-routing.test.mjs \
+  > "$OUT/conv09-conv10-routing.txt" 2>&1 || { tail -60 "$OUT/conv09-conv10-routing.txt"; fail "conv09-conv10-routing"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conv09-conv10-routing.txt"
+
+step "CTT-19: Flows vinculados por empresa (API/PostgreSQL e UI Chrome sintética)"
+BASE_URL="$BASE_URL" node --test --test-concurrency=1 tests/e2e/flows-opportunity-won-automation.test.mjs > "$OUT/ctt19-company-flows.txt" 2>&1 || { tail -60 "$OUT/ctt19-company-flows.txt"; fail "ctt19-company-flows"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/ctt19-company-flows.txt"
+
+step "UI sintética FLW-19: responsável padrão do modelo de processo"
+BASE_URL="$BASE_URL" APP_URL="$BASE_URL" node --test --test-concurrency=1 tests/e2e/flow-definition-default-responsible-ui.test.mjs > "$OUT/flow-default-responsible-ui.txt" 2>&1 || { tail -60 "$OUT/flow-default-responsible-ui.txt"; fail "flow-default-responsible-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/flow-default-responsible-ui.txt"
+
+step "PRM-R10/D-31: custo e margem ocultos fora da permissão própria"
+BASE_URL="$BASE_URL" node --test --test-concurrency=1 tests/e2e/products-cost-access.test.mjs > "$OUT/products-cost-access.txt" 2>&1 || { tail -50 "$OUT/products-cost-access.txt"; fail "products-cost-access"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/products-cost-access.txt"
+
+step "UI sintética CONV-39: encerramento na Entrada (web QA recém-construído)"
+CONV39_EVIDENCE_DIR="$OUT/conversation-close-in-queue-ui" node --test --test-concurrency=1 tests/e2e/conversation-close-in-queue.test.mjs > "$OUT/conversation-close-in-queue-ui.txt" 2>&1 || { tail -40 "$OUT/conversation-close-in-queue-ui.txt"; fail "conv39-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conversation-close-in-queue-ui.txt"
+
+step "UI sintética BL-01: permissões sem implementação não concedíveis"
+node --test --test-concurrency=1 tests/e2e/access-permission-grantability-ui.test.mjs > "$OUT/access-permission-grantability-ui.txt" 2>&1 || { tail -40 "$OUT/access-permission-grantability-ui.txt"; fail "bl01-permission-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/access-permission-grantability-ui.txt"
+
+step "UI/API sintética D-34: prévia e confirmação de importação CSV de Produtos"
+PRODUCT_IMPORT_EVIDENCE_DIR="$OUT/products-import-ui" BASE_URL="$BASE_URL" node --test --test-concurrency=1 tests/e2e/products-import-browser.test.mjs > "$OUT/products-import-ui.txt" 2>&1 || { tail -50 "$OUT/products-import-ui.txt"; fail "products-import-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/products-import-ui.txt"
+
+step "C-11/PRD-09: regra categorizada em Configurações (UI/API sintética)"
+BASE_URL="$BASE_URL" node --test --test-concurrency=1 tests/e2e/products-payment-settings-ui.test.mjs > "$OUT/products-payment-settings-ui.txt" 2>&1 || { tail -50 "$OUT/products-payment-settings-ui.txt"; fail "products-payment-settings-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/products-payment-settings-ui.txt"
+
+
+step "UI/API sintética CONV-12: pendências e lembrete interno no sino"
+DOCTORSALE_E2E_DB_CONTAINER="$(dc ps -q db)" DOCTORSALE_E2E_DB_NAME=doctorsale APP_URL="$BASE_URL" \
+  EVIDENCE_DIR="$OUT/conv12-pendentes-ui" node --test --test-concurrency=1 tests/e2e/conv12-pendentes-ui.test.mjs \
+  > "$OUT/conv12-pendentes-ui.txt" 2>&1 || { tail -50 "$OUT/conv12-pendentes-ui.txt"; fail "conv12-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/conv12-pendentes-ui.txt"
+
+step "UI/API sintética CONV-01/12: três destinos ao sair com conversas"
+DOCTORSALE_TEST_DB_CONTAINER="$(dc ps -q db)" DOCTORSALE_TEST_DB_PROJECT="$QA_PROJECT" APP_URL="$BASE_URL" \
+  EVIDENCE_DIR="$OUT/conv01-logout-ui" node tests/e2e/conv01-logout-disposition-ui.test.mjs \
+  > "$OUT/conv01-logout-ui.txt" 2>&1 || { tail -50 "$OUT/conv01-logout-ui.txt"; fail "conv01-logout-ui"; }
+grep -E '^(PASS|FAIL|#|ℹ)' "$OUT/conv01-logout-ui.txt"
+
+step "UI/API CTT-27: importação, exportação e ações em lote de contatos"
+BASE_URL="$BASE_URL" node --test --test-concurrency=1 tests/e2e/contact-operations-ui.test.mjs > "$OUT/contact-operations-ui.txt" 2>&1 || { tail -50 "$OUT/contact-operations-ui.txt"; fail "contact-operations-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/contact-operations-ui.txt"
+
+step "UI/API sintética CTT-28: tags profissionais no cadastro"
+DIST_CONTAINER="${QA_PROJECT}-web-dist"
+docker create --name "$DIST_CONTAINER" "$DOCTORSALE_WEB_IMAGE" > /dev/null || fail "container auxiliar do bundle web QA"
+mkdir -p "$OUT/frontend-dist"
+docker cp "$DIST_CONTAINER:/usr/share/nginx/html/." "$OUT/frontend-dist/" > /dev/null || { docker rm "$DIST_CONTAINER" > /dev/null; fail "extração do bundle web QA"; }
+docker rm "$DIST_CONTAINER" > /dev/null
+FRONTEND_DIST_DIR="$OUT/frontend-dist" node --test --test-concurrency=1 tests/e2e/contact-drawer-ui.test.mjs > "$OUT/contact-professional-tags-ui.txt" 2>&1 || { tail -50 "$OUT/contact-professional-tags-ui.txt"; fail "ctt28-professional-tags-ui"; }
+grep -E '^(#|ℹ) (tests|pass|fail|skipped)' "$OUT/contact-professional-tags-ui.txt"
 
 step "seed recusado em produção"
 if dc run --rm --no-deps -e NODE_ENV=production migrate node dist/seed.js > "$OUT/seed-prod.txt" 2>&1; then fail "seed executou em produção"; fi
@@ -127,7 +243,7 @@ step "persistência: reinício de db e api (somente projeto QA)"
 dc restart db api web > "$OUT/restart.txt" 2>&1
 dc up -d --wait --wait-timeout 300 >> "$OUT/restart.txt" 2>&1
 node --test --test-concurrency=1 tests/e2e/persistence.test.mjs > "$OUT/e2e-2.txt" 2>&1 || { tail -30 "$OUT/e2e-2.txt"; fail "persistencia"; }
-grep -E '^# (tests|pass|fail)' "$OUT/e2e-2.txt"
+grep -E '^(#|ℹ) (tests|pass|fail)' "$OUT/e2e-2.txt"
 
 step "readiness com banco indisponível (somente projeto QA)"
 dc stop db > /dev/null

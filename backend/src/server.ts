@@ -5,6 +5,7 @@ import { latestMigrationVersion } from './migrations.js';
 import { LoginThrottleStore } from './login-throttle.js';
 import { hashPassword } from './security.js';
 import { assertRuntimeDatabaseRole } from './db-checks.js';
+import { ClamAvScanner, S3CompatibleObjectStore } from './private-file-services.js';
 
 /** Recusa a inicialização com uma linha JSON de etapa e mensagem constante (sem segredos, sem valores de entrada). */
 function failStartup(stage: string, message: string): never {
@@ -33,7 +34,16 @@ try {
 }
 
 const dummyHash = await hashPassword('equalizador-de-tempo-sem-uso');
-const app = buildApp(cfg, pool, latestMigrationVersion(), dummyHash);
+let objectStore: S3CompatibleObjectStore | undefined;
+let malwareScanner: ClamAvScanner | undefined;
+try {
+  if (cfg.privateObjectStorage) objectStore = new S3CompatibleObjectStore(cfg.privateObjectStorage);
+  if (cfg.malwareScanner) malwareScanner = new ClamAvScanner(cfg.malwareScanner);
+} catch {
+  await pool.end().catch(() => undefined);
+  failStartup('private_file_services', 'Configuração de armazenamento privado ou antimalware inválida');
+}
+const app = buildApp(cfg, pool, latestMigrationVersion(), dummyHash, undefined, { objectStore, malwareScanner });
 
 const shutdown = async (signal: string) => {
   console.log(JSON.stringify({ event: 'shutdown', signal }));

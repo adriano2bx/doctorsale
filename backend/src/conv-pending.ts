@@ -5,7 +5,7 @@
  *
  * Regras:
  *  - Enviar: só o agente atribuído com a conversa em atendimento; escolha "agente" (só o remetente vê e retoma) ou
- *    "publica" (quem enxerga a conversa pela fila/canal/visão retoma); observação opcional de até 300 caracteres.
+ *    "publica" (quem enxerga a conversa pela fila/canal/visão retoma); observação opcional e lembrete interno.
  *  - Permissão: conv.view para ler a aba; conv.transfer para enviar e retomar (decisão local; sem permissão nova).
  *  - Retomar: corrida resolvida por FOR UPDATE + condição de estado; um vence, o outro recebe 409.
  *    A retomada muda para em_atendimento com o retomador como responsável.
@@ -23,6 +23,7 @@ import { HttpError, withTenant } from './db.js';
 import type { Permission } from './permissions.js';
 import { visibility, type Principal } from './app.js';
 import { maskPhone } from './security.js';
+import { parseReminderTime } from './pending-reminder-time.js';
 
 interface Deps {
   pool: pg.Pool;
@@ -65,17 +66,19 @@ export function parsePendingVisibility(raw: unknown): PendingVisibility {
 }
 
 /** Bloco de pendência do detalhe da conversa; null quando a conversa não está em pendentes. */
-export async function pendencyView(c: pg.PoolClient, conversationId: string): Promise<Record<string, unknown> | null> {
-  const row = (await c.query<{ pending_visibility: string; note: string | null; pending_since: Date; window_open: boolean }>(
-    `SELECT c.pending_visibility, pen.note, pen.created_at AS pending_since, ${WINDOW_OPEN_SQL} AS window_open
+export async function pendencyView(c: pg.PoolClient, conversationId: string, userId: string): Promise<Record<string, unknown> | null> {
+  const row = (await c.query<{ pending_visibility: string; note: string | null; pending_since: Date; remind_at: Date | null; reminder_owner: boolean; window_open: boolean }>(
+    `SELECT c.pending_visibility, pen.note, pen.created_at AS pending_since, pen.remind_at,
+            pen.created_by_user_id=$2 AS reminder_owner, ${WINDOW_OPEN_SQL} AS window_open
        FROM public.conversations c
        LEFT JOIN public.conversation_pendencies pen ON pen.conversation_id = c.id AND pen.resolved_at IS NULL
-      WHERE c.id = $1 AND c.status = 'pendente'`, [conversationId])).rows[0];
+      WHERE c.id = $1 AND c.status = 'pendente'`, [conversationId,userId])).rows[0];
   if (!row) return null;
   return {
     visibility: row.pending_visibility,
     note: row.note,
     pendingSince: row.pending_since,
+    remindAt: row.reminder_owner ? row.remind_at : null,
     windowOpen: row.window_open,
   };
 }
@@ -106,7 +109,7 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
     }
     const rows = await withTenant(pool, p.orgId, async (c) => (await c.query(
       `SELECT c.id, c.version, c.updated_at, c.pending_visibility, c.assigned_user_id,
-              pen.note, pen.created_at AS pending_since,
+              pen.note, pen.created_at AS pending_since, pen.remind_at,
               q.id AS queue_id, q.name AS queue_name, ch.name AS channel_name,
               ct.id AS contact_id, ct.full_name AS contact_name, ct.phone_digits,
               u.full_name AS assigned_name, ${WINDOW_OPEN_SQL} AS window_open
@@ -125,6 +128,7 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
         version: r.version,
         visibility: r.pending_visibility,
         note: r.note ?? null,
+        remindAt: r.assigned_user_id === p.userId ? r.remind_at : null,
         pendingSince: r.pending_since,
         updatedAt: r.updated_at,
         windowOpen: r.window_open === true,
@@ -145,6 +149,9 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
     const b = (req.body ?? {}) as Record<string, unknown>;
     const visibilityChoice = parsePendingVisibility(b.visibility);
     const note = parsePendingNote(b.note);
+    let remindAt: Date | null;
+    try { remindAt = parseReminderTime(b.remindAt); }
+    catch { bad('Escolha uma data e hora futura válida para o lembrete'); }
     const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
       const conv = (await c.query<{ status: string; assigned_user_id: string | null }>(
@@ -160,8 +167,8 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
         [id, visibilityChoice, p.userId])).rows[0];
       if (!upd) throw new HttpError(409, 'conversation_not_available', 'Conversa não está mais em atendimento');
       await c.query(
-        `INSERT INTO public.conversation_pendencies (organization_id, conversation_id, visibility, note, created_by_user_id)
-         VALUES ($1, $2, $3, $4, $5)`, [p.orgId, id, visibilityChoice, note, p.userId]);
+        `INSERT INTO public.conversation_pendencies (organization_id, conversation_id, visibility, note, created_by_user_id, remind_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`, [p.orgId, id, visibilityChoice, note, p.userId, remindAt]);
       await c.query(
         `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label)
          VALUES ($1, $2, 'pendente', $3, 'Enviada para pendentes')`, [p.orgId, id, p.userId]);
@@ -169,6 +176,40 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
       await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_pending', objectType: 'conversation', objectId: id,
         detail: { visibility: visibilityChoice, version: upd.version } });
       return { id, status: 'pendente', version: upd.version, visibility: visibilityChoice, assignedToMe: true };
+    });
+  });
+
+  // Alertas internos do sino. Não expõe contato nem conteúdo; somente o criador vê e dá baixa.
+  app.get('/api/conversations/pending-reminders', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'conv.view');
+    return withTenant(pool, p.orgId, async (c) => {
+      const unreadCount = Number((await c.query<{count:string}>(
+        `SELECT count(*)::text AS count FROM public.conversation_pendencies
+          WHERE organization_id=$1 AND created_by_user_id=$2 AND resolved_at IS NULL
+            AND remind_at IS NOT NULL AND remind_at <= now() AND reminder_read_at IS NULL`, [p.orgId,p.userId])).rows[0].count);
+      const rows = (await c.query<{ id:string;remind_at:Date;created_at:Date;read_at:Date|null }>(
+        `SELECT id,remind_at,created_at,reminder_read_at AS read_at
+           FROM public.conversation_pendencies
+          WHERE organization_id=$1 AND created_by_user_id=$2 AND resolved_at IS NULL
+            AND remind_at IS NOT NULL AND remind_at <= now()
+          ORDER BY remind_at DESC,id DESC LIMIT 50`, [p.orgId,p.userId])).rows;
+      return { unreadCount, items: rows.map(r => ({ id:r.id, remindAt:r.remind_at, createdAt:r.created_at, readAt:r.read_at })) };
+    });
+  });
+
+  app.post('/api/conversations/pending-reminders/:id/read', async (req) => {
+    const p = await requireAuth(req);
+    need(p, 'conv.view');
+    const id = uuidParam((req.params as Record<string,string>).id);
+    return withTenant(pool,p.orgId,async c=>{
+      const row=(await c.query<{id:string;read_at:Date}>(
+        `UPDATE public.conversation_pendencies SET reminder_read_at=COALESCE(reminder_read_at,now())
+          WHERE id=$1 AND organization_id=$2 AND created_by_user_id=$3 AND resolved_at IS NULL
+            AND remind_at IS NOT NULL AND remind_at <= now() RETURNING id,reminder_read_at AS read_at`,[id,p.orgId,p.userId])).rows[0];
+      if(!row)throw new HttpError(404,'not_found','Lembrete não encontrado');
+      await audit(c,{orgId:p.orgId,actorId:p.userId,action:'conversation_pending_reminder_read',objectType:'conversation_pendency',objectId:row.id,detail:{count:1}});
+      return {id:row.id,readAt:row.read_at};
     });
   });
 

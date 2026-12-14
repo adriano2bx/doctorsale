@@ -6,6 +6,7 @@ import { audit } from './audit.js';
 import type { Permission } from './permissions.js';
 import type { Principal } from './app.js';
 import { legacyCanonical } from './activity-types.js';
+import { contactVisibilitySql } from './access-scope.js';
 
 interface ActivityRow { id:string;activity_type:string;activity_type_id:string|null;description:string;occurred_at:Date;responsible_user_id:string;responsible_name:string;recorded_by_user_id:string;recorded_by_name:string;created_at:Date;state:'realized'|'scheduled'|'completed';reminder_offset_minutes:number|null;completed_at:Date|null;completed_by_user_id:string|null;completed_by_name?:string|null }
 interface ActivityTypeRow { id:string;name:string;behavior:string;active:boolean }
@@ -78,7 +79,7 @@ async function found(c:pg.PoolClient,orgId:string,t:ActivityTypeRow,snapshot:str
 
 export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireAuth,need}:Deps):void {
   app.get('/api/contact-activity-types',async req=>{
-    const p=await requireAuth(req);need(p,'contact.read');
+    const p=await requireAuth(req);need(p,'contact.read');need(p,'contact.sensitive.read');
     return withTenant(pool,p.orgId,async c=>({items:(await c.query<ActivityTypeRow>(
       'SELECT id,name,behavior,active FROM public.activity_types WHERE organization_id=$1 AND active ORDER BY sort_order,lower(name)',[p.orgId]
     )).rows.map(r=>({id:r.id,name:r.name,behavior:r.behavior}))}));
@@ -86,9 +87,10 @@ export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireA
   app.get('/api/contacts/:id/activities',async req=>{
     const p=await requireAuth(req);need(p,'contact.read');const id=contactId((req.params as {id:string}).id);
     return withTenant(pool,p.orgId,async c=>{
-      const exists=(await c.query('SELECT 1 FROM public.contacts WHERE id=$1',[id])).rowCount;
+      const exists=(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount;
       if(!exists)throw new HttpError(404,'not_found','Contato não encontrado');
-      const rows=(await c.query<ActivityRow>(`${SELECT} WHERE a.organization_id=$1 AND a.contact_id=$2 ORDER BY a.occurred_at DESC,a.created_at DESC,a.id DESC LIMIT 100`,[p.orgId,id])).rows;
+      if(!p.permissions.has('contact.sensitive.read'))return {items:[]};
+      const rows=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',p.contactView,1,3)} WHERE a.organization_id=$1 AND a.contact_id=$2 ORDER BY a.occurred_at DESC,a.created_at DESC,a.id DESC LIMIT 100`,[p.orgId,id,p.userId])).rows;
       return {items:rows.map(row=>map(row,p.permissions.has('contact.sensitive.read')))};
     });
   });
@@ -104,10 +106,12 @@ export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireA
     const responsibleId=body.responsibleUserId===undefined?p.userId:body.responsibleUserId;
     if(typeof responsibleId!=='string'||!UUID.test(responsibleId))return invalid('Responsável inválido');
     return withTenant(pool,p.orgId,async c=>{
-      const exists=(await c.query('SELECT 1 FROM public.contacts WHERE id=$1',[id])).rowCount;
+      const exists=(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount;
       if(!exists)throw new HttpError(404,'not_found','Contato não encontrado');
-      const responsible=(await c.query<{full_name:string}>("SELECT full_name FROM public.users WHERE id=$1 AND status='ativo'",[responsibleId])).rows[0];
+      const responsible=(await c.query<{full_name:string;profile_id:string;profile_active:boolean}>("SELECT u.full_name,u.profile_id,p.active AS profile_active FROM public.users u JOIN public.access_profiles p ON p.id=u.profile_id WHERE u.id=$1 AND u.organization_id=$2 AND u.status='ativo'",[responsibleId,p.orgId])).rows[0];
       if(!responsible)throw new HttpError(400,'validation_error','Responsável ativo da organização não encontrado');
+      const responsiblePermissions=(await c.query<{permission:string}>('SELECT permission FROM public.access_profile_permissions WHERE profile_id=$1 AND permission=\'contact.sensitive.read\'',[responsible.profile_id])).rows;
+      if(!responsible.profile_active||responsiblePermissions.length===0)throw new HttpError(400,'validation_error','O responsável precisa ter acesso a dados sensíveis para receber esta atividade');
       // Tipo resolvido e bloqueado (FOR UPDATE) na mesma transação do INSERT: exclusão e inativação concorrentes ficam serializadas.
       const {typeId,snapshot}=await resolveType(c,p.orgId,ref);
       const row=(await c.query<ActivityRow>(`INSERT INTO public.contact_activities(organization_id,contact_id,activity_type,activity_type_id,description,occurred_at,responsible_user_id,recorded_by_user_id,state,reminder_offset_minutes)
@@ -123,7 +127,7 @@ export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireA
     const params=req.params as {id:string;activityId:string},id=contactId(params.id);
     if(!UUID.test(params.activityId))throw new HttpError(404,'not_found','Atividade não encontrada');
     return withTenant(pool,p.orgId,async c=>{
-      const current=(await c.query<ActivityRow>(`${SELECT} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3 FOR UPDATE OF a`,[p.orgId,id,params.activityId])).rows[0];
+      const current=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',p.contactView,1,4)} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3 FOR UPDATE OF a`,[p.orgId,id,params.activityId,p.userId])).rows[0];
       if(!current)throw new HttpError(404,'not_found','Atividade não encontrada');
       if(current.state==='completed')return map(current,true);
       if(current.state!=='scheduled')throw new HttpError(409,'activity_not_scheduled','Somente uma atividade programada pode ser marcada como realizada');

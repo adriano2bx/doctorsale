@@ -16,6 +16,10 @@ test('listas de qualificação são configuráveis, isoladas e preservam cadastr
  const added=await call('POST','/api/settings/contact-qualification-options',{cookie:master.cookie,body:{kind:'origin',name:original}});assert.equal(added.status,201);
  assert.equal((await call('POST','/api/settings/contact-qualification-options',{cookie:master.cookie,body:{kind:'origin',name:original.toUpperCase()}})).status,409);
  const phone=syntheticPhone();const contact=await call('POST','/api/contacts',{cookie:master.cookie,body:{fullName:`Contato Lista ${phone}`,phone,origin:original}});assert.equal(contact.status,201);assert.equal(contact.data.origin,original);
+ assert.equal(contact.data.status,'Ativo');assert.equal(contact.data.relationship,'Paciente');assert.equal(contact.data.category,'Contato Frio');
+ assert.equal((await call('POST','/api/contacts',{cookie:master.cookie,body:{phone:syntheticPhone()}})).status,400);
+ assert.equal((await call('POST','/api/contacts',{cookie:master.cookie,body:{fullName:`Sem Telefone ${syntheticPhone()}`}})).status,400);
+ assert.equal((await call('POST','/api/contacts',{cookie:master.cookie,body:{fullName:`Telefone Inválido ${syntheticPhone()}`,phone:'123'}})).status,400);
  const saved=await call('PUT',`/api/settings/contact-qualification-options/${added.data.id}`,{cookie:master.cookie,body:{name:renamed,active:true}});assert.equal(saved.status,200);assert.equal(saved.data.used,true);
  const updated=await call('GET',`/api/contacts/${contact.data.id}`,{cookie:master.cookie});assert.equal(updated.data.origin,renamed);
  const inactive=await call('PUT',`/api/settings/contact-qualification-options/${added.data.id}`,{cookie:master.cookie,body:{name:renamed,active:false}});assert.equal(inactive.status,200);assert.equal(inactive.data.used,true);

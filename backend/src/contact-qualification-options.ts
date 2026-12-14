@@ -25,7 +25,10 @@ function optionName(value:unknown):string {
   if([...name].length<3||[...name].length>80) fail('O nome deve ter de 3 a 80 caracteres');
   return name;
 }
-function map(row:OptionRow) { return {id:row.id,kind:row.kind,name:row.name,systemCode:row.system_code,isDefault:row.is_default,active:row.active,sortOrder:row.sort_order,used:row.used||row.ever_used}; }
+function map(row:OptionRow,includeUsage=true) {
+  const option={id:row.id,kind:row.kind,name:row.name,systemCode:row.system_code,isDefault:row.is_default,active:row.active,sortOrder:row.sort_order};
+  return includeUsage?{...option,used:row.used||row.ever_used}:option;
+}
 function duplicate(err:unknown):never {
   if((err as {code?:string}).code==='23505') throw new HttpError(409,'duplicate_option','Já existe uma opção com esse nome nesta lista');
   throw err;
@@ -48,31 +51,32 @@ export async function requireContactOption(client:pg.PoolClient,organizationId:s
   if(!row||(!allowInactive&&!row.active)) fail(`Opção de ${kind} indisponível`);
 }
 
-async function listOptions(client:pg.PoolClient,organizationId:string) {
+async function listOptions(client:pg.PoolClient,organizationId:string,includeUsage:boolean) {
   const rows=(await client.query<OptionRow>(
-    `SELECT o.id,o.kind,o.name,o.system_code,o.is_default,o.active,o.sort_order,o.ever_used,
-      o.ever_used OR CASE o.kind
+    `SELECT o.id,o.kind,o.name,o.system_code,o.is_default,o.active,o.sort_order,
+      ${includeUsage?'o.ever_used':'false'} AS ever_used,
+      ${includeUsage?`o.ever_used OR CASE o.kind
         WHEN 'status' THEN EXISTS (SELECT 1 FROM public.contacts c WHERE c.organization_id=o.organization_id AND c.status=o.name)
           OR EXISTS (SELECT 1 FROM public.contact_status_history h WHERE h.organization_id=o.organization_id AND (h.previous_status=o.name OR h.new_status=o.name))
         WHEN 'origin' THEN EXISTS (SELECT 1 FROM public.contacts c WHERE c.organization_id=o.organization_id AND c.origin=o.name)
         WHEN 'relationship' THEN EXISTS (SELECT 1 FROM public.contacts c WHERE c.organization_id=o.organization_id AND c.relationship=o.name)
         ELSE EXISTS (SELECT 1 FROM public.contacts c WHERE c.organization_id=o.organization_id AND c.category=o.name)
-      END AS used
+      END`:'false'} AS used
      FROM public.contact_qualification_options o WHERE o.organization_id=$1
      ORDER BY CASE o.kind WHEN 'status' THEN 1 WHEN 'origin' THEN 2 WHEN 'relationship' THEN 3 ELSE 4 END,o.sort_order,lower(o.name)`,[organizationId])).rows;
   const defaults=await contactQualificationDefaults(client,organizationId);
-  const items=Object.fromEntries(CONTACT_OPTION_KINDS.map(kind=>[kind,rows.filter(r=>r.kind===kind).map(map)]));
+  const items=Object.fromEntries(CONTACT_OPTION_KINDS.map(kind=>[kind,rows.filter(r=>r.kind===kind).map(r=>map(r,includeUsage))]));
   return {items,defaults};
 }
 
 export function registerContactQualificationRoutes(app:FastifyInstance,{pool,requireAuth,need}:Deps):void {
   app.get('/api/contact-qualification-options',async(req)=>{
     const p=await requireAuth(req); need(p,'contact.read');
-    return withTenant(pool,p.orgId,c=>listOptions(c,p.orgId));
+    return withTenant(pool,p.orgId,c=>listOptions(c,p.orgId,false));
   });
   app.get('/api/settings/contact-qualification-options',async(req)=>{
     const p=await requireAuth(req); need(p,'access.view');
-    return withTenant(pool,p.orgId,c=>listOptions(c,p.orgId));
+    return withTenant(pool,p.orgId,c=>listOptions(c,p.orgId,true));
   });
   app.post('/api/settings/contact-qualification-options',async(req,reply)=>{
     const p=await requireAuth(req); need(p,'access.manage');

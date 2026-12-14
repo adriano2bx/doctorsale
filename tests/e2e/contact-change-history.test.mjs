@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { call, login, EMAIL, ORG_A, ORG_B, syntheticPhone, syntheticCpf } from './helpers.mjs';
 
-const TAG = `Hist${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+const TAG = `Hist${randomUUID().replaceAll('-', '').slice(0, 12)}`;
 const SENSITIVE_FIELDS = ['cpf', 'convenio', 'plano', 'sex', 'observations'];
 const S = {};
 

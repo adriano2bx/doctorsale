@@ -64,7 +64,7 @@ const MASTER_MINIMO = ['access.manage', 'access.view', 'conv.accept', 'conv.chat
   'requisition.read', 'requisition.write', 'queues.view_all', 'org.view', 'org.manage', 'products.view',
   'products.create', 'products.edit', 'products.inactivate', 'products.stock.view', 'products.stock.adjust',
   'products.categories.manage', 'products.files.manage', 'products.cost.view', 'products.payment.manage',
-  'products.discount.manage', 'products.discount.approve', 'products.export', 'lst.view', 'lst.manage',
+  'products.discount.manage', 'products.discount.approve', 'products.import', 'products.export', 'lst.view', 'lst.manage',
   'lst.publish', 'dsp.view', 'dsp.manage', 'dsp.launch', 'dsp.pause', 'dsp.end', 'dsp.report', 'dsp.approve_volume',
   'dsp.recipients.view', 'flow.view', 'flow.view_group', 'flow.view_global', 'flow.create', 'flow.edit', 'flow.assign',
   'flow.move', 'flow.close', 'flow.config.manage', 'flow.task.manage', 'flow.task.assign', 'flow.value.view'];
@@ -83,6 +83,7 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
   let orgSlug = '';
   let canal = '';
   let fila = '';
+  let filaInativa = '';
   let master: Actor;
   let agente: Actor;
   let agente2: Actor;
@@ -172,6 +173,7 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
 
     canal = (await admin.query(`INSERT INTO channels(organization_id, name, kind) VALUES($1, 'Canal Sintético CDG55', 'simulado') RETURNING id`, [orgId])).rows[0].id;
     fila = (await admin.query(`INSERT INTO queues(organization_id, channel_id, name, kind) VALUES($1, $2, 'Entrada Sintética CDG55', 'entrada') RETURNING id`, [orgId, canal])).rows[0].id;
+    filaInativa = (await admin.query(`INSERT INTO queues(organization_id, channel_id, name, kind, active) VALUES($1, $2, 'Fila inativa Sintética CDG55', 'restrita', false) RETURNING id`, [orgId, canal])).rows[0].id;
 
     const pSemGrant = await customProfile('Operação CDG55 sem grant', 'scope', ['conv.view', 'conv.accept', 'contact.read']);
     const pOptIn = await customProfile('Transferência CDG55 opt-in', 'scope', ['conv.view', 'conv.transfer', 'contact.read']);
@@ -317,6 +319,20 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
     assert.equal(row.assigned_user_id, null);
     const ev = await admin.query(`SELECT count(*)::int AS n FROM conversation_events WHERE conversation_id = $1 AND kind = 'transferida'`, [id]);
     assert.equal(ev.rows[0].n, 1);
+  });
+
+  it('filas inativas não aparecem como destino e são recusadas sem alterar a conversa', async () => {
+    const id = await conversation('em_atendimento', agente.userId);
+    const targets = await api(agente, 'GET', `/api/conversations/${id}/transfer-targets`);
+    assert.equal(targets.statusCode, 200, targets.body);
+    assert.ok(!(targets.json().queues as Array<{ id: string }>).some((q) => q.id === filaInativa));
+
+    const res = await api(agente, 'POST', `/api/conversations/${id}/transfer`, { to: 'queue', queueId: filaInativa });
+    assert.equal(res.statusCode, 400, res.body);
+    const row = (await admin.query('SELECT status, assigned_user_id, queue_id FROM conversations WHERE id = $1', [id])).rows[0];
+    assert.equal(row.status, 'em_atendimento');
+    assert.equal(row.assigned_user_id, agente.userId);
+    assert.equal(row.queue_id, fila);
   });
 
   it('transferência real pela Supervisão padrão para agente elegível do mesmo canal e fila', async () => {

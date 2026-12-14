@@ -4,7 +4,7 @@
  * modal "Enviar para pendentes" (A pendência é de quem? · Observação opcional), aba Pendentes com filtros e escopo.
  * "Lembrar em", alerta no sino e pendência no logout ficam fora desta fatia.
  */
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ApiError, api, can, type Me } from './api';
 import './conv-pendentes.css';
 
@@ -16,6 +16,7 @@ export interface PendencyInfo {
   visibility: PendencyVisibility;
   note: string | null;
   pendingSince: string;
+  remindAt: string | null;
   windowOpen: boolean;
 }
 
@@ -24,6 +25,7 @@ export interface PendingListItem {
   visibility: PendencyVisibility;
   note: string | null;
   pendingSince: string;
+  remindAt: string | null;
   updatedAt: string;
   windowOpen: boolean;
   queue: { id: string; name: string };
@@ -102,6 +104,7 @@ export function PendentesPanel({ selected, refresh, onSelect }: {
                 <span className="nm">{it.contact.name}</span>
                 <span className="sub">{it.contact.phoneMasked} · {it.queue.name} · {it.channel.name}</span>
                 <span className="sub">{it.assignedToMe ? 'Enviada por você' : (it.assignedTo ?? 'Sem responsável')}{it.note ? ` · Observação: ${it.note}` : ''}</span>
+                {it.remindAt && <span className="sub">Lembrar em {fmtDateTime(it.remindAt)}</span>}
               </span>
               <span className="cp-tags">
                 <span className={it.visibility === 'agente' ? 'badge' : 'badge ok'}>{pendencyLabel(it.visibility)}</span>
@@ -120,6 +123,7 @@ export function SendToPendingControl({ id, queueName, onDone }: { id: string; qu
   const [open, setOpen] = useState(false);
   const [visibility, setVisibility] = useState<PendencyVisibility>('agente');
   const [note, setNote] = useState('');
+  const remindAtInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -129,9 +133,12 @@ export function SendToPendingControl({ id, queueName, onDone }: { id: string; qu
     setErr(null);
     try {
       const trimmed = note.trim();
-      await api('POST', `/api/conversations/${id}/pending`, { visibility, note: trimmed === '' ? undefined : trimmed });
+      const remindAt = remindAtInput.current?.value ?? '';
+      await api('POST', `/api/conversations/${id}/pending`, { visibility, note: trimmed === '' ? undefined : trimmed,
+        remindAt: remindAt ? new Date(remindAt).toISOString() : undefined });
       setOpen(false);
       setNote('');
+      if (remindAtInput.current) remindAtInput.current.value = '';
       onDone('Conversa enviada para pendentes. Ela não foi enviada ao contato.');
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : 'Não foi possível enviar para pendentes.');
@@ -161,6 +168,10 @@ export function SendToPendingControl({ id, queueName, onDone }: { id: string; qu
           <textarea rows={2} maxLength={PENDING_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)}
             aria-describedby={`pend-count-${id}`} placeholder="Ex.: aguardando retorno do fornecedor" />
         </label>
+        <label>Lembrar em (opcional)
+          <input ref={remindAtInput} type="datetime-local" />
+        </label>
+        <p className="muted small">O aviso aparece no seu sino quando chegar o horário. É interno; nenhuma mensagem será enviada.</p>
         <p id={`pend-count-${id}`} className="muted small cp-count">{note.length}/{PENDING_NOTE_MAX} caracteres. A observação não aparece na linha do tempo nem na auditoria. Nunca insira dados de saúde, paciente ou informações sensíveis.</p>
         {err && <p className="error" role="alert">{err}</p>}
         <div className="row end">
@@ -201,6 +212,7 @@ export function PendencyBar({ id, me, pendency, onResumed }: {
       <div className="cp-bar-h">
         <span className={pendency.visibility === 'agente' ? 'badge' : 'badge ok'}>Pendente · {pendencyLabel(pendency.visibility)}</span>
         <span className="muted small">Enviada em {fmtDateTime(pendency.pendingSince)}</span>
+        {pendency.remindAt && <span className="muted small">Lembrar em {fmtDateTime(pendency.remindAt)}</span>}
       </div>
       {pendency.note && <p className="cp-note"><b>Observação:</b> {pendency.note}</p>}
       {!pendency.windowOpen && (

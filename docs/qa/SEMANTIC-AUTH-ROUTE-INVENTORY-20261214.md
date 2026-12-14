@@ -1,0 +1,89 @@
+# Inventário preliminar de autorização por rota · 2026-12-14
+
+## Método e resultado
+
+Foi feita uma leitura estática da AST TypeScript dos 45 arquivos em `backend/src`, usando o compilador TypeScript já presente em `frontend/node_modules`; nenhuma dependência foi instalada. O inventário encontrou 247 chamadas de registro `app.get/post/put/patch/delete`.
+
+Os handlers foram examinados em busca de chamadas locais de `requireAuth`, `need`, `has`, `needMailbox`, `requireSensitive`, `needDashboardPage` e helpers de atribuição/escopo. Os casos sem chave literal não são automaticamente falhas: há permissões fornecidas por tabela dinâmica, helpers centralizados e rotas que dependem de autenticação mais ownership.
+
+## Rotas sem gate explícito de permissão no handler
+
+| Arquivo / rota | Leitura observada | Avaliação preliminar |
+|---|---|---|
+| `app.ts` · `GET /api/health/live` | Sem autenticação; retorna somente disponibilidade do processo. | Público esperado; não retorna dado do tenant. |
+| `app.ts` · `GET /api/health/ready` | Sem autenticação; retorna estado de readiness básico. | Público esperado; superfície mínima. |
+| `app.ts` · `POST /api/auth/login` | Sem autenticação; entrada do próprio fluxo de autenticação. | Público esperado; depende de rate-limit e controles de sessão revisados em testes separados. |
+| `app.ts` · `POST /api/auth/invitations/redeem` | Sem sessão prévia; recebe token e conclui convite. | Público esperado; deve continuar protegido pelo hash/expiração/limite de tentativas do fluxo de convite. |
+| `app.ts` · `GET /api/me` | Exige `requireAuth`; retorna o principal/sessão do próprio ator. | Sem permissão adicional esperada; requer regressão de sessão. |
+| `app.ts` · `GET /api/close-reasons` | Agora exige `requireAuth`, `conv.view` e `conv.close` ou `conv.close.bulk`; seleciona motivos ativos dentro de `withTenant`. | Restrito aos perfis que podem usar pelo menos um modal de encerramento. Teste negativo para perfil sem fechamento e `conv.close_in_queue` isolado; positivos para individual e lote. |
+| `flows.ts` · `GET /api/flow-checklist-notifications` | Exige `requireAuth`; a consulta limita `recipient_user_id` ao ator e mascara título de Flow quando fora da visão. | Ownership/escopo, não permissão nominal; requer testes mine/peer e minimização do payload. |
+| `flows.ts` · `POST /api/flow-checklist-notifications/:id/read` | Exige `requireAuth`; UPDATE limita organização, ID e `recipient_user_id` ao ator. | Ownership/escopo; requer negativa para notificação de outro ator/tenant. |
+
+Também há três padrões que o extrator literal não resolve por si só: `needMailbox` aplica `conv.view` e bloqueia `conversationView=none`; `requireSensitive` aplica `contact.read` e `contact.sensitive.read` (e escrita quando necessário); e as rotas de Dashboards recebem as permissões da página por parâmetro para `needDashboardPage`. A rota `GET /api/settings/channels` faz verificação explícita de `channels.manage` ou `queues.manage` pelo conjunto do principal. O registro de rotas em `dsp-lst.ts` usa uma tabela de permissões dinâmica. As ações de checklist de Flow verificam atribuição atual dentro da query antes de mutar.
+
+## Limites e decisão
+
+Esta é uma triagem de superfície, não a revisão semântica integral: não demonstra que a permissão escolhida é a correta para cada requisito, que todos os caminhos alternativos compartilham o gate, que campos/propriedades sensíveis estão minimizados, nem que o escopo está correto em concorrência. O scanner `scripts/check-permission-references.mjs` segue heurístico e `semantic_authorization_reviewed` permanece `false`.
+
+O próximo passo de revisão é reconciliar cada família de rotas com REC/PROP aprovada, a matriz grantable/master-only, escopos tenant/owner e testes positivos/negativos por perfil. Esta correção não adicionou, removeu nem alterou chaves do catálogo; apertou e alinhou os gates de dois endpoints existentes. Nenhum serviço externo ou produção foi usado.
+
+## Correção focal após a triagem
+
+Em 2026-12-14, `GET /api/close-reasons` passou a exigir visão de conversas e permissão para encerramento individual ou em lote. A regressão `backend/test/access-routes.test.ts` passou em Node 22: 38/38; `npm run typecheck` do backend também passou. O teste confirma a negação antes da consulta, aceita os dois perfis autorizados e verifica que a consulta define o `app.org_id` do ator. A alteração está apenas no checkout local de implementação `prod-readiness-local`; não foi commitada, integrada nem publicada. A revisão semântica global continua incompleta e `semantic_authorization_reviewed` continua `false`.
+
+Revisão focal de grupos em 2026-12-14/15: `POST/PUT /api/access/groups` pode alterar `is_equipe` e membros usados por `contact_view=group`. Agora, apenas Master ou ator com `contact_view=all` pode criar ou salvar o grupo como Equipe; gestor de escopo menor pode removê-lo como Equipe, reduzindo visibilidade. `access-routes.test.ts` 42/42; integração PostgreSQL 16 com `doctorsale_app` 12/12, incluindo esse caminho; typecheck e build passaram em Node 22. Evidência `artifacts/qa/20261215-prm-r6-team-postgres-case/README.md`. PRM-R6 permanece parcial/proposto; esta leitura focal não encerra a revisão semântica global.
+
+Na mesma data, estendi `tests/e2e/flows-opportunity-won-automation.test.mjs` para provar que a caixa de notificações só lista os avisos do destinatário e que outro usuário recebe 404 ao tentar marcar como lido, sem alterar `read_at`. Incluí outro tenant: a consulta não revela Flow/notificação e a marcação retorna 404. A suíte Flows passou 7/7; TAP e SHA-256 `9292cb0f000455b1e75489b8c3e45f48212672d934549f617bc2f64490aaf3b3` em `artifacts/qa/20261214T060554Z/flow-notification-ownership.tap`. A integração anterior passou DB 102/102, E2E principal 114/0/2 skips, Flows/empresa 7/7, persistência 1/1, readiness 503→200 e scan de logs 0. O primeiro projeto QA da tentativa foi recusado pela allowlist do teste antes do teste de logout; foi parado por nome exato, volumes preservados, e a execução repetida usou um nome permitido. Todos os projetos QA usados nesta sequência foram parados; volumes sintéticos preservados. Nenhum projeto preexistente ou produção foi alterado. Esta regressão de ownership não demonstra autorização semântica global, que continua `false`.
+
+Na verificação adicional da mesma data, encontrei que `GET /api/conversation-conversion-tags` exigia somente `conv.close`, apesar de suas opções serem consumidas também pelo modal de encerramento em lote. A rota agora exige `conv.view` e `conv.close` ou `conv.close.bulk`, como o catálogo de motivos. A suíte de rotas passou 38/38 e o typecheck passou em Node 22. O verificador integrado limpo passou depois da correção: DB 102/102; E2E principal 114/0/2 skips; CTT-19/Flows 7/7; CTT-27 UI 1/1; persistência 1/1; readiness 503→200; scan de logs 0. Evidência `artifacts/qa/20261214T055803Z/`. Uma tentativa anterior falhou uma vez no timeout do CTT-27, mas a repetição focal e o verificador limpo passaram; manter a flutuação registrada. O projeto QA foi parado por nome exato e seus volumes sintéticos foram mantidos. Revisão de autorização semântica global permanece incompleta.
+
+## PRM-R6 · visão de Contatos na atribuição de perfil · 2026-12-14
+
+A revisão dos handlers de acesso encontrou que atribuição de perfil a usuário e convite validavam grants nominais e visão de Conversas, mas não `contact_view`. Corrigido: ambos leem a visão do perfil alvo e a comparam à visão atual do ator antes de mutar. A UI/rotas de criação e edição de perfil já aplicavam a regra. `access-routes.test.ts` 40/40; PostgreSQL real com `doctorsale_app`, migrations 0001–0085, integração 11/11: tentativa de atribuição e convite com visão `all` pelo gestor `mine` retorna 403, mantém o profile_id e não grava convite. Relatório `docs/qa/PRM-R6-CONTACT-VIEW-ASSIGNMENT-QA-20261214.md`. PRM-R6 segue parcial/proposto e a revisão semântica global permanece `false`.
+
+## AST recheck of route authorization outliers · 2026-12-14
+
+A fresh TypeScript AST pass over 45 backend source files found the same 247 route registrations. Four omit `requireAuth` by design: liveness/readiness, login, and invitation redemption. The latter two remain guarded by the authentication flow's rate limit or hashed/expiring invite token; they do not read tenant data before credential validation.
+
+Seven authenticated handlers have no literal `need()` call that the simple extractor recognizes; each uses a distinct rule that was checked against implementation and tests:
+
+| Route family | Effective boundary | Evidence |
+|---|---|---|
+| `GET /api/me` | Returns the authenticated actor's freshly resolved principal only. | Auth/session regression in backend tests. |
+| `GET /api/settings/channels` | Manual OR gate, then limits channel/queue rows, default-queue identifiers, and user/group names to effective resource scope; global queue settings are withheld without `queues.manage`. | `backend/test/channels.test.ts`: profiles without grant/scope, channel-only/queue-only access, minimal parent shell, hidden default queue, filtered people/groups, and full Master inventory. PostgreSQL 16/schema 0085, suite 22/22; backend/frontend typecheck/build pass. |
+| Checklist `complete` / `reopen` | Tenant + Flow + active checklist item assigned to current user at current stage; row locked before mutation. | `backend/test/flows.test.ts` covers allowed assignment, wrong item/assignee 404, duplicate state and reopen transitions. |
+| Checklist notification list/read | SELECT/UPDATE bind organization and `recipient_user_id`; Flow title is masked when outside view. | `tests/e2e/flows-opportunity-won-automation.test.mjs` checks foreign user and cross-tenant denial, unchanged `read_at`, and assigned user's success. |
+| `GET /api/flow-tasks` | Requires `flow.view` for Flow-linked tasks; predicates restrict assignment/creator to actor and visibility scope. | `backend/test/flows.test.ts` asserts the no-Flow-permission profile receives no Flow tasks. |
+
+No new authorization defect was found in these outliers. This closes only this focused recheck: it does not verify all 247 handlers against every approved requirement, field, scope, state transition and concurrency condition. `semantic_authorization_reviewed:false` remains required until that full reconciliation and independent review are complete.
+
+### Cobertura focal de `GET /api/settings/channels` · 2026-12-14
+
+Incluí teste HTTP/PostgreSQL para os três casos do gate manual: perfil sem `channels.manage`/`queues.manage` recebe 403 antes da leitura, perfil somente `channels.manage` recebe 200, e perfil somente `queues.manage` recebe 200. A resposta negada não contém os nomes sintéticos das fixtures. Suite `backend/test/channels.test.ts`: 20/20; TAP e SHA-256 em `artifacts/qa/20261214T095000Z-channels-get/`. Runner Node 22 e PostgreSQL sintético encerrados; volume mantido. Nenhum outro container foi iniciado/parado por esta execução. Isto fecha a lacuna de evidência do OR gate, não certifica que a resposta global de configurações atende todos os requisitos de minimização; a revisão semântica global continua `false`.
+
+Na revisão seguinte, a resposta foi estendida para filtrar nomes de usuários/grupos fora do escopo, retirar settings globais de distribuição dos perfis só com `channels.manage`, exigir escopo integral para mudanças em grupos de distribuição e preservar capacidades individuais de usuários ocultos em saves parciais. A leitura mascara fila padrão fora do escopo e mantém cabeçalho mínimo de canal para queue-only. PostgreSQL 16/schema 0085 passou 22/22 e builds backend/frontend passaram; evidência final em `docs/qa/CHANNELS-QUEUES-SCOPE-READ-QA-20261214.md`, com artifacts `artifacts/qa/20261214T101800Z-settings-owner-scope-final/` e `artifacts/qa/20261214T101900Z-owner-scope-build/`. Esta é uma revisão focal da rota, não a revisão dos demais handlers: `semantic_authorization_reviewed:false` permanece.
+
+## Checagem dos grants indisponíveis · 2026-12-14
+
+O catálogo atual declara 15 permissões indisponíveis. Uma leitura dos callsites confirmou o bloqueio central `assertPermissionAvailable()` em `need()` para rotas comuns; os helpers específicos de Flows e Dashboards também ignoram permissões com `grantable: false`. Os callsites legados encontrados foram `conv.chat` (chat interno), `products.discount.approve` (aprovação de desconto), `lst.edit` (edição de listas), `dsp.pause/end/report/recipients.view`, `flow.view_global/edit/assign/move/close/task.assign/value.view`. `dsp.approve_volume` não possui ação executável. Os endpoints de transição/disparo recebem o `need` central como dependência; ações condicionais de Flows passam por `need` ou helper de visão antes de usarem a chave.
+
+Não encontrei, nesta checagem estática, caminho de uso que contorne a indisponibilidade via grant legado. A lista e os motivos estão em `backend/src/permissions.ts`; o scanner reporta 71 declaradas, 55 grantable, 15 indisponíveis, 1 Master-only e zero referências inesperadas ausentes. Isto confirma apenas o mecanismo técnico de bloqueio; não decide as propostas nem substitui a matriz completa rota→requisito→campo→escopo. Revisão semântica global permanece `false`; nenhum rótulo de proposta foi promovido.
+
+
+### Atualização CTT-18 / CONV-10 · 2026-12-14
+
+A nova permissão `contact.manager.edit` foi adicionada ao catálogo com grants iniciais restritos a Master/Administrador. As rotas próprias `/api/account-manager-options`, `/api/contacts/:id/account-manager` e `/api/companies/:id/account-manager` aplicam o gate, tenant e visão; as opções legadas `/api/contact-assignment-options` mantêm `contact.read` para consumidores de responsáveis em Flows/Atividades/Distribuições. Backend focal 70/70, typecheck Node 22 e frontend build passaram. O alcance fica registrado em `docs/qa/CTT18-MANAGER-PERMISSION-QA-20261214.md`; a revisão semântica dos 247 handlers e `semantic_authorization_reviewed` continuam abertas.
+
+## Regressão de escopo em duas mutações de Contatos · 2026-12-14
+
+A revisão manual de `app.ts` achou ausência de `contactVisibilitySql` em `PUT /api/contacts/:id/marketing-consent` e `POST /api/contacts/:id/first-contact/remove`. Ambos aceitavam `contact.write` e protegiam o tenant por RLS, mas não verificavam se o contato estava dentro de `contact_view`. Corrigido com filtro de organização/visibilidade na linha bloqueada antes da mutação. O subteste PERM-04 agora cobre a permissão em contato próprio e a negação 404 sem efeito para colega. `scripts/verify-local.sh` foi reconstruído e repetido integralmente com sucesso: DB 102/102, E2E 115/0/2 skips, focais, persistência, readiness 503/200 e scan 0. Evidência `docs/qa/CONTACT-MUTATION-SCOPE-QA-20261214.md` e `artifacts/qa/20261214T114805Z/`. Isso demonstra a correção dos dois caminhos e também mostra por que o checker heurístico não substitui o restante da revisão de 247 handlers; `semantic_authorization_reviewed:false` permanece.
+
+## Família Produtos e Serviços · 2026-12-14
+
+Revisei estaticamente as 40 rotas de `backend/src/products.ts` contra PRD-01–12, os grants, escopos tenant, campos de custo/estoque e testes existentes. Não encontrei bypass de tenant ou de custo/estoque. `products.cost.view` e `products.stock.view` filtram respostas; gravação/export/import exigem permissões dedicadas. Import é create-only e não aceita custo/estoque.
+
+O endpoint de aprovação de desconto está corretamente bloqueado por `need()` enquanto `products.discount.approve` continuar indisponível. Seu comportamento atual aprovaria imediatamente pelo próprio ator, sem pedido vinculado nem segundo aprovador; por isso não habilitei a sugestão. `tests/e2e/proposal-permissions.test.mjs` cobre a negação inclusive para grants legados. PRD-09–12 permanecem parciais por falta de aplicação em pedido/cobrança persistidos e workflow de aprovação. Relatório: `docs/qa/PRODUCT-AUTHORIZATION-REVIEW-20261214.md`. A revisão dos 247 handlers segue incompleta; `semantic_authorization_reviewed:false` permanece.
+
+## Rotas de mensagem e entrega · 2026-12-14
+
+Revisão focal de `POST /api/conversations/:id/messages` e rotas de simulação/entrega/retry: autorização, visibilidade, estado/atribuição, citação no mesmo atendimento e recusa fail-closed em produção foram confrontados com testes e evidência Node 22 (`artifacts/qa/20261214T112453Z/backend-node22-batch-6.tap`). Não encontrei bypass nesta família. A saída real permanece deliberadamente indisponível sem provedor, com 503 e sem efeitos; logo, uma operação que exija mensagens reais não pode ser liberada ao primeiro cliente ainda. Relatório `docs/qa/CONVERSATION-OUTBOUND-SECURITY-QA-20261214.md`. Não altera o estado global da revisão, que segue incompleta.

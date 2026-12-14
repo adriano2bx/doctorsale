@@ -8,8 +8,15 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
-const DIST = fileURLToPath(new URL('../../frontend/dist/', import.meta.url));
+// Node 22 exposes WebSocket globally. The local QA host may still run Node 20,
+// where the same implementation is available through its bundled undici.
+const WebSocketImpl = globalThis.WebSocket ?? createRequire(import.meta.url)('undici').WebSocket;
+
+const DIST = process.env.FRONTEND_DIST_DIR
+  ? path.resolve(process.env.FRONTEND_DIST_DIR)
+  : fileURLToPath(new URL('../../frontend/dist/', import.meta.url));
 const CHROME = process.env.CHROME_BIN ?? '/usr/bin/google-chrome';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2' };
 
@@ -75,7 +82,7 @@ export async function launchChrome() {
 
 class Cdp {
   constructor(url) {
-    this.ws = new WebSocket(url);
+    this.ws = new WebSocketImpl(url);
     this.nextId = 0;
     this.pending = new Map();
     this.listeners = new Map();

@@ -91,8 +91,8 @@ export async function runDbChecks(): Promise<void> {
     const rls = (await pool.query<{ relname: string; relrowsecurity: boolean }>(
       `SELECT relname, relrowsecurity FROM pg_class
        WHERE relname = ANY($1::text[]) AND relkind = 'r'`,
-       [['users', 'contacts', 'conversations', 'messages', 'requisitions', 'requisition_items', 'sessions', 'contact_sensitive', 'contact_marketing_consent_events', 'contact_observations', 'contact_activity_notifications', 'contact_change_history', 'internal_chat_threads', 'internal_chat_messages']])).rows;
-    results['rls_enabled_on_tenant_tables'] = rls.length === 14 && rls.every((r) => r.relrowsecurity);
+       [['users', 'contacts', 'conversations', 'messages', 'requisitions', 'requisition_items', 'sessions', 'contact_sensitive', 'contact_marketing_consent_events', 'contact_observations', 'contact_activity_notifications', 'contact_change_history', 'internal_chat_threads', 'internal_chat_messages', 'user_invitations', 'contact_social_profiles', 'product_files', 'private_object_deletion_queue', 'crm_documents', 'document_types', 'contact_photos', 'contact_professional_tags', 'conversation_tags', 'flow_checklist_assignments', 'flow_checklist_notifications']])).rows;
+    results['rls_enabled_on_tenant_tables'] = rls.length === 25 && rls.every((r) => r.relrowsecurity);
 
     const priv = async (table: string, p: string) => (await scalar<{ ok: boolean }>(
       'SELECT has_table_privilege($1, $2) AS ok', [table, p])).ok;
@@ -124,6 +124,18 @@ export async function runDbChecks(): Promise<void> {
       (await priv('public.contact_change_history', 'INSERT'));
     results['contact_change_history_append_only'] = !(await priv('public.contact_change_history', 'UPDATE')) &&
       !(await priv('public.contact_change_history', 'DELETE')) && !(await priv('public.contact_change_history', 'TRUNCATE'));
+    results['contact_social_profiles_select_and_scoped_mutation_privileges'] = (await priv('public.contact_social_profiles', 'SELECT')) &&
+      await scalar<{ ok: boolean }>(
+        `SELECT has_column_privilege('public.contact_social_profiles','instagram','INSERT')
+            AND has_column_privilege('public.contact_social_profiles','organization_id','INSERT')
+            AND has_column_privilege('public.contact_social_profiles','instagram','UPDATE')
+            AND NOT has_column_privilege('public.contact_social_profiles','organization_id','UPDATE')
+            AND NOT has_column_privilege('public.contact_social_profiles','contact_id','UPDATE') AS ok`).then((x) => x.ok);
+    results['contact_social_profiles_no_delete_truncate'] = !(await priv('public.contact_social_profiles', 'DELETE')) &&
+      !(await priv('public.contact_social_profiles', 'TRUNCATE'));
+    results['contact_social_profiles_tenant_rls'] = await scalar<{ ok: boolean }>(
+      `SELECT relrowsecurity AND EXISTS (SELECT 1 FROM pg_policy WHERE polrelid=pg_class.oid AND polname='tenant_isolation') AS ok
+         FROM pg_class WHERE relname='contact_social_profiles' AND relkind='r'`).then((x) => x.ok);
     results['marketing_consent_insert_allowed'] = await priv('public.contact_marketing_consent_events', 'INSERT');
     results['marketing_consent_no_update'] = !(await priv('public.contact_marketing_consent_events', 'UPDATE'));
     results['marketing_consent_no_delete'] = !(await priv('public.contact_marketing_consent_events', 'DELETE'));
@@ -147,7 +159,8 @@ export async function runDbChecks(): Promise<void> {
     }
     // Flows e tarefas (FLW, migração 0040): RLS em todas as tabelas novas e privilégios mínimos do runtime.
     const flowTables = ['flow_definitions', 'flow_stages', 'flow_stage_checklist_items', 'flow_stage_assignments',
-      'flow_close_reasons', 'flows', 'flow_assignments', 'flow_tags', 'flow_checklist_states', 'flow_tasks', 'flow_timeline_events'];
+      'flow_close_reasons', 'flows', 'flow_assignments', 'flow_tags', 'flow_checklist_states', 'flow_tasks', 'flow_timeline_events',
+      'flow_checklist_assignments', 'flow_checklist_notifications'];
     const flowRls = (await pool.query<{ relname: string; relrowsecurity: boolean }>(
       `SELECT relname, relrowsecurity FROM pg_class WHERE relname = ANY($1::text[]) AND relkind = 'r'`, [flowTables])).rows;
     results['flow_rls_enabled_on_all_tables'] = flowRls.length === flowTables.length && flowRls.every((r) => r.relrowsecurity);
@@ -161,6 +174,14 @@ export async function runDbChecks(): Promise<void> {
     // Associações substituíveis (atribuições e tags) podem ser removidas e recriadas, sem TRUNCATE.
     results['flow_links_delete_only_replaceable'] = (await Promise.all(['flow_stage_assignments', 'flow_assignments', 'flow_tags']
       .map(async (t) => (await priv(`public.${t}`, 'DELETE')) && !(await priv(`public.${t}`, 'TRUNCATE'))))).every(Boolean);
+    results['flow_checklist_assignments_replaceable'] = (await priv('public.flow_checklist_assignments', 'SELECT')) &&
+      (await priv('public.flow_checklist_assignments', 'INSERT')) && (await priv('public.flow_checklist_assignments', 'DELETE')) &&
+      !(await priv('public.flow_checklist_assignments', 'UPDATE')) && !(await priv('public.flow_checklist_assignments', 'TRUNCATE'));
+    results['flow_checklist_notification_read_only_update'] = (await priv('public.flow_checklist_notifications', 'SELECT')) &&
+      (await priv('public.flow_checklist_notifications', 'INSERT')) && !(await priv('public.flow_checklist_notifications', 'DELETE')) &&
+      !(await priv('public.flow_checklist_notifications', 'UPDATE')) &&
+      (await scalar<{ ok: boolean }>("SELECT has_column_privilege('public.flow_checklist_notifications','read_at','UPDATE') AS ok")).ok &&
+      !(await scalar<{ ok: boolean }>("SELECT has_column_privilege('public.flow_checklist_notifications','recipient_user_id','UPDATE') AS ok")).ok;
     // Timeline append-only: sem UPDATE, DELETE ou TRUNCATE para o runtime; gatilho também bloqueia os demais papéis.
     results['flow_timeline_append_only'] = !(await priv('public.flow_timeline_events', 'UPDATE')) &&
       !(await priv('public.flow_timeline_events', 'DELETE')) && !(await priv('public.flow_timeline_events', 'TRUNCATE'));
@@ -222,6 +243,8 @@ export async function runDbChecks(): Promise<void> {
     results['sessions_token_hash_not_selectable'] = !(await colPriv('public.sessions', 'token_hash', 'SELECT'));
     results['sessions_update_denied'] = !(await scalar<{ ok: boolean }>("SELECT has_any_column_privilege('public.sessions','UPDATE') AS ok").then(x => x.ok));
     results['sessions_insert_denied'] = !(await priv('public.sessions', 'INSERT'));
+    results['sessions_admin_revoke_function_callable'] = (await scalar<{ ok: boolean }>(
+      "SELECT has_function_privilege('doctorsale_app', 'public.session_revoke_user_sessions(uuid,uuid)', 'EXECUTE') AS ok")).ok;
     const sessionsCounterCols = ['user_id', 'revoked_at', 'expires_at'];
     results['sessions_counter_columns_selectable'] = (await Promise.all(sessionsCounterCols.map((c) => colPriv('public.sessions', c, 'SELECT')))).every(Boolean);
 
@@ -309,8 +332,88 @@ export async function runDbChecks(): Promise<void> {
       pool.query('DELETE FROM public.conversation_pendencies WHERE false'));
     results['conv_pending_visibility_update_denied'] = await expectCode('42501', () =>
       pool.query("UPDATE public.conversation_pendencies SET visibility = 'publica' WHERE false"));
+    results['conv_pending_reminder_read_allowed'] = (await scalar<{ok:boolean}>(
+      "SELECT has_column_privilege('public.conversation_pendencies','reminder_read_at','UPDATE') AS ok")).ok;
+    results['conv_pending_reminder_schedule_immutable'] = !(await scalar<{ok:boolean}>(
+      "SELECT has_column_privilege('public.conversation_pendencies','remind_at','UPDATE') AS ok")).ok;
     results['conv_pending_status_in_contract'] = (await scalar<{ ok: boolean }>(
       "SELECT pg_get_constraintdef(oid) LIKE '%pendente%' AS ok FROM pg_constraint WHERE conname = 'conversations_status_check'")).ok === true;
+
+    // Convites de usuário (0062): tenant RLS, token-hash não selecionável pelo runtime, mutações restritas e funções públicas limitadas.
+    results['user_invitations_rls_enabled'] = (await scalar<{ ok: boolean }>(
+      "SELECT relrowsecurity AS ok FROM pg_class WHERE relname='user_invitations' AND relkind='r'")).ok === true;
+    results['user_invitation_token_hash_not_selectable'] = !(await scalar<{ ok: boolean }>(
+      "SELECT has_column_privilege('public.user_invitations','token_hash','SELECT') AS ok")).ok;
+    results['user_invitation_revoke_only_update'] = (await scalar<{ ok: boolean }>(
+      `SELECT has_column_privilege('public.user_invitations','revoked_at','UPDATE')
+          AND NOT has_column_privilege('public.user_invitations','accepted_at','UPDATE') AS ok`)).ok;
+    results['user_invitation_functions_callable'] = (await scalar<{ ok: boolean }>(
+      `SELECT has_function_privilege('public.user_invitation_token_valid(text)','EXECUTE')
+          AND has_function_privilege('public.user_invitation_reserve_redeem(text)','EXECUTE')
+          AND has_function_privilege('public.user_invitation_redeem(text,text)','EXECUTE') AS ok`)).ok;
+    results['user_invitation_redeem_attempts_not_updateable'] = !(await scalar<{ ok: boolean }>(
+      "SELECT has_column_privilege('public.user_invitations','redeem_attempts','UPDATE') AS ok")).ok;
+    results['user_invitation_direct_hash_select_denied'] = await expectCode('42501', () =>
+      pool.query('SELECT token_hash FROM public.user_invitations LIMIT 1'));
+
+    // Private object deletion queue (0070): tenant API may enqueue, only narrow functions can claim/complete/retry.
+    results['private_object_deletion_queue_rls_enabled'] = (await scalar<{ ok: boolean }>(
+      "SELECT relrowsecurity AS ok FROM pg_class WHERE relname='private_object_deletion_queue' AND relkind='r'")).ok === true;
+    results['private_object_deletion_enqueue_allowed'] = await priv('public.private_object_deletion_queue', 'INSERT');
+    results['private_object_deletion_direct_read_denied'] = !(await priv('public.private_object_deletion_queue', 'SELECT'));
+    results['private_object_deletion_direct_update_denied'] = !(await priv('public.private_object_deletion_queue', 'UPDATE'));
+    results['private_object_deletion_direct_delete_denied'] = !(await priv('public.private_object_deletion_queue', 'DELETE'));
+    results['private_object_deletion_functions_callable'] = await scalar<{ ok: boolean }>(
+      `SELECT has_function_privilege('public.claim_private_object_deletion()','EXECUTE')
+          AND has_function_privilege('public.complete_private_object_deletion(uuid)','EXECUTE')
+          AND has_function_privilege('public.retry_private_object_deletion(uuid,text)','EXECUTE')
+          AND has_function_privilege('public.sweep_stale_private_file_uploads()','EXECUTE') AS ok`).then((x) => x.ok);
+    results['product_file_storage_state_columns_present'] = await scalar<{ ok: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='product_files'
+          AND column_name='storage_backend')
+          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='product_files'
+          AND column_name='storage_status') AS ok`).then((x) => x.ok);
+
+    // CTT-22: documentos CRM isolados por tenant; tipos são configuráveis e objetos não ficam publicamente legíveis.
+    results['crm_documents_rls_enabled'] = (await scalar<{ ok: boolean }>(
+      "SELECT relrowsecurity AS ok FROM pg_class WHERE relname='crm_documents' AND relkind='r'")).ok === true;
+    results['document_types_rls_enabled'] = (await scalar<{ ok: boolean }>(
+      "SELECT relrowsecurity AS ok FROM pg_class WHERE relname='document_types' AND relkind='r'")).ok === true;
+    results['crm_documents_runtime_privileges_scoped'] = await scalar<{ ok: boolean }>(
+      `SELECT has_table_privilege('doctorsale_app','public.crm_documents','SELECT,INSERT,UPDATE,DELETE')
+          AND NOT has_table_privilege('doctorsale_app','public.crm_documents','TRUNCATE')
+          AND has_table_privilege('doctorsale_app','public.document_types','SELECT,INSERT,UPDATE')
+          AND NOT has_table_privilege('doctorsale_app','public.document_types','DELETE,TRUNCATE') AS ok`).then((x) => x.ok);
+    results['document_stale_upload_sweeper_callable'] = await scalar<{ ok: boolean }>(
+      `SELECT has_function_privilege('public.sweep_stale_private_file_uploads()','EXECUTE') AS ok`).then((x) => x.ok);
+    results['document_types_seeded_for_org_types'] = await scalar<{ ok: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='seed_document_types_after_org_insert' AND NOT tgisinternal)
+          AND position('saude' in pg_get_functiondef('public.seed_document_types_for_organization()'::regprocedure)) > 0
+          AND position('ELSE' in pg_get_functiondef('public.seed_document_types_for_organization()'::regprocedure)) > 0
+          AND position('Contrato social' in pg_get_functiondef('public.seed_document_types_for_organization()'::regprocedure)) > 0 AS ok`).then((x) => x.ok);
+
+    results['contact_photos_rls_enabled'] = (await scalar<{ ok: boolean }>(
+      "SELECT relrowsecurity AS ok FROM pg_class WHERE relname='contact_photos' AND relkind='r'")).ok === true;
+    results['contact_photos_runtime_privileges_scoped'] = await scalar<{ ok: boolean }>(
+      `SELECT has_table_privilege('doctorsale_app','public.contact_photos','SELECT,INSERT,UPDATE,DELETE')
+          AND NOT has_table_privilege('doctorsale_app','public.contact_photos','TRUNCATE') AS ok`).then((x) => x.ok);
+    results['contact_photos_single_ready_per_contact'] = await scalar<{ ok: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='contact_photos_one_ready_per_contact'
+          AND indexdef LIKE '%WHERE (storage_status = ''ready''::text)%') AS ok`).then((x) => x.ok);
+    results['contact_photos_stale_upload_sweeper'] = await scalar<{ ok: boolean }>(
+      `SELECT position('stale_photos' in pg_get_functiondef('public.sweep_stale_private_file_uploads()'::regprocedure)) > 0 AS ok`).then((x) => x.ok);
+    results['contact_professional_tags_rls_enabled'] = (await scalar<{ ok: boolean }>(
+      "SELECT relrowsecurity AS ok FROM pg_class WHERE relname='contact_professional_tags' AND relkind='r'")).ok === true;
+    results['contact_professional_tags_runtime_privileges_scoped'] = await scalar<{ ok: boolean }>(
+      `SELECT has_table_privilege('doctorsale_app','public.contact_professional_tags','SELECT,INSERT,DELETE')
+          AND NOT has_table_privilege('doctorsale_app','public.contact_professional_tags','UPDATE')
+          AND NOT has_table_privilege('doctorsale_app','public.contact_professional_tags','TRUNCATE') AS ok`).then((x) => x.ok);
+    results['conversation_tags_rls_enabled'] = (await scalar<{ ok: boolean }>(
+      "SELECT relrowsecurity AS ok FROM pg_class WHERE relname='conversation_tags' AND relkind='r'")).ok === true;
+    results['conversation_tags_runtime_privileges_scoped'] = await scalar<{ ok: boolean }>(
+      `SELECT has_table_privilege('doctorsale_app','public.conversation_tags','SELECT,INSERT,DELETE')
+          AND NOT has_table_privilege('doctorsale_app','public.conversation_tags','UPDATE')
+          AND NOT has_table_privilege('doctorsale_app','public.conversation_tags','TRUNCATE') AS ok`).then((x) => x.ok);
 
     const failed = Object.entries(results).filter(([, ok]) => !ok).map(([k]) => k);
     console.log(JSON.stringify({ event: 'db_checks', passed: Object.keys(results).length - failed.length, total: Object.keys(results).length, failed, results }));

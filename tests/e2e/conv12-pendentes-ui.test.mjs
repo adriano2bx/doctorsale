@@ -2,7 +2,7 @@
 // Pré-requisitos: API de teste (BASE_URL), frontend servido na mesma origem do proxy /api (APP_URL), Postgres de teste
 // com o banco migrado e semeado (DOCTORSALE_E2E_DB_CONTAINER, DOCTORSALE_E2E_DB_NAME), fixtures sintéticos do CONV-12
 // aplicados, Chrome (CHROME_BIN ou /usr/bin/google-chrome) e a senha de seed em SECRETS_DIR/seed_password.txt.
-// Cenários: desktop 1440x900 (lista Pendentes, filtros, gate de janela 24 h, retomada, envio com observação, timeline)
+// Cenários: desktop 1440x900 (lista Pendentes, filtros, gate de janela 24 h, retomada, lembrete no sino, envio com observação, timeline)
 // e mobile 390x844 (sem rolagem horizontal). Privacidade: agente B não vê pendência "Do agente" de A.
 // Evidência: EVIDENCE_DIR (padrão artifacts/qa/conv12-pendentes-20261210) com capturas e results.json.
 // Uso: node tests/e2e/conv12-pendentes-ui.test.mjs. Código de saída 0 somente se todos os cenários passam.
@@ -104,6 +104,16 @@ async function run() {
       await openAtendimento(page);
     });
 
+    await step('CTT-28: tags profissionais aparecem no cabeçalho da conversa', async () => {
+      await page.click('button[role="tab"]', 'Minhas Conversas');
+      await page.waitFor(`[...document.querySelectorAll('.qc .nm')].some((e) => e.textContent.trim() === ${JSON.stringify(NAME.ativa)})`, { timeout: 8000, label: 'conversa para cabeçalho CTT-28' });
+      await clickItemByName(page, '.qc', NAME.ativa);
+      await page.waitFor('!!document.querySelector(".ch-h .professional-tags") && [...document.querySelectorAll(".ch-h .professional-tags button")].some(b=>b.textContent.includes("Incluir Tag Profissional"))', { timeout: 10000, label: 'controle de tag profissional no cabeçalho' });
+      const header=await page.evaluate('document.querySelector(".ch-h .professional-tags")?.textContent.trim()');
+      assert.match(header,/Incluir Tag Profissional/);
+      await page.click('button[role="tab"]','Pendentes');
+    });
+
     await step('aba Pendentes lista pública da fila, própria "Do agente" e não lista conversa em atendimento', async () => {
       await page.click('button[role="tab"]', 'Pendentes');
       await page.waitFor('document.querySelectorAll(".cp-item").length >= 3', { timeout: 10000, label: 'itens de pendentes' });
@@ -163,15 +173,23 @@ async function run() {
       assert.match(modal, /Do agente/);
       assert.match(modal, /Pública/);
       assert.match(modal, /Observação \(opcional\)/);
+      assert.match(modal, /Lembrar em \(opcional\)/);
       results.push({ name: 'modal Enviar para pendentes aberto (captura)', status: 'PASS', detail: null, screenshot: await shot(page, 'desktop-04a-modal-enviar-pendentes.png') });
       results[results.length - 1].name = 'modal Enviar para pendentes aberto (captura)';
       assert.equal(await page.evaluate('document.querySelector("[role=\\"dialog\\"] textarea").maxLength'), 300, 'limite explícito de 300 caracteres');
       await page.evaluate('document.querySelector(\'input[name^="pdv-"][value="publica"]\').click()');
       await page.setField('textarea', NOTE_SENT, { within: '[role="dialog"]' });
+      const reminderLocal = await page.evaluate(`(() => { const d=new Date(Date.now()+7200000); const z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes()); })()`);
+      await page.setField('input[type="datetime-local"]', reminderLocal, { within: '[role="dialog"]' });
+      assert.equal(await page.valueByLabel('Lembrar em (opcional)', { within: '[role="dialog"]' }), reminderLocal, 'campo de data/hora recebe o valor escolhido');
       await page.click('button', 'Enviar para pendentes', { within: '[role="dialog"]' });
       await page.waitFor('document.body.textContent.includes("enviada para pendentes")', { timeout: 10000, label: 'aviso de envio' });
       assert.equal(stateOf(NAME.ativa), 'pendente|publica');
       assert.equal(sql(`SELECT count(*) FROM conversation_pendencies cp JOIN conversations c ON c.id=cp.conversation_id JOIN contacts ct ON ct.id=c.contact_id WHERE ct.full_name='${NAME.ativa}' AND cp.resolved_at IS NULL AND cp.note='${NOTE_SENT}'`), '1');
+      assert.equal(sql(`SELECT count(*) FROM conversation_pendencies cp JOIN conversations c ON c.id=cp.conversation_id JOIN contacts ct ON ct.id=c.contact_id WHERE ct.full_name='${NAME.ativa}' AND cp.resolved_at IS NULL AND cp.remind_at > now()+interval '1 hour' AND cp.created_by_user_id=(SELECT id FROM users WHERE email_norm='${EMAIL.agenteA}')`), '1', 'data/hora futura gravada para o criador');
+      const reminderList = await page.evaluate(`fetch('/api/conversations/pending-reminders').then(r=>r.json())`);
+      assert.ok(!reminderList.items.some((x) => x.conversationId === idOf(NAME.ativa)), 'API não deve expor conteúdo ou ID da conversa no alerta');
+      assert.ok(reminderList.items.every((x) => !('conversationId' in x)), 'contrato do alerta não inclui id da conversa');
       // Timeline: rótulo fixo, sem a observação. A observação só aparece na barra de pendência (não na linha do tempo).
       await page.click('.dt-tabs button', 'Histórico');
       await page.waitFor('document.body.textContent.includes("Enviada para pendentes")', { timeout: 8000, label: 'evento na timeline' });
@@ -184,6 +202,31 @@ async function run() {
       assert.equal(sql(`SELECT count(*) FROM audit_events WHERE detail::text LIKE '%${NOTE_SENT}%'`), '0');
     });
     results[results.length - 1].screenshot = await shot(page, 'desktop-04-enviada-com-observacao.png');
+
+    await step('lembrete vencido aparece no sino sem dados do contato e permite baixa', async () => {
+      const id = idOf(NAME.ativa);
+      const unreadBefore = await page.evaluate(`(() => {
+        const label = document.querySelector('button[aria-label^="Lembretes"]')?.getAttribute('aria-label') ?? '';
+        return Number(label.match(/, (\\d+) não lidos/)?.[1] ?? 0);
+      })()`);
+      sql(`UPDATE conversation_pendencies SET remind_at=now()-interval '1 second' WHERE conversation_id='${id}' AND resolved_at IS NULL AND remind_at IS NOT NULL`);
+      assert.equal(sql(`SELECT count(*) FROM conversation_pendencies WHERE conversation_id='${id}' AND resolved_at IS NULL AND remind_at<=now()`), '1', 'lembrete salvo e vencido para testar a notificação');
+      const unreadAfter = unreadBefore + 1;
+      await page.waitFor(`document.querySelector('button[aria-label^="Lembretes"]')?.getAttribute('aria-label').includes('${unreadAfter} não lidos')`, { timeout: 30000, label: 'contador de lembretes no sino' });
+      await page.click('button[aria-label^="Lembretes"]');
+      await page.waitFor('document.body.textContent.includes("Pendência para retomar")', { timeout: 5000, label: 'alerta de pendência no sino' });
+      const text = await page.text('.notification-popover');
+      assert.ok(!text.includes(NAME.ativa) && !text.includes(NOTE_SENT), 'alerta não revela contato nem observação');
+      const clickedPendingRead = await page.evaluate(`(() => {
+        const item = [...document.querySelectorAll('.notification-popover li')].find((li) => li.textContent.includes('Pendência para retomar'));
+        const button = [...(item?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes('Marcar lido'));
+        button?.click();
+        return !!button;
+      })()`);
+      assert.equal(clickedPendingRead, true, 'localiza e baixa especificamente o lembrete de pendência');
+      assert.equal(sql(`SELECT count(*) FROM conversation_pendencies WHERE conversation_id='${id}' AND reminder_read_at IS NOT NULL AND resolved_at IS NULL`), '1', 'leitura fica persistida');
+      return { alertaInternoSemConteudoDoContato: true };
+    });
 
     await step('mobile 390x844: Pendentes sem rolagem horizontal', async () => {
       await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
@@ -214,6 +257,8 @@ async function run() {
         await pageB.waitFor('!document.body.textContent.includes("Carregando")', { timeout: 8000, label: 'carregamento da lista' });
         const names = await listNames(pageB);
         assert.ok(!names.includes(NAME.doAgente), 'pendência Do agente vazou para outro agente');
+      const reminders = await pageB.evaluate(`fetch('/api/conversations/pending-reminders').then(r=>r.json())`);
+      assert.equal(reminders.items.length, 0, 'agente B não recebe o lembrete criado por A');
         return { itensVistosPorB: names.length };
       });
       await step('privacidade: agente B não consegue abrir a pendência "Do agente" de A pela API', async () => {

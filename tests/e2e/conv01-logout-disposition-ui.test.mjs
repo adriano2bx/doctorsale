@@ -2,11 +2,12 @@
 // Pré-requisitos: API descartável (BASE_URL), frontend servido (APP_URL, mesma origem que o proxy /api),
 // Postgres de teste com rótulo com.doctorsale.test=true (DOCTORSALE_TEST_DB_CONTAINER, nome doctorsale-test-*),
 // Chrome (CHROME_BIN ou /usr/bin/google-chrome) e a senha de seed em SECRETS_DIR/seed_password.txt.
-// Cenários: desktop 1440x900 (cancelar com Escape, foco preso, manter) e mobile 390x844 (devolver à fila), agente sem
+// Cenários: desktop 1440x900 (cancelar com Escape, foco preso, manter, enviar para pendentes) e mobile 390x844 (devolver à fila), agente sem
 // conversas (sai direto). Verifica estado no banco após cada ação. Evidência em EVIDENCE_DIR (padrão: artifacts/qa/conv01-logout-disposition-20261210).
 // Uso: node tests/e2e/conv01-logout-disposition-ui.test.mjs
 // Código de saída: 0 somente se todos os cenários passam.
 import assert from 'node:assert/strict';
+import { randomInt, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,12 +22,19 @@ const APP = process.env.APP_URL ?? 'http://127.0.0.1:5274';
 const DB = process.env.DOCTORSALE_TEST_DB_CONTAINER ?? '';
 const SEED_PASSWORD_FILE = path.join(process.env.SECRETS_DIR ?? path.join(ROOT, 'secrets'), 'seed_password.txt');
 
-assert.match(DB, /^doctorsale-test-[a-z0-9-]+$/, 'defina DOCTORSALE_TEST_DB_CONTAINER=doctorsale-test-*');
+const EXPECTED_DB_PROJECT = process.env.DOCTORSALE_TEST_DB_PROJECT ?? '';
+assert.match(DB, /^[a-f0-9]{64}$|^doctorsale-[a-z0-9-]+-db-1$/, 'defina o container DB da stack de QA');
+assert.match(EXPECTED_DB_PROJECT, /^doctorsale-(?:test|qa|verify|readiness|c11|dsp02|convlogout|conv32|prm|d42qa|firstclient|flw|ctt|preview|transfer-queue)[a-z0-9-]*$/, 'defina o projeto Compose QA esperado');
+const DB_PROJECT = execFileSync('docker', ['inspect', '--format', '{{ index .Config.Labels "com.docker.compose.project" }}', DB], { encoding: 'utf8' }).trim();
+assert.equal(DB_PROJECT, EXPECTED_DB_PROJECT, 'container Postgres pertence ao projeto Compose QA esperado');
 const PASSWORD = fs.readFileSync(SEED_PASSWORD_FILE, 'utf8').trim();
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const results = [];
+const createdConversations = [];
+const createdContacts = [];
 const sql = (q) => execFileSync('docker', ['exec', '-i', DB, 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'doctorsale', '-tAc', q], { encoding: 'utf8' }).trim();
+const lit = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const sqlRows = (q) => sql(q).split('\n').filter(Boolean).map((l) => l.split('|'));
 const userId = (email) => sql(`SELECT id FROM users WHERE email_norm = '${email}'`);
 const convState = (ids) => sqlRows(`SELECT id, status, coalesce(assigned_user_id::text,'-'), queue_id, version FROM conversations WHERE id IN (${ids.map((i) => `'${i}'`).join(',')}) ORDER BY id`);
@@ -60,6 +68,7 @@ async function loginUi(page, email) {
   await page.waitFor('!!document.querySelector("form.login") || !!document.querySelector(".topbar")', { label: 'tela inicial' });
   const logged = await page.evaluate('!!document.querySelector(".topbar")');
   if (logged) return;
+  await page.setField('input[autocomplete="organization"]', ORG_A);
   await page.setField('input[type="email"]', email);
   await page.setField('input[type="password"]', PASSWORD);
   await page.click('button', 'Entrar');
@@ -81,10 +90,28 @@ const dialogState = (page) => page.evaluate(`(() => {
 })()`);
 
 async function setupAccepted(cookieEmail, n) {
-  const { cookie } = await login(ORG_A, cookieEmail);
-  const rows = sqlRows(`SELECT c.id FROM conversations c JOIN queues q ON q.id = c.queue_id WHERE c.status='fila' AND q.name='Entrada' AND c.assigned_user_id IS NULL ORDER BY c.id LIMIT ${n}`);
-  const ids = rows.map((r) => r[0]);
-  assert.equal(ids.length, n, `fixture: faltam conversas em fila para ${n} aceites`);
+  const auth = await login(ORG_A, cookieEmail);
+  const { cookie } = auth;
+  const entrada = auth.me.scope.queues.find((q) => q.name === 'Entrada');
+  assert.ok(entrada, 'fila Entrada disponível para o agente');
+  const ids = [];
+  for (let i=0;i<n;i+=1) {
+    const contactId=randomUUID();
+    const conversationId=randomUUID();
+    const phone=`00977${String(randomInt(0,100000000)).padStart(8,'0')}`;
+    const label=`Contato Sintético CONV01 ${conversationId.slice(0,8)}`;
+    const id=sql(`BEGIN;
+      INSERT INTO public.contacts(id,organization_id,full_name,phone_digits,status,relationship,category)
+      VALUES(${lit(contactId)},${lit(auth.me.org.id)},${lit(label)},${lit(phone)},'Ativo','Cliente','Cliente');
+      INSERT INTO public.conversations(id,organization_id,contact_id,channel_id,queue_id,status,assigned_user_id,version)
+      VALUES(${lit(conversationId)},${lit(auth.me.org.id)},${lit(contactId)},${lit(entrada.channelId)},${lit(entrada.id)},'fila',NULL,1)
+      RETURNING id;
+      COMMIT;`).split('\n').findLast((line)=>/^[0-9a-f-]{36}$/i.test(line));
+    assert.equal(id,conversationId,'fixture sintética criada no tenant e fila esperados');
+    createdContacts.push(contactId);
+    createdConversations.push(conversationId);
+    ids.push(conversationId);
+  }
   for (const id of ids) {
     const r = await call('POST', `/api/conversations/${id}/accept`, { cookie, body: {} });
     assert.equal(r.status, 200, `aceite falhou (${r.status})`);
@@ -114,13 +141,13 @@ try {
     return { shot: s };
   });
 
-  await step('desktop · Sair com conversas abre diálogo com contagem do servidor e sem "pendentes"', async () => {
+  await step('desktop · Sair com conversas abre diálogo com contagem do servidor e as três destinações', async () => {
     await pageD.click('button', 'Sair');
     await pageD.waitFor('!!document.querySelector("[aria-labelledby=\\"logout-disposition-title\\"]")', { label: 'diálogo' });
     const st = await dialogState(pageD);
     assert.match(st.text, new RegExp(`Você tem ${idsDesktop.length} conversas abertas atribuídas a você`));
-    assert.deepEqual(st.buttons, ['Manter com o agente', 'Devolver à fila', 'Cancelar'], 'opções fixas, sem pendentes');
-    assert.ok(!/pendente/i.test(st.text) && !st.buttons.some((b) => /pendente/i.test(b)), 'sem opção de pendentes');
+    assert.deepEqual(st.buttons, ['Manter com o agente', 'Devolver à fila', 'Enviar para pendentes', 'Cancelar'], 'opções fixas de CONV-01');
+    assert.match(st.text, /privadas para você retomar/i, 'avisa que a pendência fica privada para o agente');
     assert.equal(st.activeText, 'Cancelar', 'foco inicial em Cancelar');
     const shotName = await shot(pageD, '02-desktop-dialogo.png');
     return { state: st, shot: shotName };
@@ -201,11 +228,32 @@ try {
     return { dialog: st, states: after, auditTrail: trail, shot: shotDialog, shotAfter: await shot(pageM, '06-mobile-apos-devolver.png') };
   });
 
+  await step('desktop · "Enviar para pendentes" mantém pendências privadas ao agente e encerra a sessão', async () => {
+    const ids = await setupAccepted(EMAIL.agenteA, 1);
+    const pageP = await freshPage(chrome, 1440, 900);
+    await pageP.goto(APP);
+    await loginUi(pageP, EMAIL.agenteA);
+    await pageP.click('button', 'Sair');
+    await pageP.waitFor('!!document.querySelector("[aria-labelledby=\\"logout-disposition-title\\"]")', { label: 'diálogo pendentes' });
+    await pageP.click('button', 'Enviar para pendentes', { exact: false });
+    await pageP.waitFor('!!document.querySelector("form.login")', { label: 'login após pendentes' });
+    const states = convState(ids);
+    assert.equal(states[0][1], 'pendente');
+    assert.equal(states[0][2], uidA, 'atribuição preservada para retomada');
+    assert.equal(activeSessions(uidA), 0, 'sessão revogada');
+    const pending = sqlRows(`SELECT visibility, coalesce(note,'-'), created_by_user_id FROM conversation_pendencies WHERE conversation_id='${ids[0]}' AND resolved_at IS NULL`)[0];
+    assert.equal(pending[0], 'agente');
+    assert.equal(pending[1], '-');
+    assert.equal(pending[2], uidA);
+    await pageP.close();
+    return { state: states[0], visibility: pending[0], note: pending[1] };
+  });
+
   // Cenário 3 · agente sem conversas abertas: sai direto, sem diálogo.
   await step('agente sem conversas: Sair vai direto para o login, sem diálogo', async () => {
     const pageZ = await freshPage(chrome, 1440, 900);
     await pageZ.goto(APP);
-    await loginUi(pageZ, EMAIL.agenteB);
+    await loginUi(pageZ, EMAIL.semFila);
     await pageZ.click('button', 'Sair');
     await new Promise((r) => setTimeout(r, 800));
     const diag = await pageZ.evaluate(`({ login: !!document.querySelector('form.login'), dialog: !!document.querySelector('[aria-labelledby="logout-disposition-title"]'), alert: document.querySelector('[role="alert"]')?.textContent ?? null, top: !!document.querySelector('.topbar') })`);
@@ -216,6 +264,18 @@ try {
   });
 } finally {
   await chrome.close();
+  if(createdConversations.length){
+    const convArray=`ARRAY[${createdConversations.map(lit).join(',')}]::uuid[]`;
+    const contactArray=`ARRAY[${createdContacts.map(lit).join(',')}]::uuid[]`;
+    sql(`BEGIN;
+      DELETE FROM public.conversation_events WHERE conversation_id=ANY(${convArray});
+      DELETE FROM public.messages WHERE conversation_id=ANY(${convArray});
+      DELETE FROM public.conversation_pendencies WHERE conversation_id=ANY(${convArray});
+      DELETE FROM public.audit_events WHERE object_type='conversation' AND object_id=ANY(ARRAY[${createdConversations.map(lit).join(',')}]::text[]);
+      DELETE FROM public.conversations WHERE id=ANY(${convArray});
+      DELETE FROM public.contacts WHERE id=ANY(${contactArray});
+    COMMIT;`);
+  }
 }
 
 const failed = results.filter((r) => r.status !== 'PASS');

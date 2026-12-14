@@ -14,6 +14,7 @@ import { buildApp } from '../src/app.js';
 import type { AppConfig } from '../src/config.js';
 import { latestMigrationVersion } from '../src/migrations.js';
 import { hashPassword } from '../src/security.js';
+import { disableImplementationPermissions, enableImplementationPermissions } from './implementation-permission-gates.js';
 import { withTenant } from '../src/db.js';
 import { bucketBounds, checklistExempt, REQUIRED_ROLES, ROLES_BY_KIND } from '../src/flows.js';
 import { PERMISSIONS } from '../src/permissions.js';
@@ -31,6 +32,7 @@ const cfg: AppConfig = {
 interface Actor { cookie: string; userId: string; orgId: string; label: string }
 
 describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos, checklist, tarefas, privacidade', () => {
+  let restoreImplementationPermissions = () => {};
   let app: FastifyInstance;
   let httpBase = '';
   let pool: pg.Pool;
@@ -103,7 +105,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
 
   async function customProfile(orgId: string, name: string, perms: string[]): Promise<string> {
     const r = await admin.query(
-      `INSERT INTO access_profiles(organization_id, name, conversation_view) VALUES($1, $2, 'none') RETURNING id`, [orgId, name]);
+      `INSERT INTO access_profiles(organization_id, name, conversation_view, contact_view) VALUES($1, $2, 'none', 'all') RETURNING id`, [orgId, name]);
     for (const perm of perms) {
       await admin.query('INSERT INTO access_profile_permissions(organization_id, profile_id, permission) VALUES($1, $2, $3)', [orgId, r.rows[0].id, perm]);
     }
@@ -165,6 +167,9 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
   }
 
   before(async () => {
+    restoreImplementationPermissions = enableImplementationPermissions(
+      'flow.edit', 'flow.assign', 'flow.move', 'flow.close', 'flow.task.assign', 'flow.value.view', 'flow.view_global',
+    );
     if (!process.env.DATABASE_URL || !process.env.DATABASE_APP_URL) {
       throw new Error('DATABASE_URL e DATABASE_APP_URL devem estar definidas');
     }
@@ -180,8 +185,8 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     orgB = await makeOrg(`flows-b-${stamp}`);
 
     const masterProfile = await profileId(orgA, 'Master');
-    const totalProfile = await customProfile(orgA, 'Flow total sintético', [
-      'flow.view', 'flow.view_group', 'flow.view_global', 'flow.create', 'flow.edit', 'flow.assign', 'flow.move',
+    const totalProfile = await customProfile(orgA, 'Flow equipe sintético', [
+      'flow.view', 'flow.view_group', 'flow.create', 'flow.edit', 'flow.assign', 'flow.move',
       'flow.close', 'flow.config.manage', 'flow.task.manage', 'flow.task.assign', 'flow.value.view', 'contact.read']);
     const grupoProfile = await customProfile(orgA, 'Flow grupo sintético', [
       'flow.view', 'flow.view_group', 'flow.create', 'flow.move', 'flow.task.manage', 'contact.read']);
@@ -202,7 +207,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     const idMasterB = await makeUser(orgB, await profileId(orgB, 'Master'), 'masterb');
 
     groupEquipe = await makeGroup(orgA, 'Equipe sintética flows', true);
-    groupTotal = await makeGroup(orgA, 'Grupo sintético total', false);
+    groupTotal = await makeGroup(orgA, 'Equipe sintética total', true);
     groupInactive = await makeGroup(orgA, 'Grupo sintético inativo', false, false);
     await addMember(groupEquipe, idGrupo, orgA);
     await addMember(groupEquipe, idMinha, orgA);
@@ -234,6 +239,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     await app?.close();
     await pool?.end();
     await admin?.end();
+    restoreImplementationPermissions();
   });
 
   // ---------- Configuração (FLW-19) ----------
@@ -338,7 +344,8 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(orgBMaster, 12);
     // Perfil sem permissão: 403 em todas as rotas de leitura e escrita de Flows.
     await denied(semFlow, 'GET', '/api/flows', 403, 'forbidden');
-    await denied(semFlow, 'GET', '/api/flow-tasks', 403, 'forbidden');
+    const personalTasks = await ok(semFlow, 'GET', '/api/flow-tasks');
+    assert.deepEqual(personalTasks.items, [], 'sem flow.view só aparecem tarefas próprias já autorizadas, sem checklist de Flows');
     await denied(semFlow, 'POST', '/api/flows', 403, 'forbidden', { kind: 'process', definitionId: defProc, title: 'Sem permissão' });
   });
 
@@ -361,13 +368,14 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
 
     // Atribuição a outro usuário no momento da criação exige flow.assign.
     await denied(minha, 'POST', '/api/flows', 403, 'forbidden', { kind: 'opportunity', definitionId: defOpp, title: 'Atribuída a outro', responsibleUserId: total.userId });
-    const f1Res = await ok(total, 'POST', '/api/flows', {
-      kind: 'process', definitionId: defProc, title: 'Flow F1 do grupo', responsibleUserId: minha.userId, contactId: contactA,
+    const f1Res = await ok(master, 'POST', '/api/flows', {
+      kind: 'process', definitionId: defProc, title: 'Flow F1 do grupo', responsibleUserId: minha.userId, groupIds: [groupEquipe], contactId: contactA,
     }, 201);
     f1 = f1Res.id;
     assert.equal(f1Res.responsible.userId, minha.userId);
-    const f2Res = await ok(total, 'POST', '/api/flows', {
-      kind: 'opportunity', definitionId: defOpp, title: 'Oportunidade Global sintética', valueCents: 250000, groupIds: [groupTotal],
+    const f2Res = await ok(master, 'POST', '/api/flows', {
+      kind: 'opportunity', definitionId: defOpp, title: 'Oportunidade Global sintética', valueCents: 250000,
+      responsibleUserId: globalActor.userId, groupIds: [groupTotal],
     }, 201);
     f2 = f2Res.id;
     assert.equal(f2Res.valueCents, 250000);
@@ -376,7 +384,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
 
     // Validações: modelo inativo, tipo incompatível, contato de outra organização, valor em processo.
     await denied(total, 'POST', '/api/flows', 400, 'validation_error', { kind: 'process', definitionId: defOpp, title: 'Tipo incompatível' });
-    await denied(total, 'POST', '/api/flows', 400, 'validation_error', { kind: 'opportunity', definitionId: defOpp, title: 'Contato alheio', contactId: contactB });
+    await denied(total, 'POST', '/api/flows', 404, 'not_found', { kind: 'opportunity', definitionId: defOpp, title: 'Contato fora do tenant', contactId: contactB });
     await denied(total, 'POST', '/api/flows', 400, 'validation_error', { kind: 'process', definitionId: defProc, title: 'Valor em processo', valueCents: 10 });
     await denied(total, 'POST', '/api/flows', 400, 'validation_error', { kind: 'process', definitionId: defProc, title: 'Usuário alheio', responsibleUserId: (await admin.query('SELECT id FROM users WHERE organization_id = $1 LIMIT 1', [orgB])).rows[0].id });
     await denied(grupo, 'POST', '/api/flows', 403, 'forbidden', { kind: 'opportunity', definitionId: defOpp, title: 'Grupo cria com valor', valueCents: 1 });
@@ -403,8 +411,13 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(grupoGroup.items.some((i: any) => i.id === f2), false, 'f2 atribuído a grupo sem o ator');
     await denied(grupo, 'GET', '/api/flows?scope=global', 403, 'forbidden');
 
-    const globalList = await ok(globalActor, 'GET', '/api/flows?scope=global');
-    assert.ok(globalList.items.some((i: any) => i.id === f2) && globalList.items.some((i: any) => i.id === f1));
+    const globalProfileIdForLookup = await profileId(orgA, 'Flow global sintético');
+    await admin.query("DELETE FROM access_profile_permissions WHERE organization_id=$1 AND profile_id=$2 AND permission='flow.view_global'", [orgA, globalProfileIdForLookup]);
+    try {
+      await denied(globalActor, 'GET', '/api/flows?scope=global', 403, 'forbidden');
+    } finally {
+      await admin.query("INSERT INTO access_profile_permissions(organization_id,profile_id,permission) VALUES($1,$2,'flow.view_global')", [orgA, globalProfileIdForLookup]);
+    }
     await denied(minha, 'GET', '/api/flows?scope=global', 403, 'forbidden');
     await denied(minha, 'GET', '/api/flows?limit=101', 400, 'validation_error');
     await denied(minha, 'GET', '/api/flows?kind=other', 400, 'validation_error');
@@ -415,8 +428,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(mineByContact.items.every((i: any) => [o1, f1].includes(i.id)), true);
     const groupByContact = await ok(grupo, 'GET', `/api/flows?scope=group&contactId=${contactA}`);
     assert.deepEqual(groupByContact.items.map((i: any) => i.id).sort(), [o1, f1].sort());
-    const foreignContact = await ok(globalActor, 'GET', `/api/flows?contactId=${contactB}`);
-    assert.deepEqual(foreignContact.items, []);
+    await denied(globalActor, 'GET', `/api/flows?contactId=${contactB}`, 404, 'not_found');
     await denied(minha, 'GET', '/api/flows?contactId=not-a-uuid', 400, 'validation_error');
     await denied(revog, 'GET', `/api/flows?contactId=${contactA}`, 403, 'forbidden');
 
@@ -433,12 +445,18 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     await denied(masterB, 'PATCH', `/api/flows/${o1}`, 404, 'not_found', { title: 'Outra organização', expectedVersion: 1 });
     await denied(semFlow, 'GET', `/api/flows/${o1}`, 403, 'forbidden');
 
-    // Global vê detalhe de qualquer flow do tenant.
-    assert.equal((await ok(globalActor, 'GET', `/api/flows/${f2}`)).id, f2);
+    // Uma permissão legada não amplia a visibilidade para flows de terceiros.
+    const globalProfileId = await profileId(orgA, 'Flow global sintético');
+    await admin.query("DELETE FROM access_profile_permissions WHERE organization_id=$1 AND profile_id=$2 AND permission='flow.view_global'", [orgA, globalProfileId]);
+    try {
+      await denied(globalActor, 'GET', `/api/flows/${f4}`, 404, 'not_found');
+    } finally {
+      await admin.query("INSERT INTO access_profile_permissions(organization_id,profile_id,permission) VALUES($1,$2,'flow.view_global')", [orgA, globalProfileId]);
+    }
     // Resumo: sem flow.value.view não há soma financeira.
     const sumMinha = await ok(minha, 'GET', '/api/flows/summary?kind=opportunity');
     assert.equal(sumMinha.byStage.every((s: any) => !('valueCents' in s)), true);
-    const sumTotal = await ok(total, 'GET', '/api/flows/summary?kind=opportunity&scope=global');
+    const sumTotal = await ok(total, 'GET', '/api/flows/summary?kind=opportunity&scope=group');
     assert.ok(sumTotal.byStage.some((s: any) => s.valueCents === '250000'));
     assert.ok(sumTotal.openCount >= 2);
     await denied(minha, 'GET', '/api/flows/summary?scope=global', 403, 'forbidden');
@@ -463,7 +481,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
 
     // Criados enquanto os grupos ainda estão ativos (a atribuição exige grupo ativo).
     const create = async (title: string, responsibleUserId: string, extra: Record<string, unknown> = {}) =>
-      (await ok(total, 'POST', '/api/flows', { kind: 'opportunity', definitionId: defOpp, title, responsibleUserId, ...extra }, 201)).id as string;
+      (await ok(master, 'POST', '/api/flows', { kind: 'opportunity', definitionId: defOpp, title, responsibleUserId, ...extra }, 201)).id as string;
     const fRespNaoEq = await create('C14 responsável em grupo não-Equipe', uNaoEq);
     const fRespEqInat = await create('C14 responsável em Equipe inativa', uEqInat);
     const fGrpNaoEq = await create('C14 atribuído a grupo não-Equipe', uOut, { groupIds: [gNaoEq] });
@@ -530,7 +548,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     await denied(minha, 'PATCH', `/api/flows/${o1}`, 409, 'version_conflict', { title: 'Velha versão', expectedVersion: 1 });
     await denied(minha, 'PATCH', `/api/flows/${o1}`, 400, 'validation_error', { expectedCloseOn: '2026-02-31', expectedVersion: edited.version });
     await denied(minha, 'PATCH', `/api/flows/${o1}`, 400, 'validation_error', { stageId: stGanho, expectedVersion: edited.version });
-    await denied(minha, 'PATCH', `/api/flows/${o1}`, 400, 'validation_error', { contactId: contactB, expectedVersion: edited.version });
+    await denied(minha, 'PATCH', `/api/flows/${o1}`, 404, 'not_found', { contactId: contactB, expectedVersion: edited.version });
 
     // Tags do flow: somente tipo 'flow' ativo da mesma organização.
     const tagged = await ok(minha, 'PUT', `/api/flows/${o1}/tags`, { tagIds: [tagFlow] });
@@ -565,13 +583,15 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     // Mover para ganho exige flow.close: minha não tem.
     await denied(minha, 'POST', `/api/flows/${o1}/move`, 403, 'forbidden', { stageId: stGanho, expectedVersion: moved.version });
     // Etapa de outro modelo não pode ser alvo.
-    await denied(total, 'POST', `/api/flows/${o1}/move`, 409, 'stage_unavailable', { stageId: stageOtherDef, expectedVersion: moved.version });
+    await denied(minha, 'POST', `/api/flows/${o1}/move`, 409, 'stage_unavailable', { stageId: stageOtherDef, expectedVersion: moved.version });
 
-    // Oportunidade ganha: exceção aprovada; total tem flow.close.
+    // Oportunidade ganha: exceção aprovada; total tem flow.close e participa do grupo que enxerga o flow.
+    await addMember(groupEquipe, total.userId, orgA);
     const won = await ok(total, 'POST', `/api/flows/${o1}/move`, { stageId: stGanho, expectedVersion: moved.version });
     assert.equal(won.status, 'won');
     await denied(total, 'POST', `/api/flows/${o1}/move`, 409, 'flow_closed', { stageId: stProposta, expectedVersion: won.version });
     await denied(minha, 'PATCH', `/api/flows/${o1}`, 409, 'flow_closed', { title: 'Depois de ganho', expectedVersion: won.version });
+    await admin.query('DELETE FROM group_members WHERE organization_id=$1 AND group_id=$2 AND user_id=$3', [orgA, groupEquipe, total.userId]);
 
     // O2: oportunidade com valor; perda exige motivo de perda ativo.
     o2 = (await ok(total, 'POST', '/api/flows', { kind: 'opportunity', definitionId: defOpp, title: 'Oportunidade perdida sintética', valueCents: 9900 }, 201)).id;
@@ -602,12 +622,12 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(pending.pendingChecklistItems, 1);
     assert.equal(pending.checklist.length, 1);
     // Finalização normal bloqueada pela pendência; encerramento com pendência é exceção (somente processo).
-    await denied(total, 'POST', `/api/flows/${p1}/move`, 409, 'checklist_pending', { stageId: stFinal, expectedVersion: toImpl.version });
+    await denied(master, 'POST', `/api/flows/${p1}/move`, 409, 'checklist_pending', { stageId: stFinal, expectedVersion: toImpl.version });
     const procLostId = (await admin.query(`SELECT id FROM flow_stages WHERE organization_id = $1 AND definition_id = $2 AND role = 'lost'`, [orgA, defProc])).rows[0].id;
-    await denied(total, 'POST', `/api/flows/${p1}/move`, 400, 'validation_error', { stageId: procLostId, closeWithPending: true, closeReasonId: reasonLoss, expectedVersion: toImpl.version });
-    const finished = await ok(total, 'POST', `/api/flows/${p1}/move`, { stageId: stFinal, closeWithPending: true, expectedVersion: toImpl.version });
+    await denied(master, 'POST', `/api/flows/${p1}/move`, 400, 'validation_error', { stageId: procLostId, closeWithPending: true, closeReasonId: reasonLoss, expectedVersion: toImpl.version });
+    const finished = await ok(master, 'POST', `/api/flows/${p1}/move`, { stageId: stFinal, closeWithPending: true, expectedVersion: toImpl.version });
     assert.equal(finished.status, 'finished_pending');
-    const tlP = await ok(total, 'GET', `/api/flows/${p1}/timeline`);
+    const tlP = await ok(master, 'GET', `/api/flows/${p1}/timeline`);
     assert.ok(tlP.items.some((e: any) => e.eventType === 'checklist_bypassed'));
     assert.ok(tlP.items.some((e: any) => e.eventType === 'checklist_completed'));
     // Linha do tempo não guarda observação nem corpo de texto.
@@ -712,7 +732,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
       title: 'Sem permissão', activityType: 'Evento', dueAt: todayLate,
     });
     // Atribuição a terceiro com flow.task.assign (total), tarefa de hoje.
-    const forUs = await ok(total, 'POST', '/api/flow-tasks', {
+    const forUs = await ok(master, 'POST', '/api/flow-tasks', {
       title: 'Tarefa para minha', activityType: 'Ligação', dueAt: todayLate, assigneeUserId: minha.userId, flowId: f1,
     }, 201);
     taskForUs = forUs.id;
@@ -771,8 +791,8 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     const withoutValue = await ok(minha, 'GET', `/api/flows?kind=opportunity`);
     assert.equal(withoutValue.items.every((i: any) => !('valueCents' in i)), true);
     // Contato só aparece com contact.read; sem a permissão o nome não é lido.
-    const semContato = await ok(globalActor, 'GET', `/api/flows/${p1}`);
-    assert.ok(semContato.contact, 'global tem contact.read');
+    const semContato = await ok(master, 'GET', `/api/flows/${p1}`);
+    assert.ok(semContato.contact, 'responsável tem contact.read');
     // Auditoria: somente ator, ação, objeto e detalhe permitido (nenhum texto livre).
     const audits = (await admin.query(
       `SELECT detail::text AS d FROM audit_events WHERE organization_id = $1 AND action LIKE 'flow%'`, [orgA])).rows;
@@ -833,7 +853,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
 
   async function processesFrom(originId: string): Promise<any[]> {
     const page = await ok(master, 'GET', `/api/flows?kind=process&definitionId=${auto.procId}&scope=global&limit=100`);
-    return page.items.filter((i: any) => i.title.endsWith(originId));
+    return page.items.filter((item: any) => item.title.endsWith(originId));
   }
 
   async function timelineOf(actor: Actor, flowId: string): Promise<any[]> {

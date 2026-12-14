@@ -32,6 +32,20 @@ test('Usuários e Acesso: autorização no servidor, Master fixo, GAP, Equipe (C
   });
 
   try {
+    await t.test('catálogo: permissão de aprovação sem fluxo é apenas informativa e não pode ser concedida', async () => {
+      const catalog = await call('GET', '/api/access/catalog', { cookie: master.cookie });
+      assert.equal(catalog.status, 200);
+      const permission = catalog.data.permissions.find((entry) => entry.key === 'dsp.approve_volume');
+      assert.equal(permission?.grantable, false);
+      assert.match(permission?.label ?? '', /➕/);
+      const rejected = await call('POST', '/api/access/profiles', {
+        cookie: master.cookie,
+        body: { name: `Aprovação indisponível ${tag}`, conversationView: 'none', active: true, permissions: ['dsp.approve_volume'] },
+      });
+      assert.equal(rejected.status, 400);
+      assert.equal(rejected.data.error.code, 'permission_unavailable');
+    });
+
     await t.test('sem sessão ou sem access.view: 401 e 403 no servidor, mesmo com a interface oculta', async () => {
       assert.equal((await call('GET', '/api/access/profiles')).status, 401);
       assert.equal((await call('GET', '/api/access/profiles', { cookie: agent.cookie })).status, 403);
@@ -44,8 +58,17 @@ test('Usuários e Acesso: autorização no servidor, Master fixo, GAP, Equipe (C
       assert.equal((await call('POST', '/api/access/profiles', { cookie: agent.cookie, body: { name: 'Negado', conversationView: 'none', permissions: [] } })).status, 403);
     });
 
-    await t.test('perfis padrão: só os que têm matriz aprovada (sem Administrador, Gerente, Analista etc.)', () => {
-      assert.deepEqual(profiles0.map((p) => p.name).sort(), ['Agente', 'Agente (consulta)', 'Master', 'Supervisão'].sort());
+    await t.test('perfis padrão: nove modelos disponíveis sem permissões implícitas pelo nome', () => {
+      assert.deepEqual(profiles0.map((p) => p.name).sort(), [
+        'Administrador', 'Agente', 'Agente (consulta)', 'Analista', 'Financeiro', 'Gerente',
+        'Master', 'Profissional de agenda', 'Supervisor',
+      ].sort());
+      const additional = profiles0.filter((p) => ['Administrador', 'Analista', 'Financeiro', 'Gerente', 'Profissional de agenda'].includes(p.name));
+      for (const profile of additional) {
+        assert.equal(profile.conversationView, 'none', `${profile.name} começa sem visão`);
+        assert.deepEqual([...profile.permissions].sort(), profile.name === 'Administrador' ? ['contact.manager.edit'] : [],
+          `${profile.name} só recebe os grants explicitamente previstos no perfil padrão`);
+      }
       assert.equal(masterProfile.conversationView, 'all');
     });
 
@@ -143,6 +166,52 @@ test('Usuários e Acesso: autorização no servidor, Master fixo, GAP, Equipe (C
     assert.equal(equipe.status, 201);
     createdGroups.push(equipe.data.id);
 
+    await t.test('prévia PERM-05 usa o acesso efetivo sem trocar sessão nem abrir conteúdo', async () => {
+      const withSensitive = await call('POST', '/api/access/profiles', {
+        cookie: master.cookie,
+        body: { name: `Prévia sensível QA ${tag}`, conversationView: 'group', contactView: 'all', active: true,
+          permissions: ['conv.view', 'contact.read', 'contact.sensitive.read'] },
+      });
+      assert.equal(withSensitive.status, 201);
+      createdProfiles.push(withSensitive.data.id);
+      assert.equal((await assignAgent(withSensitive.data.id, [equipe.data.id])).status, 200);
+
+      const allowed = await call('GET', `/api/access/users/${agentRow.id}/visibility-preview`, { cookie: master.cookie });
+      assert.equal(allowed.status, 200);
+      assert.equal(allowed.data.effective, true);
+      assert.equal(allowed.data.conversations.canView, true);
+      assert.equal(allowed.data.conversations.view, 'group');
+      assert.ok(allowed.data.conversations.teamGroups.includes(`Equipe QA ${tag}`));
+      assert.ok(allowed.data.channels.items.some((c) => c.name === 'Canal simulado QA'));
+      assert.ok(allowed.data.queues.items.some((q) => q.name === 'Entrada QA'));
+      assert.equal(allowed.data.contacts.canView, true);
+      assert.equal(allowed.data.contacts.sensitiveData, true);
+      assert.ok(allowed.data.contacts.sensitiveFields.includes('CPF'));
+      assert.equal(allowed.data.email.canViewOwnLocalMailbox, true);
+      assert.equal(allowed.data.email.canViewOtherUsers, false);
+      assert.equal(allowed.data.email.externalChannelConnected, false);
+      assert.equal(allowed.data.contentLoaded, false);
+      assert.equal('conversationId' in allowed.data, false);
+
+      const withoutSensitive = await call('POST', '/api/access/profiles', {
+        cookie: master.cookie,
+        body: { name: `Prévia sem dado sensível QA ${tag}`, conversationView: 'group', contactView: 'all', active: true,
+          permissions: ['conv.view', 'contact.read'] },
+      });
+      assert.equal(withoutSensitive.status, 201);
+      createdProfiles.push(withoutSensitive.data.id);
+      assert.equal((await assignAgent(withoutSensitive.data.id, [equipe.data.id])).status, 200);
+      const hidden = await call('GET', `/api/access/users/${agentRow.id}/visibility-preview`, { cookie: master.cookie });
+      assert.equal(hidden.status, 200);
+      assert.equal(hidden.data.contacts.canView, true);
+      assert.equal(hidden.data.contacts.sensitiveData, false);
+      assert.deepEqual(hidden.data.contacts.sensitiveFields, []);
+
+      assert.equal((await call('GET', `/api/access/users/${agentRow.id}/visibility-preview`, { cookie: agent.cookie })).status, 403);
+      assert.equal((await call('GET', `/api/access/users/99999999-9999-4999-8999-999999999999/visibility-preview`, { cookie: master.cookie })).status, 404);
+      assert.equal((await assignAgent(visaoGrupo.data.id, [equipe.data.id])).status, 200);
+    });
+
     await t.test('Do meu grupo (C-14): grupo marcado Equipe com os dois membros libera a visão', async () => {
       assert.equal((await call('GET', `/api/conversations/${convId}`, { cookie: agent.cookie })).status, 200);
     });
@@ -170,7 +239,7 @@ test('Usuários e Acesso: autorização no servidor, Master fixo, GAP, Equipe (C
     // Transferência não é concedida ao Master por padrão: a concessão é decisão do cliente (perfil de transferência aqui).
     const transfere = await call('POST', '/api/access/profiles', {
       cookie: master.cookie,
-      body: { name: `Transfere QA ${tag}`, conversationView: 'scope', active: true,
+      body: { name: `Transfere QA ${tag}`, conversationView: 'scope', contactView: 'all', active: true,
         permissions: ['conv.view', 'conv.accept', 'conv.message', 'conv.close', 'conv.transfer', 'contact.read'] },
     });
     assert.equal(transfere.status, 201);

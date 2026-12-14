@@ -10,6 +10,7 @@ const ITEM = `Procedimento ${TAG}`;
 const CONVENIO = `Convênio ${TAG}`;
 const PLANO = `Plano ${TAG}`;
 const CPF = syntheticCpf();
+const BIRTH_DATE = '1989-04-17';
 let S = {};
 let convId;
 let contactId;
@@ -27,6 +28,8 @@ before(async () => {
   convId = inb.data.conversationId;
   const cid = await call('POST', '/api/contacts/search', { cookie: S.master.cookie, body: { by: 'phone', q: phone } });
   contactId = cid.data.items[0].id;
+  const birth = await call('PATCH', `/api/contacts/${contactId}`, { cookie: S.master.cookie, body: { birthDate: BIRTH_DATE } });
+  assert.equal(birth.status, 200);
   // Cadastro sensível no contato (CPF, convênio, plano) pelo agente com permissão.
   const patch = await call('PATCH', `/api/contacts/${contactId}`, { cookie: S.agente.cookie, body: { cpf: CPF, convenio: CONVENIO, plano: PLANO } });
   assert.equal(patch.status, 200);
@@ -59,8 +62,13 @@ test('Supervisão: contato sem CPF, convênio e plano no corpo; busca por CPF va
   assert.equal(card.data.cpf, null);
   assert.equal(card.data.convenio, null);
   assert.equal(card.data.plano, null);
+  assert.equal(card.data.birthDate, null);
   assert.equal(card.raw.includes(CPF), false);
   assert.equal(card.raw.includes(CONVENIO), false);
+  assert.equal(card.raw.includes(BIRTH_DATE), false);
+  const history = await call('GET', `/api/contacts/${contactId}/change-history`, { cookie: S.supervisao.cookie });
+  assert.equal(history.status, 200);
+  assert.equal(history.raw.includes(BIRTH_DATE), false, 'histórico não pode expor data de nascimento restrita');
   const byCpf = await call('POST', '/api/contacts/search', { cookie: S.supervisao.cookie, body: { by: 'cpf', q: CPF } });
   assert.deepEqual(byCpf.data.items, []);
   assert.equal(byCpf.raw.includes(CPF), false);

@@ -19,7 +19,7 @@ test('atividade realizada: autorização, validação, linha do tempo e isolamen
   const created=await call('POST',`/api/contacts/${contact.id}/activities`,{cookie:agentA.cookie,body:payload});
   assert.equal(created.status,201);assert.equal(created.data.description,payload.description);assert.equal(created.data.type,payload.type);assert.equal(created.data.responsible.id,masterA.me.user.id);assert.equal(created.data.recordedBy.id,agentA.me.user.id);assert.equal(created.data.source,'manual');
   const timeline=await call('GET',`/api/contacts/${contact.id}/activities`,{cookie:consulta.cookie});
-  assert.equal(timeline.status,200);const limited=timeline.data.items.find(x=>x.id===created.data.id);assert.ok(limited);assert.equal(limited.description,undefined);
+  assert.equal(timeline.status,200);assert.deepEqual(timeline.data.items,[]);
   const detailed=await call('GET',`/api/contacts/${contact.id}/activities`,{cookie:masterA.cookie});assert.equal(detailed.data.items.find(x=>x.id===created.data.id).description,payload.description);
   assert.equal((await call('GET',`/api/contacts/${contact.id}/activities`,{cookie:masterB.cookie})).status,404);
 });
@@ -35,12 +35,9 @@ test('C-08 no CTT-21: tipos ativos e personalizados, bloqueios, ever_used e hist
   const foreign=await newType(masterB.cookie,`Outra org CTT21 ${suffix}`,'Ligação');
   const base={description:`Atividade de catálogo QA ${suffix}`,occurredAt:new Date(Date.now()-60_000).toISOString(),responsibleUserId:masterA.me.user.id};
 
-  // Lista de tipos ativos: perfil de consulta lê sem access.view; inativos e de outro tenant ficam fora.
+  // Catálogo pode revelar contexto sensível: perfil sem contact.sensitive.read não o recebe.
   const list=await call('GET','/api/contact-activity-types',{cookie:consulta.cookie});
-  assert.equal(list.status,200);
-  assert.ok(list.data.items.some(x=>x.id===custom.id&&x.name===custom.name&&x.behavior==='Reunião online'));
-  assert.equal(list.data.items.some(x=>x.id===inactive.id),false);
-  assert.equal(list.data.items.some(x=>x.id===foreign.id),false);
+  assert.equal(list.status,403);
   assert.equal((await call('GET','/api/contact-activity-types')).status,401);
 
   // Tipo inativo, de outro tenant, inexistente ou sem nome do catálogo: 409 ou 400 estáveis, sem gravar.
