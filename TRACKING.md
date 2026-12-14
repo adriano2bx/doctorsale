@@ -1930,7 +1930,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 
 ### Organização e bootstrap do primeiro tenant · 2026-12-14
 - [x] Revisão focal `company.ts`/migrations/bootstrap: sem bypass de tenant/autorização nas configurações; relatório `docs/qa/ORG-CONFIG-BOOTSTRAP-AUTH-REVIEW-20261214.md`.
-- [ ] Provisionamento do tenant real continua sem fluxo: bootstrap é fixo de avaliação (slug/nome/tipo Saúde) e convite exige tenant existente. Requer implementação/configuração inicial específica; primeiro cliente NÃO LIBERADO.
+- [x] Bootstrap one-shot oferece modos `evaluation` e `customer`; este último valida slug, nome e tipo explícitos e foi coberto por integração PostgreSQL descartável com criação usando exatamente os valores informados.
+- [ ] Nenhum tenant real foi provisionado: dados de identidade/tipo do cliente não foram fornecidos nem aprovados. Convites exigem tenant existente; primeiro cliente NÃO LIBERADO até cadastro e gates gerais.
 - [ ] Não presumir nome, slug ou tipo do primeiro cliente; `org_type` é imutável na ativação. Revisão semântica global permanece aberta.
 ### PRD-05 · autorização antes do parse de upload de produto · 2026-12-14
 - [x] Confirmar sessão, grant e alvo tenant-scoped no `preParsing`, antes do corpo de até 20 MiB.

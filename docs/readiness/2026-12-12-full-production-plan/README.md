@@ -53,7 +53,7 @@ Quando `cookieSecure=true`, emissão, leitura, expiração e logout usam `__Host
 
 ## Evidência e limites
 
-Recontagem mecânica do mapa vigente: 15 `PRONTO`, 87 `PARCIAL`, 28 `AUSENTE` e 69 `GATED` entre 224 IDs de REC §1 (além de 19 `PENDENTE`, 5 `N/A` e 1 `MOCKUP`). `PRONTO` significa evidência local para um critério, não aptidão de produção. A recontagem não é reavaliação funcional requisito a requisito. Fontes, checagens e divergências constam em [evidence/manifest.md](evidence/manifest.md). Nenhum teste de carga, restore, integração real ou uso com dados reais foi executado para este plano.
+Recontagem mecânica atual do mapa, em 2026-12-14: 31 `PRONTO`, 117 `PARCIAL`, 24 `AUSENTE` e 75 `GATED` nas 273 linhas classificadas (224 IDs de REC §1, 32 IDs PERM/PRM-R/C e 17 itens de configuração §9), além de 20 `PENDENTE`, 5 `N/A` e 1 `MOCKUP`. Nas 224 linhas REC §1: 17 `PRONTO`, 90 `PARCIAL`, 21 `AUSENTE`, 71 `GATED`, 19 `PENDENTE`, 5 `N/A` e 1 `MOCKUP`. `PRONTO` significa evidência local para um critério, não aptidão de produção. A contagem é mecânica, não uma revisão funcional individual nem aceite; a revisão semântica das 247 rotas continua incompleta. Fontes e ressalvas estão em [evidence/manifest.md](evidence/manifest.md) e `docs/qa/PRODUCTION-READINESS-GAP-MAP.md`. Nenhum teste de carga, restore, integração real ou uso com dados reais foi executado para este plano.
 
 ## Follow-up local · D-31 PRM-R10 custo e margem · 2026-12-13
 
