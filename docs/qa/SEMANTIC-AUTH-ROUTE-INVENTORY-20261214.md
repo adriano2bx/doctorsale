@@ -4,6 +4,12 @@
 
 Foi feita uma leitura estática da AST TypeScript dos 45 arquivos em `backend/src`, usando o compilador TypeScript já presente em `frontend/node_modules`; nenhuma dependência foi instalada. O inventário encontrou 247 chamadas de registro `app.get/post/put/patch/delete`.
 
+### Reconciliação do inventário em HEAD `2fe2e4b` · 2026-12-14
+
+Recontagem TypeScript AST no estado atual: 47 arquivos `.ts` em `backend/src`, 252 registros com caminho literal e quatro chamadas com template string (256 chamadas de registro ao todo). A contagem anterior de 247 é o retrato do commit que criou este inventário; a superfície cresceu desde então. As cinco rotas de CPB-27/ORC-02 em `requisition-settings.ts` ainda não tinham revisão de autorização neste inventário; a leitura focal está em `docs/qa/REQUISITION-SETTINGS-AUTHORIZATION-REVIEW-20261214.md`. As rotas `GET /api/access/resources` e `GET /api/conversations/:id/transfer-targets` têm evidência focal em `PRM-R1-R2-ACCESS-RESOURCE-SCOPE-QA-20261214.md`, `CONV11-INACTIVE-QUEUE-TRANSFER-QA-20261214.md` e `CONV-12-PENDENTES-QA.md`.
+
+Esta atualização reduz a lacuna documental para essas famílias, mas não reconcilia todos os handlers com cada requisito, campo, escopo, perfil e corrida concorrente. `semantic_authorization_reviewed:false` continua correto.
+
 Os handlers foram examinados em busca de chamadas locais de `requireAuth`, `need`, `has`, `needMailbox`, `requireSensitive`, `needDashboardPage` e helpers de atribuição/escopo. Os casos sem chave literal não são automaticamente falhas: há permissões fornecidas por tabela dinâmica, helpers centralizados e rotas que dependem de autenticação mais ownership.
 
 ## Rotas sem gate explícito de permissão no handler

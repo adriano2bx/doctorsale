@@ -1993,3 +1993,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Tornar `scope-loss.test.mjs` repetível: contato com nome aleatório e encerramento da conversa em `finally`, após restaurar fila/canal. Os 2 casos permanecem skips na execução integrada padrão, pois exigem banco `tmpfs`; ver relatório para limite e setup.
 - [ ] Revisão semântica global, gaps aprovados e gates de primeiro cliente seguem abertos.
 - [x] CI do follow-up CTT-10/scope-loss, commit `61a1a9a`, run `49405594240`: 5/5 jobs; backend 985/985, zero falhas/skips.
+## Autorização · configurações de Requisição e Orçamento · 2026-12-14
+- [x] Revisadas estaticamente as cinco rotas de `requisition-settings.ts`; sessão, `flow.config.manage`, organização Negócios e tenant presentes; relatório adicionado.
+- [x] Inventário AST atualizado para a superfície atual: 47 TS, 252 caminhos literais + 4 registros com template string; documentação anterior tinha 247 no snapshot inicial. Rotas de recursos/transferência cruzadas com evidências focais existentes.
+- [ ] A política aprovada não identifica explicitamente os perfis que recebem `flow.config.manage` nessas configurações. Não conceder grant por inferência. Auditoria global permanece incompleta e primeiro cliente NÃO LIBERADO.

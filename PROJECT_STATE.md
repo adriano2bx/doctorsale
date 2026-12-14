@@ -87,6 +87,12 @@
 
 # Estado do Projeto — DoctorSale
 
+## Revisão estática de autorização · Requisição e Orçamento · 2026-12-14
+
+- Conferidas as cinco rotas de `requisition-settings.ts`: sessão + `flow.config.manage` + organização Negócios; consultas/mutações tenant-scoped; vínculos limitados a funil/design ativo do mesmo tenant. Nenhum bypass de tenant ou dado sensível observado neste recorte.
+- REC marca CPB-27/ORC-02 `Validado` e PROP §10 aprova a seção, mas a matriz não define explicitamente quais perfis recebem `flow.config.manage` para essas configurações. Não concedi permissão nem criei novo grant; manter matriz do cliente como pendência. Relatório `docs/qa/REQUISITION-SETTINGS-AUTHORIZATION-REVIEW-20261214.md`.
+- Recontagem AST do backend: 47 arquivos TS, 252 rotas literais + 4 chamadas com template string; o inventário anterior registrava 247 no commit em que foi criado. Atualizado `docs/qa/SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`. Testes não executados nesta revisão estática; CI anterior no HEAD atual continua 985/985. Auditoria semântica global e primeiro cliente seguem NÃO LIBERADOS.
+
 ## CTT-21 · consistência entre resposta 201 e commit · 2026-12-14
 
 - Corrigida corrida: criação de atividade agora aguarda o commit da transação antes de enviar HTTP 201.
