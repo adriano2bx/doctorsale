@@ -1944,4 +1944,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar limites e evidência em `docs/qa/CONTACT-PHOTO-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`.
 - [x] CI push 49371687766 e PR 49371700021 passaram cinco jobs cada, incluindo regressão Node22/PostgreSQL16.
 - [x] Revalidação após reconciliação documental: push 49372341860 e PR 49372357515 também passaram cinco jobs.
+- [x] Follow-up com reconciliação das fotos: push 49372954830 e PR 49372971797 passaram cinco jobs.
 - [ ] Homologação de scanner/storage ainda pendente; CTT-13 e primeiro cliente não liberados. Sem produção/EasyPanel/servidor.
