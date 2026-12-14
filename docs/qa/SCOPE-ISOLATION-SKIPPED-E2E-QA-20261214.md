@@ -18,3 +18,5 @@ Os containers e redes das duas stacks temporárias foram removidos por nome de p
 ## Limites
 
 A execução cobre esses dois cenários sintéticos, não a revisão semântica das 247 rotas nem a liberação do primeiro cliente. Nenhum dado real, servidor, produção, EasyPanel ou outro serviço foi acessado.
+
+CI oficial no commit que inclui a limpeza do teste `61a1a9a6a668feeb4ca845b99d65e6c0973c09e7` passou no run `49405594240` (5/5 jobs; backend 985/985 sem falhas/skips). A E2E focal de browser/PostgreSQL foi executada separadamente com Node e Docker locais; o job de CI não substitui essa prova específica.

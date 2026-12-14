@@ -1425,3 +1425,4 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 
 - Os 2 skips de `scripts/verify-local.sh` (segregação Saúde/Negócios e perda de fila/canal) foram executados em uma stack de teste separada, com PostgreSQL `tmpfs` e guardas de container. Resultado 3/3 sem falhas/skips; repetição de `scope-loss` passou 1/1 após o teste ganhar nome único e cleanup da conversa em `finally`.
 - Evidência redigida e hashes em `docs/qa/SCOPE-ISOLATION-SKIPPED-E2E-QA-20261214.md` e `artifacts/qa/20261214T220852Z/`. A regressão integrada histórica continua sendo reportada como 115/117 com 2 skips, agora cobertos focalmente em execução separada. Revisão semântica global permanece aberta; sem produção/EasyPanel.
+- CI oficial do commit `61a1a9a6a668feeb4ca845b99d65e6c0973c09e7`, run `49405594240`, passou 5/5 jobs: backend Node 22/PostgreSQL 16 985/985 sem falhas/skips, frontend, secret scan, Compose guards e builds OCI/SBOM verdes.

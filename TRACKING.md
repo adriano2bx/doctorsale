@@ -1992,3 +1992,4 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Executar os 2 cenários que a regressão integrada havia pulado em PostgreSQL `tmpfs` com guardas, fora da stack com volume persistente: 3/3; repetir `scope-loss`: 1/1. Evidência `docs/qa/SCOPE-ISOLATION-SKIPPED-E2E-QA-20261214.md`, artefatos/hash em `artifacts/qa/20261214T220852Z/`.
 - [x] Tornar `scope-loss.test.mjs` repetível: contato com nome aleatório e encerramento da conversa em `finally`, após restaurar fila/canal. Os 2 casos permanecem skips na execução integrada padrão, pois exigem banco `tmpfs`; ver relatório para limite e setup.
 - [ ] Revisão semântica global, gaps aprovados e gates de primeiro cliente seguem abertos.
+- [x] CI do follow-up CTT-10/scope-loss, commit `61a1a9a`, run `49405594240`: 5/5 jobs; backend 985/985, zero falhas/skips.
