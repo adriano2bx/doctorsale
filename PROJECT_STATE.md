@@ -1504,3 +1504,10 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 
 - Ao reconciliar o inventário atual, corrigi uma omissão: o novo `GET /api/public/lst/offer` não usa sessão por desenho; é protegido pelo bearer aleatório no cabeçalho, hash-only no banco, retorno mínimo e 404 genérico. O inventário agora lista essa rota junto das quatro rotas públicas já esperadas. Evidência: testes `dsp-lst.test.ts` e relatório `docs/qa/LST-09-PUBLIC-OFFER-QA-20261214.md`.
 - A auditoria continua incompleta nos 260 registros; não promover `semantic_authorization_reviewed`. LST-09 permanece parcial e o primeiro cliente não liberado.
+
+
+## Verificação externa somente leitura · 2026-12-14
+
+- Requisições públicas GET/HEAD em 22:50–22:51 BRT (15 Dec 2026 01:50 UTC): `https://doctorsale.com.br/` e `/api/health/ready` retornaram HTTP 200 via Cloudflare, TLS válido, sem envio de credenciais ou dados. A página enviou CSP, nosniff, DENY e no-referrer; readiness enviou `Cache-Control: no-store`.
+- Readiness informou `schema=0058_dsp_campaign_permanent_gate`, coerente com a última migration de `origin/main` (`d5cd615`). A branch candidata (`ba975cf`) contém migrations até 0092. Isto confirma somente a disponibilidade e o schema do serviço principal naquele instante; não revela SHA/imagem, valida login nem autoriza dados de cliente. O PR #1 continua draft e não foi implantado.
+- Nenhum servidor, EasyPanel, DNS, banco, volume, configuração ou serviço foi modificado. O primeiro cliente permanece NÃO LIBERADO por gaps de produto, auditoria semântica global, privacidade/base legal, provedores, aceite e go-live. Dispensados por decisão do usuário: rotação de credenciais, backup externo e designação de responsável humano. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261214.md`.
