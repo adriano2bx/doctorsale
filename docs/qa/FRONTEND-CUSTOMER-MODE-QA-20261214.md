@@ -17,8 +17,9 @@ O frontend agora tem um modo de build explícito `DOCTORSALE_WEB_MODE`:
 - `tsc -p frontend/tsconfig.json --noEmit`: passou.
 - `sh deploy/easypanel/validate-compose.sh`: todas as verificações passaram, incluindo modo padrão `evaluation` e propagação explícita de `customer`.
 - Vite 6.4.6 build + teste de conteúdo: evaluation 1/1; customer 1/1. O build foi escrito em `/tmp`; usei `--configLoader runner` porque o cache `.vite-temp` local em `node_modules` não permite escrita ao usuário atual. Nenhuma permissão foi alterada e nenhuma dependência foi instalada.
+- Regressão frontend local: 18/18 após renomear o verificador de build para fora do glob de wiring. Uma primeira execução contou o verificador sem suas variáveis de modo e falhou; correção aplicada antes do novo CI.
 - `git diff --check`: passou.
-- CI do commit de implementação ainda precisa confirmar o fluxo completo, o Docker build customer e as regressões frontend.
+- CI do commit inicial `601b19e` encontrou que o teste de build entrou acidentalmente no glob de wiring, sem receber o modo por variável. O arquivo foi renomeado e as regressões frontend locais passaram 18/18; CI no commit corrigido ainda pendente.
 
 ## Limites
 

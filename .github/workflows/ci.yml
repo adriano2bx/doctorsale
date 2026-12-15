@@ -130,14 +130,14 @@ jobs:
           VITE_DOCTORSALE_DEPLOYMENT_MODE: evaluation
         run: |
           npm run build -- --outDir dist-evaluation
-          DOCTORSALE_TEST_DIST=dist-evaluation DOCTORSALE_EXPECT_MODE=evaluation node --test ../tests/frontend/deployment-mode-build.test.mjs
+          DOCTORSALE_TEST_DIST=dist-evaluation DOCTORSALE_EXPECT_MODE=evaluation node --test ../tests/frontend/check-deployment-mode-build.mjs
       - name: Build customer frontend and verify evaluation guidance is absent
         working-directory: frontend
         env:
           VITE_DOCTORSALE_DEPLOYMENT_MODE: customer
         run: |
           npm run build -- --outDir dist-customer
-          DOCTORSALE_TEST_DIST=dist-customer DOCTORSALE_EXPECT_MODE=customer node --test ../tests/frontend/deployment-mode-build.test.mjs
+          DOCTORSALE_TEST_DIST=dist-customer DOCTORSALE_EXPECT_MODE=customer node --test ../tests/frontend/check-deployment-mode-build.mjs
       - name: Frontend wiring regression
         working-directory: frontend
         run: node --test --test-concurrency=1 ../tests/frontend/*.test.mjs
