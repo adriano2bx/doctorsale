@@ -862,3 +862,7 @@ Correção de escopo no `PUT /api/access/users/:id`: associação ativa a Equipe
 ## HSTS no candidato local · 2026-12-15
 
 A resposta pública observada em 2026-12-14 tinha TLS válido, mas não enviava `Strict-Transport-Security`. O Nginx web da branch agora inclui `max-age=31536000` em todas as respostas, inclusive rotas especiais da API; a regressão runtime foi ampliada e passou 3/3; CI push `49445049364` e PR `49445053797` passaram 5/5 jobs cada no commit `495278e`. Isso não altera produção: até publicar e conferir o domínio, GATE-04 (TLS/proxy/cookie Secure/HSTS efetivo) segue aberto. Evidência focal e limites: `docs/qa/HSTS-HEADER-QA-20261215.md`.
+
+## Reprodutibilidade OCI · 2026-12-15
+
+Os Dockerfiles e a imagem PostgreSQL do Compose agora usam digests SHA-256 fixos. O guard estático foi corrigido para rejeitar qualquer instrução `FROM` sem digest e valida o digest específico de Postgres. `sh deploy/easypanel/validate-compose.sh` passou; ver `docs/qa/BASE-IMAGE-DIGEST-PINNING-QA-20261215.md`. Isto reduz mudanças involuntárias de base, mas não verifica CVEs nem estabelece política de atualização. Primeiro cliente continua NÃO LIBERADO.

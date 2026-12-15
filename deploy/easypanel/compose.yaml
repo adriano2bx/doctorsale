@@ -39,7 +39,7 @@ x-logging: &logging
 services:
   db:
     # Banco interno. Sem porta publicada e sem exposição ao domínio do painel.
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine@sha256:5d522d0586817f1c679d9ae2c1952fc2989fefe65d48738982b48501c558f6ee
     restart: unless-stopped
     entrypoint:
       - sh

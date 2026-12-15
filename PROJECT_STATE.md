@@ -1540,3 +1540,7 @@ Evidências: Compose estático passou com modo padrão/explicitamente customer; 
 ## CTT-16 · atividades realizadas no cálculo de inatividade · 2026-12-15
 
 O sweep agora considera atividade registrada como realizada (`occurred_at`) e atividade antes programada que foi concluída (`completed_at`), preservando atividades futuras não concluídas como ausência de interação. Acrescentei teste PostgreSQL sintético para as quatro condições. CI final `042226c`: push `49453544586` e PR `49453545669`, 5/5 jobs; backend Node 22/PostgreSQL 16 992/992. As duas primeiras execuções encontraram problemas no fixture que foram corrigidos. Parecer `docs/qa/CTT16-REAL-ACTIVITY-RESET-QA-20261215.md`. Sem acesso a produção/EasyPanel; primeiro cliente permanece NÃO LIBERADO.
+
+## Reprodutibilidade de imagens · 2026-12-15
+
+Dockerfiles de frontend/backend fixam BuildKit syntax, Node 22 Alpine e Nginx Alpine por digest; Compose fixa Postgres 16.16 Alpine pelo digest usado nos builds verdes. O guard Compose foi corrigido para conferir cada instrução `FROM` e o digest específico do Postgres. Validador sintático e `git diff --check` passaram localmente. Isso não substitui scan CVE, atualização das bases ou CI desta mudança. Primeiro cliente segue NÃO LIBERADO; sem alterações no servidor. Evidência `docs/qa/BASE-IMAGE-DIGEST-PINNING-QA-20261215.md`.

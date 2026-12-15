@@ -78,10 +78,25 @@ ctx_root=$(cd "$(dirname "$file")/../.." 2>/dev/null && pwd)
 for d in backend frontend; do
   if [ -n "$ctx_root" ] && [ -f "$ctx_root/$d/Dockerfile" ]; then
     check "contexto de build $d/Dockerfile existe (relativo ao arquivo Compose)" 0
+    from_count=$(grep -Ec '^FROM ' "$ctx_root/$d/Dockerfile" || true)
+    pinned_from_count=$(grep -Ec '^FROM [^[:space:]]+@sha256:[0-9a-f]{64}([[:space:]]|$)' "$ctx_root/$d/Dockerfile" || true)
+    if grep -Eq '^# syntax=[^[:space:]]+@sha256:[0-9a-f]{64}$' "$ctx_root/$d/Dockerfile" && \
+       [ "$from_count" -gt 0 ] && [ "$from_count" -eq "$pinned_from_count" ]; then
+      check "frontend/backend $d fixa frontend e todas as imagens base por digest" 0
+    else
+      check "frontend/backend $d fixa frontend e todas as imagens base por digest" 1
+    fi
   else
     check "contexto de build $d/Dockerfile existe (relativo ao arquivo Compose)" 1
+    check "frontend/backend $d fixa frontend e todas as imagens base por digest" 1
   fi
 done
+
+if grep -Eq '^[[:space:]]+image: postgres:16\.16-alpine@sha256:5d522d0586817f1c679d9ae2c1952fc2989fefe65d48738982b48501c558f6ee$' "$file"; then
+  check "imagem PostgreSQL do Compose fixada por digest" 0
+else
+  check "imagem PostgreSQL do Compose fixada por digest" 1
+fi
 
 # 2. Valores sintéticos aleatórios (não são segredos; não são gravados em disco).
 if ! command -v openssl >/dev/null 2>&1; then

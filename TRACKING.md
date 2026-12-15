@@ -2109,3 +2109,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Tipar parâmetros UUID/text da fixture após segunda CI identificar inferência SQL ambígua.
 - [x] CI final `042226c`: push `49453544586` e PR `49453545669`, 5/5 jobs cada; backend PostgreSQL 16 992/992, incluindo o teste de quatro situações.
 - [ ] Scheduler/monitoramento final continua aberto; produção intocada e primeiro cliente NÃO LIBERADO. Evidência `docs/qa/CTT16-REAL-ACTIVITY-RESET-QA-20261215.md`.
+
+### Reprodutibilidade das imagens do deploy · 2026-12-15
+- [x] Fixar syntax frontend, Node 22 Alpine, Nginx Alpine e PostgreSQL 16.16 Alpine por digest observado nos builds verdes recentes.
+- [x] Corrigir o guard Compose para exigir digest em cada linha `FROM` (o guard anterior podia aprovar base sem digest) e verificar o digest específico de Postgres.
+- [x] `sh deploy/easypanel/validate-compose.sh` e `git diff --check` passaram localmente.
+- [ ] CI do commit, scanner OCI e política de atualização de imagens permanecem pendentes. Digest reprodutível não significa livre de CVEs. Produção intocada; primeiro cliente NÃO LIBERADO. Relatório `docs/qa/BASE-IMAGE-DIGEST-PINNING-QA-20261215.md`.
