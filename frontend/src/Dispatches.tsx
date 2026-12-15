@@ -421,6 +421,7 @@ export function ListasInteligentes({ me }: { me: Me }) {
   const [confirmAction, setConfirmAction] = useState<'publish' | 'end' | null>(null);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<Flash | null>(null);
+  const [publicLink, setPublicLink] = useState<string | null>(null);
 
   const loadLists = useCallback(async (f: ListFilters, off: number) => {
     setListsBusy(true);
@@ -441,6 +442,7 @@ export function ListasInteligentes({ me }: { me: Me }) {
   }, []);
 
   const loadDetail = useCallback(async (id: string) => {
+    setPublicLink(null);
     setDetailBusy(true);
     setDetailError(null);
     setAudienceError(null);
@@ -591,10 +593,8 @@ export function ListasInteligentes({ me }: { me: Me }) {
     try {
       const r = await api<{ publication: { revision: number } }>('POST', `/api/lst/lists/${detail.id}/publish`);
       setConfirmAction(null);
-      setFlash({
-        kind: 'ok',
-        text: `Snapshot local privado registrado (revisão ${r.publication.revision}). Não há página nem URL pública nesta fatia; nenhum link ou token foi exibido e nada foi enviado.`,
-      });
+      setPublicLink(null);
+      setFlash({ kind: 'ok', text: `Oferta publicada (revisão ${r.publication.revision}). Ela ainda não está compartilhada; emita um link público quando estiver pronta.` });
       await Promise.all([loadDetail(detail.id), loadLists(filters, offset)]);
     } catch (err) {
       setConfirmAction(null);
@@ -602,6 +602,24 @@ export function ListasInteligentes({ me }: { me: Me }) {
     } finally {
       setBusy(false);
     }
+  };
+
+  const issuePublicLink = async () => {
+    if (!detail) return;
+    setBusy(true); setFlash(null); setPublicLink(null);
+    try {
+      const r = await api<{ publicToken: string }>('POST', `/api/lst/lists/${detail.id}/public-link`);
+      const link = `${window.location.origin}/oferta/#${r.publicToken}`;
+      setPublicLink(link);
+      try {
+        await navigator.clipboard.writeText(link);
+        setFlash({ kind: 'ok', text: 'Novo link emitido e copiado. O link anterior, se existia, foi revogado.' });
+      } catch {
+        setFlash({ kind: 'info', text: 'Novo link emitido. Copie-o no campo abaixo; o link anterior, se existia, foi revogado.' });
+      }
+    } catch (err) {
+      setFlash({ kind: 'error', text: errorText(err) });
+    } finally { setBusy(false); }
   };
 
   const endOffer = async () => {
@@ -860,7 +878,7 @@ export function ListasInteligentes({ me }: { me: Me }) {
                 <dt>Encerrada em</dt><dd>{dateTime(detail.endedAt)}</dd>
               </dl>
               {detail.status !== 'draft' && (
-                <Notice kind="info">Snapshot local privado: imutável, sem página nem URL pública nesta fatia. Nenhum link ou token é exibido. A lista não é editada.</Notice>
+                <Notice kind="info">Snapshot publicado e imutável. A página pública mostra somente título, apresentação, itens, preços e validade; não inclui escolha/contratação, envio, PDF ou chat.</Notice>
               )}
 
               <div className="dsp-actions">
@@ -869,8 +887,15 @@ export function ListasInteligentes({ me }: { me: Me }) {
                 {canPublish && detail.status === 'draft' && (
                   <button onClick={() => setConfirmAction('publish')} disabled={busy || publishGaps(detail).length > 0}>Publicar localmente</button>
                 )}
+                {canPublish && detail.status === 'published' && <button onClick={() => void issuePublicLink()} disabled={busy}>Emitir/renovar link público</button>}
                 {canPublish && (detail.status === 'published' || detail.status === 'expired') && <button className="danger" onClick={() => setConfirmAction('end')} disabled={busy}>Encerrar oferta</button>}
               </div>
+
+              {publicLink && <div className="dsp-public-link" role="status">
+                <label htmlFor="lst-public-link">Link público — exibido somente nesta sessão</label>
+                <input id="lst-public-link" readOnly value={publicLink} onFocus={(event) => event.currentTarget.select()} />
+                <p className="small muted">Emitir outro link revoga este. Encerrar a oferta também o invalida. Compartilhe apenas a oferta aprovada pela sua organização.</p>
+              </div>}
 
               {detail.status === 'draft' && publishGaps(detail).length > 0 && (
                 <Notice kind="info">Para publicar faltam: {publishGaps(detail).join(', ')}. Salvar o rascunho não exige isso.</Notice>
@@ -878,7 +903,7 @@ export function ListasInteligentes({ me }: { me: Me }) {
 
               {confirmAction === 'publish' && (
                 <div className="dsp-confirm" role="group" aria-label="Confirmar publicação local">
-                  <p className="small">Publicar cria um snapshot local privado que congela título, itens e validade. Não há página nem URL pública, nenhum link ou token é exibido e nada é enviado.</p>
+                  <p className="small">Publicar congela título, itens e validade em um snapshot. A oferta só ficará acessível externamente se você emitir o link público depois. Nenhuma mensagem será enviada.</p>
                   <div className="row end">
                     <button className="ghost" onClick={() => setConfirmAction(null)} disabled={busy}>Cancelar</button>
                     <button className="primary" onClick={() => void publish()} disabled={busy}>Confirmar publicação local</button>

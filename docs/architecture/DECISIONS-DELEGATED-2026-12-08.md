@@ -163,6 +163,14 @@ Decisões delegadas para desbloquear a implementação local dos requisitos DSB-
 
 Esta decisão permite iniciar somente as fatias cujo dado de origem e autorização existem. A aceitação DSB exige Flows aceito antes das telas de Vendas e não fecha o gate de Dashboards Saúde nem a prontidão global de produção.
 
+## Aditivo local · página pública mínima de ofertas LST · 2026-12-14
+
+| Tema | Decisão técnica local delegada | Limite |
+|---|---|---|
+| Origem e roteamento | Servir `/oferta` no mesmo frontend/origem já configurado; a API não ganha porta pública nem domínio novo. O token fica no fragmento da URL e sai do histórico antes de qualquer requisição; a página o envia como Bearer para `/api/public/lst/offer`, sem cookie. | Requer que o domínio público do frontend esteja corretamente configurado no hosting; esta decisão não valida DNS, TLS, proxy ou EasyPanel. |
+| Emissão e revogação | Emissão explícita por `lst.publish`, somente para lista publicada vigente; token aleatório de 256 bits, hash SHA-256 no banco, retorno uma vez. Nova emissão revoga a anterior na mesma transação; encerramento e validade impedem servir. | Não compartilhar/enviar automaticamente. Nenhum token é escrito em logs, auditoria, query string ou referrer. |
+| Dados e cache | Retornar somente o payload já aprovado como snapshot público (título, apresentação, validade, canal, itens e valores); consulta SQL estreita com `SECURITY DEFINER`, resposta `no-store`, robots noindex e CSP same-origin. | Sem dados de contato/tenant, pedido/contratação, chat, PDF, métricas ou envio. Página mínima não conclui LST-09 nem libera primeiro cliente. |
+
 ### Refinamento local · autorização e origem dos indicadores DSB · 2026-12-09
 
 Este refinamento resolve os pontos de implementação levantados em `artifacts/coordination/production-loop-20261209/reviews/dashboard-schema-readiness.md`. Mantém os status da fonte do produto e vale somente para o runtime local.

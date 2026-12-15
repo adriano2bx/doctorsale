@@ -26,13 +26,68 @@ const MeusEmails = lazy(() => import('./EmailQueue').then((m) => ({ default: m.M
 
 // Abaixo desta largura o menu inicia recolhido, para preservar a área de trabalho.
 const COLLAPSE_BELOW_PX = 1100;
+const appPathname = () => window.location.pathname.replace(/\/+$/, '') || '/';
 // O token no fragment não é enviado em requisições HTTP; removemos o fragmento do histórico ao carregar o app.
 const INVITATION_TOKEN = (() => {
-  if (typeof window === 'undefined' || window.location.pathname !== '/convite') return '';
+  if (typeof window === 'undefined' || appPathname() !== '/convite') return '';
   const value = window.location.hash.slice(1);
   window.history.replaceState(null, '', '/convite');
   return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : '';
 })();
+// O bearer fica no fragmento (não enviado ao servidor ou referrer) e sai do histórico imediatamente.
+const PUBLIC_OFFER_TOKEN = (() => {
+  if (typeof window === 'undefined' || appPathname() !== '/oferta') return '';
+  const value = window.location.hash.slice(1);
+  window.history.replaceState(null, '', '/oferta');
+  return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : '';
+})();
+
+interface PublicOfferData {
+  title: string;
+  presentation: string | null;
+  validUntil: string;
+  channel: string;
+  items: Array<{ name: string; priceCents: number; discountPercent: number; offerPriceCents: number; specialCondition: string | null }>;
+  totalOfferCents: number;
+}
+
+function PublicOffer() {
+  const [offer, setOffer] = useState<PublicOfferData | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'robots'; meta.content = 'noindex,nofollow'; document.head.appendChild(meta);
+    document.title = 'Oferta';
+    if (!PUBLIC_OFFER_TOKEN) { setState('unavailable'); return () => meta.remove(); }
+    fetch('/api/public/lst/offer', {
+      method: 'GET', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+      headers: { Authorization: `Bearer ${PUBLIC_OFFER_TOKEN}` },
+    }).then(async (res) => {
+      if (!res.ok) throw new Error('unavailable');
+      const data = await res.json() as { offer?: PublicOfferData };
+      if (!data.offer || !Array.isArray(data.offer.items)) throw new Error('unavailable');
+      setOffer(data.offer); setState('ready');
+    }).catch(() => setState('unavailable'));
+    return () => meta.remove();
+  }, []);
+  const money = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  if (state === 'loading') return <main className="public-offer"><p role="status">Carregando oferta…</p></main>;
+  if (state !== 'ready' || !offer) return <main className="public-offer"><h1>Oferta indisponível</h1><p>Este link pode ter expirado ou sido encerrado.</p></main>;
+  return <main className="public-offer">
+    <article className="public-offer-card">
+      <p className="eyebrow">Oferta</p><h1>{offer.title}</h1>
+      {offer.presentation && <p>{offer.presentation}</p>}
+      <p className="muted">Válida até {offer.validUntil.split('-').reverse().join('/')}</p>
+      <ul className="public-offer-items">{offer.items.map((item, index) => <li key={`${item.name}-${index}`}>
+        <div><h2>{item.name}</h2>{item.specialCondition && <p>{item.specialCondition}</p>}
+          <p className="muted"><s>{money(item.priceCents)}</s> · {item.discountPercent}% de desconto</p></div>
+        <strong>{money(item.offerPriceCents)}</strong>
+      </li>)}</ul>
+      <div className="public-offer-total"><span>Total da oferta</span><strong>{money(offer.totalOfferCents)}</strong></div>
+      <p className="small muted">Esta página apresenta os itens e valores publicados. A contratação deve ser combinada diretamente com a empresa.</p>
+    </article>
+  </main>;
+}
 
 type LogoutDisposition = 'manter' | 'devolver_fila' | 'pendentes';
 interface LogoutChoice { openConversations: number; otherActiveSessions: number }
@@ -141,7 +196,7 @@ export function App() {
   };
 
   useEffect(() => {
-    if (window.location.pathname === '/convite') {
+    if (appPathname() === '/convite' || appPathname() === '/oferta') {
       setChecked(true);
       return;
     }
@@ -160,7 +215,8 @@ export function App() {
   }, []);
 
   if (!checked) return <div className="center muted">Carregando…</div>;
-  if (window.location.pathname === '/convite') return <InviteAccept onAccepted={(user) => {
+  if (appPathname() === '/oferta') return <PublicOffer />;
+  if (appPathname() === '/convite') return <InviteAccept onAccepted={(user) => {
     window.history.replaceState(null, '', '/');
     setMe(user);
   }} />;

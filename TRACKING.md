@@ -2026,3 +2026,12 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revisão estática de worker, callsite, adapter e funções SQL; tenant/queue gates observados, sem bypass identificado. QA existente de storage sintético referenciado.
 - [ ] Operação multi-instância, alertas/limites e storage comercial/restore não comprovados; PRD-05 permanece parcial. Relatório `docs/qa/PRIVATE-OBJECT-DELETION-WORKER-REVIEW-20261214.md`; auditoria global aberta.
 - [x] CI oficial no commit `725181a`: push `49421766767` e PR `49421773017`, 5/5 jobs cada; backend Node22/PostgreSQL16, frontend, secret scan, Compose guards e OCI/SBOM verdes.
+
+### LST-09 · link público mínimo de oferta · 2026-12-14
+- [x] Implementar endpoint explícito de emissão/reemissão; persistir só hash; revogar token anterior; bloquear oferta vencida/encerrada; payload público mínimo sem sessão/cookie.
+- [x] Criar página responsiva `/oferta`; token no fragmento, removido antes da chamada; `no-store`, `no-referrer`, `noindex`; ação de emitir/copiar link na lista publicada.
+- [x] Migration `0091`; contrato LST, decisão delegada e mapa de gaps atualizados sem promover requisitos propostos.
+- [x] Evidência de validação desta fatia: backend Node 22/PostgreSQL 16 989/989, frontend 18/18, E2E Chrome 2/2, build Docker frontend e aplicação da migration em DB descartável.
+- [ ] Criar relatório focal com hashes/artefatos reprodutíveis; obter revisão independente de autorização/privacidade e aceite visual/funcional antes de marcar LST-09 aceito.
+- [ ] LST-09 permanece PARCIAL; PDF, chat, pedido, métricas e envio real ausentes/gated. Primeiro cliente NÃO LIBERADO; revisão semântica global, gates externos e hosting final seguem abertos.
+- [ ] Branch local ainda precisa de commit/push e read-back do PR/CI. Servidor, EasyPanel e demais serviços intocados.

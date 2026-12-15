@@ -11,7 +11,7 @@
  *   prova de consentimento para o canal de destino nem janela real de 7 dias: esses bloqueios são de envio real
  *   (realSendBlockedBy) e não impedem a simulação local, que nunca é contada como mensagem enviada.
  * - Lançamento é idempotente por clientRequestId (UUID do cliente, escopo usuário + organização).
- * - Publicação grava snapshot local privado. Não há página nem rota pública: nenhum token é devolvido.
+ * - Publicação grava snapshot imutável; a emissão pública exige ação separada e devolve token uma única vez.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -770,10 +770,59 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
         publication: {
           snapshotId: snap.id,
           revision: list.revision,
-          note: 'Snapshot local privado. Não há página pública nem rota de token nesta fatia. validUntil limita a simulação.',
+          note: 'Snapshot imutável registrado; nenhum link público foi emitido. A validade é aplicada à simulação e à página pública.',
         },
       });
     });
+  });
+
+  // Emissão explícita de link. Apenas o hash persiste; uma nova emissão revoga a anterior.
+  app.post<{ Params: { id: string } }>('/api/lst/lists/:id/public-link', async (req, reply) => {
+    const p = await requireAuth(req);
+    need(p, 'lst.publish');
+    const id = uuidParam(req.params.id);
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    await withTenant(pool, p.orgId, async (c) => {
+      const list = await loadList(c, p.orgId, id, true);
+      if (!list) throw new HttpError(404, 'not_found', 'Lista não encontrada');
+      if (list.status !== 'published') throw new HttpError(409, 'list_not_published', 'Somente lista publicada pode receber link');
+      if (list.expired) throw new HttpError(409, 'list_expired', 'A validade da oferta terminou');
+      const snap = (await c.query<{ id: string }>(
+        'SELECT id FROM public.lst_list_snapshots WHERE organization_id = $1 AND list_id = $2 AND revision = $3',
+        [p.orgId, id, list.revision],
+      )).rows[0];
+      if (!snap) throw new HttpError(409, 'list_not_published', 'Snapshot da oferta indisponível');
+      await c.query(
+        'UPDATE public.lst_list_public_links SET revoked_at = now() WHERE organization_id = $1 AND list_id = $2 AND revoked_at IS NULL',
+        [p.orgId, id],
+      );
+      await c.query(
+        "INSERT INTO public.lst_list_public_links (organization_id, list_id, snapshot_id, token_hash, created_by_user_id) VALUES ($1, $2, $3, $4, $5)",
+        [p.orgId, id, snap.id, tokenHash, p.userId],
+      );
+      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'lst_public_link_issued', objectType: 'lst_list', objectId: id, detail: { version: list.revision } });
+    });
+    reply.code(201).header('Cache-Control', 'no-store');
+    return { publicToken: token };
+  });
+
+  // A URL nunca carrega o bearer: o fragmento fica no navegador e é enviado só neste cabeçalho.
+  app.get('/api/public/lst/offer', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store, private')
+      .header('Referrer-Policy', 'no-referrer')
+      .header('X-Robots-Tag', 'noindex, nofollow');
+    const authorization = req.headers.authorization;
+    const match = typeof authorization === 'string' ? /^Bearer ([A-Za-z0-9_-]{43})$/.exec(authorization) : null;
+    if (!match) throw new HttpError(404, 'not_found', 'Oferta indisponível');
+    const tokenHash = createHash('sha256').update(match[1]).digest('hex');
+    const result = await pool.query<{ payload: unknown }>(
+      'SELECT public.lst_public_offer_lookup($1) AS payload',
+      [tokenHash],
+    );
+    const payload = result.rows[0]?.payload;
+    if (!payload) throw new HttpError(404, 'not_found', 'Oferta indisponível');
+    return { offer: payload };
   });
 
   // Listas: encerrar oferta (idempotente)

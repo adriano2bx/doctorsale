@@ -1,4 +1,4 @@
-import { randomUUID, randomBytes } from 'node:crypto';
+import { createHash, randomUUID, randomBytes } from 'node:crypto';
 /**
  * Testes focais LST/DSP (fatia local, sem provedor). Dados sintéticos apenas.
  * Requer DATABASE_APP_URL (papel doctorsale_app: RLS e grants ativos, usado pela aplicação) e DATABASE_URL
@@ -401,19 +401,52 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       assert.deepEqual(res.json().error.details.missing.sort(), ['channel', 'items', 'title', 'validUntil']);
     });
 
-    it('publica com snapshot privado; nenhum token é devolvido e só o hash fica guardado', async () => {
+    it('publica com snapshot privado; link só fica disponível após emissão explícita', async () => {
       const res = await api(masterA, 'POST', `/api/lst/lists/${listId}/publish`);
       assert.equal(res.statusCode, 201, res.body);
       assert.equal(res.json().list.status, 'published');
       const publication = res.json().publication;
       assert.equal('publicToken' in publication, false, 'publicToken não pode ser devolvido sem rota pública');
-      assert.match(publication.note, /Snapshot local privado/);
-      assert.match(publication.note, /Não há página pública/);
+      assert.match(publication.note, /Snapshot imutável registrado/);
       const snap = (await admin.query('SELECT payload::text AS payload, public_token_hash FROM lst_list_snapshots WHERE list_id = $1', [listId])).rows[0];
       assert.ok(snap);
       assert.match(snap.public_token_hash, /^[0-9a-f]{64}$/);
       assert.ok(!res.body.includes(snap.public_token_hash), 'o hash não pode aparecer na resposta');
       assert.ok(!snap.payload.includes('Lista publicável'), 'nome interno não pode estar no snapshot público');
+    });
+
+    it('emite token de uso único e entrega somente o snapshot público sem sessão', async () => {
+      assert.equal((await api(viewerA, 'POST', `/api/lst/lists/${listId}/public-link`)).statusCode, 403);
+      const issued = await api(masterA, 'POST', `/api/lst/lists/${listId}/public-link`);
+      assert.equal(issued.statusCode, 201, issued.body);
+      const token = issued.json().publicToken;
+      assert.match(token, /^[A-Za-z0-9_-]{43}$/);
+      assert.equal(issued.headers['cache-control'], 'no-store');
+      const saved = (await admin.query('SELECT token_hash FROM lst_list_public_links WHERE list_id = $1 AND revoked_at IS NULL', [listId])).rows[0];
+      assert.equal(saved.token_hash, createHash('sha256').update(token).digest('hex'));
+      assert.ok(!JSON.stringify(saved).includes(token), 'token bruto não pode persistir');
+
+      const missing = await app.inject({ method: 'GET', url: '/api/public/lst/offer' });
+      assert.equal(missing.statusCode, 404);
+      assert.equal(missing.headers['cache-control'], 'no-store, private');
+      const valid = await app.inject({ method: 'GET', url: '/api/public/lst/offer', headers: { authorization: `Bearer ${token}`, cookie: 'ds_session=ignored' } });
+      assert.equal(valid.statusCode, 200, valid.body);
+      assert.equal(valid.headers['referrer-policy'], 'no-referrer');
+      assert.equal(valid.headers['x-robots-tag'], 'noindex, nofollow');
+      const publicBody = valid.json().offer;
+      assert.equal(publicBody.title, 'Oferta sintética');
+      assert.equal(publicBody.items[0].name, 'Serviço sintético A');
+      for (const forbidden of ['id', 'organizationId', 'listId', 'audience', 'contacts', 'name']) assert.equal(forbidden in publicBody, false);
+    });
+
+    it('reemitir revoga o token anterior e a consulta pública não revela estado do token', async () => {
+      const first = await api(masterA, 'POST', `/api/lst/lists/${listId}/public-link`);
+      const second = await api(masterA, 'POST', `/api/lst/lists/${listId}/public-link`);
+      const oldRead = await app.inject({ method: 'GET', url: '/api/public/lst/offer', headers: { authorization: `Bearer ${first.json().publicToken}` } });
+      const newRead = await app.inject({ method: 'GET', url: '/api/public/lst/offer', headers: { authorization: `Bearer ${second.json().publicToken}` } });
+      assert.equal(oldRead.statusCode, 404);
+      assert.equal(newRead.statusCode, 200);
+      assert.equal((await countRows('SELECT count(*)::int AS n FROM lst_list_public_links WHERE list_id = $1 AND revoked_at IS NULL', [listId])), 1);
     });
 
     it('segunda publicação e edição de lista publicada respondem 409', async () => {
@@ -459,6 +492,8 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       const created = await api(masterA, 'POST', '/api/lst/lists', await fullListPayload('Lista transição', [productA]));
       const id = created.json().id;
       assert.equal((await api(masterA, 'POST', `/api/lst/lists/${id}/publish`)).statusCode, 201);
+      const publicToken = (await api(masterA, 'POST', `/api/lst/lists/${id}/public-link`)).json().publicToken;
+      assert.equal((await app.inject({ method: 'GET', url: '/api/public/lst/offer', headers: { authorization: `Bearer ${publicToken}` } })).statusCode, 200);
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
@@ -478,6 +513,7 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
         c2.release();
       }
       assert.equal((await api(masterA, 'GET', `/api/lst/lists/${id}`)).json().status, 'ended');
+      assert.equal((await app.inject({ method: 'GET', url: '/api/public/lst/offer', headers: { authorization: `Bearer ${publicToken}` } })).statusCode, 404);
     });
 
     it('duplicar cria rascunho com itens copiados e preserva a original', async () => {

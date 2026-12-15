@@ -1,10 +1,10 @@
 # Contrato local · Listas Inteligentes e Central de Disparos (LST/DSP)
 
-> Contrato **apenas local** (MVP, dados sintéticos, sem provedor). Não autoriza envio externo, publicação externa, página pública, webhook, custo ou dados reais. **Não é prova de módulo LST/DSP completo**: o §10 lista o que está ausente.
+> Contrato **apenas local** (MVP; sem provedor). Não autoriza envio externo, webhook, custo ou dados reais. A página pública de leitura de ofertas descrita nesta revisão só publica snapshot explicitamente marcado para divulgação pelo usuário. **Não é prova de módulo LST/DSP completo**: o §10 lista o que está ausente.
 > Fontes: `docs/product/recursos-e-configuracoes.md` (LST-01..15, DSP-01..12), `docs/product/proposta-configuracoes-e-permissoes.md` (§3.2 e §13), `docs/architecture/DECISIONS-DELEGATED-2026-12-08.md` (seção "Listas Inteligentes e Disparos", aditivo "ciclo de campanha sem envio" de 2026-12-09 e aditivo "correções da revisão DSP/LST" de 2026-12-09, que prevalece sobre o texto anterior), `docs/contracts/MVP-LOCAL-HTTP.md` (erros, sessão, origem).
 > Revisão independente: `artifacts/coordination/production-loop-20261209/dsp-lst-review.md`. Os achados foram tratados neste contrato e no §10.
-> Implementação: `backend/src/dsp-lst.ts`; migrações `backend/migrations/0036_dsp_lst.sql`, `0037_dsp_campaign_cycle.sql`, `0039_dsp_lst_integrity.sql`, `0044_lst_company_audience_filters.sql` (LST-05, filtros de empresa) `0057_dsp_campaign_schedule_type.sql` (DSP-07, tipo e recorrência) e `0058_dsp_campaign_permanent_gate.sql` (DSP-07, barreira de `permanente`); testes `backend/test/dsp-lst.test.ts` (inclui o bloco LST-05) e `tests/e2e/dispatches-lst-company-audience.test.mjs`. Tela: `frontend/src/Dispatches.tsx` (`ListasInteligentes` e `CentralDisparos`), ligada em `frontend/src/App.tsx:187`–`:188` e marcada com `implemented: true` em `frontend/src/shell.tsx:55` e `:60`; e2e `tests/e2e/dispatches-pagination-ui.test.mjs` também cobre a paginação da tela.
-> Situação por requisito (LST-01..15, DSP-01..12): §10.3. Este contrato descreve a fatia local; não descreve envio real, página pública nem módulo completo.
+> Implementação: `backend/src/dsp-lst.ts`; migrações `backend/migrations/0036_dsp_lst.sql`, `0037_dsp_campaign_cycle.sql`, `0039_dsp_lst_integrity.sql`, `0044_lst_company_audience_filters.sql` (LST-05, filtros de empresa), `0057_dsp_campaign_schedule_type.sql` (DSP-07), `0058_dsp_campaign_permanent_gate.sql` (DSP-07) e `0091_lst_public_links.sql` (link público LST-09); testes `backend/test/dsp-lst.test.ts`, `tests/e2e/lst-public-offer-ui.test.mjs` e `tests/frontend/lst-public-offer-wiring.test.mjs`, além dos testes existentes listados nesta seção. Tela: `frontend/src/Dispatches.tsx` (`ListasInteligentes` e `CentralDisparos`) e `frontend/src/App.tsx`.
+> Situação por requisito (LST-01..15, DSP-01..12): §10.3. Este contrato descreve a fatia local, sem envio real, e não declara o módulo completo.
 
 ## 0. Três conceitos que não se confundem
 
@@ -87,7 +87,9 @@ Todas exigem sessão (`ds_session`) e, nas mutações, o mesmo `Origin` de `PUBL
 | PUT | `/api/lst/lists/:id` | `lst.manage` | `200`; exige `expectedRevision`; incrementa `revision` |
 | GET | `/api/lst/lists/:id/audience` | `lst.view` + `contact.read` | `200` prévia agregada (§5) |
 | POST | `/api/lst/lists/:id/duplicate` | `lst.manage` | `201` novo rascunho `"<nome> (cópia)"` |
-| POST | `/api/lst/lists/:id/publish` | `lst.publish` | `201 {list, publication:{snapshotId, revision, note}}`. **Sem `publicToken`** (§3.1.1) |
+| POST | `/api/lst/lists/:id/publish` | `lst.publish` | `201 {list, publication:{snapshotId, revision, note}}`; grava snapshot privado sem link |
+| POST | `/api/lst/lists/:id/public-link` | `lst.publish` | Emite ou reemite link somente para oferta publicada e ainda válida; token bruto retornado uma vez |
+| GET | `/api/public/lst/offer` | token Bearer no cabeçalho | Retorna somente snapshot público vigente; sem sessão/cookie |
 | POST | `/api/lst/lists/:id/end` | `lst.publish` | `200`; repetição é idempotente |
 
 Corpo de lista: `name` 2–120; `title` 1–120; `presentation` até 500; `validUntil` `YYYY-MM-DD`; `channel` `whatsapp|telegram|email`; `audience.statuses` subconjunto de `Ativo|Inativo|Perdido|Encerrado|Cancelado` (padrão `["Ativo"]`; ver §5 sobre o que este campo faz e não faz); `audience.companies` (LST-05, opcional): `relationships` até 5 valores de `Cliente potencial|Cliente|Parceiro|Prestador|Fornecedor`, `sizes` até 7 valores de porte (mesmos rótulos do cadastro de empresas) e `accountManagerIds` até 50 UUIDs de usuários **ativos da própria organização**. Campo omitido, nulo ou lista vazia equivale a sem filtro. Valor fora do catálogo, tipo errado ou lista acima do limite responde `400 validation_error` com `Campo inválido: audience.companies.<campo>`; gerente inexistente, de outra organização ou inativo recebe a mesma resposta, sem revelar existência; `items` até 50 com `{productId, discountPercent 0–90, specialCondition ≤200}`. Preço: `offerPriceCents = round(priceCents × (100 − discount) / 100)`.
@@ -101,9 +103,11 @@ Corpo de lista: `name` 2–120; `title` 1–120; `presentation` até 500; `valid
 
 **Lista publicada é imutável no banco.** A migração 0039 substitui o gatilho `lst_lists_guard_published`: após publicação, a única transição permitida é `published → ended`. Qualquer instrução que tente `published → draft`, `published → paused` ou qualquer alteração de conteúdo, data de publicação ou revisão é recusada, inclusive quando as instruções seguem em sequência na mesma transação. Encerrada não reabre. Duplicar cria nova lista em rascunho (LST-08). A migração 0044 estende a mesma guarda aos filtros de empresa: após a publicação, nenhum dos três campos muda, nem por API nem por SQL do papel de runtime.
 
-#### 3.1.1 Publicação sem página pública
+#### 3.1.1 Link público de leitura
 
-A publicação grava um **snapshot local privado**. Não existe página pública, landpage nem rota que aceite token: a resposta não devolve `publicToken`, e não há link utilizável. O hash SHA-256 de um token gerado na publicação é guardado somente porque a tabela o exige; esse token não é entregue a ninguém. `validUntil` limita a simulação (`409 list_expired`). Uma futura rota pública deverá emitir token próprio, não enumerável, aplicar a validade antes de servir o snapshot e só expor os campos públicos do snapshot.
+A publicação continua gravando um snapshot imutável sem torná-lo público. Um usuário com `lst.publish` deve chamar explicitamente `POST /api/lst/lists/:id/public-link`; a API exige estado `published` e validade não vencida. Ela emite 32 bytes aleatórios em base64url (43 caracteres), persiste apenas SHA-256 e retorna `{publicToken}` uma única vez. Reemitir revoga o token anterior da lista de forma atômica. O token não entra em logs, auditoria, URLs HTTP ou referrer. A interface monta `/oferta/#<token>`; o frontend lê e remove o fragmento do histórico antes da chamada e envia o token como Bearer para a API da mesma origem, sem cookie.
+
+`GET /api/public/lst/offer` é anônimo, ignora cookies e não revela a lista/tenant quando o token é inválido. Responde somente `{title,presentation,validUntil,channel,items:[{name,priceCents,discountPercent,offerPriceCents,specialCondition}],totalOfferCents}`; nunca retorna IDs internos, nome de lista, organização, contatos, métricas ou público. A API recalcula validade e estado na leitura; validade é inclusiva até o fim da data local do banco, lista encerrada/revogada não é servida. Resposta sempre `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow`; UI não carrega recursos de terceiros. Link inválido/encerrado/vencido retorna erro genérico sem payload. Nenhuma mensagem é enviada.
 
 ### 3.2 Campanhas
 
@@ -273,15 +277,15 @@ Esta seção não declara nenhum módulo como completo. Itens marcados **ausente
 
 | Item | Situação | Dependência |
 |---|---|---|
-| Landing page (LST-09) e rota de token | **ausente**: não há página nem endpoint de token. A publicação não devolve token | Decisão de hospedagem e de rota pública, com token não enumerável |
-| Expiração de oferta pública | **ausente** como página. `validUntil` limita só a simulação local | Rota pública com validade aplicada antes de servir o snapshot |
+| Página responsiva mínima (LST-09) | **PARCIAL**: `/oferta` lê snapshot publicado por link explícito; `lst.publish`, token aleatório não enumerável, hash persistido, fragmento removido do histórico, Bearer sem cookie, sem cache/referrer/indexação e validade/encerramento aplicados | PDF (BL-07), marca/contato da empresa, revisão visual e aceite funcional/privacidade/hosting final |
+| Expiração/revogação de oferta pública | Implementada nesta fatia: validade inclusiva no dia e estado `published` verificados em cada leitura; reemissão invalida o token anterior | Teste no hosting final e eventual política de retenção; nenhuma promessa de disponibilidade/SLA |
 | Retenção de snapshots, candidatos e chaves de lançamento | **ausente**: sem política, sem expurgo automático | Política de retenção e LGPD aprovada (gate da decisão) |
 | Exclusão de contato referenciado | **Bloqueada pelo banco** (FK sem `ON DELETE`). Não há exclusão de contato na aplicação; o bloqueio é coberto por teste | Política de retenção |
 | Deduplicação de público | Limitada à unicidade de telefone por organização (`contacts (organization_id, phone_digits)`). **Ausente** para pessoa, e-mail ou CPF | Regra de identidade aprovada |
 
 ### 10.3 Situação das linhas LST/DSP (classificação do mapa, 2026-12-10)
 
-Esta tabela espelha a classificação de `docs/qa/PRODUCTION-READINESS-GAP-MAP.md` §3.6 e §3.7, reconciliada em 2026-12-10 (relatório `artifacts/coordination/production-loop-20261210/reviews/lst-dsp-gap-map-reconciliation-20261210.md`). **PARCIAL** significa que a parte listada existe localmente e que o requisito completo não existe. Não significa envio real, página pública nem módulo fechado. Os rótulos de fonte (REC §1) são os do mapa.
+Esta tabela espelha a classificação de `docs/qa/PRODUCTION-READINESS-GAP-MAP.md` §3.6 e §3.7, reconciliada em 2026-12-10 e atualizada para a página mínima em 2026-12-14. **PARCIAL** significa que a parte listada existe localmente e que o requisito completo não existe. A página não implementa envio real nem fecha o módulo. Os rótulos de fonte (REC §1) são os do mapa.
 
 | Requisito | Classificação | O que existe nesta fatia | Ausente ou gated |
 |---|---|---|---|
@@ -290,10 +294,10 @@ Esta tabela espelha a classificação de `docs/qa/PRODUCTION-READINESS-GAP-MAP.m
 | LST-03 itens da oferta | PARCIAL | Itens com produto, desconto e preço de/por (`lst_list_items`, FK para `products`) | Aprovação do supervisor acima do teto (PRD-10) não consultada; estoque (PRD-07) ausente |
 | LST-04 cross-selling | AUSENTE | — (o cross-sell de produto existe em PRD-06, fora da lista) | Renderização na landpage (LST-09, GATED) |
 | LST-05 público com filtros de empresas | PARCIAL | Prévia agregada de público (somente contagens); filtros de empresa por relacionamento, porte e gerente (0044); tela; consentimento `granted` como regra | Filtros de contato por categoria, relacionamento, convênio, tags e situação profissional; envio real |
-| LST-06 canal e envio | GATED | Campo `channel`; Telegram (`channel_blocked`) e e-mail em massa (`channel_not_available`) bloqueados e testados | Envio real (BL-08); e-mail (BL-10); rota pública com token; agendamento de lista |
+| LST-06 canal e envio | GATED | Campo `channel`; Telegram (`channel_blocked`) e e-mail em massa (`channel_not_available`) bloqueados e testados; existe link manual de leitura da oferta | Envio real (BL-08); e-mail (BL-10); integração explícita de compartilhamento; agendamento de lista |
 | LST-07 salvar rascunho e disparar | PARCIAL | Rascunho com nome; campanha criada a partir da lista (`listId`); simulação e `POST /api/dsp/launch` sem envio | Envio real (GATED, BL-08/BL-10); envio individual. Resumo de confirmação não verificado |
 | LST-08 duplicar em vez de editar | PARCIAL | Publicada não é editada (409 `list_not_draft`; gatilho da migração 0039); duplicar; encerrar; tela com essas ações | Critério "Oferta encerrada" depende de LST-09. Sem aceite funcional independente |
-| LST-09 landpage e PDF | GATED | Publicação grava snapshot privado, sem token, página, rota ou PDF | Decisão de hospedagem e de rota pública com token; PDF depende de BL-07 |
+| LST-09 landpage e PDF | PARCIAL | Página responsiva de leitura do snapshot e link manual revogável; sem sessão, bearer em fragmento removido antes da chamada e payload público mínimo | PDF BL-07, identidade visual/contato, aceite e hospedagem final |
 | LST-10 chat da landpage | GATED | — (o chat interno CHT-01 não é canal de cliente) | LST-09; canal público de chat (BL-08) |
 | LST-11 "Quero esta oferta" | GATED | — (`flows` não tem `list_id`) | LST-09; CONV-10 e BL-03 |
 | LST-12 métricas e acompanhamento | AUSENTE | Métricas por campanha, com campos de provedor `null` | Agregado por lista; acessos e pedidos (LST-09, LST-11) |
