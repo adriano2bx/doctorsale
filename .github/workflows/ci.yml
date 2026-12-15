@@ -167,6 +167,26 @@ jobs:
         run: docker buildx build --sbom=true --provenance=mode=min --output=type=oci,dest=/tmp/doctorsale-api.oci.tar ./backend
       - name: Build web OCI image and SBOM
         run: docker buildx build --build-arg DOCTORSALE_WEB_MODE=customer --sbom=true --provenance=mode=min --output=type=oci,dest=/tmp/doctorsale-web.oci.tar ./frontend
+      - name: Scan API OCI image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0, immutable release
+        with:
+          scan-type: image
+          input: /tmp/doctorsale-api.oci.tar
+          version: v0.69.3
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: 'false'
+          exit-code: '1'
+      - name: Scan web OCI image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0, immutable release
+        with:
+          scan-type: image
+          input: /tmp/doctorsale-web.oci.tar
+          version: v0.69.3
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: 'false'
+          exit-code: '1'
       - name: Runtime smoke for web proxy security headers
         run: |
           set -eu

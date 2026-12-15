@@ -1544,3 +1544,7 @@ O sweep agora considera atividade registrada como realizada (`occurred_at`) e at
 ## Reprodutibilidade de imagens · 2026-12-15
 
 Dockerfiles de frontend/backend fixam BuildKit syntax, Node 22 Alpine e Nginx Alpine por digest; Compose fixa Postgres 16.16 Alpine pelo digest usado nos builds verdes. O guard Compose foi corrigido para conferir cada instrução `FROM` e o digest específico do Postgres. Validador sintático e `git diff --check` passaram localmente. CI push `49454611958` e PR `49454620302` no commit `a7eab9b` passaram 5/5 jobs cada. Isso não substitui scan CVE ou atualização das bases. Primeiro cliente segue NÃO LIBERADO; sem alterações no servidor. Evidência `docs/qa/BASE-IMAGE-DIGEST-PINNING-QA-20261215.md`.
+
+## Scan de vulnerabilidades OCI · 2026-12-15
+
+CI agora está configurada para escanear os artefatos OCI de API e web, incluindo vulnerabilidades OS/biblioteca HIGH e CRITICAL, sem ignorar as não corrigidas. Action Trivy e binary foram fixados em versões indicadas como seguras pelo aviso oficial após incidente de supply chain de março/2026. Primeira execução pendente; ainda não se sabe se os formatos OCI e imagens passam nem quais CVEs serão encontrados. Primeiro cliente continua NÃO LIBERADO; nenhuma imagem foi publicada/implantada e produção continua intocada. Relatório `docs/qa/OCI-VULNERABILITY-SCAN-QA-20261215.md`.
