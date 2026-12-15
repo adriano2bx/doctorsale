@@ -2114,7 +2114,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Fixar syntax frontend, Node 22 Alpine, Nginx Alpine e PostgreSQL 16.16 Alpine por digest observado nos builds verdes recentes.
 - [x] Corrigir o guard Compose para exigir digest em cada linha `FROM` (o guard anterior podia aprovar base sem digest) e verificar o digest específico de Postgres.
 - [x] `sh deploy/easypanel/validate-compose.sh` e `git diff --check` passaram localmente.
-- [x] CI push `49454611958` e PR `49454620302`, commit `a7eab9b`, passaram 5/5 jobs cada; builds OCI por digest e guards Compose passaram. [ ] Scanner OCI e política de atualização de imagens permanecem pendentes. Digest reprodutível não significa livre de CVEs. Produção intocada; primeiro cliente NÃO LIBERADO. Relatório `docs/qa/BASE-IMAGE-DIGEST-PINNING-QA-20261215.md`.
+- [x] CI push `49454611958` e PR `49454620302`, commit `a7eab9b`, passaram 5/5 jobs cada; builds OCI por digest e guards Compose passaram. Scanner OCI foi adicionado e validado sob `Trivy v0.77.0` no follow-up abaixo. Digest reprodutível não significa livre de CVEs. Produção intocada; primeiro cliente NÃO LIBERADO. Relatório `docs/qa/BASE-IMAGE-DIGEST-PINNING-QA-20261215.md`.
 
 ### Varredura de CVEs nas imagens OCI · 2026-12-15
 - [x] Adicionar scan Trivy aos OCI de API/web gerados com SBOM; gate HIGH/CRITICAL em SO e bibliotecas, inclusive não corrigidas.
