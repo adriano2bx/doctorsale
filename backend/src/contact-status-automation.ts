@@ -61,6 +61,10 @@ export async function sweepInactiveContacts(pool: pg.Pool, orgId: string): Promi
                SELECT m.created_at FROM public.conversations v JOIN public.messages m
                  ON m.organization_id=v.organization_id AND m.conversation_id=v.id
                 WHERE v.organization_id=$1 AND v.contact_id=ct.id
+               UNION ALL
+               SELECT CASE WHEN a.state='completed' THEN a.completed_at ELSE a.occurred_at END
+               FROM public.contact_activities a
+               WHERE a.organization_id=$1 AND a.contact_id=ct.id AND a.state IN ('realized','completed')
              ) activity
            ),ct.created_at))) >= ($2::numeric * 86400)
          ORDER BY ct.id

@@ -2101,3 +2101,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Propagar `DOCTORSALE_WEB_MODE` pelo Compose/Dockerfile e documentar que essa chave só muda a apresentação. Validador Compose passou; TypeScript passou; Vite builds e verificações dos bundles passaram em evaluation 1/1 e customer 1/1; `git diff --check` limpo.
 - [x] CI no commit `06014ad`: push `49450587239` e PR `49450593146`, ambos 5/5 jobs. Bundles evaluation/customer 1/1 cada, wiring frontend 18/18, backend 991/991, Compose guards e Docker customer build passaram.
 - [ ] Produção não foi modificada; o domínio ainda serve build de avaliação. Primeiro cliente NÃO LIBERADO. Evidência `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`.
+
+## CTT-16 · atividades realizadas no cálculo de inatividade · 2026-12-15
+- [x] Corrigir sweep para considerar `occurred_at` de atividades realizadas e `completed_at` de concluídas; atividades futuras apenas agendadas não contam como interação.
+- [x] Adicionar teste PostgreSQL com quatro situações e limpeza de fixtures; TypeScript e `git diff --check` passaram localmente.
+- [ ] Aguardar regressão PostgreSQL na CI do commit desta alteração. Scheduler/monitoramento final continua aberto; produção intocada e primeiro cliente NÃO LIBERADO. Evidência `docs/qa/CTT16-REAL-ACTIVITY-RESET-QA-20261215.md`.
