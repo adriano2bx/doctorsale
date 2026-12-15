@@ -14,7 +14,7 @@ Incluí um teste de integração PostgreSQL com quatro contatos sintéticos: ati
 
 - Backend TypeScript `tsc --noEmit`: passou localmente.
 - `git diff --check`: passou.
-- A primeira CI (push `49452494838`, PR `49452502206`) encontrou falha de fixture: o insert sintético não preenchia `relationship` e `category`, exigidos pelo trigger CTT-09. A fixture agora usa as opções padrão do tenant (`Paciente`, `Contato Frio`); o mesmo teste e regressão completa aguardam nova CI.
+- A primeira CI (push `49452494838`, PR `49452502206`) encontrou falha de fixture: o insert sintético não preenchia `relationship` e `category`, exigidos pelo trigger CTT-09. Depois dessa correção, a segunda CI (push `49452987951`, PR `49452995230`) avançou e encontrou inferência ambígua do parâmetro `$3` no SQL das atividades sintéticas. A fixture agora tipa explicitamente UUID/text; a regressão aguarda nova CI.
 - Não há `DATABASE_URL` local configurada.
 - Nenhum serviço de produção/EasyPanel ou banco foi acessado.
 

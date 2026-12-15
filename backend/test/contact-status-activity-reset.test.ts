@@ -62,10 +62,10 @@ describe('CTT-16 inactivity uses completed contact activity', () => {
         `INSERT INTO public.contact_activities
           (organization_id,contact_id,activity_type,description,occurred_at,responsible_user_id,recorded_by_user_id,
            state,reminder_offset_minutes,completed_at,completed_by_user_id)
-         VALUES ($1,$2,'Ligação','Atividade sintética CTT-16',${occurredAt},$3,$3,$4,
-           CASE WHEN $4='realized' THEN NULL ELSE 0 END,
-           CASE WHEN $4='completed' THEN now()-interval '1 day' ELSE NULL END,
-           CASE WHEN $4='completed' THEN $3 ELSE NULL END)`,
+         VALUES ($1::uuid,$2::uuid,'Ligação','Atividade sintética CTT-16',${occurredAt},$3::uuid,$3::uuid,$4::text,
+           CASE WHEN $4::text='realized' THEN NULL ELSE 0 END,
+           CASE WHEN $4::text='completed' THEN now()-interval '1 day' ELSE NULL END,
+           CASE WHEN $4::text='completed' THEN $3::uuid ELSE NULL::uuid END)`,
         [orgId, contactId, userId, state],
       );
     };
