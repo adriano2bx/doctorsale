@@ -164,14 +164,14 @@ jobs:
       - name: Configure Buildx OCI builder
         run: docker buildx create --name doctorsale-ci --driver docker-container --use --bootstrap
       - name: Build API OCI image and SBOM
-        run: docker buildx build --sbom=true --provenance=mode=min --output=type=oci,dest=/tmp/doctorsale-api.oci.tar ./backend
+        run: docker buildx build --sbom=true --provenance=mode=min --output=type=oci,tar=false,dest=/tmp/doctorsale-api.oci ./backend
       - name: Build web OCI image and SBOM
-        run: docker buildx build --build-arg DOCTORSALE_WEB_MODE=customer --sbom=true --provenance=mode=min --output=type=oci,dest=/tmp/doctorsale-web.oci.tar ./frontend
+        run: docker buildx build --build-arg DOCTORSALE_WEB_MODE=customer --sbom=true --provenance=mode=min --output=type=oci,tar=false,dest=/tmp/doctorsale-web.oci ./frontend
       - name: Scan API OCI image for HIGH and CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0, immutable release
         with:
           scan-type: image
-          input: /tmp/doctorsale-api.oci.tar
+          input: /tmp/doctorsale-api.oci
           version: v0.69.3
           vuln-type: os,library
           severity: HIGH,CRITICAL
@@ -181,7 +181,7 @@ jobs:
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0, immutable release
         with:
           scan-type: image
-          input: /tmp/doctorsale-web.oci.tar
+          input: /tmp/doctorsale-web.oci
           version: v0.69.3
           vuln-type: os,library
           severity: HIGH,CRITICAL
@@ -213,4 +213,4 @@ jobs:
           [ "$ready" = 1 ]
           BASE_URL=http://127.0.0.1:18080 node --test --test-concurrency=1 tests/e2e/nginx-proxy-header-smoke.test.mjs
       - name: Confirm OCI outputs
-        run: test -s /tmp/doctorsale-api.oci.tar && test -s /tmp/doctorsale-web.oci.tar
+        run: test -s /tmp/doctorsale-api.oci/index.json && test -s /tmp/doctorsale-web.oci/index.json
