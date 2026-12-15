@@ -2035,3 +2035,4 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [ ] Criar relatório focal com hashes/artefatos reprodutíveis; obter revisão independente de autorização/privacidade e aceite visual/funcional antes de marcar LST-09 aceito.
 - [ ] LST-09 permanece PARCIAL; PDF, chat, pedido, métricas e envio real ausentes/gated. Primeiro cliente NÃO LIBERADO; revisão semântica global, gates externos e hosting final seguem abertos.
 - [ ] Branch local ainda precisa de commit/push e read-back do PR/CI. Servidor, EasyPanel e demais serviços intocados.
+- [x] Relatório `docs/qa/LST-09-PUBLIC-OFFER-QA-20261214.md` materializado com evidências, limites, CI push/PR 5/5 e reconciliação pendente do Orca.
