@@ -2099,4 +2099,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## Modo de interface cliente vs. avaliação · 2026-12-14
 - [x] Corrigir os avisos permanentes de “avaliação/dados fictícios”: avaliação segue padrão fail-safe; build `customer` os remove sem alterar a simulação local nem integrações.
 - [x] Propagar `DOCTORSALE_WEB_MODE` pelo Compose/Dockerfile e documentar que essa chave só muda a apresentação. Validador Compose passou; TypeScript passou; Vite builds e verificações dos bundles passaram em evaluation 1/1 e customer 1/1; `git diff --check` limpo.
-- [ ] Confirmar CI oficial completa no commit de código, incluindo imagem OCI `customer`; produção não foi modificada. Primeiro cliente NÃO LIBERADO. Evidência local `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`.
+- [x] CI no commit `06014ad`: push `49450587239` e PR `49450593146`, ambos 5/5 jobs. Bundles evaluation/customer 1/1 cada, wiring frontend 18/18, backend 991/991, Compose guards e Docker customer build passaram.
+- [ ] Produção não foi modificada; o domínio ainda serve build de avaliação. Primeiro cliente NÃO LIBERADO. Evidência `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`.

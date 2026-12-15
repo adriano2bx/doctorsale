@@ -19,7 +19,8 @@ O frontend agora tem um modo de build explícito `DOCTORSALE_WEB_MODE`:
 - Vite 6.4.6 build + teste de conteúdo: evaluation 1/1; customer 1/1. O build foi escrito em `/tmp`; usei `--configLoader runner` porque o cache `.vite-temp` local em `node_modules` não permite escrita ao usuário atual. Nenhuma permissão foi alterada e nenhuma dependência foi instalada.
 - Regressão frontend local: 18/18 após renomear o verificador de build para fora do glob de wiring. Uma primeira execução contou o verificador sem suas variáveis de modo e falhou; correção aplicada antes do novo CI.
 - `git diff --check`: passou.
-- CI do commit inicial `601b19e` encontrou que o teste de build entrou acidentalmente no glob de wiring, sem receber o modo por variável. O arquivo foi renomeado e as regressões frontend locais passaram 18/18; CI no commit corrigido ainda pendente.
+- CI do commit inicial `601b19e` encontrou que o teste de build entrou acidentalmente no glob de wiring, sem receber o modo por variável. O arquivo foi renomeado; no commit `06014ad`, CI push `49450587239` e PR `49450593146` passaram 5/5 jobs cada. Evidência no log: bundles evaluation 1/1 e customer 1/1; wiring frontend 18/18; backend PostgreSQL 16: 991/991; guards Compose e Docker build da imagem web em modo customer passaram.
+- CI confirma o código candidato, não uma imagem implantada nem a configuração em produção. O primeiro cliente permanece **NÃO LIBERADO**.
 
 ## Limites
 
