@@ -239,7 +239,9 @@ services:
       backend: {}
       easypanel:
         aliases:
-          - hermes_doctorsale_web
+          # Unique per EasyPanel project when validating a parallel deployment.
+          # Keep the existing project alias as the default for its current route.
+          - ${DOCTORSALE_EASYPANEL_WEB_ALIAS:-hermes_doctorsale_web}
     logging: *logging
     depends_on:
       api:

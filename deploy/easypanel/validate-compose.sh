@@ -264,7 +264,17 @@ else
 
   if [ "$(net_internal "$net_out" backend)" = "yes" ]; then check "rede backend renderizada com internal: true" 0; else check "rede backend renderizada com internal: true" 1; fi
   if [ "$(net_external "$net_out" easypanel)" = "yes" ]; then check "rede easypanel externa no render" 0; else check "rede easypanel externa no render" 1; fi
-  if printf '%s\n' "$net_out" | grep -Fq 'hermes_doctorsale_web'; then check "alias do web corresponde ao destino do EasyPanel" 0; else check "alias do web corresponde ao destino do EasyPanel" 1; fi
+  if printf '%s\n' "$net_out" | grep -Fq 'hermes_doctorsale_web'; then check "alias padrão do web preserva o destino atual do EasyPanel" 0; else check "alias padrão do web preserva o destino atual do EasyPanel" 1; fi
+fi
+
+# A parallel EasyPanel project must be able to use a distinct overlay alias without
+# changing the existing project's routing. This is syntax-only; it does not touch Docker resources.
+run $good_env COMPOSE_PROFILES=bootstrap,account-recovery DOCTORSALE_EASYPANEL_WEB_ALIAS=doctorsale_candidate_web
+if [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -Fq 'doctorsale_candidate_web' && ! printf '%s\n' "$out" | grep -Fq 'hermes_doctorsale_web'; then
+  check "alias overlay pode ser exclusivo em implantação paralela" 0
+else
+  check "alias overlay pode ser exclusivo em implantação paralela" 1
+  detail "$out"
 fi
 
 unset syn_pg syn_mig syn_app syn_key good_env missing_origin_env out rendered lout lst opt

@@ -2124,3 +2124,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] CI do código `179b125`: push `49457840069` e PR `49457847190`, 5/5 jobs cada; backend 992/992, scans API/web sem HIGH/CRITICAL, smoke proxy e OCI `index.json` passaram.
 - [x] Atualizar o scanner para Trivy `v0.77.0`, release oficial imutável (2026-12-01); CI `dbe6cc2` push `49458872241` e PR `49458879594`, 5/5 jobs cada; scans permaneceram sem HIGH/CRITICAL.
 - [ ] Manter scanner/bases atualizados e escanear artefato de release; scan verde não é certificação. Nada foi publicado/implantado. Evidência `docs/qa/OCI-VULNERABILITY-SCAN-QA-20261215.md`.
+## Isolamento de EasyPanel para candidato do primeiro cliente · 2026-12-15
+
+- Parametrizado o alias da rede overlay do `web`: padrão `hermes_doctorsale_web`, substituível por alias único via `DOCTORSALE_EASYPANEL_WEB_ALIAS` para validação paralela.
+- Atualizados `.env.example`, validador e guia. `sh deploy/easypanel/validate-compose.sh` aprovou as renderizações padrão e paralela; `git diff --check` passou. Nenhum recurso Docker/server foi tocado.
+- Plano de validação/corte: `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md`; exige projeto e volumes novos, hostname HTTPS de validação e credenciais independentes, bootstrap único, aceite e reversão apenas da rota DoctorSale.
+- [ ] Nenhum deploy, bootstrap, DNS, rota, merge ou escrita no servidor. Instrução expressa de manter o servidor intocado continua vigente. PR #1 permanece OPEN/DRAFT; CI do diff atual pendente. Cliente, domínio de validação, dados organizacionais, critérios de aceite, base legal/retenção e fornecedores ainda não identificados; primeiro cliente NÃO LIBERADO.
