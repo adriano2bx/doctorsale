@@ -2107,4 +2107,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Adicionar teste PostgreSQL com quatro situações e limpeza de fixtures; TypeScript e `git diff --check` passaram localmente.
 - [x] Corrigir fixture após a CI inicial revelar que `relationship` e `category` são obrigatórios por CTT-09; agora usa opções padrão sintéticas.
 - [x] Tipar parâmetros UUID/text da fixture após segunda CI identificar inferência SQL ambígua.
-- [ ] Aguardar regressão PostgreSQL repetida. Scheduler/monitoramento final continua aberto; produção intocada e primeiro cliente NÃO LIBERADO. Evidência `docs/qa/CTT16-REAL-ACTIVITY-RESET-QA-20261215.md`.
+- [x] CI final `042226c`: push `49453544586` e PR `49453545669`, 5/5 jobs cada; backend PostgreSQL 16 992/992, incluindo o teste de quatro situações.
+- [ ] Scheduler/monitoramento final continua aberto; produção intocada e primeiro cliente NÃO LIBERADO. Evidência `docs/qa/CTT16-REAL-ACTIVITY-RESET-QA-20261215.md`.

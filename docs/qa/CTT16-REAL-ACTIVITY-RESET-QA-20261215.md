@@ -14,8 +14,8 @@ Incluí um teste de integração PostgreSQL com quatro contatos sintéticos: ati
 
 - Backend TypeScript `tsc --noEmit`: passou localmente.
 - `git diff --check`: passou.
-- A primeira CI (push `49452494838`, PR `49452502206`) encontrou falha de fixture: o insert sintético não preenchia `relationship` e `category`, exigidos pelo trigger CTT-09. Depois dessa correção, a segunda CI (push `49452987951`, PR `49452995230`) avançou e encontrou inferência ambígua do parâmetro `$3` no SQL das atividades sintéticas. A fixture agora tipa explicitamente UUID/text; a regressão aguarda nova CI.
-- Não há `DATABASE_URL` local configurada.
+- As duas primeiras CI encontraram problemas no fixture (campos CTT-09 obrigatórios ausentes; inferência UUID ambígua no parâmetro `$3`), ambos corrigidos. CI final do commit `042226c`: push `49453544586` e PR `49453545669`, ambos 5/5 jobs; backend PostgreSQL 16 passou 992/992, incluindo o teste novo; frontend, Compose guards e imagem OCI customer também passaram.
+- Não há `DATABASE_URL` local configurada para reproduzir localmente.
 - Nenhum serviço de produção/EasyPanel ou banco foi acessado.
 
 CTT-16 mantém o rótulo **Validado** já presente na REC. O scheduler intra-processo, alertas/monitoramento, parâmetros finais e aceite do cliente continuam gates separados. Primeiro cliente permanece **NÃO LIBERADO**.
