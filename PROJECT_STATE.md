@@ -1572,6 +1572,6 @@ A instrução desta sessão identifica `/home/adriano/orca/workspaces/Doctorsale
 ## CONV-32 · autorização de etapa/responsável no Flow automático · 2026-12-15
 
 - Corrigido bypass nas rotas de encerramento: prévia não lista etapas/usuários; etapa e responsável são determinados pela regra e alteração arbitrária recebe 403 `flow_assignment_unavailable`. A interface agora os mostra somente para leitura. Nenhuma permissão sugerida foi concedida.
-- Contrato atualizado antes do código. Validação sintética em banco Docker recém-criado: API 2/2; Chrome 3/3; typecheck backend e build de frontend no Docker passaram. Relatório `docs/qa/CONV32-FLOW-ASSIGNMENT-AUTH-REVIEW-20261215.md`.
+- Contrato atualizado antes do código. Validação sintética em banco Docker recém-criado: API 2/2; Chrome 3/3; typecheck backend e build de frontend no Docker passaram. CI do commit `33a357b`: push `49678295535` e PR `49678301917`, 5/5 jobs cada (backend/PostgreSQL, frontend, Compose, secret scan e OCI/SBOM/Trivy). Relatório `docs/qa/CONV32-FLOW-ASSIGNMENT-AUTH-REVIEW-20261215.md`.
 - Tentativa anterior identificou volume QA com nome previamente existente e Origin de teste incompatível; descartada, sem mutação. A validação aprovada usou projeto e volume exclusivos recém-criados.
 - Não houve deploy/merge nem alteração no servidor. CONV-32 e a revisão global seguem parciais; primeiro cliente NÃO LIBERADO.

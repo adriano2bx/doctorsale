@@ -2153,6 +2153,6 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## CONV-32 · autorização de etapa/responsável no Flow automático · 2026-12-15
 
 - [x] Corrigir prévia para não listar etapas/usuários e limitar atribuição à regra configurada; endpoint retorna 403 para override sem permissões aprovadas.
-- [x] Contrato HTTP atualizado; testes API/PostgreSQL 2/2, UI Chrome sintética 3/3, typecheck backend e build frontend no Docker passaram.
+- [x] Contrato HTTP atualizado; testes API/PostgreSQL 2/2, UI Chrome sintética 3/3, typecheck backend e build frontend no Docker passaram. CI `33a357b`: push `49678295535` e PR `49678301917`, 5/5 jobs cada.
 - [x] Adendo de auditoria registra bypass e reconcilia conclusão anterior; detalhes em `docs/qa/CONV32-FLOW-ASSIGNMENT-AUTH-REVIEW-20261215.md`.
 - [ ] Revisão semântica global incompleta, CONV-32 PARCIAL e primeiro cliente NÃO LIBERADO. Servidor/EasyPanel intocados.
