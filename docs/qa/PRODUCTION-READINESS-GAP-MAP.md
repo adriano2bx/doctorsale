@@ -869,4 +869,4 @@ Os Dockerfiles e a imagem PostgreSQL do Compose agora usam digests SHA-256 fixos
 
 ## Varredura OCI · 2026-12-15
 
-O workflow agora configura Trivy nos OCI tar de API e web (OS + bibliotecas, HIGH/CRITICAL, incluindo não corrigidas), com action/binary fixados em versões seguras após o aviso oficial de março/2026. Primeira execução ainda pendente e poderá revelar CVEs que exigem atualização das bases ou dependências. Ver `docs/qa/OCI-VULNERABILITY-SCAN-QA-20261215.md`. Scan não equivale à homologação ou certificação de segurança.
+O workflow agora configura Trivy nos OCI tar de API e web (OS + bibliotecas, HIGH/CRITICAL, incluindo não corrigidas), com action/binary fixados em versões seguras após o aviso oficial de março/2026. A execução `49456516678` avaliou OCI layout e encontrou 35 HIGH/CRITICAL na instalação global de npm da imagem API (34/1); Alpine e `app/node_modules` zerados. npm foi removido do estágio runtime. Rebuild e rescan aguardam CI; não houve CVE result da tentativa anterior de tar `49456058791`. Ver `docs/qa/OCI-VULNERABILITY-SCAN-QA-20261215.md`. Scan não equivale à homologação ou certificação de segurança.

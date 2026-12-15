@@ -2119,5 +2119,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ### Varredura de CVEs nas imagens OCI · 2026-12-15
 - [x] Adicionar scan Trivy aos arquivos OCI de API/web gerados com SBOM no workflow; gate HIGH/CRITICAL em SO e bibliotecas, inclusive sem correção.
 - [x] Fixar `trivy-action v0.35.0` por SHA e Trivy `v0.69.3`, escolhidos conforme aviso oficial do incidente de supply chain de março/2026.
-- [ ] Primeira execução CI ainda pendente: validar leitura dos OCI tar e inventariar os achados. CI deve bloquear achado HIGH/CRITICAL até remediação verificada.
+- [x] Execução inicial `49456058791` falhou antes do scan porque Trivy não lê OCI tar: precisava de `index.json` em layout de diretório. Não houve inventário de CVEs.
+- [x] Ajustar Buildx para `type=oci,tar=false`; execução `49456516678` confirmou scan e encontrou na imagem API 35 achados HIGH/CRITICAL (34/1), todos dentro do npm global; Alpine e dependências do app zeradas.
+- [x] Remover npm global e wrappers npm/npx somente da imagem runtime. Rebuild, execução `node dist/server.js` e novos scans seguem pendentes na CI; manter gate até verificação.
 - [ ] Atualização periódica do scanner/bases e monitoramento de vulnerabilidades continuam necessários; scan verde não é certificação. Nada foi publicado ou implantado. Evidência `docs/qa/OCI-VULNERABILITY-SCAN-QA-20261215.md`.
