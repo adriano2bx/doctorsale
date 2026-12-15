@@ -2047,3 +2047,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revisar `contact-search-input.ts`, `login-limiter.ts`, `pending-reminder-time.ts`, `migrations.ts` e callsites relevantes; testes focais Node 22 passaram 43/43. Parecer `docs/qa/SEMANTIC-AUTH-HELPER-REVIEW-20261214.md`.
 - [x] Atualizar inventário e mapa de lacunas sem declarar cobertura global.
 - [ ] Revisar requisito/rota/campo sensível/tenant/visão/estado/concorrência e testes para os 260 registros; `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO.
+
+### Reconciliação da rota pública LST no inventário · 2026-12-14
+- [x] Incluir `GET /api/public/lst/offer` entre as rotas intencionalmente anônimas; documentar bearer no cabeçalho, hash-only, payload mínimo, 404 genérico e evidências de validade/revogação.
+- [x] Corrigir gap map: cinco rotas sem sessão no snapshot atual (health/live, health/ready, login, redeem de convite e leitura de oferta LST). Quatro templates AST usam interpolação.
+- [ ] Auditoria das demais 255 rotas contra requisito/campos/tenant/escopo e perfis continua aberta; checker semântico permanece `false`.

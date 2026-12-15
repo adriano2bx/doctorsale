@@ -24,6 +24,7 @@ Os handlers foram examinados em busca de chamadas locais de `requireAuth`, `need
 | `app.ts` · `GET /api/close-reasons` | Agora exige `requireAuth`, `conv.view` e `conv.close` ou `conv.close.bulk`; seleciona motivos ativos dentro de `withTenant`. | Restrito aos perfis que podem usar pelo menos um modal de encerramento. Teste negativo para perfil sem fechamento e `conv.close_in_queue` isolado; positivos para individual e lote. |
 | `flows.ts` · `GET /api/flow-checklist-notifications` | Exige `requireAuth`; a consulta limita `recipient_user_id` ao ator e mascara título de Flow quando fora da visão. | Ownership/escopo, não permissão nominal; requer testes mine/peer e minimização do payload. |
 | `flows.ts` · `POST /api/flow-checklist-notifications/:id/read` | Exige `requireAuth`; UPDATE limita organização, ID e `recipient_user_id` ao ator. | Ownership/escopo; requer negativa para notificação de outro ator/tenant. |
+| `dsp-lst.ts` · `GET /api/public/lst/offer` | Não exige sessão nem usa cookie; exige bearer de 256 bits no cabeçalho, consulta apenas o hash e retorna snapshot público mínimo vigente. Token inválido, revogado, vencido ou lista encerrada recebe 404 genérico. | Rota anônima deliberada para oferta explicitamente divulgada. Hash-only, no-store, no-referrer/noindex e ausência de dados do tenant/contatos cobertos em `backend/test/dsp-lst.test.ts` e `docs/qa/LST-09-PUBLIC-OFFER-QA-20261214.md`; LST-09 segue PARCIAL. |
 
 Também há três padrões que o extrator literal não resolve por si só: `needMailbox` aplica `conv.view` e bloqueia `conversationView=none`; `requireSensitive` aplica `contact.read` e `contact.sensitive.read` (e escrita quando necessário); e as rotas de Dashboards recebem as permissões da página por parâmetro para `needDashboardPage`. A rota `GET /api/settings/channels` faz verificação explícita de `channels.manage` ou `queues.manage` pelo conjunto do principal. O registro de rotas em `dsp-lst.ts` usa uma tabela de permissões dinâmica. As ações de checklist de Flow verificam atribuição atual dentro da query antes de mutar.
 
@@ -49,7 +50,7 @@ A revisão dos handlers de acesso encontrou que atribuição de perfil a usuári
 
 ## AST recheck of route authorization outliers · 2026-12-14
 
-A fresh TypeScript AST pass over 45 backend source files found the same 247 route registrations. Four omit `requireAuth` by design: liveness/readiness, login, and invitation redemption. The latter two remain guarded by the authentication flow's rate limit or hashed/expiring invite token; they do not read tenant data before credential validation.
+A fresh TypeScript AST pass over the historical 45-file snapshot found 247 route registrations. In the current 47-file/260-registration snapshot, five routes omit `requireAuth` by design: liveness/readiness, login, invitation redemption and public LST offer lookup. Login is guarded by shared throttling; redemption by a hashed/expiring invite token; offer lookup by a non-enumerable bearer hash and a public-minimum payload. These routes are listed above; none uses the absence of a session as tenant authorization.
 
 Seven authenticated handlers have no literal `need()` call that the simple extractor recognizes; each uses a distinct rule that was checked against implementation and tests:
 

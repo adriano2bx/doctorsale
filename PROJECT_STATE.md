@@ -1485,3 +1485,8 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 - Nova contagem TypeScript AST no commit de código `efff846`: 260 registros de rotas em 47 arquivos de `backend/src` (254 strings e 6 templates; 4 interpolados). O inventário e o mapa de lacunas foram corrigidos; a contagem antiga de 247 é mantida como retrato histórico.
 - Revisão estática focal dos helpers `contact-search-input.ts`, `login-limiter.ts`, `pending-reminder-time.ts`, `migrations.ts` e callsites: sem achado de bypass neste recorte. Suítes Node 22 passaram 43/43. Relatório `docs/qa/SEMANTIC-AUTH-HELPER-REVIEW-20261214.md`.
 - `semantic_authorization_reviewed:false` permanece obrigatório: os 260 registros ainda não foram reconciliados individualmente com requisitos aprovados, campos, escopo, estado e testes por perfil. Primeiro cliente continua NÃO LIBERADO. Sem alteração funcional, servidor ou EasyPanel nesta revisão.
+
+## Rota pública LST na auditoria semântica · 2026-12-14
+
+- Ao reconciliar o inventário atual, corrigi uma omissão: o novo `GET /api/public/lst/offer` não usa sessão por desenho; é protegido pelo bearer aleatório no cabeçalho, hash-only no banco, retorno mínimo e 404 genérico. O inventário agora lista essa rota junto das quatro rotas públicas já esperadas. Evidência: testes `dsp-lst.test.ts` e relatório `docs/qa/LST-09-PUBLIC-OFFER-QA-20261214.md`.
+- A auditoria continua incompleta nos 260 registros; não promover `semantic_authorization_reviewed`. LST-09 permanece parcial e o primeiro cliente não liberado.
