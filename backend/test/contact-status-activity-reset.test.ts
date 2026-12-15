@@ -51,8 +51,8 @@ describe('CTT-16 inactivity uses completed contact activity', () => {
   it('recent realized/completed activities reset inactivity; scheduled activity does not', async () => {
     let phoneSuffix = 0;
     const createOldContact = async (name: string): Promise<string> => (await pool.query<{ id: string }>(
-      `INSERT INTO public.contacts (organization_id,full_name,phone_digits,status,created_at,updated_at)
-       VALUES ($1,$2,$3,'Ativo',now()-interval '90 days',now()-interval '90 days') RETURNING id`,
+      `INSERT INTO public.contacts (organization_id,full_name,phone_digits,status,relationship,category,created_at,updated_at)
+       VALUES ($1,$2,$3,'Ativo','Paciente','Contato Frio',now()-interval '90 days',now()-interval '90 days') RETURNING id`,
       [orgId, name, String(1_000_000_000 + ++phoneSuffix)],
     )).rows[0].id;
     const addActivity = async (contactId: string, state: 'realized' | 'scheduled' | 'completed') => {

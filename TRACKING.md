@@ -2105,4 +2105,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## CTT-16 · atividades realizadas no cálculo de inatividade · 2026-12-15
 - [x] Corrigir sweep para considerar `occurred_at` de atividades realizadas e `completed_at` de concluídas; atividades futuras apenas agendadas não contam como interação.
 - [x] Adicionar teste PostgreSQL com quatro situações e limpeza de fixtures; TypeScript e `git diff --check` passaram localmente.
-- [ ] Aguardar regressão PostgreSQL na CI do commit desta alteração. Scheduler/monitoramento final continua aberto; produção intocada e primeiro cliente NÃO LIBERADO. Evidência `docs/qa/CTT16-REAL-ACTIVITY-RESET-QA-20261215.md`.
+- [x] Corrigir fixture após a CI inicial revelar que `relationship` e `category` são obrigatórios por CTT-09; agora usa opções padrão sintéticas.
+- [ ] Aguardar regressão PostgreSQL repetida. Scheduler/monitoramento final continua aberto; produção intocada e primeiro cliente NÃO LIBERADO. Evidência `docs/qa/CTT16-REAL-ACTIVITY-RESET-QA-20261215.md`.
