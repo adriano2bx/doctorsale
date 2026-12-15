@@ -1552,5 +1552,6 @@ CI agora está configurada para escanear os artefatos OCI de API e web, incluind
 
 - Parametrizei o alias overlay do `web` (`DOCTORSALE_EASYPANEL_WEB_ALIAS`), preservando `hermes_doctorsale_web` como padrão e permitindo alias único num projeto EasyPanel paralelo. Validador estático passou com alias padrão e `doctorsale_candidate_web`; `git diff --check` passou. Nenhum container, rede, volume, painel ou servidor foi acessado/modificado.
 - Preparei `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md`: projeto/volumes/segredos isolados, domínio de validação separado, bootstrap controlado, critérios de homologação e reversão só da rota DoctorSale.
-- Primeiro cliente continua NÃO LIBERADO. PR #1 OPEN/DRAFT, HEAD anterior `d7b7582`; a alteração atual ainda não está commitada nem validada pela CI. Permanecem em vigor a proibição explícita de alterar o servidor e os gates de cliente/legal/fornecedor/aceite/revisão global.
+- Commit `451ced1` enviado à branch existente; GitHub read-back confirma PR #1 OPEN/DRAFT no SHA completo. CI push `49671097683` e PR `49671108394` passaram 5/5 jobs (backend/PostgreSQL, frontend, secret scan, guardas Compose e imagens OCI/SBOM/Trivy).
+- Primeiro cliente continua NÃO LIBERADO. Permanecem em vigor a proibição explícita de alterar o servidor e os gates de cliente/legal/fornecedor/aceite/revisão global.
 
