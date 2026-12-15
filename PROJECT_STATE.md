@@ -1,3 +1,9 @@
+## Revisão focal · RLS e escopo central de acesso · 2026-12-14
+
+- Leitura estática de `0002_security.sql`, `0004_usuarios_acesso.sql`, `0006_channels_queues.sql`, `db.ts`, `access-scope.ts`, `server.ts`, `db-checks.ts` e rotas administrativas de perfis/grupos/usuários/convites/prévia: tabelas de identidade/permissão/grupo têm RLS tenant-scoped; runtime é `doctorsale_app` sem `BYPASSRLS`; contexto é transacional; perfis inativos e grupos inativos falham fechados; grants, visões e expansão de Equipe têm verificações explícitas. Exceção de ACL em função trigger `SECURITY DEFINER` corrigida por migration aditiva 0092; migration e teste focal passaram em PostgreSQL 16 descartável, CI pendente.
+- Typecheck/build Node 22.23.4; migrations 0001–0092 desde banco vazio; teste de ACL/tentativa de CREATE TRIGGER: 1/1, SQLSTATE 42501 esperado. Container QA e segredos descartáveis removidos. Relatório `docs/qa/TENANT-ACCESS-RLS-REVIEW-20261214.md`.
+- Revisão semântica global continua `false`; primeiro cliente NÃO LIBERADO. Sem acesso ou alterações no servidor/EasyPanel/produção.
+
 ## CTT-22 · autenticação/escopo antes de parsear upload · 2026-12-14
 
 - A API agora usa `preParsing` para exigir sessão/grants e validar dono tenant-scoped com `contact_view` + tipo ativo antes de Fastify materializar o upload de até 20 MiB. Handler reautentica após o parsing, repete a validação antes de scanner/storage e mantém revalidação com lock antes de persistir.

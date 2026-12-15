@@ -1,3 +1,11 @@
+## RLS e escopo central de acesso · 2026-12-14
+- [x] Leitura focal de migrations 0002/0004/0006, contexto `withTenant`, papel runtime, `loadUserAccess` e rotas administrativas de perfil/grupo/usuário/convite; corrigi ACL `PUBLIC EXECUTE` desnecessária da função trigger de dashboard com migration 0092.
+- [x] Registrar resultado e limites em `docs/qa/TENANT-ACCESS-RLS-REVIEW-20261214.md`.
+- [x] Migration 0092, aplicação desde banco vazio PostgreSQL 16 e teste de ACL/tentativa de anexo de trigger passaram localmente (1/1); typecheck/build Node 22 passaram.
+- [ ] CI da branch pendente.
+- [ ] Revisão semântica de todos os handlers e configuração no ambiente final seguem abertas; primeiro cliente não liberado.
+- Sem acesso a banco persistente, servidor ou EasyPanel.
+
 ## CTT-22 · autorização antes da varredura de documentos · 2026-12-14
 - [x] `preParsing` valida sessão, grants, owner/tenant/contact_view e tipo antes de Fastify parsear até 20 MiB. Handler reautentica após o parse e revalida antes de scanner/storage e persistência.
 - [x] Teste focal Node22 5/5 e typecheck. CI push 49368027161 e PR 49368044434 passaram os cinco jobs, incluindo backend Node22/PostgreSQL16. Relatório `docs/qa/DOCUMENT-UPLOAD-AUTH-BEFORE-SCAN-QA-20261214.md`.
