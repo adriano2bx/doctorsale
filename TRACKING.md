@@ -2123,5 +2123,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Ajustar Buildx para `type=oci,tar=false`; execução `49456516678` confirmou scan e encontrou na imagem API 35 achados HIGH/CRITICAL (34/1), todos dentro do npm global; Alpine e dependências do app zeradas.
 - [x] Remover npm global e wrappers npm/npx do runtime API; scan API passou na execução `49457106918`.
 - [x] O mesmo scan apontou 3 HIGH no BusyBox do Nginx Alpine; atualizar `busybox`, `busybox-binsh` e `ssl_client` exatamente para `1.37.0-r32` no build.
-- [ ] Nova CI deve confirmar ambos os scans, o runtime API e o smoke do proxy; não ignorar CVEs.
+- [x] Corrigir BusyBox/BusyBox-binsh/ssl_client para `1.37.0-r32` exato.
+- [x] CI final `179b125`: push `49457840069`, PR `49457847190`, ambos 5/5 jobs; backend 992/992; scan API e web sem HIGH/CRITICAL; runtime smoke proxy e OCI `index.json` passaram. Ver `docs/qa/OCI-VULNERABILITY-SCAN-QA-20261215.md`.
+- [ ] Atualizar scanner/bases continuamente e escanear a release final; não tratar este snapshot como certificação.
 - [ ] Atualização periódica do scanner/bases e monitoramento de vulnerabilidades continuam necessários; scan verde não é certificação. Nada foi publicado ou implantado. Evidência `docs/qa/OCI-VULNERABILITY-SCAN-QA-20261215.md`.
