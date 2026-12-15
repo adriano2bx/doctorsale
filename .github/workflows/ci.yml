@@ -161,9 +161,16 @@ jobs:
           set -eu
           image=doctorsale-web-header-smoke:ci
           container=doctorsale-web-header-smoke-ci
+          api_container=doctorsale-api-header-smoke-ci
+          network=doctorsale-header-smoke-ci
+          docker network create "$network" >/dev/null
           docker buildx build --load --tag "$image" ./frontend
-          docker run --detach --rm --name "$container" --publish 127.0.0.1:18080:8080 "$image" >/dev/null
-          cleanup() { docker stop "$container" >/dev/null 2>&1 || true; }
+          docker run --detach --rm --name "$api_container" --network "$network" --network-alias api "$image" busybox httpd -f -p 3000 -h /usr/share/nginx/html >/dev/null
+          docker run --detach --rm --name "$container" --network "$network" --publish 127.0.0.1:18080:8080 "$image" >/dev/null
+          cleanup() {
+            docker stop "$container" "$api_container" >/dev/null 2>&1 || true
+            docker network rm "$network" >/dev/null 2>&1 || true
+          }
           trap cleanup EXIT
           ready=0
           attempt=0
