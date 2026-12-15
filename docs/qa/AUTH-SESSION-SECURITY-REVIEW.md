@@ -343,7 +343,7 @@ Esta seção atualiza os achados históricos acima sem apagar a linha de base de
 
 ## Atualização de HSTS · 2026-12-15
 
-A leitura somente `GET`/`HEAD` do domínio público em 2026-12-14 confirmou HTTPS/TLS válido, mas não encontrou `Strict-Transport-Security` na página nem no endpoint de readiness. O candidato local agora emite `Strict-Transport-Security: max-age=31536000` em todas as respostas do Nginx web, incluindo os quatro `location` com `add_header` próprio. A regressão `tests/e2e/proxy-security-headers.test.mjs` exige HSTS nos caminhos de API e na interface. O teste aguarda CI; nenhum container local foi iniciado.
+A leitura somente `GET`/`HEAD` do domínio público em 2026-12-14 confirmou HTTPS/TLS válido, mas não encontrou `Strict-Transport-Security` na página nem no endpoint de readiness. O candidato local agora emite `Strict-Transport-Security: max-age=31536000` em todas as respostas do Nginx web, incluindo os quatro `location` com `add_header` próprio. A regressão `tests/e2e/proxy-security-headers.test.mjs` exige HSTS nos caminhos de API e na interface. O smoke runtime `tests/e2e/nginx-proxy-header-smoke.test.mjs` passou 3/3 na CI, com container efêmero; runs push `49445049364` e PR `49445053797` passaram 5/5 jobs cada no commit `495278e`. Nenhum container local foi iniciado.
 
 O cabeçalho ainda não está publicado no domínio. TLS e o caminho EasyPanel/Cloudflare precisam de homologação ponta a ponta; **GATE-04 continua aberto**. Nenhuma alteração remota foi feita. Parecer focal: `docs/qa/HSTS-HEADER-QA-20261215.md`.
 

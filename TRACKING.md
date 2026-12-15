@@ -2079,4 +2079,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ### HSTS · hardening da branch · 2026-12-15
 - [x] Observação pública: domínio HTTPS válido; HSTS ausente na página e readiness.
 - [x] Candidato local configura HSTS de um ano em todas as respostas Nginx; teste de cabeçalhos ampliado para interface, API e erros.
-- [ ] CI pendente. HSTS efetivo no domínio e GATE-04 seguem sem homologação; nenhuma alteração no servidor/EasyPanel.
+- [x] Smoke da imagem web 3/3; CI push `49445049364` e PR `49445053797` passaram 5/5 jobs cada no commit `495278e`.
+- [ ] HSTS efetivo no domínio e GATE-04 seguem sem homologação; nenhuma alteração no servidor/EasyPanel.

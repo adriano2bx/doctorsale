@@ -1514,4 +1514,4 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 
 ## HSTS no candidato local · 2026-12-15
 
-A checagem pública encontrou TLS válido, mas HSTS ausente. `frontend/nginx.conf` agora emite `Strict-Transport-Security: max-age=31536000` em todas as respostas, com regressão em `tests/e2e/proxy-security-headers.test.mjs`. Mudança local, CI pendente; sem iniciar containers nem tocar no servidor. GATE-04 continua aberto até homologação do domínio após publicação autorizada. Parecer `docs/qa/HSTS-HEADER-QA-20261215.md`.
+A checagem pública encontrou TLS válido, mas HSTS ausente. `frontend/nginx.conf` agora emite `Strict-Transport-Security: max-age=31536000` em todas as respostas, com regressão em `tests/e2e/proxy-security-headers.test.mjs`. Mudança local; smoke da imagem web 3/3; CI push `49445049364` e PR `49445053797` passaram 5/5 jobs cada no commit `495278e`. Sem teste contra domínio após a alteração, sem iniciar containers locais e sem tocar no servidor. GATE-04 continua aberto até homologação pública após publicação autorizada. Parecer `docs/qa/HSTS-HEADER-QA-20261215.md`.
