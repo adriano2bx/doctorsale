@@ -1,7 +1,7 @@
 ## Busca de e-mail e escopo `contact_view` · 2026-12-14
 - [x] Busca por nome na caixa própria de e-mail agora aplica `contactVisibilitySql` à correspondência por contato e às contagens, além do grant `contact.read` já exigido.
 - [x] Teste focal ampliado cobre perfil `mine`, ocultação do item/contagem e visibilidade após troca de gerente. Typecheck, compilação temporária e 3 asserções SQL puras passaram.
-- [ ] Teste de integração abortou antes dos subtestes com `SIGSEGV` no Node 20 do host; CI Node 22/PostgreSQL 16 ainda precisa executar.
+- [x] Teste integrado passou na CI oficial Node 22/PostgreSQL 16: PR run `49437726902`, backend 991/991, 0 falhas e 0 skips; cinco jobs verdes. O runner local Node 20 havia abortado antes dos subtestes com `SIGSEGV`.
 - [ ] Revisão semântica global continua incompleta; primeiro cliente não liberado. Caixa local continua sem provedor real (BL-10).
 - Evidência: `docs/qa/EMAIL-QUEUE-CONTACT-VIEW-AUTH-REVIEW-20261214.md`.
 

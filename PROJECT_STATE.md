@@ -2,7 +2,7 @@
 
 - Encontrada e corrigida falha em que busca por nome na caixa própria consultava contato com `contact.read`, mas sem `contact_view`; itens e contagens podiam revelar associação a contato fora da visão.
 - `email-queue.ts` agora usa o predicado compartilhado `contactVisibilitySql` nas linhas e contagens. Teste focal ampliado cobre perfil `mine`, resultado/contagem ocultos e liberação após mudança de gerente.
-- Typecheck e compilação temporária passaram; três asserções da cláusula SQL passaram. O teste integrado local abortou antes dos subtestes com `SIGSEGV` no Node 20; CI Node 22/PostgreSQL 16 ainda precisa confirmar a regressão. Relatório `docs/qa/EMAIL-QUEUE-CONTACT-VIEW-AUTH-REVIEW-20261214.md`.
+- Typecheck e compilação temporária passaram; três asserções da cláusula SQL passaram. O teste integrado local abortou antes dos subtestes com `SIGSEGV` no Node 20; CI oficial Node 22/PostgreSQL 16 no PR run `49437726902` passou 991/991, 0 falhas e 0 skips, em 5/5 jobs. Relatório `docs/qa/EMAIL-QUEUE-CONTACT-VIEW-AUTH-REVIEW-20261214.md`.
 - PRM-R4 e auditoria semântica global continuam parciais; integração real de e-mail segue GATED (BL-10). Sem dados reais ou acesso a servidor/produção.
 
 ## Revisão focal · RLS e escopo central de acesso · 2026-12-14
