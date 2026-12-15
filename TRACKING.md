@@ -2117,13 +2117,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] CI push `49454611958` e PR `49454620302`, commit `a7eab9b`, passaram 5/5 jobs cada; builds OCI por digest e guards Compose passaram. [ ] Scanner OCI e política de atualização de imagens permanecem pendentes. Digest reprodutível não significa livre de CVEs. Produção intocada; primeiro cliente NÃO LIBERADO. Relatório `docs/qa/BASE-IMAGE-DIGEST-PINNING-QA-20261215.md`.
 
 ### Varredura de CVEs nas imagens OCI · 2026-12-15
-- [x] Adicionar scan Trivy aos arquivos OCI de API/web gerados com SBOM no workflow; gate HIGH/CRITICAL em SO e bibliotecas, inclusive sem correção.
-- [x] Fixar `trivy-action v0.35.0` por SHA e Trivy `v0.69.3`, escolhidos conforme aviso oficial do incidente de supply chain de março/2026.
-- [x] Execução inicial `49456058791` falhou antes do scan porque Trivy não lê OCI tar: precisava de `index.json` em layout de diretório. Não houve inventário de CVEs.
-- [x] Ajustar Buildx para `type=oci,tar=false`; execução `49456516678` confirmou scan e encontrou na imagem API 35 achados HIGH/CRITICAL (34/1), todos dentro do npm global; Alpine e dependências do app zeradas.
-- [x] Remover npm global e wrappers npm/npx do runtime API; scan API passou na execução `49457106918`.
-- [x] O mesmo scan apontou 3 HIGH no BusyBox do Nginx Alpine; atualizar `busybox`, `busybox-binsh` e `ssl_client` exatamente para `1.37.0-r32` no build.
-- [x] Corrigir BusyBox/BusyBox-binsh/ssl_client para `1.37.0-r32` exato.
-- [x] CI final `179b125`: push `49457840069`, PR `49457847190`, ambos 5/5 jobs; backend 992/992; scan API e web sem HIGH/CRITICAL; runtime smoke proxy e OCI `index.json` passaram. Ver `docs/qa/OCI-VULNERABILITY-SCAN-QA-20261215.md`.
-- [ ] Atualizar scanner/bases continuamente e escanear a release final; não tratar este snapshot como certificação.
-- [ ] Atualização periódica do scanner/bases e monitoramento de vulnerabilidades continuam necessários; scan verde não é certificação. Nada foi publicado ou implantado. Evidência `docs/qa/OCI-VULNERABILITY-SCAN-QA-20261215.md`.
+- [x] Adicionar scan Trivy aos OCI de API/web gerados com SBOM; gate HIGH/CRITICAL em SO e bibliotecas, inclusive não corrigidas.
+- [x] Fixar action Trivy `v0.35.0` por SHA; inicialmente Trivy `v0.69.3`, versão segura após incidente supply chain de março/2026.
+- [x] Execução inicial `49456058791`: o Trivy não abriu OCI tar; alterado Buildx para layout OCI em diretório (`tar=false`).
+- [x] Scan `49456516678` encontrou 35 HIGH/CRITICAL na imagem API (34/1), todos no npm global, e 3 HIGH em BusyBox da imagem web. Removemos npm/npx só do runtime API e fixamos BusyBox, busybox-binsh e ssl_client `1.37.0-r32`.
+- [x] CI do código `179b125`: push `49457840069` e PR `49457847190`, 5/5 jobs cada; backend 992/992, scans API/web sem HIGH/CRITICAL, smoke proxy e OCI `index.json` passaram.
+- [x] Atualizar o scanner para Trivy `v0.77.0`, release oficial imutável (2026-12-01); CI `dbe6cc2` push `49458872241` e PR `49458879594`, 5/5 jobs cada; scans permaneceram sem HIGH/CRITICAL.
+- [ ] Manter scanner/bases atualizados e escanear artefato de release; scan verde não é certificação. Nada foi publicado/implantado. Evidência `docs/qa/OCI-VULNERABILITY-SCAN-QA-20261215.md`.
