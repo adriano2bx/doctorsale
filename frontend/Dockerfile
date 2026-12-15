@@ -13,6 +13,10 @@ FROM nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 # Diretório de cache do nginx pertence ao usuário 101 (execução sem root).
-RUN chown -R 101:101 /var/cache/nginx
+RUN apk add --no-cache --upgrade \
+      busybox=1.37.0-r32 \
+      busybox-binsh=1.37.0-r32 \
+      ssl_client=1.37.0-r32 \
+    && chown -R 101:101 /var/cache/nginx
 USER 101
 EXPOSE 8080
