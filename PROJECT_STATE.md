@@ -1479,3 +1479,9 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 - Corrigida a fonte do guia: repositório público, `main` atual distinto do candidato de prontidão, sem branch/tag liberada para primeiro cliente. O texto não recomenda deploy do PR draft.
 - Registradas as mensagens observadas no painel: `PUBLIC_ORIGIN` fora do processo de interpolação, secret environment ausente, chave HMAC inválida, bootstrap pulado por usuário existente e diferença entre `/healthz` interno e HTTP 502 externo. Nenhum valor sensível foi copiado. A tentativa não confirmou login ou acesso público; nenhum serviço remoto foi alterado nesta revisão.
 - Atualização documental commitada como `b57aca290463554c8fe49b63e8d0d02deebd3c48`, enviada e lida de volta na branch e no PR #1. Não houve workflow novo para esse commit documental; o código-base `efff846` segue validado pelos dois workflows verdes registrados no relatório LST-09. Primeiro cliente segue NÃO LIBERADO; Orca IDE continua UNRECONCILED nesta sessão.
+
+## Autorização semântica · atualização incremental · 2026-12-14
+
+- Nova contagem TypeScript AST no commit de código `efff846`: 260 registros de rotas em 47 arquivos de `backend/src` (254 strings e 6 templates; 4 interpolados). O inventário e o mapa de lacunas foram corrigidos; a contagem antiga de 247 é mantida como retrato histórico.
+- Revisão estática focal dos helpers `contact-search-input.ts`, `login-limiter.ts`, `pending-reminder-time.ts`, `migrations.ts` e callsites: sem achado de bypass neste recorte. Suítes Node 22 passaram 43/43. Relatório `docs/qa/SEMANTIC-AUTH-HELPER-REVIEW-20261214.md`.
+- `semantic_authorization_reviewed:false` permanece obrigatório: os 260 registros ainda não foram reconciliados individualmente com requisitos aprovados, campos, escopo, estado e testes por perfil. Primeiro cliente continua NÃO LIBERADO. Sem alteração funcional, servidor ou EasyPanel nesta revisão.

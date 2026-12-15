@@ -4,9 +4,9 @@
 
 Foi feita uma leitura estática da AST TypeScript dos 45 arquivos em `backend/src`, usando o compilador TypeScript já presente em `frontend/node_modules`; nenhuma dependência foi instalada. O inventário encontrou 247 chamadas de registro `app.get/post/put/patch/delete`.
 
-### Reconciliação do inventário em HEAD `2fe2e4b` · 2026-12-14
+### Reconciliação do inventário em commit de código `efff846` · 2026-12-14
 
-Recontagem TypeScript AST no estado atual: 47 arquivos `.ts` em `backend/src`, 252 registros com caminho literal e quatro chamadas com template string (256 chamadas de registro ao todo). A contagem anterior de 247 é o retrato do commit que criou este inventário; a superfície cresceu desde então. As cinco rotas de CPB-27/ORC-02 em `requisition-settings.ts` ainda não tinham revisão de autorização neste inventário; a leitura focal está em `docs/qa/REQUISITION-SETTINGS-AUTHORIZATION-REVIEW-20261214.md`. As rotas `GET /api/access/resources` e `GET /api/conversations/:id/transfer-targets` têm evidência focal em `PRM-R1-R2-ACCESS-RESOURCE-SCOPE-QA-20261214.md`, `CONV11-INACTIVE-QUEUE-TRANSFER-QA-20261214.md` e `CONV-12-PENDENTES-QA.md`.
+Recontagem TypeScript AST em 47 arquivos `.ts` de `backend/src`: 254 registros com caminho string literal e seis argumentos template (260 chamadas de registro ao todo; quatro templates usam interpolação). A contagem anterior de 247 é o retrato do commit que criou este inventário; a superfície cresceu desde então. As cinco rotas de CPB-27/ORC-02 em `requisition-settings.ts` ainda não tinham revisão de autorização neste inventário; a leitura focal está em `docs/qa/REQUISITION-SETTINGS-AUTHORIZATION-REVIEW-20261214.md`. As rotas `GET /api/access/resources` e `GET /api/conversations/:id/transfer-targets` têm evidência focal em `PRM-R1-R2-ACCESS-RESOURCE-SCOPE-QA-20261214.md`, `CONV11-INACTIVE-QUEUE-TRANSFER-QA-20261214.md` e `CONV-12-PENDENTES-QA.md`.
 
 Esta atualização reduz a lacuna documental para essas famílias, mas não reconcilia todos os handlers com cada requisito, campo, escopo, perfil e corrida concorrente. `semantic_authorization_reviewed:false` continua correto.
 
@@ -252,3 +252,8 @@ Leitura estática de `reset-master-password.ts`, perfil Compose, guia, migration
 ## Worker de exclusão de objetos privados · 2026-12-14
 
 Leitura estática do worker, callsite, adapter e migrations 0070–0072: fila RLS tenant-scoped, acesso direto da API restrito a INSERT e funções estreitas SECURITY DEFINER para claim/retry/complete/sweep; claim usa SKIP LOCKED e lease. QA Garage/Postgres anterior já cobre consumo/retry/reclaim. Não identifiquei bypass ou leitura/listagem do bucket. Limites: worker no processo API, sem prova de operação multi-instância, alertas/limites e storage comercial. Relatório `docs/qa/PRIVATE-OBJECT-DELETION-WORKER-REVIEW-20261214.md`. Sem teste novo; auditoria global permanece `false`.
+
+
+## Helpers de entrada e autorização · atualização 2026-12-14
+
+Revisão focal de `contact-search-input.ts`, `login-limiter.ts`, `pending-reminder-time.ts` e `migrations.ts`, com callsites em `app.ts`, `conv-pending.ts` e `migrate.ts`, e regressão Node 22 43/43: `docs/qa/SEMANTIC-AUTH-HELPER-REVIEW-20261214.md`. Não apareceu bypass nesse recorte. `login-limiter.ts` não é importado no runtime; o servidor usa `login-throttle.ts` com PostgreSQL compartilhado. A contagem AST foi atualizada para 260 registros. Isso ainda não reconcilia cada handler contra requisito aprovado, campos, tenant/visão, estados e testes por perfil; `semantic_authorization_reviewed:false` permanece.

@@ -2041,3 +2041,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Alinhar guia ao repositório público, registrar que `main` e o candidato no PR são diferentes e que não existe SHA/tag aprovado para go-live.
 - [x] Incluir os erros efetivamente observados no painel e as verificações por etapa, sem segredos, com proteção explícita dos volumes e sem instruir alteração no servidor existente.
 - [x] Commit `b57aca2` enviado e cabeça do PR #1 lida de volta; nenhum workflow foi disparado para o commit documental. CI de código `efff846` segue verde (5/5 jobs em push e PR). Primeiro cliente segue NÃO LIBERADO. Orca permanece UNRECONCILED.
+
+### Revisão semântica · helpers de autorização e recontagem · 2026-12-14
+- [x] Recontar com TypeScript AST: 47 arquivos fonte, 260 registros de rota (254 string literal, 6 templates; 4 com interpolação); preservar `247` apenas como contagem histórica.
+- [x] Revisar `contact-search-input.ts`, `login-limiter.ts`, `pending-reminder-time.ts`, `migrations.ts` e callsites relevantes; testes focais Node 22 passaram 43/43. Parecer `docs/qa/SEMANTIC-AUTH-HELPER-REVIEW-20261214.md`.
+- [x] Atualizar inventário e mapa de lacunas sem declarar cobertura global.
+- [ ] Revisar requisito/rota/campo sensível/tenant/visão/estado/concorrência e testes para os 260 registros; `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO.
