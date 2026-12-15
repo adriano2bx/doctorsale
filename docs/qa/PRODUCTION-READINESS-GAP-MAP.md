@@ -256,21 +256,21 @@ Caixa de Correio removida (REC §6, 2026-11-27). Não há fila "Meus E-mails" ne
 
 | ID | Recurso (resumo) | Status na fonte | Classificação | Evidência local | Dependência / gate |
 |---|---|---|---|---|---|
-| EML-01 | Fila Meus E-mails (lidos e não lidos) | Validado | GATED | Shell "Em construção" (`shell.tsx:53`). | BL-10 (Zernio; autorização). |
+| EML-01 | Fila Meus E-mails (lidos e não lidos) | Validado | GATED | UI `frontend/src/EmailQueue.tsx` e API `backend/src/email-queue.ts` implementam fila individual, lidos/não lidos, enviados e encerrados sob ownership do usuário; a carga continua local/sintética, sem ingestão de provedor. | BL-10: Zernio, contas e autenticação/entrega reais. |
 | EML-02 | E-mail do remetente como chave do contato | Validado | GATED | Campo de e-mail existe (contatos), sem recebimento. | BL-10. |
 | EML-03 | Remetente não cadastrado: perguntar se salva | Validado | GATED | Sem recebimento de e-mail. | BL-10. |
 | EML-04 | Salvar contato validando dados existentes e unificando | Validado | PARCIAL | Preflight de similaridade (`POST /api/contacts/similar`, `app.ts:1085`; `backend/migrations/0014_contact_similarity.sql`; teste `contact-similarity.test.mjs`; QA `docs/qa/CONTACT-SIMILARITY-QA.md`). Fluxo "salvar e-mail no contato existente" NÃO VERIFICADO. | Fluxo de remetente (BL-10). |
 | EML-05 | E-mail Individual ou Coletivo (único por contato) | Validado | PRONTO | `backend/migrations/0012_contact_email_type.sql` (Individual único por tenant, Coletivo repetível); teste `tests/e2e/contact-email-type.test.mjs`; registro em `TRACKING.md` (EML-05/CTT-06). Não há arquivo `docs/qa/` específico para este ID. | Tipo de e-mail na empresa (CTT-23): NÃO VERIFICADO. |
-| EML-06 | Encerrar e-mail com motivo e tag | Validado | GATED | Sem fila de e-mail. | BL-10; tags de e-mail (EML-08). |
-| EML-07 | Filtro para E-mails enviados e encerrados | Validado | GATED | Sem fila. | BL-10. |
-| EML-08 | Tags de e-mail (fila, enviados, encerrados) | Validado | AUSENTE | Sem tabela de tags de e-mail em uso (tipo `email` existe no catálogo, `0008_tags.sql`). | Fila (EML-01). |
+| EML-06 | Encerrar e-mail com motivo e tag | Validado | GATED | `POST /api/email/items/:id/close` exige caixa própria ativa, e-mail recebido/aberto, versão, motivo e tag `email` ativa; persiste evento e auditoria. UI em `EmailQueue.tsx`; integração na suíte PostgreSQL `backend/test/email-queue.test.ts`. Sem ingestão real. | BL-10; operacionalmente indisponível até haver e-mails reais na fila. |
+| EML-07 | Filtro para E-mails enviados e encerrados | Validado | GATED | API/UI da fila filtram recebidos (lidos/não lidos), enviados e encerrados e aplicam filtro de tag/busca. Testes locais na suíte `backend/test/email-queue.test.ts`; sem sincronização de conta real. | BL-10. |
+| EML-08 | Tags de e-mail (fila, enviados, encerrados) | Validado | GATED | Migration `0043_email_queue.sql` mantém `email_item_tags`; `GET /api/email/tags` lista tags ativas `email`, fila/detalhe exibem e filtram tags e o encerramento registra tag obrigatória. Sem atribuição/sincronização em mensagens de provedor real. | BL-10; fila local não recebe e-mails reais. |
 | EML-09 | Responder e compor e-mail na conversa | Validado | GATED | Sem canal de e-mail. | BL-10. |
 | EML-10 | Anexos, Flows e Copilot no e-mail | Validado | GATED | Sem anexos (CONV-20) nem Flows. | BL-07, F8, BL-09. |
 | EML-11 | Configurações do canal de e-mail (Zernio, contas individuais e coletivas) | Ajustado (v2.4.0) | GATED | `backend/src/channels.ts:13` lista `zernio` com estado `not_configured`. Sem conexão. | BL-10 (Zernio: credenciais e autorização; limites de envio pendentes de documentação oficial, REC §11.7). |
 | EML-12 | Fluxo das contas coletivas e individuais | Validado | GATED | Sem código. | BL-10. |
 | EML-13 | Botão Novo e-mail (De, Para, Cc, Cco; não cadastrado) | Validado | GATED | Sem código. | BL-10. |
 | EML-14 | Busca por similaridade (ao receber/cadastrar) | Validado | PARCIAL | Preflight local com `pg_trgm` (`app.ts:1030` define `pg_trgm.similarity_threshold`; migration 0014; teste `contact-similarity.test.mjs`; QA `docs/qa/CONTACT-SIMILARITY-QA.md`). | Ao receber e-mail: GATED (BL-10). `pg_trgm` no banco-alvo: decisão de arquitetura (TRACKING). |
-| EML-15 | Busca por texto nos e-mails | Validado | GATED | Sem fila de e-mails. | BL-10. |
+| EML-15 | Busca por texto nos e-mails | Validado | GATED | Busca local em assunto, remetente, corpo, respostas, tags e nome do contato; parâmetro escapado, limite 200 caracteres e `contact_view` aplicado ao nome nos resultados/contagens. Suite `backend/test/email-queue.test.ts`; CI PR run `49437726902` backend 991/991. Não comprova busca sobre caixa conectada. CI PR run `49437726902` e CI documental run `49438726712` passaram 5/5 cada. | BL-10. |
 
 ### 3.9 Orçamento Inteligente e Orçamento PDF (ORC) · REC §1
 
@@ -662,8 +662,8 @@ Método: contagem automática da coluna "Classificação" das tabelas deste arqu
 |---|---:|---:|---:|---:|
 | PRONTO | 17 | 14 | 0 | 31 |
 | PARCIAL | 91 | 15 | 12 | 118 |
-| AUSENTE | 20 | 1 | 2 | 23 |
-| GATED | 71 | 2 | 2 | 75 |
+| AUSENTE | 19 | 1 | 2 | 22 |
+| GATED | 72 | 2 | 2 | 76 |
 | PENDENTE | 19 | 0 | 1 | 20 |
 | N/A | 5 | 0 | 0 | 5 |
 | MOCKUP | 1 | 0 | 0 | 1 |

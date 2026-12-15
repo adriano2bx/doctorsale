@@ -8,6 +8,9 @@ A subconsulta por nome agora reutiliza `contactVisibilitySql`, com tenant e ator
 
 ## Verificação e limites
 
+A reconciliação do gap map também corrigiu evidências desatualizadas da fila local EML-01/06/07/08/15. Os recursos locais seguem GATED para uso de cliente por falta de provedor/ingestão real (BL-10); EML-08 deixou de constar AUSENTE porque a migration, API e UI de tags locais existem. A contagem total do mapa permanece 273; AUSENTE caiu de 23 para 22 e GATED subiu de 75 para 76.
+
+
 - Typecheck e compilação TypeScript para diretório temporário passaram; três asserções diretas verificaram a cláusula para `none`, `all` e `mine`.
-- O runner do teste de integração `email-queue.test.ts` no Node 20 do host terminou com `SIGSEGV` antes de iniciar os subtestes, limitação já observada no ambiente local. O teste foi ampliado para cobrir perfil `mine`, ocultação de resultado/contagem e visibilidade após mudança de gerente. CI oficial do PR #1, run `49437726902`, executou o backend completo com Node 22/PostgreSQL 16: 991/991, 0 falhas e 0 skips; os cinco jobs passaram.
+- O runner do teste de integração `email-queue.test.ts` no Node 20 do host terminou com `SIGSEGV` antes de iniciar os subtestes, limitação já observada no ambiente local. O teste foi ampliado para cobrir perfil `mine`, ocultação de resultado/contagem e visibilidade após mudança de gerente. CI oficial do PR #1, run `49437726902`, executou o backend completo com Node 22/PostgreSQL 16: 991/991, 0 falhas e 0 skips; os cinco jobs passaram. A reconciliação documental do relatório e do mapa foi validada nos runs push `49438716783` e PR `49438726712`, ambos 5/5.
 - Nenhum dado real, provedor de e-mail, servidor ou serviço externo foi utilizado. A caixa é local e a integração real de e-mail continua GATED por BL-10. Esta correção focal não encerra PRM-R4 nem a revisão semântica global.
