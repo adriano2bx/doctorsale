@@ -3,7 +3,7 @@
 - Encontrada e corrigida falha em que busca por nome na caixa própria consultava contato com `contact.read`, mas sem `contact_view`; itens e contagens podiam revelar associação a contato fora da visão.
 - `email-queue.ts` agora usa o predicado compartilhado `contactVisibilitySql` nas linhas e contagens. Teste focal ampliado cobre perfil `mine`, resultado/contagem ocultos e liberação após mudança de gerente.
 - Typecheck e compilação temporária passaram; três asserções da cláusula SQL passaram. O teste integrado local abortou antes dos subtestes com `SIGSEGV` no Node 20; CI oficial Node 22/PostgreSQL 16 no PR run `49437726902` passou 991/991, 0 falhas e 0 skips, em 5/5 jobs. Relatório `docs/qa/EMAIL-QUEUE-CONTACT-VIEW-AUTH-REVIEW-20261214.md`.
-- Gap map corrigido: evidência local EML-01/06/07/08/15 estava desatualizada; recursos locais continuam GATED por BL-10, EML-08 mudou de AUSENTE para GATED. Totais: 273 itens, AUSENTE 22, GATED 76. CI documental dos commits anteriores `70919db` passou nos runs `49438716783`/`49438726712` (5/5 cada). PRM-R4 e auditoria semântica global continuam parciais; integração real de e-mail segue GATED. Sem dados reais ou acesso a servidor/produção.
+- Gap map corrigido: evidência local EML-01/06/07/08/15 estava desatualizada; recursos locais continuam GATED por BL-10, EML-08 mudou de AUSENTE para GATED. Totais: 273 itens, AUSENTE 22, GATED 76. CI documental dos commits `70919db` e `bf5308b` passou nos runs `49438716783`/`49438726712` e `49439586263`/`49439594149` (5/5 cada). PRM-R4 e auditoria semântica global continuam parciais; integração real de e-mail segue GATED. Sem dados reais ou acesso a servidor/produção.
 
 ## Revisão focal · RLS e escopo central de acesso · 2026-12-14
 
