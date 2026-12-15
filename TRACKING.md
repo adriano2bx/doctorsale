@@ -2086,3 +2086,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ### Reconciliacao do gate de hash de senha · 2026-12-15
 - [x] Atualizar a revisão de autenticação: Argon2id já foi decidido e implementado no candidato; `security.ts` verifica Argon2id e preserva verificação scrypt legado, e migration 0059 rehasha após login válido sob lock. CI atual do candidato `495278e` passou nos workflows push/PR `49445049364`/`49445053797` (5/5 cada).
 - [ ] Produção ainda não homologada: readiness pública reportou schema `0058`, anterior à migration `0059`; sem deploy autorizado, não há evidência de algoritmo/rehash no runtime. GATE-02 de produção e primeiro cliente continuam abertos; servidor intocado. Parecer reconciliado em `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md`.
+
+### Auditoria focal · presença e avisos de transferência · 2026-12-15
+- [x] Revisar estáticamente presença própria e notificações CONV-11: proprietário/destinatário, grant, tenant, visibilidade e RLS/FKs. Sem bypass identificado nesta fatia; observação livre exige minimização, sem inserir conteúdo clínico.
+- [ ] Revisão global dos 260 registros permanece aberta (`semantic_authorization_reviewed:false`); sem teste novo nesta leitura e primeiro cliente NÃO LIBERADO. Relatório `docs/qa/PRESENCE-TRANSFER-NOTIFICATIONS-AUTH-REVIEW-20261215.md`.

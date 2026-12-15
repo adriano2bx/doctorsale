@@ -1520,3 +1520,7 @@ A checagem pública encontrou TLS válido, mas HSTS ausente. `frontend/nginx.con
 ## Reconciliacao do gate de hash de senha · 2026-12-15
 - Argon2id para novas credenciais e migração de scrypt no login foram decididos e implementados no candidato: `security.ts` + migration `0059_master_password_reset.sql`, com teste de segurança/bootstrap. CI push/PR do código `495278e` (49445049364/49445053797) passou cinco jobs cada.
 - A readiness pública observou schema `0058`, anterior a 0059; production segue sem essa evidência porque não foi implantada. GATE-02 em produção e primeiro cliente continuam abertos. Nenhum servidor/EasyPanel foi alterado. Detalhes: `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md`.
+
+## Auditoria focal de presença e notificações · 2026-12-15
+- Revisão estática de quatro rotas: presença limitada ao ator/tenant; notificações limitadas a destinatário e conversa ainda visível, com RLS/FKs compostas. Sem bypass identificado neste recorte; conteúdo livre de observação pode carregar dado pessoal e não deve conter dado clínico.
+- Não executou testes. Auditoria global de autorização permanece `false`, primeiro cliente NÃO LIBERADO. Evidência `docs/qa/PRESENCE-TRANSFER-NOTIFICATIONS-AUTH-REVIEW-20261215.md`.
