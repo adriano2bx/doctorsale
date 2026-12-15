@@ -21,7 +21,7 @@ const STAGE={from:'Em negociação',to:'Ganho'};
 const ITEM={id:ID.conversation,status:'em_atendimento',version:7,queue:{id:'q-preview-1',name:'Entrada Sintética'},contact:{id:ID.contact,name:'Contato Sintético',phoneMasked:'*******42'},assignedTo:'Agente Sintético',updatedAt:'2026-12-13T12:00:00.000Z'};
 const DETAIL={...ITEM,channel:{id:'ch-preview-1',name:'Canal Sintético'},assignedToMe:true,closeReason:null,conversionTag:null,queueCloseReason:null,tags:[],messages:[]};
 
-function stateFor(candidateCount){return{candidateCount,previewRequests:[],closeRequests:[]}}
+function stateFor(candidateCount,withRule=false){return{candidateCount,withRule,previewRequests:[],closeRequests:[]}}
 function mock(state){return async({method,path:p,query,body})=>{
   if(method==='GET'&&p==='/api/me')return{status:200,json:ME};
   if(method==='GET'&&p==='/api/me/presence')return{status:200,json:{availability:'available',pauseReason:null,pauseStartedAt:null}};
@@ -35,7 +35,11 @@ function mock(state){return async({method,path:p,query,body})=>{
   if(method==='GET'&&p==='/api/conversation-conversion-tags')return{status:200,json:{items:[TAG]}};
   if(method==='GET'&&p===`/api/conversations/${ID.conversation}/close-flow-preview`){
     const params=new URLSearchParams(query);state.previewRequests.push({reasonId:params.get('reasonId'),conversionTagId:params.get('conversionTagId')});
-    return{status:200,json:{version:DETAIL.version,flow:null,conversionFlow:params.has('conversionTagId')?{
+    return{status:200,json:{version:DETAIL.version,flow:state.withRule?{
+      ruleId:'32000000-0000-4000-8000-000000000005',ruleRevision:4,allowSkip:false,
+      definition:{id:'d-rule',name:'Processo da regra sintética',kind:'process'},
+      stageId:'s-rule',stageName:'Etapa definida',responsibleUserId:'u-rule',responsibleName:'Responsável da regra',
+    }:null,conversionFlow:params.has('conversionTagId')?{
       ruleId:ID.rule,ruleRevision:3,definition:{id:'d-synthetic',name:'Oportunidades Sintéticas',kind:'opportunity'},targetStageId:'s-won',targetStageName:STAGE.to,candidateCount:state.candidateCount,
       candidate:state.candidateCount===1?{version:12,stageId:'s-open',stageName:STAGE.from}:null,
     }:null}};
@@ -81,16 +85,22 @@ test('CONV-32 UI · sem Flow aberto, informa que só aplicará a tag',async()=>{
 });
 
 test('CONV-32 UI · um Flow mostra transição e envia revisão/versão ao confirmar',async()=>{
-  const s=stateFor(1),page=await openModal(s);
+  const s=stateFor(1,true),page=await openModal(s);
   try{
     await page.waitFor(`document.querySelector(".modal-backdrop .notice[role=status]")?.textContent.includes(${JSON.stringify(`${STAGE.from} → ${STAGE.to}`)})`,{label:'transição de etapa na prévia'});
+    const fixed=await page.evaluate('document.querySelector(".modal-backdrop fieldset")?.innerText');
+    assert.match(fixed,/Etapa definida na regra: Etapa definida/);
+    assert.match(fixed,/Responsável definido na regra: Responsável da regra/);
+    assert.equal(await page.evaluate('document.querySelectorAll(".modal-backdrop fieldset select").length'),0,'etapa e responsável não são editáveis no modal');
     assert.equal(await page.evaluate('document.querySelector(".modal-backdrop button.danger")?.disabled'),false);
     await screenshot(page,'conversion-preview-one.png');
     await page.click('.modal-backdrop button.danger','Encerrar',{exact:true});
     await page.waitFor('document.querySelector("#close-title")===null',{label:'modal fechado após resposta 200'});
     assert.equal(s.closeRequests.length,1);
     assert.deepEqual(s.closeRequests[0].conversionFlowPlan,{ruleRevision:3,flowVersion:12});
-    assert.equal(Object.hasOwn(s.closeRequests[0],'flowPlan'),false);
+    assert.deepEqual(s.closeRequests[0].flowPlan,{ruleRevision:4,skip:false,title:'Processo da regra sintética'});
+    assert.equal(Object.hasOwn(s.closeRequests[0].flowPlan,'stageId'),false);
+    assert.equal(Object.hasOwn(s.closeRequests[0].flowPlan,'responsibleUserId'),false);
     assert.deepEqual(page.pageErrors,[]);
   }finally{await page.close()}
 });

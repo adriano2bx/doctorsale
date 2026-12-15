@@ -1568,3 +1568,10 @@ Revisados estaticamente `GET /api/conversations`, `GET /api/conversations/:id` e
 ## Reconciliação de worktree QA · 2026-12-15
 
 A instrução desta sessão identifica `/home/adriano/orca/workspaces/Doctorsale/doctorsale-mvp-qa`. Read-back local confirma branch `adrianooliveira-telefonia/doctorsale-mvp-qa`, HEAD `df75e95962545d382905c2c448c2264950f9cf36`, separado do worktree do PR. Há alterações preexistentes em `PROJECT_STATE.md` e `TRACKING.md` e diretórios QA não rastreados `docs/qa/` e `tests/`; não foram editados, limpos, copiados ou integrados nesta sessão. O trabalho de prontidão segue no worktree independente `/home/adriano/orca/workspaces/Doctorsale/prod-readiness-local` ligado ao PR #1. Produção/servidor intocados.
+
+## CONV-32 · autorização de etapa/responsável no Flow automático · 2026-12-15
+
+- Corrigido bypass nas rotas de encerramento: prévia não lista etapas/usuários; etapa e responsável são determinados pela regra e alteração arbitrária recebe 403 `flow_assignment_unavailable`. A interface agora os mostra somente para leitura. Nenhuma permissão sugerida foi concedida.
+- Contrato atualizado antes do código. Validação sintética em banco Docker recém-criado: API 2/2; Chrome 3/3; typecheck backend e build de frontend no Docker passaram. Relatório `docs/qa/CONV32-FLOW-ASSIGNMENT-AUTH-REVIEW-20261215.md`.
+- Tentativa anterior identificou volume QA com nome previamente existente e Origin de teste incompatível; descartada, sem mutação. A validação aprovada usou projeto e volume exclusivos recém-criados.
+- Não houve deploy/merge nem alteração no servidor. CONV-32 e a revisão global seguem parciais; primeiro cliente NÃO LIBERADO.

@@ -1395,9 +1395,7 @@ export function buildApp(
         }
       }
       if(!rule) return {version:conv.version,flow:null,conversionFlow};
-      const stages=(await c.query<{id:string;name:string}>('SELECT id,name FROM public.flow_stages WHERE organization_id=$1 AND definition_id=$2 AND active AND role=\'open\' ORDER BY position,id',[p.orgId,rule.definition_id])).rows;
-      const users=(await c.query<{id:string;name:string}>('SELECT id,full_name AS name FROM public.users WHERE organization_id=$1 AND status=\'ativo\' ORDER BY lower(full_name),id',[p.orgId])).rows;
-      return {version:conv.version,flow:{ruleId:rule.id,ruleRevision:rule.revision,allowSkip:rule.allow_skip,definition:{id:rule.definition_id,name:rule.definition_name,kind:rule.kind},stageId:rule.stage_id,stageName:rule.stage_name,responsibleUserId:rule.responsible_user_id,responsibleName:rule.responsible_name,stages,users},conversionFlow};
+      return {version:conv.version,flow:{ruleId:rule.id,ruleRevision:rule.revision,allowSkip:rule.allow_skip,definition:{id:rule.definition_id,name:rule.definition_name,kind:rule.kind},stageId:rule.stage_id,stageName:rule.stage_name,responsibleUserId:rule.responsible_user_id,responsibleName:rule.responsible_name},conversionFlow};
     });
   });
 
@@ -1466,8 +1464,12 @@ export function buildApp(
           if (!rule.allow_skip) throw new HttpError(400, 'flow_skip_not_allowed', 'Esta regra exige a criação do Flow.');
         } else {
           const title = typeof plan.title === 'string' ? plan.title.trim() : '';
-          const stageId = typeof plan.stageId === 'string' && UUID.test(plan.stageId) ? plan.stageId : rule.stage_id;
-          const responsibleUserId = typeof plan.responsibleUserId === 'string' && UUID.test(plan.responsibleUserId) ? plan.responsibleUserId : rule.responsible_user_id;
+          if ((plan.stageId !== undefined && plan.stageId !== rule.stage_id) ||
+              (plan.responsibleUserId !== undefined && plan.responsibleUserId !== rule.responsible_user_id)) {
+            throw new HttpError(403, 'flow_assignment_unavailable', 'Etapa e responsável são definidos pela regra de Flow.');
+          }
+          const stageId = rule.stage_id;
+          const responsibleUserId = rule.responsible_user_id;
           if (title.length < 3 || title.length > 120) throw new HttpError(400, 'flow_title_invalid', 'O título do Flow deve ter entre 3 e 120 caracteres.');
           const destination = (await c.query(`SELECT 1 FROM public.flow_definitions d JOIN public.flow_stages s ON s.definition_id=d.id
             JOIN public.users u ON u.organization_id=d.organization_id WHERE d.id=$1 AND d.organization_id=$2 AND d.active

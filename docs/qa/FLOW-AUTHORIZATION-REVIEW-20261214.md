@@ -22,3 +22,7 @@ Leitura estática dos handlers de `backend/src/flows.ts`, auxiliares de autoriza
 ## Conclusão desta fatia
 
 Não encontrei, nesta leitura, um bypass evidente dos gates implementados nas rotas examinadas. Isso não demonstra correção completa das autorizações. O módulo permanece **PARCIAL** e o checker global `semantic_authorization_reviewed` deve continuar `false`. Fechar os itens 1–3 requer decisão explícita sobre a divergência de requisito/permissão e validação dos campos/escopos do cliente; esta auditoria não converte sugestões em requisitos.
+
+### Adendo 2026-12-15 · fluxo CONV-32
+
+Uma leitura posterior de `GET /api/conversations/:id/close-flow-preview` e `POST /api/conversations/:id/close` encontrou bypass fora do escopo original: a prévia listava todas as etapas/usuários e o fechamento aceitava etapa/responsável arbitrários sem `flow.move`/`flow.assign`. Corrigido com valores fixos pela regra e HTTP 403 para overrides; regressões API 2/2 e Chrome 3/3. Detalhes em `docs/qa/CONV32-FLOW-ASSIGNMENT-AUTH-REVIEW-20261215.md`. A conclusão acima aplica-se somente às rotas e recortes então examinados; a revisão semântica global permanece incompleta.

@@ -673,9 +673,9 @@ function CloseModal({ conversationId, expectedVersion, onCancel, onConfirm }: { 
   const [tags, setTags] = useState<Array<{ id: string; name: string; color: string }>>([]);
   const [reasonId, setReasonId] = useState('');
   const [conversionTagId, setConversionTagId] = useState('');
-  const [preview,setPreview]=useState<{version:number;flow:null|{ruleRevision:number;allowSkip:boolean;definition:{name:string};stageId:string;stageName:string;responsibleUserId:string;responsibleName:string;stages:Array<{id:string;name:string}>;users:Array<{id:string;name:string}>};conversionFlow:null|{ruleId:string;ruleRevision:number;definition:{name:string;kind:string};targetStageName:string;candidateCount:number;candidate:null|{version:number;stageName:string}}}|null>(null);
+  const [preview,setPreview]=useState<{version:number;flow:null|{ruleRevision:number;allowSkip:boolean;definition:{name:string};stageId:string;stageName:string;responsibleUserId:string;responsibleName:string};conversionFlow:null|{ruleId:string;ruleRevision:number;definition:{name:string;kind:string};targetStageName:string;candidateCount:number;candidate:null|{version:number;stageName:string}}}|null>(null);
   const [previewLoading,setPreviewLoading]=useState(false);
-  const [flowTitle,setFlowTitle]=useState(''); const [flowStage,setFlowStage]=useState(''); const [flowResponsible,setFlowResponsible]=useState(''); const [skipFlow,setSkipFlow]=useState(false);
+  const [flowTitle,setFlowTitle]=useState(''); const [skipFlow,setSkipFlow]=useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     api<{ items: Array<{ id: string; name: string }> }>('GET', '/api/close-reasons').then((r) => setReasons(r.items))
@@ -689,12 +689,12 @@ function CloseModal({ conversationId, expectedVersion, onCancel, onConfirm }: { 
     setPreviewLoading(true);
     api<typeof preview>('GET',`/api/conversations/${conversationId}/close-flow-preview?reasonId=${encodeURIComponent(reasonId)}${conversionTagId?`&conversionTagId=${encodeURIComponent(conversionTagId)}`:''}`).then((r)=>{
       setPreview(r);
-      if(r?.flow){setFlowTitle(r.flow.definition.name);setFlowStage(r.flow.stageId);setFlowResponsible(r.flow.responsibleUserId);}
+      if(r?.flow)setFlowTitle(r.flow.definition.name);
     }).catch(e=>setErr(e instanceof ApiError?e.message:'Não foi possível carregar a prévia do Flow.')).finally(()=>setPreviewLoading(false));
   },[reasonId,conversionTagId,conversationId]);
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="close-title">
-      <form className="card modal" onSubmit={(e) => { e.preventDefault(); if (!reasonId) { setErr('Escolha o motivo para encerrar.'); return; } const flowPlan:Record<string,unknown>={...(preview?.flow?{ruleRevision:preview.flow.ruleRevision,skip:skipFlow,title:flowTitle,stageId:flowStage,responsibleUserId:flowResponsible}:{}),...(preview?.conversionFlow?{conversionFlowPlan:{ruleRevision:preview.conversionFlow.ruleRevision,flowVersion:preview.conversionFlow.candidate?.version??null}}:{})}; onConfirm(reasonId, conversionTagId || null,preview?.version??expectedVersion,Object.keys(flowPlan).length?flowPlan:undefined); }}>
+      <form className="card modal" onSubmit={(e) => { e.preventDefault(); if (!reasonId) { setErr('Escolha o motivo para encerrar.'); return; } const flowPlan:Record<string,unknown>={...(preview?.flow?{ruleRevision:preview.flow.ruleRevision,skip:skipFlow,title:flowTitle}:{}),...(preview?.conversionFlow?{conversionFlowPlan:{ruleRevision:preview.conversionFlow.ruleRevision,flowVersion:preview.conversionFlow.candidate?.version??null}}:{})}; onConfirm(reasonId, conversionTagId || null,preview?.version??expectedVersion,Object.keys(flowPlan).length?flowPlan:undefined); }}>
         <h3 id="close-title">Encerrar atendimento</h3>
         <label>Motivo de encerramento (obrigatório)
           <select value={reasonId} onChange={(e) => setReasonId(e.target.value)} required>
@@ -704,8 +704,8 @@ function CloseModal({ conversationId, expectedVersion, onCancel, onConfirm }: { 
         </label>
         {preview?.flow && <fieldset><legend>Flow de {preview.flow.definition.name}</legend>
           <label>Título<input minLength={3} maxLength={120} value={flowTitle} onChange={e=>setFlowTitle(e.target.value)} disabled={skipFlow}/></label>
-          <label>Etapa aberta<select value={flowStage} onChange={e=>setFlowStage(e.target.value)} disabled={skipFlow}>{preview.flow.stages.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          <label>Responsável<select value={flowResponsible} onChange={e=>setFlowResponsible(e.target.value)} disabled={skipFlow}>{preview.flow.users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+          <p>Etapa definida na regra: {preview.flow.stageName}</p>
+          <p>Responsável definido na regra: {preview.flow.responsibleName}</p>
           {preview.flow.allowSkip&&<label><input type="checkbox" checked={skipFlow} onChange={e=>setSkipFlow(e.target.checked)}/> Encerrar sem criar Flow</label>}
         </fieldset>}
         <label>Tag de conversão (opcional)

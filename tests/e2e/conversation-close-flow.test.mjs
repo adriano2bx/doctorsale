@@ -17,6 +17,8 @@ before(async()=>{
   assert.equal(definition.status,201,definition.raw); S.definitionId=definition.data.id;
   const stage=await call('POST',`/api/flow-definitions/${S.definitionId}/stages`,{cookie:S.master.cookie,body:{name:`Aberto CONV32 ${stamp}`,percent:0,role:'open'}});
   assert.equal(stage.status,201,stage.raw); S.stageId=stage.data.id;
+  const alternateStage=await call('POST',`/api/flow-definitions/${S.definitionId}/stages`,{cookie:S.master.cookie,body:{name:`Outra etapa CONV32 ${stamp}`,percent:10,role:'open'}});
+  assert.equal(alternateStage.status,201,alternateStage.raw); S.alternateStageId=alternateStage.data.id;
   for(const [name,percent,role] of [[`Finalizado ${stamp}`,100,'finished'],[`Perdido ${stamp}`,100,'lost'],[`Cancelado ${stamp}`,100,'cancelled']]){
     const r=await call('POST',`/api/flow-definitions/${S.definitionId}/stages`,{cookie:S.master.cookie,body:{name,percent,role}}); assert.equal(r.status,201,r.raw);
   }
@@ -33,13 +35,20 @@ test('CONV-32 · prévia read-only, revisão obsoleta falha fechada e fechamento
   assert.equal(config.status,200,config.raw); assert.equal(config.data.revision,1);
   const preview=await call('GET',`/api/conversations/${S.conversationId}/close-flow-preview?reasonId=${S.reasonId}`,{cookie:S.agent.cookie});
   assert.equal(preview.status,200,preview.raw); assert.ok(preview.data.flow); assert.ok(preview.data.version>=1);
+  assert.equal(Object.hasOwn(preview.data.flow,'stages'),false,'não lista etapas que o agente não pode escolher');
+  assert.equal(Object.hasOwn(preview.data.flow,'users'),false,'não lista usuários para contornar flow.assign');
+  const stageOverride=await call('POST',`/api/conversations/${S.conversationId}/close`,{cookie:S.agent.cookie,body:{reasonId:S.reasonId,expectedVersion:preview.data.version,flowPlan:{ruleRevision:preview.data.flow.ruleRevision,title:'Flow sintético CONV32',stageId:S.alternateStageId}}});
+  assert.equal(stageOverride.status,403,stageOverride.raw); assert.equal(stageOverride.data.error.code,'flow_assignment_unavailable');
+  const userOverride=await call('POST',`/api/conversations/${S.conversationId}/close`,{cookie:S.agent.cookie,body:{reasonId:S.reasonId,expectedVersion:preview.data.version,flowPlan:{ruleRevision:preview.data.flow.ruleRevision,title:'Flow sintético CONV32',responsibleUserId:S.agent.me.user.id}}});
+  assert.equal(userOverride.status,403,userOverride.raw); assert.equal(userOverride.data.error.code,'flow_assignment_unavailable');
+  const unchanged=await call('GET',`/api/conversations/${S.conversationId}`,{cookie:S.agent.cookie}); assert.equal(unchanged.data.status,'em_atendimento');
   const staleConfig=await call('PUT',`/api/settings/close-reasons/${S.reasonId}/flow-rule`,{cookie:S.master.cookie,body:{active:true,definitionId:S.definitionId,stageId:S.stageId,responsibleUserId:S.master.me.user.id,allowSkip:true,expectedRevision:1}});
   assert.equal(staleConfig.status,200,staleConfig.raw); assert.equal(staleConfig.data.revision,2);
-  const staleClose=await call('POST',`/api/conversations/${S.conversationId}/close`,{cookie:S.agent.cookie,body:{reasonId:S.reasonId,expectedVersion:preview.data.version,flowPlan:{ruleRevision:preview.data.flow.ruleRevision,title:'Flow sintético CONV32',stageId:S.stageId,responsibleUserId:S.master.me.user.id}}});
+  const staleClose=await call('POST',`/api/conversations/${S.conversationId}/close`,{cookie:S.agent.cookie,body:{reasonId:S.reasonId,expectedVersion:preview.data.version,flowPlan:{ruleRevision:preview.data.flow.ruleRevision,title:'Flow sintético CONV32'}}});
   assert.equal(staleClose.status,409,staleClose.raw);
   const afterStale=await call('GET',`/api/conversations/${S.conversationId}`,{cookie:S.agent.cookie}); assert.equal(afterStale.data.status,'em_atendimento');
   const fresh=await call('GET',`/api/conversations/${S.conversationId}/close-flow-preview?reasonId=${S.reasonId}`,{cookie:S.agent.cookie});
-  const closed=await call('POST',`/api/conversations/${S.conversationId}/close`,{cookie:S.agent.cookie,body:{reasonId:S.reasonId,expectedVersion:fresh.data.version,flowPlan:{ruleRevision:fresh.data.flow.ruleRevision,title:'Flow sintético CONV32',stageId:S.stageId,responsibleUserId:S.master.me.user.id}}});
+  const closed=await call('POST',`/api/conversations/${S.conversationId}/close`,{cookie:S.agent.cookie,body:{reasonId:S.reasonId,expectedVersion:fresh.data.version,flowPlan:{ruleRevision:fresh.data.flow.ruleRevision,title:'Flow sintético CONV32'}}});
   assert.equal(closed.status,200,closed.raw); assert.equal(closed.data.status,'encerrada'); assert.ok(closed.data.flow?.id);
   const flow=await call('GET',`/api/flows/${closed.data.flow.id}`,{cookie:S.master.cookie}); assert.equal(flow.status,200,flow.raw); assert.equal(flow.data.status,'open');
   const timeline=await call('GET',`/api/flows/${closed.data.flow.id}/timeline`,{cookie:S.master.cookie}); assert.equal(timeline.status,200,timeline.raw); assert.ok(timeline.data.items.some(x=>x.eventType==='created'&&x.origin==='automation'));
