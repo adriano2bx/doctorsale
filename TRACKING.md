@@ -2,7 +2,7 @@
 - [x] Leitura focal de migrations 0002/0004/0006, contexto `withTenant`, papel runtime, `loadUserAccess` e rotas administrativas de perfil/grupo/usuário/convite; corrigi ACL `PUBLIC EXECUTE` desnecessária da função trigger de dashboard com migration 0092.
 - [x] Registrar resultado e limites em `docs/qa/TENANT-ACCESS-RLS-REVIEW-20261214.md`.
 - [x] Migration 0092, aplicação desde banco vazio PostgreSQL 16 e teste de ACL/tentativa de anexo de trigger passaram localmente (1/1); typecheck/build Node 22 passaram.
-- [ ] CI da branch pendente.
+- [x] CI GitHub PR run 49434887436 passou os cinco jobs no commit e6b3dea46d06927510651ce8eafc0fa82fcdbd0f: backend Node22/PostgreSQL16, frontend, secret scan, Compose guards e OCI/SBOM.
 - [ ] Revisão semântica de todos os handlers e configuração no ambiente final seguem abertas; primeiro cliente não liberado.
 - Sem acesso a banco persistente, servidor ou EasyPanel.
 
