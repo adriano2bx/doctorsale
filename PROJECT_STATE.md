@@ -1555,3 +1555,8 @@ CI agora está configurada para escanear os artefatos OCI de API e web, incluind
 - Commit `451ced1` enviado à branch existente; GitHub read-back confirma PR #1 OPEN/DRAFT no SHA completo. CI push `49671097683` e PR `49671108394` passaram 5/5 jobs (backend/PostgreSQL, frontend, secret scan, guardas Compose e imagens OCI/SBOM/Trivy).
 - Primeiro cliente continua NÃO LIBERADO. Permanecem em vigor a proibição explícita de alterar o servidor e os gates de cliente/legal/fornecedor/aceite/revisão global.
 
+## Rechecagem pública read-only · 2026-12-15
+
+- GET/HEAD às 20:19 BRT: `https://doctorsale.com.br/` e `/api/health/ready` responderam HTTP 200 via Cloudflare; TLS validado, sem HSTS. Título público segue “DoctorSale · MVP local (dados fictícios)” com `noindex`; readiness continua em schema `0058`, candidato em `0092`. Não abriu sessão nem identificou o SHA/digest ativo. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261215.md`.
+- Nenhum servidor/EasyPanel/DNS/banco/volume/serviço foi alterado. Primeiro cliente NÃO LIBERADO.
+

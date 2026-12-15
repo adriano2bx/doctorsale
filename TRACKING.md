@@ -2131,3 +2131,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - Plano de validação/corte: `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md`; exige projeto e volumes novos, hostname HTTPS de validação e credenciais independentes, bootstrap único, aceite e reversão apenas da rota DoctorSale.
 - [x] Commit `451ced1` enviado à branch existente; PR #1 read-back OPEN/DRAFT. CI push `49671097683` e PR `49671108394` passaram 5/5 jobs, incluindo backend/PostgreSQL, frontend, secret scan, Compose guards e OCI/SBOM/Trivy.
 - [ ] Nenhum deploy, bootstrap, DNS, rota, merge ou escrita no servidor. Instrução expressa de manter o servidor intocado continua vigente. Cliente, domínio de validação, dados organizacionais, critérios de aceite, base legal/retenção e fornecedores ainda não identificados; primeiro cliente NÃO LIBERADO.
+
+## Rechecagem pública somente leitura · 2026-12-15
+
+- [x] Às 20:19 BRT, HEAD/GET públicos no domínio e readiness responderam 200 via Cloudflare; TLS verificado, CSP/nosniff/DENY/no-referrer presentes; HSTS ausente; título ainda “MVP local (dados fictícios)”/`noindex`; readiness `0058`. O candidato contém migrations até `0092`; SHA/digest em execução não foi identificado. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261215.md`.
+- [x] Nenhuma sessão, credencial, dado, configuração ou serviço foi acessado/modificado. A proibição de alteração do servidor segue em vigor.
+- [ ] Primeiro cliente NÃO LIBERADO; PR #1 OPEN/DRAFT; revisão semântica global, gaps, cliente/base legal, fornecedores, aceite e hosting seguem abertos.

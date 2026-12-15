@@ -859,6 +859,10 @@ Correção de escopo no `PUT /api/access/users/:id`: associação ativa a Equipe
 - Readiness informou `schema=0058_dsp_campaign_permanent_gate`, coerente com a última migration de `origin/main` (`d5cd615`). A branch candidata (`ba975cf`) contém migrations até 0092. Isto confirma somente a disponibilidade e o schema do serviço principal naquele instante; não revela SHA/imagem, valida login nem autoriza dados de cliente. O PR #1 continua draft e não foi implantado.
 - Nenhum servidor, EasyPanel, DNS, banco, volume, configuração ou serviço foi modificado. O primeiro cliente permanece NÃO LIBERADO por gaps de produto, auditoria semântica global, privacidade/base legal, provedores, aceite e go-live. Dispensados por decisão do usuário: rotação de credenciais, backup externo e designação de responsável humano. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261214.md`.
 
+## Rechecagem pública somente leitura · 2026-12-15
+
+HEAD/GET em 20:19 BRT confirmaram HTTP 200 via Cloudflare, TLS válido e os cabeçalhos CSP/nosniff/DENY/no-referrer; HSTS segue ausente. A página continua identificada como “DoctorSale · MVP local (dados fictícios)” e `noindex`; readiness segue schema `0058`, anterior ao candidato `0092`. Sem sessão, credenciais ou dados; nenhum servidor, EasyPanel, DNS, banco, volume ou serviço foi modificado. A resposta não identifica o SHA/digest em execução. O primeiro cliente permanece **NÃO LIBERADO** por revisão semântica global, gaps, privacidade/base legal, provedores, aceite e go-live. Evidência `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261215.md`.
+
 ## HSTS no candidato local · 2026-12-15
 
 A resposta pública observada em 2026-12-14 tinha TLS válido, mas não enviava `Strict-Transport-Security`. O Nginx web da branch agora inclui `max-age=31536000` em todas as respostas, inclusive rotas especiais da API; a regressão runtime foi ampliada e passou 3/3; CI push `49445049364` e PR `49445053797` passaram 5/5 jobs cada no commit `495278e`. Isso não altera produção: até publicar e conferir o domínio, GATE-04 (TLS/proxy/cookie Secure/HSTS efetivo) segue aberto. Evidência focal e limites: `docs/qa/HSTS-HEADER-QA-20261215.md`.
