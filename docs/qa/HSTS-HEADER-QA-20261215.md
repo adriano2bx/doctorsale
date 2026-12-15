@@ -1,0 +1,15 @@
+# HSTS no proxy web · hardening local · 2026-12-15
+
+## Achado
+
+A verificação pública somente leitura de 2026-12-14 encontrou HTTPS válido em `doctorsale.com.br`, mas a resposta da página e `/api/health/ready` não incluíam `Strict-Transport-Security`. O TLS está terminado fora do Nginx da aplicação, então a resposta do proxy interno precisa levar o cabeçalho ao navegador pela conexão HTTPS pública.
+
+## Alteração
+
+`frontend/nginx.conf` agora emite `Strict-Transport-Security: max-age=31536000` no bloco principal e o repete nos quatro `location` que definem seus próprios `add_header` (três rotas de upload e `/api/`). Não habilita `includeSubDomains` nem `preload`. Em conexões HTTP, os navegadores ignoram HSTS; a produção pública observada usa HTTPS válido.
+
+`tests/e2e/proxy-security-headers.test.mjs` agora exige o valor exato no login, `/api/me`, 401s e interface estática, além dos cabeçalhos existentes. Nenhum teste ou container local foi executado nesta etapa; a regressão foi adicionada para CI do PR.
+
+## Limites
+
+Esta alteração está somente no candidato da branch. A resposta do domínio ainda não pode demonstrar o novo cabeçalho até uma publicação autorizada. TLS válido foi observado, mas o caminho de proxy e a política de cabeçalhos da hospedagem permanecem sem homologação ponta a ponta; GATE-04 continua aberto. Nenhum servidor, EasyPanel, serviço existente, configuração remota, domínio ou certificado foi alterado.

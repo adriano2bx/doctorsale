@@ -341,4 +341,10 @@ Esta seção atualiza os achados históricos acima sem apagar a linha de base de
 - **GATE-04 continua aberto:** o Nginx interno não emite HSTS porque TLS termina fora dele. Ainda falta verificar o domínio HTTPS, o cookie Secure no caminho efetivo, cabeçalhos TLS e a confiança de proxy no EasyPanel/Cloudflare, sem tocar no servidor de produção.
 - **GATE-01/GATE-05 continuam abertos:** não há MFA, recuperação/troca de senha ou processo validado de convite/credencial inicial. O relatório não converte a proposta de 2FA/política de senha em requisito aprovado.
 
+## Atualização de HSTS · 2026-12-15
+
+A leitura somente `GET`/`HEAD` do domínio público em 2026-12-14 confirmou HTTPS/TLS válido, mas não encontrou `Strict-Transport-Security` na página nem no endpoint de readiness. O candidato local agora emite `Strict-Transport-Security: max-age=31536000` em todas as respostas do Nginx web, incluindo os quatro `location` com `add_header` próprio. A regressão `tests/e2e/proxy-security-headers.test.mjs` exige HSTS nos caminhos de API e na interface. O teste aguarda CI; nenhum container local foi iniciado.
+
+O cabeçalho ainda não está publicado no domínio. TLS e o caminho EasyPanel/Cloudflare precisam de homologação ponta a ponta; **GATE-04 continua aberto**. Nenhuma alteração remota foi feita. Parecer focal: `docs/qa/HSTS-HEADER-QA-20261215.md`.
+
 A CI citada valida o commit de código `6acb497` (run `49400895097`) e o HEAD documental `db283f1` (run `49402153751`), ambos 5/5 jobs com backend 985/985; isso não é homologação do proxy/hosting de produção. A revisão semântica global das 247 rotas e a liberação do primeiro cliente permanecem pendentes.

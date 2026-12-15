@@ -2075,3 +2075,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - Requisições públicas GET/HEAD em 22:50–22:51 BRT (15 Dec 2026 01:50 UTC): `https://doctorsale.com.br/` e `/api/health/ready` retornaram HTTP 200 via Cloudflare, TLS válido, sem envio de credenciais ou dados. A página enviou CSP, nosniff, DENY e no-referrer; readiness enviou `Cache-Control: no-store`.
 - Readiness informou `schema=0058_dsp_campaign_permanent_gate`, coerente com a última migration de `origin/main` (`d5cd615`). A branch candidata (`ba975cf`) contém migrations até 0092. Isto confirma somente a disponibilidade e o schema do serviço principal naquele instante; não revela SHA/imagem, valida login nem autoriza dados de cliente. O PR #1 continua draft e não foi implantado.
 - Nenhum servidor, EasyPanel, DNS, banco, volume, configuração ou serviço foi modificado. O primeiro cliente permanece NÃO LIBERADO por gaps de produto, auditoria semântica global, privacidade/base legal, provedores, aceite e go-live. Dispensados por decisão do usuário: rotação de credenciais, backup externo e designação de responsável humano. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261214.md`.
+
+### HSTS · hardening da branch · 2026-12-15
+- [x] Observação pública: domínio HTTPS válido; HSTS ausente na página e readiness.
+- [x] Candidato local configura HSTS de um ano em todas as respostas Nginx; teste de cabeçalhos ampliado para interface, API e erros.
+- [ ] CI pendente. HSTS efetivo no domínio e GATE-04 seguem sem homologação; nenhuma alteração no servidor/EasyPanel.
