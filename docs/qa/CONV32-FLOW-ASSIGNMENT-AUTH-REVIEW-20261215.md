@@ -15,7 +15,7 @@ O contrato em `docs/contracts/MVP-LOCAL-HTTP.md` foi atualizado antes da impleme
 - API/PostgreSQL 16, banco e projeto Docker exclusivos, recém-criados com seed sintético: CONV-32 2/2. Overrides de etapa/responsável retornam 403 e a conversa permanece aberta; fluxo válido e revisão obsoleta também são cobertos.
 - Chrome sintético, bundle construído no Docker: prévia sem candidato, um candidato e candidatos ambíguos, 3/3. Etapa/responsável são somente leitura e o payload não contém os campos de override.
 - Typecheck backend passou. Build de produção do frontend passou dentro do Docker.
-- Tentativa anterior foi interrompida ao identificar que o volume nomeado para QA já existia e continha seed com credencial não conhecida; logins foram recusados também por Origin de teste incompatível. Nenhum dado foi alterado. A validação aprovada usou outro volume recém-criado e `TEST_ORIGIN` correto.
+- A primeira tentativa usou um banco que não foi comprovadamente vazio: migration reportou nenhuma alteração, mas o seed retornou `already_present` e executa uma atualização idempotente de visibilidade de fixtures sintéticas. O login de teste falhou porque `TEST_ORIGIN` não coincidia com a origem configurada; a tentativa foi interrompida, sem restauração do volume. A validação aprovada usou outro volume, cuja ausência foi conferida com `docker volume inspect` antes da criação, seed `applied` e `TEST_ORIGIN` correto. Nenhuma produção foi acessada.
 
 ## Limites
 
