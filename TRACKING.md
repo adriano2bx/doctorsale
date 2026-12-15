@@ -2081,3 +2081,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Candidato local configura HSTS de um ano em todas as respostas Nginx; teste de cabeçalhos ampliado para interface, API e erros.
 - [x] Smoke da imagem web 3/3; CI push `49445049364` e PR `49445053797` passaram 5/5 jobs cada no commit `495278e`.
 - [ ] HSTS efetivo no domínio e GATE-04 seguem sem homologação; nenhuma alteração no servidor/EasyPanel.
+
+
+### Reconciliacao do gate de hash de senha · 2026-12-15
+- [x] Atualizar a revisão de autenticação: Argon2id já foi decidido e implementado no candidato; `security.ts` verifica Argon2id e preserva verificação scrypt legado, e migration 0059 rehasha após login válido sob lock. CI atual do candidato `495278e` passou nos workflows push/PR `49445049364`/`49445053797` (5/5 cada).
+- [ ] Produção ainda não homologada: readiness pública reportou schema `0058`, anterior à migration `0059`; sem deploy autorizado, não há evidência de algoritmo/rehash no runtime. GATE-02 de produção e primeiro cliente continuam abertos; servidor intocado. Parecer reconciliado em `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md`.

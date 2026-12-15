@@ -162,10 +162,12 @@ Os demais pontos são lacunas de teste (seção 5) ou gates de produção (seç�
 - **Status:** o login por e-mail e senha está em "Detalhamento validado" (CONV-01). O alcance do 2FA, a credencial inicial e o convite estão **Pendentes**. Esta revisão não trata 2FA como requisito.
 - **Impacto:** a sessão atual autentica só com senha. Não há segundo fator, recuperação de conta nem redefinição de senha no runtime.
 
-### GATE-02 · Algoritmo de hash de senha · Gate de produção
+### GATE-02 · Algoritmo de hash de senha · implementação no candidato; produção não homologada
 
-- **Referência:** `MVP-LOCAL-DECISIONS.md:17` (scrypt provisório; argon2id para produção); `security.ts:1–34`; roadmap P0 (linha 63) exige decidir o hash de produção.
-- **Observação técnica:** os parâmetros (N=16384, r=8, p=1) são fixos e a verificação rejeita parâmetros diferentes (`security.ts:27–28`). Migrar o algoritmo exige reidentificação de hashes; a verificação atual não aceita outro esquema. Não aprovo scrypt nem argon2id.
+- **Decisão técnica:** Argon2id para novas credenciais e migração de hashes scrypt legados após login válido está registrada em `docs/architecture/MVP-LOCAL-DECISIONS.md:17`.
+- **Implementação candidata:** `backend/src/security.ts` gera e verifica Argon2id com parâmetros limitados; `needsPasswordRehash()` reconhece scrypt. A migration `0059_master_password_reset.sql` atualiza a senha no mesmo lock transacional usado para criar sessão, preservando a sessão normal e evitando autenticação concorrente após reset. `backend/test/security.test.ts` cobre hash/verificação e formatos; `backend/test/bootstrap-admin.test.ts` cobre migração no login.
+- **Evidência CI:** o código candidato `495278e` passou os workflows push/PR `49445049364` e `49445053797`, cinco jobs cada, incluindo regressão backend PostgreSQL 16.
+- **Estado efetivo de produção:** a última readiness pública somente leitura informou schema `0058`; isso antecede a migration `0059`. A branch candidata contém a migration, mas não foi implantada. Portanto Argon2id foi escolhido e implementado no candidato; não há prova de aplicação da migration, rehash de contas existentes ou algoritmo atualmente usado no domínio. O gate de produção só fecha após release autorizada e evidência do runtime.
 
 ### GATE-03 · Limite de tentativas compartilhado entre instâncias e por origem · Gate de produção
 
@@ -211,9 +213,9 @@ Os demais pontos são lacunas de teste (seção 5) ou gates de produção (seç�
 | DEF-10 cabeçalhos e limite no proxy | DEF (cabeçalhos) + GATE (HSTS) | técnico + hosting | Cabeçalho: sim |
 | DEF-11 cookie duplicado | GATE (hosting) | técnico futuro | Parcialmente |
 | GATE-01 identidade, 2FA, convite | GATE / Pendente | CONV-01 aprovado no login; 2FA e convite pendentes | Não |
-| GATE-02 hash | GATE | decisão de produção pendente | Não |
+| GATE-02 hash | Código candidato implementado; runtime produção não verificado | decisão técnica registrada; deploy pendente | Não no hosting |
 | GATE-03 limite compartilhado | GATE | decisão de produção pendente | Não |
-| GATE-04 hosting e Secure | GATE | hosting pendente | Não |
+| GATE-04 hosting e Secure | Código candidato inclui HSTS; hosting/runtime pendente | TLS válido observado, HSTS ausente no domínio | Não no hosting |
 | GATE-05 política e redefinição de senha | Pendente / Proposta | ➕ e pendente | Não |
 | GATE-06 derrubar sessões | Proposta | ➕ | Não |
 | GATE-07 TTL e inatividade | Pendente | sem decisão | Não |
@@ -348,3 +350,8 @@ A leitura somente `GET`/`HEAD` do domínio público em 2026-12-14 confirmou HTTP
 O cabeçalho ainda não está publicado no domínio. TLS e o caminho EasyPanel/Cloudflare precisam de homologação ponta a ponta; **GATE-04 continua aberto**. Nenhuma alteração remota foi feita. Parecer focal: `docs/qa/HSTS-HEADER-QA-20261215.md`.
 
 A CI citada valida o commit de código `6acb497` (run `49400895097`) e o HEAD documental `db283f1` (run `49402153751`), ambos 5/5 jobs com backend 985/985; isso não é homologação do proxy/hosting de produção. A revisão semântica global das 247 rotas e a liberação do primeiro cliente permanecem pendentes.
+
+
+## Errata · decisão e implementação de Argon2id · 2026-12-15
+
+A seção histórica GATE-02 foi reconciliada: a decisão de usar Argon2id para novas credenciais e rehash transparente de scrypt no próximo login está registrada em `MVP-LOCAL-DECISIONS.md`; o candidato implementa isso em `security.ts` e `0059_master_password_reset.sql`. Testes de segurança e bootstrap cobrem a migração, e CI do código `495278e` passou em push/PR. A aplicação ativa não foi atualizada: o endpoint público ainda reportou schema `0058`, anterior à migration `0059`. Não inferir o estado do hash no servidor nem liberar login/uso de cliente com base na branch. GATE-02 local está resolvido no candidato; validação de runtime depende de release autorizada. Nenhum deploy ou acesso autenticado foi feito.

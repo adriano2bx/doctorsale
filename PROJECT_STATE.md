@@ -1515,3 +1515,8 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 ## HSTS no candidato local · 2026-12-15
 
 A checagem pública encontrou TLS válido, mas HSTS ausente. `frontend/nginx.conf` agora emite `Strict-Transport-Security: max-age=31536000` em todas as respostas, com regressão em `tests/e2e/proxy-security-headers.test.mjs`. Mudança local; smoke da imagem web 3/3; CI push `49445049364` e PR `49445053797` passaram 5/5 jobs cada no commit `495278e`. Sem teste contra domínio após a alteração, sem iniciar containers locais e sem tocar no servidor. GATE-04 continua aberto até homologação pública após publicação autorizada. Parecer `docs/qa/HSTS-HEADER-QA-20261215.md`.
+
+
+## Reconciliacao do gate de hash de senha · 2026-12-15
+- Argon2id para novas credenciais e migração de scrypt no login foram decididos e implementados no candidato: `security.ts` + migration `0059_master_password_reset.sql`, com teste de segurança/bootstrap. CI push/PR do código `495278e` (49445049364/49445053797) passou cinco jobs cada.
+- A readiness pública observou schema `0058`, anterior a 0059; production segue sem essa evidência porque não foi implantada. GATE-02 em produção e primeiro cliente continuam abertos. Nenhum servidor/EasyPanel foi alterado. Detalhes: `docs/qa/AUTH-SESSION-SECURITY-REVIEW.md`.
