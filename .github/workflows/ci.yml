@@ -156,5 +156,23 @@ jobs:
         run: docker buildx build --sbom=true --provenance=mode=min --output=type=oci,dest=/tmp/doctorsale-api.oci.tar ./backend
       - name: Build web OCI image and SBOM
         run: docker buildx build --sbom=true --provenance=mode=min --output=type=oci,dest=/tmp/doctorsale-web.oci.tar ./frontend
+      - name: Runtime smoke for web proxy security headers
+        run: |
+          set -eu
+          image=doctorsale-web-header-smoke:ci
+          container=doctorsale-web-header-smoke-ci
+          docker buildx build --load --tag "$image" ./frontend
+          docker run --detach --rm --name "$container" --publish 127.0.0.1:18080:8080 "$image" >/dev/null
+          cleanup() { docker stop "$container" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          ready=0
+          attempt=0
+          while [ "$attempt" -lt 20 ]; do
+            if curl --silent --fail http://127.0.0.1:18080/ >/dev/null; then ready=1; break; fi
+            attempt=$((attempt + 1))
+            sleep 1
+          done
+          [ "$ready" = 1 ]
+          BASE_URL=http://127.0.0.1:18080 node --test --test-concurrency=1 tests/e2e/nginx-proxy-header-smoke.test.mjs
       - name: Confirm OCI outputs
         run: test -s /tmp/doctorsale-api.oci.tar && test -s /tmp/doctorsale-web.oci.tar

@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:18080';
+const UUID = '11111111-1111-4111-8111-111111111111';
+const SECURITY_HEADERS = {
+  'strict-transport-security': 'max-age=31536000',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+};
+
+async function request(path) {
+  return fetch(new URL(path, BASE_URL), { signal: AbortSignal.timeout(5_000) });
+}
+
+function assertSecurityHeaders(response, label) {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    assert.equal(response.headers.get(name), value, `${label}: ${name}`);
+  }
+  const csp = response.headers.get('content-security-policy') ?? '';
+  assert.match(csp, /default-src 'self'/, `${label}: CSP default-src`);
+  assert.match(csp, /frame-ancestors 'none'/, `${label}: CSP frame-ancestors`);
+}
+
+test('web root returns security headers including HSTS', async () => {
+  const response = await request('/');
+  assert.equal(response.status, 200);
+  assertSecurityHeaders(response, 'root');
+});
+
+test('API proxy errors remain private and retain security headers', async () => {
+  const response = await request('/api/health/ready');
+  assert.equal(response.status, 502, 'smoke container has no API upstream');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assertSecurityHeaders(response, 'API');
+});
+
+test('special upload proxy locations retain HSTS and no-store on upstream failure', async () => {
+  const routes = [
+    `/api/products/${UUID}/files`,
+    `/api/contacts/${UUID}/documents`,
+    `/api/contacts/${UUID}/photo`,
+  ];
+  for (const route of routes) {
+    const response = await request(route);
+    assert.equal(response.status, 502, `${route}: smoke container has no API upstream`);
+    assert.equal(response.headers.get('cache-control'), 'no-store', `${route}: cache control`);
+    assertSecurityHeaders(response, route);
+  }
+});
