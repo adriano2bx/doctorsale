@@ -1478,4 +1478,4 @@ Leitura estática das rotas `company.ts`, migrations e bootstrap não encontrou 
 
 - Corrigida a fonte do guia: repositório público, `main` atual distinto do candidato de prontidão, sem branch/tag liberada para primeiro cliente. O texto não recomenda deploy do PR draft.
 - Registradas as mensagens observadas no painel: `PUBLIC_ORIGIN` fora do processo de interpolação, secret environment ausente, chave HMAC inválida, bootstrap pulado por usuário existente e diferença entre `/healthz` interno e HTTP 502 externo. Nenhum valor sensível foi copiado. A tentativa não confirmou login ou acesso público; nenhum serviço remoto foi alterado nesta revisão.
-- Atualização local ainda precisa de commit/push/CI e read-back. Primeiro cliente segue NÃO LIBERADO; Orca IDE continua UNRECONCILED nesta sessão.
+- Atualização documental commitada como `b57aca290463554c8fe49b63e8d0d02deebd3c48`, enviada e lida de volta na branch e no PR #1. Não houve workflow novo para esse commit documental; o código-base `efff846` segue validado pelos dois workflows verdes registrados no relatório LST-09. Primeiro cliente segue NÃO LIBERADO; Orca IDE continua UNRECONCILED nesta sessão.

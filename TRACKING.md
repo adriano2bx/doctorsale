@@ -2032,12 +2032,12 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Criar página responsiva `/oferta`; token no fragmento, removido antes da chamada; `no-store`, `no-referrer`, `noindex`; ação de emitir/copiar link na lista publicada.
 - [x] Migration `0091`; contrato LST, decisão delegada e mapa de gaps atualizados sem promover requisitos propostos.
 - [x] Evidência de validação desta fatia: backend Node 22/PostgreSQL 16 989/989, frontend 18/18, E2E Chrome 2/2, build Docker frontend e aplicação da migration em DB descartável.
-- [ ] Criar relatório focal com hashes/artefatos reprodutíveis; obter revisão independente de autorização/privacidade e aceite visual/funcional antes de marcar LST-09 aceito.
+- [x] Criar relatório focal com evidências de testes/CI e limites explícitos; revisão independente de autorização/privacidade e aceite visual/funcional ainda são necessários antes de marcar LST-09 aceito.
 - [ ] LST-09 permanece PARCIAL; PDF, chat, pedido, métricas e envio real ausentes/gated. Primeiro cliente NÃO LIBERADO; revisão semântica global, gates externos e hosting final seguem abertos.
-- [ ] Branch local ainda precisa de commit/push e read-back do PR/CI. Servidor, EasyPanel e demais serviços intocados.
+- [x] Commit `efff846` enviado; CI push/PR 5/5 jobs. PR #1 aberto em draft, sem merge/deploy. Servidor, EasyPanel e demais serviços intocados.
 - [x] Relatório `docs/qa/LST-09-PUBLIC-OFFER-QA-20261214.md` materializado com evidências, limites, CI push/PR 5/5 e reconciliação pendente do Orca.
 
 ### Guia EasyPanel · correção de estado e diagnóstico · 2026-12-14
 - [x] Alinhar guia ao repositório público, registrar que `main` e o candidato no PR são diferentes e que não existe SHA/tag aprovado para go-live.
 - [x] Incluir os erros efetivamente observados no painel e as verificações por etapa, sem segredos, com proteção explícita dos volumes e sem instruir alteração no servidor existente.
-- [ ] Commit/push/CI/read-back desta atualização documental; primeiro cliente segue NÃO LIBERADO. Orca permanece UNRECONCILED.
+- [x] Commit `b57aca2` enviado e cabeça do PR #1 lida de volta; nenhum workflow foi disparado para o commit documental. CI de código `efff846` segue verde (5/5 jobs em push e PR). Primeiro cliente segue NÃO LIBERADO. Orca permanece UNRECONCILED.
