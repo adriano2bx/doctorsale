@@ -165,7 +165,7 @@ jobs:
           network=doctorsale-header-smoke-ci
           docker network create "$network" >/dev/null
           docker buildx build --load --tag "$image" ./frontend
-          docker run --detach --rm --name "$api_container" --network "$network" --network-alias api "$image" busybox httpd -f -p 3000 -h /usr/share/nginx/html >/dev/null
+          docker run --detach --rm --name "$api_container" --network "$network" --network-alias api --entrypoint /bin/sleep "$image" 60 >/dev/null
           docker run --detach --rm --name "$container" --network "$network" --publish 127.0.0.1:18080:8080 "$image" >/dev/null
           cleanup() {
             docker stop "$container" "$api_container" >/dev/null 2>&1 || true

@@ -31,7 +31,7 @@ test('web root returns security headers including HSTS', async () => {
 
 test('API proxy errors remain private and retain security headers', async () => {
   const response = await request('/api/health/ready');
-  assert.equal(response.status, 404, 'fake API upstream serves no application routes');
+  assert.equal(response.status, 502, 'smoke upstream has no listener on the API port');
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assertSecurityHeaders(response, 'API');
 });
@@ -44,7 +44,7 @@ test('special upload proxy locations retain HSTS and no-store on upstream failur
   ];
   for (const route of routes) {
     const response = await request(route);
-    assert.equal(response.status, 404, `${route}: fake API upstream serves no application routes`);
+    assert.equal(response.status, 502, `${route}: smoke upstream has no listener on the API port`);
     assert.equal(response.headers.get('cache-control'), 'no-store', `${route}: cache control`);
     assertSecurityHeaders(response, route);
   }
