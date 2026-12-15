@@ -1,15 +1,15 @@
 # Guia de instalação do DoctorSale no EasyPanel
 
-> **Escopo.** Este pacote instala a versão atualmente implementada do DoctorSale como *Compose Service* no EasyPanel. A configuração inicial pode criar uma organização sintética de avaliação ou uma organização de cliente, mas isso não constitui liberação geral para produção. Integrações externas e canal simulado ficam desabilitados; veja os limites e gates em [`docs/readiness/2026-12-10-easypanel-package.md`](../../docs/readiness/2026-12-10-easypanel-package.md).
+> **Estado atual (2026-12-14).** Este é um guia técnico para avaliação isolada; não é aprovação para produção nem para o primeiro cliente. O primeiro cliente continua **NÃO LIBERADO**. Não use dados reais nem configure integrações externas antes dos gates em [`docs/readiness/2026-12-10-easypanel-package.md`](../../docs/readiness/2026-12-10-easypanel-package.md) e `docs/qa/PRODUCTION-READINESS-GAP-MAP.md` serem fechados e homologados.
 >
-> **Escopo.** Este pacote não representa aprovação geral para produção. Para a primeira instalação de cliente, o bootstrap one-shot agora aceita `customer` com organização explicitamente informada. Não use dados de pacientes durante a configuração e não reaproveite segredos de outros ambientes. Os gates de segurança, privacidade, operação e aceite descritos em `docs/readiness/` continuam aplicáveis.
+> O bootstrap `customer` é apenas um mecanismo técnico para criar uma organização com os campos explicitamente fornecidos; não confirma identidade, classificação, contrato, base legal, perfis ou autorização de go-live. Integrações externas e canal simulado ficam desabilitados. Nunca reutilize segredos de outro ambiente.
 >
 > **Este guia não cria nada.** Ele descreve os passos para o operador. Nenhum deploy, domínio ou certificado foi configurado por esta entrega.
 
 ## 1. Pré-requisitos (bloqueantes)
 
-1. **Versionamento.** O código e `deploy/easypanel/` estão no repositório privado `adriano2bx/doctorsale`, branch `main`. Selecione `main` no Git source do EasyPanel; para uma atualização reproduzível, registre o SHA que o painel implantou. O pacote e os dois Dockerfiles foram validados localmente a partir de um clone limpo do GitHub; isso não valida a integração do painel em sua instância.
-2. **Repositório com Git source.** O EasyPanel precisa ter acesso de leitura ao repositório privado (credencial configurada no próprio painel, não neste repositório).
+1. **Versionamento.** O repositório `adriano2bx/doctorsale` é público. Registre o SHA imutável que o painel buscará. Em 2026-12-14, `main` estava em `d5cd61570f767356c6ba91e914e8f789c7cc897e`; o candidato local de prontidão estava na branch `codex/prod-readiness-local`, commit `e84fba430fae600b2b7caf1538146a8127941af8`, dentro do PR #1 OPEN/DRAFT. Esse candidato não é uma versão aprovada para cliente. **Não há atualmente uma revisão/tag aprovada para go-live.** Os Dockerfiles e os guardas Compose foram validados localmente/na CI; isso não valida a integração do painel nem autoriza a instalação de cliente.
+2. **Git source.** Como o repositório é público, use a URL pública sem credencial de escrita. Se o EasyPanel exigir autenticação, configure apenas uma credencial de leitura no próprio painel. Não use `main` ou uma branch candidata para cliente até haver aprovação de go-live e SHA de release registrado.
 3. **Domínio e TLS no EasyPanel.** Um domínio HTTPS com certificado emitido pelo painel. A origem publicada deve bater exatamente com `PUBLIC_ORIGIN` (seção 4).
 4. **Geração de segredos fora do repositório.** Ver seção 5.
 
@@ -30,7 +30,7 @@ Os nomes de telas abaixo podem variar conforme a versão do EasyPanel. Estes pas
 
 1. Crie um projeto EasyPanel com nome exclusivo (por exemplo, `doctorsale-avaliacao`).
 2. Crie um serviço do tipo **Compose** com origem **Git**:
-   - repositório privado `adriano2bx/doctorsale` e branch `main`;
+   - URL pública do repositório `https://github.com/adriano2bx/doctorsale.git` e o branch/SHA aprovado para a finalidade escolhida; no estado atual, somente avaliação isolada;
    - **Build Path: `/`** (raiz do repositório; no EasyPanel ele é a raiz do projeto Compose);
    - **Compose File: `deploy/easypanel/compose.yaml`** (caminho relativo ao Build Path);
    - os contextos de build são relativos ao arquivo Compose, não ao painel: `../../backend` (API e migração) resolve para `backend/` e `../../frontend` (web) para `frontend/`. Não altere esses caminhos.
@@ -49,9 +49,9 @@ Valores fixados no `compose.yaml` (não precisam ser preenchidos e não devem se
 | `NODE_ENV` (api, migrate, bootstrap-admin) | `production` | Cookies `Secure`, validação de origem HTTPS e recusa de seed. |
 | `SIMULATED_CHANNEL` (api) | `0` | Canal simulado desabilitado. O código recusa canal simulado em produção. |
 
-**Como preencher.** O `deploy/easypanel/.env.example` não é lido pelo Compose nem importado pelo EasyPanel neste pacote: ele serve apenas como lista de nomes. Preencha os valores na aba Environment do serviço e, nos segredos, na aba secreta. O comportamento real do painel quanto a isso não foi verificado.
+**Como preencher.** O `deploy/easypanel/.env.example` não é lido pelo Compose nem importado pelo EasyPanel neste pacote: ele serve apenas como lista de nomes. O Compose precisa receber as variáveis de interpolação no processo que executa `docker compose`; uma variável guardada em um cofre interno do painel não necessariamente chega a esse processo. As chaves declaradas em `secrets.*.environment` também dependem de a variável existir no ambiente do Compose. Portanto, não considere o valor salvo na UI como prova: valide a configuração renderizada e os logs de startup em projeto isolado antes de qualquer uso com cliente. Nunca copie os valores para logs, tickets ou chat.
 
-**Interpolação `${…}` do Compose (não verificada no EasyPanel).** O Compose lê o `.env` do diretório do projeto. Por padrão, esse diretório é o do arquivo Compose, ou seja, `deploy/easypanel/.env`, e não a raiz do Build Path. Variável já presente no ambiente do processo do Compose tem precedência sobre o `.env`. Não sabemos se a aba Environment do EasyPanel entra nesse ambiente, nem onde a opção "Create .env file" grava o arquivo: a documentação pública consultada descreve gravação no Build Path, o que não verificamos no painel. Antes do primeiro deploy, confirme no painel real: (a) `PUBLIC_ORIGIN` chega à interpolação (se faltar, o Compose recusa com mensagem que cita a variável); (b) o serviço `bootstrap-admin` só aparece com `COMPOSE_PROFILES=bootstrap`. Se um `.env` for criado, ele contém segredos: o `.gitignore` ignora `.env` em qualquer diretório, mas o arquivo não deve ser copiado para outro lugar nem colado em chat.
+**Interpolação `${…}` do Compose (EasyPanel requer verificação explícita).** O Compose procura `.env` no diretório do projeto e usa variáveis já presentes no processo com precedência. Aqui, o caminho é determinado pela forma como o EasyPanel executa Compose; a opção "Create .env file" e a aba Environment não garantem, por si sós, que o arquivo fique no diretório efetivamente lido. Em tentativa de instalação neste projeto (2026-12-12), o painel inicialmente falhou em `PUBLIC_ORIGIN` ausente; em tentativa posterior passou da interpolação e iniciou builds. Isso comprova apenas que a variável chegou naquela execução, não que o painel a persistiu na localização correta para próximos deploys. Antes de qualquer deploy, confirme no projeto de avaliação isolado: (a) `docker compose config` resolve `PUBLIC_ORIGIN`; (b) os quatro segredos runtime e, quando usado, o segredo bootstrap estão disponíveis às chaves `secrets.*.environment`; (c) `bootstrap-admin` só aparece com `COMPOSE_PROFILES=bootstrap`. Se o EasyPanel gerar um `.env`, ele contém segredos: não copie, imprima ou anexe esse arquivo.
 
 Variáveis que você preenche:
 
@@ -79,6 +79,21 @@ Variáveis **do bootstrap da conta inicial** (seção 9.1). Só são usadas pelo
 | `COMPOSE_PROFILES` | Environment | Ative com `bootstrap` **somente** na primeira inicialização. Deixe vazio depois. |
 
 Se um segredo obrigatório estiver ausente, o Compose não recusa na renderização (ele aceita o valor vazio). A falha é **observável em tempo de execução**: o `db` ou o `migrate` param com `Segredo ausente: ...` no log, e a API não inicia. `PUBLIC_ORIGIN` ausente é recusado pelo Compose com mensagem explícita; isso foi verificado por `validate-compose.sh` com ambiente vazio, não no EasyPanel.
+
+### Falhas vistas durante a instalação no EasyPanel (2026-12-12)
+
+Use estas mensagens para localizar a etapa; não reutilize os valores apresentados na UI e não publique logs que possam conter configurações:
+
+| Sinal observado | O que demonstra | Verificação segura |
+|---|---|---|
+| `required variable PUBLIC_ORIGIN is missing a value` antes do build | A variável não chegou ao processo de interpolação do Compose. | Corrija a origem e confirme `docker compose config`/read-back do painel no projeto de avaliação. Salvar apenas na UI não comprova que o Compose leu o valor. |
+| `environment variable "DOCTORSALE_POSTGRES_PASSWORD" required by secret ... is not set` | A fonte `secrets.*.environment` não encontrou a variável no ambiente do Compose, ainda que o formulário visual possa exibi-la. | Confira, sem revelar o conteúdo, se as variáveis requeridas estão na fonte de ambiente lida pelo Compose; confirme os nomes com o secret correspondente e rode apenas em projeto descartável. |
+| `db` unhealthy junto com `Segredo ausente: DOCTORSALE_POSTGRES_PASSWORD` | O Postgres não chegou à inicialização normal; o healthcheck é consequência. | Corrija a entrega do segredo e leia o log novo do banco. Preserve volumes existentes; não remova nem reinicialize dados para tentar corrigir variável. |
+| `LOGIN_THROTTLE_KEY` exige 64 caracteres hexadecimais | A API recebeu chave em formato/tamanho incorreto. | Gere uma chave independente com `openssl rand -hex 32`; confirme somente comprimento e formato, sem imprimir a chave. |
+| `bootstrap_skipped` com `skipped_users_present` | A organização já tem usuário; o job não criou nem redefiniu a conta. | Não interprete como criação concluída. Não repita bootstrap nem use reset sem procedimento aprovado e controlado. |
+| Container `web` responde `/healthz` internamente, mas o domínio dá HTTP 502 | O Nginx interno está vivo; a rota externa do proxy ainda não alcança o serviço. No incidente observado, faltava o alias da rede externa usada pelo Traefik. | Verifique o domínio apontando para `web:8080` e a ligação/alias na rede de proxy. O healthcheck interno, sozinho, não valida TLS nem tráfego externo. |
+
+No read-back desta tentativa, `api` e `web` iniciaram e o healthcheck interno de `web` respondeu `200`, mas o navegador ainda mostrou HTTP 502. Não houve confirmação de login funcional nem de disponibilidade externa; esta tentativa não é aceite nem go-live.
 
 ## 5. Segredos
 

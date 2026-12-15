@@ -2036,3 +2036,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [ ] LST-09 permanece PARCIAL; PDF, chat, pedido, métricas e envio real ausentes/gated. Primeiro cliente NÃO LIBERADO; revisão semântica global, gates externos e hosting final seguem abertos.
 - [ ] Branch local ainda precisa de commit/push e read-back do PR/CI. Servidor, EasyPanel e demais serviços intocados.
 - [x] Relatório `docs/qa/LST-09-PUBLIC-OFFER-QA-20261214.md` materializado com evidências, limites, CI push/PR 5/5 e reconciliação pendente do Orca.
+
+### Guia EasyPanel · correção de estado e diagnóstico · 2026-12-14
+- [x] Alinhar guia ao repositório público, registrar que `main` e o candidato no PR são diferentes e que não existe SHA/tag aprovado para go-live.
+- [x] Incluir os erros efetivamente observados no painel e as verificações por etapa, sem segredos, com proteção explícita dos volumes e sem instruir alteração no servidor existente.
+- [ ] Commit/push/CI/read-back desta atualização documental; primeiro cliente segue NÃO LIBERADO. Orca permanece UNRECONCILED.
