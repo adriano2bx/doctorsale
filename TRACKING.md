@@ -2141,5 +2141,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## Revisão estática de leitura de conversas · 2026-12-15
 
 - [x] Revistos os GET de lista/detalhe e consultas dependentes: sessão + `conv.view`, filtro comum tenant/canal/fila/nível/ocultação, leitura de mensagens depois da confirmação de visibilidade. Nenhum bypass evidente nesta fatia; parecer `docs/qa/CONVERSATION-READ-AUTH-REVIEW-20261215.md`.
-- [x] Corrigida a referência de base/CI desatualizada em `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md` para HEAD `5863299c` e CI `49672821404`/`49672829817` (5/5 cada).
+- [x] Corrigida a referência de base/CI em `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md` para HEAD `5863299c` e CI `49672821404`/`49672829817` (5/5 cada). CI para o commit documental `d33ed70`: push `49673883872` e PR `49673891287`, 5/5 cada; backend PostgreSQL e scans OCI passaram.
 - [ ] Revisão dos 260 registros permanece aberta (`semantic_authorization_reviewed:false`); conteúdo de mensagens precisa de validação contextual do cliente. Primeiro cliente NÃO LIBERADO. Nenhuma mudança no servidor ou serviço existente.
