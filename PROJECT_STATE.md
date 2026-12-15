@@ -1,3 +1,10 @@
+## Busca de e-mail respeitando a visão de contatos · 2026-12-14
+
+- Encontrada e corrigida falha em que busca por nome na caixa própria consultava contato com `contact.read`, mas sem `contact_view`; itens e contagens podiam revelar associação a contato fora da visão.
+- `email-queue.ts` agora usa o predicado compartilhado `contactVisibilitySql` nas linhas e contagens. Teste focal ampliado cobre perfil `mine`, resultado/contagem ocultos e liberação após mudança de gerente.
+- Typecheck e compilação temporária passaram; três asserções da cláusula SQL passaram. O teste integrado local abortou antes dos subtestes com `SIGSEGV` no Node 20; CI Node 22/PostgreSQL 16 ainda precisa confirmar a regressão. Relatório `docs/qa/EMAIL-QUEUE-CONTACT-VIEW-AUTH-REVIEW-20261214.md`.
+- PRM-R4 e auditoria semântica global continuam parciais; integração real de e-mail segue GATED (BL-10). Sem dados reais ou acesso a servidor/produção.
+
 ## Revisão focal · RLS e escopo central de acesso · 2026-12-14
 
 - Leitura estática de `0002_security.sql`, `0004_usuarios_acesso.sql`, `0006_channels_queues.sql`, `db.ts`, `access-scope.ts`, `server.ts`, `db-checks.ts` e rotas administrativas de perfis/grupos/usuários/convites/prévia: tabelas de identidade/permissão/grupo têm RLS tenant-scoped; runtime é `doctorsale_app` sem `BYPASSRLS`; contexto é transacional; perfis inativos e grupos inativos falham fechados; grants, visões e expansão de Equipe têm verificações explícitas. Exceção de ACL em função trigger `SECURITY DEFINER` corrigida por migration aditiva 0092; migration e teste focal passaram em PostgreSQL 16 descartável e CI oficial.

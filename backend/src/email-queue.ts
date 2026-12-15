@@ -15,8 +15,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { audit } from './audit.js';
+import { contactVisibilitySql } from './access-scope.js';
 import { HttpError, withTenant } from './db.js';
-import type { Permission } from './permissions.js';
+import type { ContactView, Permission } from './permissions.js';
 import type { Principal } from './app.js';
 
 interface Deps {
@@ -91,7 +92,7 @@ export function searchLikePattern(q: string): string {
  *
  * `patternRef` é o placeholder do padrão já escapado (searchLikePattern). Nenhum valor do usuário entra no SQL.
  */
-export function searchClause(patternRef: string, canReadContacts: boolean): string {
+export function searchClause(patternRef: string, canReadContacts: boolean, contactView: ContactView): string {
   const like = `ILIKE ${patternRef} ESCAPE '\\'`;
   const parts = [
     `i.subject ${like}`,
@@ -104,7 +105,8 @@ export function searchClause(patternRef: string, canReadContacts: boolean): stri
   ];
   if (canReadContacts) {
     parts.push(`EXISTS (SELECT 1 FROM public.contacts c
-              WHERE c.organization_id = i.organization_id AND c.email_norm = lower(i.counterpart_address) AND c.full_name ${like}
+              WHERE c.organization_id = i.organization_id AND ${contactVisibilitySql('c', contactView, 1, 2)}
+                AND c.email_norm = lower(i.counterpart_address) AND c.full_name ${like}
                 AND NOT EXISTS (SELECT 1 FROM public.contacts d
                                 WHERE d.organization_id = c.organization_id AND d.email_norm = c.email_norm AND d.id <> c.id))`);
   }
@@ -172,9 +174,9 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
     const q = parseSearchQuery(queryScalar(query, 'q'));
     const canReadContacts = p.permissions.has('contact.read');
     if (q !== null) params.push(searchLikePattern(q));
-    const searchWhere = q !== null ? ` AND ${searchClause(`$${params.length}`, canReadContacts)}` : '';
+    const searchWhere = q !== null ? ` AND ${searchClause(`$${params.length}`, canReadContacts, p.contactView)}` : '';
     // Contagens usam o mesmo filtro de busca (parâmetro $3); tag e visão não entram nas contagens, como antes.
-    const countSearchWhere = q !== null ? ` AND ${searchClause('$3', canReadContacts)}` : '';
+    const countSearchWhere = q !== null ? ` AND ${searchClause('$3', canReadContacts, p.contactView)}` : '';
     const countParams = q !== null ? [p.orgId, p.userId, searchLikePattern(q)] : [p.orgId, p.userId];
 
     return withTenant(pool, p.orgId, async (c) => {

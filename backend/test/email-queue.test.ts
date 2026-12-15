@@ -53,11 +53,15 @@ describe('EML-15 · normalização da busca (sem banco)', () => {
   });
 
   it('MK-83: a cláusula consulta contatos só com contact.read; sem ela, a tabela nem aparece no SQL', () => {
-    const withoutContact = searchClause('$3', false);
-    const withContact = searchClause('$3', true);
+    const withoutContact = searchClause('$3', false, 'none');
+    const withContact = searchClause('$3', true, 'all');
+    const mineContacts = searchClause('$3', true, 'mine');
     assert.ok(!/public\.contacts/.test(withoutContact), 'sem contact.read não há consulta a contatos');
     assert.ok(/public\.contacts/.test(withContact), 'com contact.read há consulta a contatos');
     assert.ok(withContact.includes('d.id <> c.id'), 'endereço duplicado não casa nome de contato');
+    assert.ok(withContact.includes('c.organization_id = $1::uuid') && withContact.includes('$2::uuid IS NOT NULL'),
+      'contatos consultados respeitam tenant e ator da consulta');
+    assert.ok(mineContacts.includes('c.account_manager_id = $2::uuid'), 'visão mine limita a correspondência ao gerente atual');
     for (const sql of [withoutContact, withContact]) {
       assert.ok(sql.includes('public.email_thread_messages') && sql.includes('public.tags'), 'respostas e tags entram na busca');
       assert.ok(sql.includes("ESCAPE '\\'"), 'ESCAPE explícito');
@@ -177,10 +181,10 @@ describe('EML-15 · busca por texto em Meus E-mails (API + PostgreSQL descartáv
     ids.k1 = await fx(orgB, ids.u3, 'recebido', 'Retorno de exame SINT15', 'org.sint15@contato.example.test', 'Outra organização ORG15.');
 
     // MK-83 (EML-15): contatos, tags por nome, respostas e usuários com e sem contact.read. Dados sintéticos, marcador MK83.
-    const profileWith = async (org: string, perms: string[]) => {
+    const profileWith = async (org: string, perms: string[], contactView = 'all') => {
       const p = (await admin.query(
-        `INSERT INTO access_profiles(organization_id, name, is_master, conversation_view) VALUES($1, $2, false, 'mine') RETURNING id`,
-        [org, `EML15MK83-${stamp}-${perms.length}`])).rows[0].id;
+        `INSERT INTO access_profiles(organization_id, name, is_master, conversation_view, contact_view) VALUES($1, $2, false, 'mine', $3) RETURNING id`,
+        [org, `EML15MK83-${stamp}-${perms.length}-${contactView}`, contactView])).rows[0].id;
       for (const perm of perms) {
         await admin.query('INSERT INTO access_profile_permissions(organization_id, profile_id, permission) VALUES($1, $2, $3)', [org, p, perm]);
       }
@@ -189,21 +193,24 @@ describe('EML-15 · busca por texto em Meus E-mails (API + PostgreSQL descartáv
     const profContacts = await profileWith(orgA, ['conv.view', 'contact.read']);
     const profNoContacts = await profileWith(orgA, ['conv.view']);
     const profContactsB = await profileWith(orgB, ['conv.view', 'contact.read']);
+    const profContactsMine = await profileWith(orgA, ['conv.view', 'contact.read'], 'mine');
     ids.u4 = await user(orgA, profContacts, `u4-${stamp}@eml15.example.test`);
     ids.u5 = await user(orgB, profContactsB, `u5-${stamp}@eml15.example.test`);
     ids.u6 = await user(orgA, profNoContacts, `u6-${stamp}@eml15.example.test`);
+    ids.u7 = await user(orgA, profContactsMine, `u7-${stamp}@eml15.example.test`);
     cookies.u4 = await login(`eml15-a-${stamp}`, `u4-${stamp}@eml15.example.test`);
     cookies.u5 = await login(`eml15-b-${stamp}`, `u5-${stamp}@eml15.example.test`);
     cookies.u6 = await login(`eml15-a-${stamp}`, `u6-${stamp}@eml15.example.test`);
+    cookies.u7 = await login(`eml15-a-${stamp}`, `u7-${stamp}@eml15.example.test`);
 
     // Contatos da organização A: endereço único; endereço duplicado (dois contatos, um Coletivo); contato da organização B
     // com o MESMO endereço do contato único da A (não pode vazar entre organizações).
     // status, relationship e category não têm padrão desde 0013: a inserção informa valores configurados da organização.
-    const contact = (org: string, name: string, phone: string, email: string, type = 'Individual') => admin.query(
-      `INSERT INTO contacts(organization_id, full_name, phone_digits, email_norm, email_type, status, relationship, category)
-       VALUES($1, $2, $3, $4, $5, 'Ativo', 'Cliente', 'Contato Frio')`,
-      [org, name, phone, email, type]);
-    await contact(orgA, 'Contato Unico MK83', '5511900010001', 'unico.mk83@contato.example.test');
+    const contact = (org: string, name: string, phone: string, email: string, type = 'Individual', managerId: string | null = null) => admin.query(
+      `INSERT INTO contacts(organization_id, full_name, phone_digits, email_norm, email_type, status, relationship, category, account_manager_id)
+       VALUES($1, $2, $3, $4, $5, 'Ativo', 'Cliente', 'Contato Frio', $6)`,
+      [org, name, phone, email, type, managerId]);
+    await contact(orgA, 'Contato Unico MK83', '5511900010001', 'unico.mk83@contato.example.test', 'Individual', ids.u4);
     await contact(orgA, 'Dupla Um MK83', '5511900010002', 'dup.mk83@contato.example.test', 'Coletivo');
     await contact(orgA, 'Dupla Dois MK83', '5511900010003', 'dup.mk83@contato.example.test');
     await contact(orgB, 'Externo MK83', '5511900020001', 'unico.mk83@contato.example.test');
@@ -212,6 +219,7 @@ describe('EML-15 · busca por texto em Meus E-mails (API + PostgreSQL descartáv
     ids.c2 = await fx(orgA, ids.u4, 'recebido', 'Assunto duplicado MK83', 'dup.mk83@contato.example.test', 'Corpo neutro MK83.');
     ids.c3 = await fx(orgA, ids.u6, 'recebido', 'Assunto comum MK83', 'unico.mk83@contato.example.test', 'Corpo neutro MK83.');
     ids.c4 = await fx(orgB, ids.u5, 'recebido', 'Assunto comum MK83', 'unico.mk83@contato.example.test', 'Corpo neutro MK83.');
+    ids.c5 = await fx(orgA, ids.u7, 'recebido', 'Assunto visibilidade MK83', 'unico.mk83@contato.example.test', 'Corpo neutro visibilidade MK83.');
     // Caixa do usuário 4 é a única com a tag e as respostas de teste desta seção.
     ids.orgA = orgA;
     ids.orgB = orgB;
@@ -366,6 +374,20 @@ describe('EML-15 · busca por texto em Meus E-mails (API + PostgreSQL descartáv
   it('contato: com contact.read, busca pelo nome do contato do mesmo endereço da organização', async () => {
     assert.deepEqual(idsOf(await queue(cookies.u4, { view: 'recebidos', q: 'Contato Unico MK83' })), [ids.c1].sort());
     assert.deepEqual(idsOf(await queue(cookies.u4, { view: 'recebidos', q: 'contato unico mk83' })), [ids.c1].sort());
+  });
+
+  it('contato: a busca pelo nome respeita contact_view mine e suas mudanças', async () => {
+    const hidden = await queue(cookies.u7, { view: 'recebidos', q: 'Contato Unico MK83' });
+    const noMatch = await queue(cookies.u7, { view: 'recebidos', q: 'Nome sem correspondência MK83' });
+    assert.equal(hidden.statusCode, 200);
+    assert.deepEqual(hidden.json(), noMatch.json(), 'nome fora da visão não revela nem item nem contagem');
+    assert.deepEqual(idsOf(await queue(cookies.u7, { view: 'recebidos', q: 'Corpo neutro visibilidade MK83' })), [ids.c5].sort(),
+      'os demais campos do próprio e-mail continuam pesquisáveis');
+
+    await admin.query('UPDATE contacts SET account_manager_id = $1 WHERE organization_id = $2 AND email_norm = $3',
+      [ids.u7, ids.orgA, 'unico.mk83@contato.example.test']);
+    assert.deepEqual(idsOf(await queue(cookies.u7, { view: 'recebidos', q: 'Contato Unico MK83' })), [ids.c5].sort(),
+      'nome pesquisável após o contato entrar na visão mine');
   });
 
   it('contato: sem contact.read, o nome do contato não casa e a resposta é igual à de "sem correspondência"', async () => {

@@ -1,3 +1,10 @@
+## Busca de e-mail e escopo `contact_view` · 2026-12-14
+- [x] Busca por nome na caixa própria de e-mail agora aplica `contactVisibilitySql` à correspondência por contato e às contagens, além do grant `contact.read` já exigido.
+- [x] Teste focal ampliado cobre perfil `mine`, ocultação do item/contagem e visibilidade após troca de gerente. Typecheck, compilação temporária e 3 asserções SQL puras passaram.
+- [ ] Teste de integração abortou antes dos subtestes com `SIGSEGV` no Node 20 do host; CI Node 22/PostgreSQL 16 ainda precisa executar.
+- [ ] Revisão semântica global continua incompleta; primeiro cliente não liberado. Caixa local continua sem provedor real (BL-10).
+- Evidência: `docs/qa/EMAIL-QUEUE-CONTACT-VIEW-AUTH-REVIEW-20261214.md`.
+
 ## RLS e escopo central de acesso · 2026-12-14
 - [x] Leitura focal de migrations 0002/0004/0006, contexto `withTenant`, papel runtime, `loadUserAccess` e rotas administrativas de perfil/grupo/usuário/convite; corrigi ACL `PUBLIC EXECUTE` desnecessária da função trigger de dashboard com migration 0092.
 - [x] Registrar resultado e limites em `docs/qa/TENANT-ACCESS-RLS-REVIEW-20261214.md`.
