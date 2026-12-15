@@ -865,4 +865,4 @@ A resposta pública observada em 2026-12-14 tinha TLS válido, mas não enviava 
 
 ## Reprodutibilidade OCI · 2026-12-15
 
-Os Dockerfiles e a imagem PostgreSQL do Compose agora usam digests SHA-256 fixos. O guard estático foi corrigido para rejeitar qualquer instrução `FROM` sem digest e valida o digest específico de Postgres. `sh deploy/easypanel/validate-compose.sh` passou; ver `docs/qa/BASE-IMAGE-DIGEST-PINNING-QA-20261215.md`. Isto reduz mudanças involuntárias de base, mas não verifica CVEs nem estabelece política de atualização. Primeiro cliente continua NÃO LIBERADO.
+Os Dockerfiles e a imagem PostgreSQL do Compose agora usam digests SHA-256 fixos. O guard estático foi corrigido para rejeitar qualquer instrução `FROM` sem digest e valida o digest específico de Postgres. `sh deploy/easypanel/validate-compose.sh` passou localmente e CI push/PR `49454611958`/`49454620302` passou 5/5 jobs cada em `a7eab9b`; ver `docs/qa/BASE-IMAGE-DIGEST-PINNING-QA-20261215.md`. Isto reduz mudanças involuntárias de base, mas não verifica CVEs nem estabelece política de atualização. Primeiro cliente continua NÃO LIBERADO.

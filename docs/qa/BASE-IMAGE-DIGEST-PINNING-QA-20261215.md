@@ -14,4 +14,4 @@
 
 ## Limites
 
-Fixar conteúdo de imagem torna a base reprodutível; não prova ausência de CVEs, atualização contínua, suporte do fornecedor ou segurança do artefato. O workflow ainda não faz varredura de vulnerabilidade das imagens. CI do novo commit precisa passar. Nada foi executado no servidor ou no EasyPanel; primeiro cliente continua NÃO LIBERADO.
+Fixar conteúdo de imagem torna a base reprodutível; não prova ausência de CVEs, atualização contínua, suporte do fornecedor ou segurança do artefato. O workflow ainda não faz varredura de vulnerabilidade das imagens. CI push `49454611958` e PR `49454620302` do commit `a7eab9b` passaram 5/5 jobs cada; Buildx confirmou os digests fixos e o validador Compose passou no CI. Nada foi executado no servidor ou no EasyPanel; primeiro cliente continua NÃO LIBERADO.
