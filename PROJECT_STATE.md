@@ -1524,3 +1524,9 @@ A checagem pública encontrou TLS válido, mas HSTS ausente. `frontend/nginx.con
 ## Auditoria focal de presença e notificações · 2026-12-15
 - Revisão estática de quatro rotas: presença limitada ao ator/tenant; notificações limitadas a destinatário e conversa ainda visível, com RLS/FKs compostas. Sem bypass identificado neste recorte; conteúdo livre de observação pode carregar dado pessoal e não deve conter dado clínico.
 - Não executou testes. Auditoria global de autorização permanece `false`, primeiro cliente NÃO LIBERADO. Evidência `docs/qa/PRESENCE-TRANSFER-NOTIFICATIONS-AUTH-REVIEW-20261215.md`.
+
+## Rechecagem pública e workflow CI · 2026-12-14
+
+- Às 23:39 BRT, GETs sem sessão a `/` e `/api/health/ready` deram 200 via Cloudflare, TLS válido. A página servida intitula-se “DoctorSale · MVP local (dados fictícios)” e inclui `noindex`; isso não é controle de acesso. HSTS está ausente e readiness informa schema `0058_dsp_campaign_permanent_gate`, anterior à migration `0092` do candidato.
+- CI fixa as Actions e limita o token do GitHub a `contents: read`; executa `npm audit` e gera SBOM/proveniência OCI, mas não varre as imagens por CVEs. Evidência e limites em `docs/qa/PUBLIC-ORIGIN-RECHECK-20261214.md`.
+- Primeiro cliente NÃO LIBERADO. Não acessei sessão nem alterei servidor/EasyPanel, DNS, banco ou serviços. Instrução expressa de manter o servidor intocado continua vigente; não implantar nem substituir a página pública. Rotação de credenciais, backup externo e responsável humano permanecem dispensados pelo usuário.

@@ -2090,3 +2090,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ### Auditoria focal · presença e avisos de transferência · 2026-12-15
 - [x] Revisar estáticamente presença própria e notificações CONV-11: proprietário/destinatário, grant, tenant, visibilidade e RLS/FKs. Sem bypass identificado nesta fatia; observação livre exige minimização, sem inserir conteúdo clínico.
 - [ ] Revisão global dos 260 registros permanece aberta (`semantic_authorization_reviewed:false`); sem teste novo nesta leitura e primeiro cliente NÃO LIBERADO. Relatório `docs/qa/PRESENCE-TRANSFER-NOTIFICATIONS-AUTH-REVIEW-20261215.md`.
+
+### Rechecagem pública do domínio · 2026-12-14
+- [x] GET somente leitura confirmou página pública HTTP 200 cujo título informa “MVP local (dados fictícios)”; `noindex` não limita acesso. Readiness 200 informou schema 0058, enquanto candidato local vai até 0092; HSTS continua ausente nas respostas públicas. Relatório `docs/qa/PUBLIC-ORIGIN-RECHECK-20261214.md`.
+- [x] Revisão estática do workflow: permissões GitHub mínimas e Actions fixadas por SHA; npm audit + SBOM/proveniência, sem scanner de vulnerabilidades das imagens OCI.
+- [ ] Primeiro cliente NÃO LIBERADO. Nenhuma mudança remota foi feita, conforme instrução expressa de não alterar o servidor. Não substituir a página nem publicar o candidato sem uma autorização que remova essa restrição e o aceite de go-live.
