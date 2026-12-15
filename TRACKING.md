@@ -2137,3 +2137,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Às 20:19 BRT, HEAD/GET públicos no domínio e readiness responderam 200 via Cloudflare; TLS verificado, CSP/nosniff/DENY/no-referrer presentes; HSTS ausente; título ainda “MVP local (dados fictícios)”/`noindex`; readiness `0058`. O candidato contém migrations até `0092`; SHA/digest em execução não foi identificado. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261215.md`.
 - [x] Nenhuma sessão, credencial, dado, configuração ou serviço foi acessado/modificado. A proibição de alteração do servidor segue em vigor.
 - [ ] Primeiro cliente NÃO LIBERADO; PR #1 OPEN/DRAFT; revisão semântica global, gaps, cliente/base legal, fornecedores, aceite e hosting seguem abertos.
+
+## Revisão estática de leitura de conversas · 2026-12-15
+
+- [x] Revistos os GET de lista/detalhe e consultas dependentes: sessão + `conv.view`, filtro comum tenant/canal/fila/nível/ocultação, leitura de mensagens depois da confirmação de visibilidade. Nenhum bypass evidente nesta fatia; parecer `docs/qa/CONVERSATION-READ-AUTH-REVIEW-20261215.md`.
+- [x] Corrigida a referência de base/CI desatualizada em `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md` para HEAD `5863299c` e CI `49672821404`/`49672829817` (5/5 cada).
+- [ ] Revisão dos 260 registros permanece aberta (`semantic_authorization_reviewed:false`); conteúdo de mensagens precisa de validação contextual do cliente. Primeiro cliente NÃO LIBERADO. Nenhuma mudança no servidor ou serviço existente.

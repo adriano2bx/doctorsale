@@ -1,7 +1,7 @@
 # Plano de validação isolada e corte do primeiro cliente
 
 **Estado:** plano local para revisão; nenhuma alteração remota autorizada ou executada.  
-**Base verificada:** PR #1, branch `codex/prod-readiness-local`, HEAD `451ced16f3678237f211bb87a46ade1de28cb9f1`; CI push e PR verdes em `49671097683` e `49671108394`.
+**Base verificada:** PR #1, branch `codex/prod-readiness-local`, HEAD `5863299c1b34f4e543b3049376512be80a913c8b`; CI push `49672821404` e PR `49672829817` verdes (5/5 jobs).
 **Regra de proteção:** não modificar o projeto EasyPanel atual, seus containers, volumes, rotas, banco ou serviços de terceiros.
 
 ## Objetivo

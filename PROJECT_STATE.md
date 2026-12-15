@@ -1560,3 +1560,7 @@ CI agora está configurada para escanear os artefatos OCI de API e web, incluind
 - GET/HEAD às 20:19 BRT: `https://doctorsale.com.br/` e `/api/health/ready` responderam HTTP 200 via Cloudflare; TLS validado, sem HSTS. Título público segue “DoctorSale · MVP local (dados fictícios)” com `noindex`; readiness continua em schema `0058`, candidato em `0092`. Não abriu sessão nem identificou o SHA/digest ativo. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261215.md`.
 - Nenhum servidor/EasyPanel/DNS/banco/volume/serviço foi alterado. Primeiro cliente NÃO LIBERADO.
 
+
+## Leitura de autorização: consultas de conversas · 2026-12-15
+
+Revisados estaticamente `GET /api/conversations`, `GET /api/conversations/:id` e consultas de mensagens/tags/citações/origem/pendência. Os dois handlers exigem sessão e `conv.view`; lista/detalhe usam `visibility()` com filtros de canal, fila, nível e ocultação, e o detalhe confirma tenant/visibilidade antes de ler mensagens. Não apareceu bypass evidente neste recorte. A exposição semântica do corpo de mensagens ao papel do cliente ainda exige validação contextual; a auditoria global de 260 rotas continua incompleta e `semantic_authorization_reviewed:false`. Relatório `docs/qa/CONVERSATION-READ-AUTH-REVIEW-20261215.md`. Sem alteração funcional ou execução de testes. Primeiro cliente NÃO LIBERADO; servidor intocado.
