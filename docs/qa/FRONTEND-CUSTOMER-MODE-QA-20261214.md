@@ -1,0 +1,25 @@
+# Modo de interface para avaliação e cliente · 2026-12-14
+
+## Achado e correção
+
+A interface apresentava permanentemente “Ambiente de avaliação · dados fictícios” no login e no cabeçalho, e o rodapé dizia “Navegação demonstrativa · dados fictícios”. Isso também aparecia no build usado para cliente. A página pública ainda tinha no título “MVP local (dados fictícios)”.
+
+O frontend agora tem um modo de build explícito `DOCTORSALE_WEB_MODE`:
+
+- `evaluation` é o padrão, inclusive quando a variável está vazia ou ausente; preserva os avisos de uso apenas com dados fictícios.
+- `customer` remove só esses avisos gerais. `Dispatches` continua exibindo os próprios limites de simulação quando aplicável.
+- Outros valores são recusados pelo Dockerfile. Compose transmite o valor ao build do frontend, e o guia documenta o limite da opção.
+- O título da aba passa a ser neutro (`DoctorSale`) nos dois modos; `noindex` permanece.
+- CI compila e verifica os bundles de avaliação e cliente; a imagem OCI web usa o modo `customer`. O runtime smoke de cabeçalhos ainda constrói a imagem em modo padrão `evaluation`.
+
+## Evidências locais
+
+- `tsc -p frontend/tsconfig.json --noEmit`: passou.
+- `sh deploy/easypanel/validate-compose.sh`: todas as verificações passaram, incluindo modo padrão `evaluation` e propagação explícita de `customer`.
+- Vite 6.4.6 build + teste de conteúdo: evaluation 1/1; customer 1/1. O build foi escrito em `/tmp`; usei `--configLoader runner` porque o cache `.vite-temp` local em `node_modules` não permite escrita ao usuário atual. Nenhuma permissão foi alterada e nenhuma dependência foi instalada.
+- `git diff --check`: passou.
+- CI do commit de implementação ainda precisa confirmar o fluxo completo, o Docker build customer e as regressões frontend.
+
+## Limites
+
+Este modo só muda a apresentação do ambiente; não habilita integração, dados de cliente ou comportamento ausente, não é prova de autorização de uso de dados reais e não certifica prontidão. O Compose continua em `evaluation` por padrão. Não alterei o servidor, EasyPanel, domínio, banco ou serviços. A página pública observada e o runtime seguem sem mudança até publicação autorizada. Primeiro cliente continua **NÃO LIBERADO**.

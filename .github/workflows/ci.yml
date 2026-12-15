@@ -124,9 +124,20 @@ jobs:
       - name: Audit production dependencies
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=high
-      - name: Typecheck and production build
+      - name: Build evaluation frontend and verify evaluation guidance
         working-directory: frontend
-        run: npm run build
+        env:
+          VITE_DOCTORSALE_DEPLOYMENT_MODE: evaluation
+        run: |
+          npm run build -- --outDir dist-evaluation
+          DOCTORSALE_TEST_DIST=dist-evaluation DOCTORSALE_EXPECT_MODE=evaluation node --test ../tests/frontend/deployment-mode-build.test.mjs
+      - name: Build customer frontend and verify evaluation guidance is absent
+        working-directory: frontend
+        env:
+          VITE_DOCTORSALE_DEPLOYMENT_MODE: customer
+        run: |
+          npm run build -- --outDir dist-customer
+          DOCTORSALE_TEST_DIST=dist-customer DOCTORSALE_EXPECT_MODE=customer node --test ../tests/frontend/deployment-mode-build.test.mjs
       - name: Frontend wiring regression
         working-directory: frontend
         run: node --test --test-concurrency=1 ../tests/frontend/*.test.mjs
@@ -155,7 +166,7 @@ jobs:
       - name: Build API OCI image and SBOM
         run: docker buildx build --sbom=true --provenance=mode=min --output=type=oci,dest=/tmp/doctorsale-api.oci.tar ./backend
       - name: Build web OCI image and SBOM
-        run: docker buildx build --sbom=true --provenance=mode=min --output=type=oci,dest=/tmp/doctorsale-web.oci.tar ./frontend
+        run: docker buildx build --build-arg DOCTORSALE_WEB_MODE=customer --sbom=true --provenance=mode=min --output=type=oci,dest=/tmp/doctorsale-web.oci.tar ./frontend
       - name: Runtime smoke for web proxy security headers
         run: |
           set -eu

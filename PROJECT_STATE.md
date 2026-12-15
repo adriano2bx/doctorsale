@@ -1530,3 +1530,9 @@ A checagem pública encontrou TLS válido, mas HSTS ausente. `frontend/nginx.con
 - Às 23:39 BRT, GETs sem sessão a `/` e `/api/health/ready` deram 200 via Cloudflare, TLS válido. A página servida intitula-se “DoctorSale · MVP local (dados fictícios)” e inclui `noindex`; isso não é controle de acesso. HSTS está ausente e readiness informa schema `0058_dsp_campaign_permanent_gate`, anterior à migration `0092` do candidato.
 - CI fixa as Actions e limita o token do GitHub a `contents: read`; executa `npm audit` e gera SBOM/proveniência OCI, mas não varre as imagens por CVEs. Evidência e limites em `docs/qa/PUBLIC-ORIGIN-RECHECK-20261214.md`.
 - Primeiro cliente NÃO LIBERADO. Não acessei sessão nem alterei servidor/EasyPanel, DNS, banco ou serviços. Instrução expressa de manter o servidor intocado continua vigente; não implantar nem substituir a página pública. Rotação de credenciais, backup externo e responsável humano permanecem dispensados pelo usuário.
+
+## Modo de interface cliente vs. avaliação · 2026-12-14
+
+A interface tinha avisos fixos de “Ambiente de avaliação · dados fictícios”, inclusive no build voltado a cliente. Adicionei seleção explícita no build: `evaluation` por padrão e `customer` somente mediante `DOCTORSALE_WEB_MODE`; valor inválido é recusado pelo Dockerfile. Mantive os avisos e limites de simulação próprios de `Dispatches`, e o `noindex`. Título da aba passou a `DoctorSale`.
+
+Evidências locais: Compose estático passou com modo padrão/explicitamente customer; TypeScript passou; Vite evaluation e customer build + teste dos textos 1/1 cada; regressões frontend e Docker customer ainda aguardam CI oficial. Relatório `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`. A opção é apenas de apresentação e não representa autorização ou prontidão. Nenhuma alteração em produção/EasyPanel/domínio/outros serviços. Primeiro cliente permanece NÃO LIBERADO.

@@ -2095,3 +2095,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] GET somente leitura confirmou página pública HTTP 200 cujo título informa “MVP local (dados fictícios)”; `noindex` não limita acesso. Readiness 200 informou schema 0058, enquanto candidato local vai até 0092; HSTS continua ausente nas respostas públicas. Relatório `docs/qa/PUBLIC-ORIGIN-RECHECK-20261214.md`.
 - [x] Revisão estática do workflow: permissões GitHub mínimas e Actions fixadas por SHA; npm audit + SBOM/proveniência, sem scanner de vulnerabilidades das imagens OCI.
 - [ ] Primeiro cliente NÃO LIBERADO. Nenhuma mudança remota foi feita, conforme instrução expressa de não alterar o servidor. Não substituir a página nem publicar o candidato sem uma autorização que remova essa restrição e o aceite de go-live.
+
+## Modo de interface cliente vs. avaliação · 2026-12-14
+- [x] Corrigir os avisos permanentes de “avaliação/dados fictícios”: avaliação segue padrão fail-safe; build `customer` os remove sem alterar a simulação local nem integrações.
+- [x] Propagar `DOCTORSALE_WEB_MODE` pelo Compose/Dockerfile e documentar que essa chave só muda a apresentação. Validador Compose passou; TypeScript passou; Vite builds e verificações dos bundles passaram em evaluation 1/1 e customer 1/1; `git diff --check` limpo.
+- [ ] Confirmar CI oficial completa no commit de código, incluindo imagem OCI `customer`; produção não foi modificada. Primeiro cliente NÃO LIBERADO. Evidência local `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`.

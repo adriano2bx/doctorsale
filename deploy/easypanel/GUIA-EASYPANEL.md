@@ -49,6 +49,8 @@ Valores fixados no `compose.yaml` (não precisam ser preenchidos e não devem se
 | `NODE_ENV` (api, migrate, bootstrap-admin) | `production` | Cookies `Secure`, validação de origem HTTPS e recusa de seed. |
 | `SIMULATED_CHANNEL` (api) | `0` | Canal simulado desabilitado. O código recusa canal simulado em produção. |
 
+O build do frontend usa `DOCTORSALE_WEB_MODE=evaluation` por padrão. `customer` remove somente os avisos gerais de avaliação; isso não comprova prontidão, não habilita integrações nem autoriza o uso de dados reais. O valor é um argumento de build e deve chegar ao processo que renderiza o Compose.
+
 **Como preencher.** O `deploy/easypanel/.env.example` não é lido pelo Compose nem importado pelo EasyPanel neste pacote: ele serve apenas como lista de nomes. O Compose precisa receber as variáveis de interpolação no processo que executa `docker compose`; uma variável guardada em um cofre interno do painel não necessariamente chega a esse processo. As chaves declaradas em `secrets.*.environment` também dependem de a variável existir no ambiente do Compose. Portanto, não considere o valor salvo na UI como prova: valide a configuração renderizada e os logs de startup em projeto isolado antes de qualquer uso com cliente. Nunca copie os valores para logs, tickets ou chat.
 
 **Interpolação `${…}` do Compose (EasyPanel requer verificação explícita).** O Compose procura `.env` no diretório do projeto e usa variáveis já presentes no processo com precedência. Aqui, o caminho é determinado pela forma como o EasyPanel executa Compose; a opção "Create .env file" e a aba Environment não garantem, por si sós, que o arquivo fique no diretório efetivamente lido. Em tentativa de instalação neste projeto (2026-12-12), o painel inicialmente falhou em `PUBLIC_ORIGIN` ausente; em tentativa posterior passou da interpolação e iniciou builds. Isso comprova apenas que a variável chegou naquela execução, não que o painel a persistiu na localização correta para próximos deploys. Antes de qualquer deploy, confirme no projeto de avaliação isolado: (a) `docker compose config` resolve `PUBLIC_ORIGIN`; (b) os quatro segredos runtime e, quando usado, o segredo bootstrap estão disponíveis às chaves `secrets.*.environment`; (c) `bootstrap-admin` só aparece com `COMPOSE_PROFILES=bootstrap`. Se o EasyPanel gerar um `.env`, ele contém segredos: não copie, imprima ou anexe esse arquivo.
@@ -62,6 +64,7 @@ Variáveis que você preenche:
 | `DOCTORSALE_DB_MIGRATOR_PASSWORD` | Sim | Senha do papel `doctorsale_migrator` (dono do schema). |
 | `DOCTORSALE_DB_APP_PASSWORD` | Sim | Senha do papel `doctorsale_app` (usado pela API). |
 | `DOCTORSALE_LOGIN_THROTTLE_KEY` | Sim | Chave HMAC do limite de login: exatamente 64 caracteres hexadecimais. |
+| `DOCTORSALE_WEB_MODE` | Não | Valor compilado no frontend: `evaluation` por padrão; `customer` remove os avisos gerais de avaliação. O EasyPanel precisa receber essa variável durante a leitura/renderização do Compose. Sem ela, o build permanece em avaliação. |
 
 Variáveis **que não existem neste pacote**: `SEED_PASSWORD`, `DOCTORSALE_SEED`, `SEED_PASSWORD_FILE`. O seed é recusado com `NODE_ENV=production` (seção 9).
 

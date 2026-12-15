@@ -214,6 +214,8 @@ services:
     # Único serviço HTTP. Porta interna 8080; o EasyPanel aponta o domínio para web:8080.
     build:
       context: ../../frontend
+      args:
+        DOCTORSALE_WEB_MODE: ${DOCTORSALE_WEB_MODE:-evaluation}
     image: doctorsale-easypanel-web:avaliacao
     # read_only: rootfs imutável. As únicas áreas graváveis são tmpfs explícitos com limite de tamanho:
     # /tmp (pid, corpos temporários do proxy) e /var/cache/nginx (dono 101, usuário sem root do nginx).

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { can, type Me } from './api';
+import { isEvaluationBuild } from './deployment-mode';
 
 /*
  * Estrutura de 3 zonas observada na referência visual (menu lateral, área de trabalho e painel contextual).
@@ -219,7 +220,7 @@ export function Sidebar({ active, onSelect, collapsed, onToggle, chat, can, orgT
           </button>
         </div>
       )}
-      <div className="sb-foot"><span>Navegação demonstrativa · dados fictícios</span></div>
+      {isEvaluationBuild && <div className="sb-foot"><span>Navegação demonstrativa · dados fictícios</span></div>}
     </aside>
   );
 }

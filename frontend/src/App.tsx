@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as Reac
 import { ApiError, SESSION_EXPIRED_EVENT, api, can, type Me } from './api';
 import { Icon, ModuleInProgress, Sidebar, moduleByKey, type IconName, type ModuleKey } from './shell';
 import { ActivityNotifications } from './ActivityNotifications';
+import { isEvaluationBuild } from './deployment-mode';
 
 // Carrega cada módulo quando o usuário o abre; o shell e login ficam pequenos e rápidos no primeiro acesso.
 const Flows = lazy(() => import('./Flows').then((m) => ({ default: m.Flows })));
@@ -317,7 +318,7 @@ export function App() {
       <div className="main">
         <header className="topbar">
           <span className="crumb">{chatVisible ? 'Chat interno' : current.label}</span>
-          <span className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</span>
+          {isEvaluationBuild && <span className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</span>}
           <div className="grow" />
           <span className="muted small org-name">{me.org.name}</span>
           <ActivityNotifications me={me} />
@@ -556,7 +557,7 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
     <div className="login-wrap">
       <form className="card login" onSubmit={submit}>
         <div className="brand big">DoctorSale</div>
-        <p className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</p>
+        {isEvaluationBuild && <p className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</p>}
         <label>Código da organização
           <input value={orgSlug} onChange={(e) => setOrgSlug(e.target.value)} autoComplete="organization" required />
         </label>
@@ -568,7 +569,7 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
-        <p className="muted small">Use somente dados fictícios nesta avaliação.</p>
+        {isEvaluationBuild && <p className="muted small">Use somente dados fictícios nesta avaliação.</p>}
       </form>
     </div>
   );
