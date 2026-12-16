@@ -1575,3 +1575,9 @@ A instrução desta sessão identifica `/home/adriano/orca/workspaces/Doctorsale
 - Contrato atualizado antes do código. Validação sintética em banco Docker recém-criado: API 2/2; Chrome 3/3; typecheck backend e build de frontend no Docker passaram. CI do commit `33a357b`: push `49678295535` e PR `49678301917`, 5/5 jobs cada (backend/PostgreSQL, frontend, Compose, secret scan e OCI/SBOM/Trivy). Relatório `docs/qa/CONV32-FLOW-ASSIGNMENT-AUTH-REVIEW-20261215.md`.
 - Tentativa inicial usou banco não comprovadamente vazio (migrations sem alterações; seed `already_present`, que pode atualizar a visibilidade de fixtures sintéticas) e Origin incompatível; interrompida sem restauração. A validação aprovada usou volume cuja ausência foi conferida diretamente antes da criação e seed `applied`. Nenhuma produção foi acessada.
 - Não houve deploy/merge nem alteração no servidor. CONV-32 e a revisão global seguem parciais; primeiro cliente NÃO LIBERADO.
+
+## D-02 · autorização de notificações da checklist · 2026-12-15
+
+- Revisado GET/mark-read: listagem por tenant e destinatário, título do Flow mascarado quando fora da visão; marcação de lido restringe tenant/ID/destinatário e falha 404 sem mutação cruzada.
+- Reforçada suíte E2E com minimização do payload e branch mascarado. E2E Flows 7/7 em PostgreSQL 16/Chrome sintético. Relatório `docs/qa/FLOW-CHECKLIST-NOTIFICATION-AUTH-REVIEW-20261215.md`.
+- Nenhum handler alterado; sem bypass neste recorte. Revisão global permanece incompleta e primeiro cliente NÃO LIBERADO.

@@ -219,11 +219,15 @@ test('D-02 · responsável do flow recebe o item no Minhas tarefas e aviso inter
   assert.equal(inbox.status, 200, inbox.raw);
   const notice = inbox.data.items.find((n) => n.flowId === flow.data.id && n.itemLabel === label);
   assert.ok(notice, 'responsável recebe notificação interna');
+  assert.equal(notice.flowTitle, `D02 ${S.stamp}`, 'responsável com visibilidade do Flow recebe o título');
   assert.equal(inbox.data.unreadCount > 0, true);
   const assignedInbox = await call('GET', '/api/flow-checklist-notifications', { cookie: assignedUser.cookie });
   assert.equal(assignedInbox.status, 200, assignedInbox.raw);
   const assignedNotice = assignedInbox.data.items.find((n) => n.flowId === flow.data.id && n.itemLabel === label);
   assert.ok(assignedNotice, 'usuário atribuído à etapa recebe aviso');
+  assert.equal(assignedNotice.flowTitle, 'Flow atribuído', 'sem visibilidade do Flow, o título permanece mascarado');
+  assert.deepEqual(Object.keys(assignedNotice).sort(), ['createdAt', 'flowId', 'flowTitle', 'id', 'itemLabel', 'readAt', 'stageName'],
+    'notificação devolve somente os campos necessários à caixa de entrada');
   assert.equal(inbox.data.items.some((n) => n.id === assignedNotice.id), false, 'a caixa do responsável não inclui aviso destinado a outro usuário');
   const crossRead = await call('POST', `/api/flow-checklist-notifications/${assignedNotice.id}/read`, { cookie });
   assert.equal(crossRead.status, 404, 'outro usuário não pode marcar o aviso como lido');

@@ -2156,3 +2156,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Contrato HTTP atualizado; testes API/PostgreSQL 2/2, UI Chrome sintética 3/3, typecheck backend e build frontend no Docker passaram. CI `33a357b`: push `49678295535` e PR `49678301917`, 5/5 jobs cada.
 - [x] Adendo de auditoria registra bypass e reconcilia conclusão anterior; detalhes em `docs/qa/CONV32-FLOW-ASSIGNMENT-AUTH-REVIEW-20261215.md`.
 - [ ] Revisão semântica global incompleta, CONV-32 PARCIAL e primeiro cliente NÃO LIBERADO. Servidor/EasyPanel intocados.
+
+## D-02 · autorização de notificações da checklist · 2026-12-15
+
+- [x] Conferir tenant/destinatário e leitura cruzada; confirmar mascaramento do título do Flow e payload mínimo.
+- [x] Reforçar teste E2E e rodar suíte Flows completa: 7/7 em PostgreSQL 16/Chrome sintético.
+- [ ] Resultado focal sem bypass não completa a revisão global; primeiro cliente NÃO LIBERADO.
