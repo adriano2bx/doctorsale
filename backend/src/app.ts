@@ -1138,12 +1138,14 @@ export function buildApp(
     if (rawTagId !== undefined && typeof rawTagId !== 'string') bad('Filtro de tag inválido');
     const tagId = typeof rawTagId === 'string' ? uuidParamOrNull(rawTagId) : null;
     if (rawTagId !== undefined && tagId === null) bad('Filtro de tag inválido');
-    const vis = visibility(p, 'c', 1, { closedByActor: true });
-    const minhas = view === 'minhas' ? ' AND c.assigned_user_id = $3::uuid' : '';
-    const params: unknown[] = [...vis.params];
-    const tagFilter = tagId ? ` AND EXISTS (SELECT 1 FROM public.conversation_tags ctag
-      WHERE ctag.conversation_id=c.id AND ctag.organization_id=c.organization_id AND ctag.tag_id=$${params.push(tagId)}::uuid)` : '';
-    const rows = await withTenant(pool, p.orgId, async (c) => (await c.query(
+    const rows = await withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.view']);
+      const vis = visibility(current, 'c', 1, { closedByActor: true });
+      const minhas = view === 'minhas' ? ' AND c.assigned_user_id = $3::uuid' : '';
+      const params: unknown[] = [...vis.params];
+      const tagFilter = tagId ? ` AND EXISTS (SELECT 1 FROM public.conversation_tags ctag
+        WHERE ctag.conversation_id=c.id AND ctag.organization_id=c.organization_id AND ctag.tag_id=$${params.push(tagId)}::uuid)` : '';
+      return (await c.query(
       `SELECT c.id, c.status, c.version, c.opened_at, c.accepted_at, c.closed_at, c.updated_at, c.queue_close_reason,
               q.id AS queue_id, q.name AS queue_name, ct.id AS contact_id, ct.full_name AS contact_name,
               ct.phone_digits, u.full_name AS assigned_name
@@ -1152,7 +1154,8 @@ export function buildApp(
        JOIN public.contacts ct ON ct.id = c.contact_id
        LEFT JOIN public.users u ON u.id = c.assigned_user_id
        WHERE ${vis.sql} AND ${extra}${minhas}${tagFilter}
-       ORDER BY c.updated_at DESC LIMIT 100`, params)).rows);
+       ORDER BY c.updated_at DESC LIMIT 100`, params)).rows;
+    });
     return { items: rows.map(listItem) };
   });
 
@@ -1191,8 +1194,9 @@ export function buildApp(
     if (rawAround !== undefined && typeof rawAround !== 'string') bad('Parâmetro inválido (aroundMessageId)');
     const aroundId = typeof rawAround === 'string' ? uuidParamOrNull(rawAround) : null;
     if (rawAround !== undefined && aroundId === null) throw new HttpError(404, 'not_found', 'Recurso não encontrado');
-    const vis = visibility(p, 'c', 2, { closedByActor: true });
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.view']);
+      const vis = visibility(current, 'c', 2, { closedByActor: true });
       const row = (await c.query(
         `SELECT c.id, c.status, c.version, c.opened_at, c.accepted_at, c.closed_at, c.assigned_user_id, c.queue_close_reason,
                 c.origin_flow_id, c.conversion_tag_id,
@@ -1237,7 +1241,7 @@ export function buildApp(
         channel: { id: row.channel_id, name: row.channel_name },
         contact: { id: row.contact_id, name: row.contact_name, phoneMasked: maskPhone(String(row.phone_digits)) },
         assignedTo: row.assigned_name ?? null,
-        assignedToMe: row.assigned_user_id === p.userId,
+        assignedToMe: row.assigned_user_id === current.userId,
         closeReason: row.reason_id ? { id: row.reason_id, name: row.reason_name } : null,
         conversionTag: row.conversion_tag_id ? { id: row.conversion_tag_id, name: row.conversion_tag_name, color: row.conversion_tag_color } : null,
         tags: conversationTags,
@@ -1249,9 +1253,9 @@ export function buildApp(
         })),
         requisitionExists: Boolean(req2),
         // FLW-12: origem do flow (título somente com flow.view e flow visível ao ator).
-        origin: await conversationOriginView(c, p, row.origin_flow_id ?? null),
+        origin: await conversationOriginView(c, current, row.origin_flow_id ?? null),
         // CONV-12: bloco da pendência (null fora de pendentes). A observação aparece só a quem já vê a conversa.
-        pendency: await pendencyView(c, id, p.userId),
+        pendency: await pendencyView(c, id, current.userId),
       };
     });
   });
@@ -1260,8 +1264,9 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'conv.accept');
     const id = uuidParam((req.params as Record<string, string>).id);
-    const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.accept']);
+      const vis = visibility(current, 'c', 2);
       const upd = await c.query<{ id: string; version: number }>(
         `UPDATE public.conversations c
          SET status = 'em_atendimento', assigned_user_id = $${vis.params.length + 2}::uuid,
@@ -1283,22 +1288,23 @@ export function buildApp(
     });
   });
 
-  async function appendMessage(p: Principal, id: string, body: string, direction: 'entrada' | 'saida', replyToMessageId: string | null = null): Promise<Record<string, unknown>> {
-    const vis = visibility(p, 'c', 2);
+  async function appendMessage(p: Principal, id: string, body: string, direction: 'entrada' | 'saida', required: Permission, replyToMessageId: string | null = null): Promise<Record<string, unknown>> {
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, [required]);
+      const vis = visibility(current, 'c', 2);
       const row = (await c.query<{ status: string; assigned_user_id: string | null }>(
         `SELECT c.status, c.assigned_user_id FROM public.conversations c WHERE c.id = $1 AND ${vis.sql} FOR UPDATE`,
         [id, ...vis.params])).rows[0];
       if (!row) {
         // Contrato §7: entrada em pendência "Do agente" de outro responde 409 a quem tem canal, fila e visão; demais casos seguem 404.
-        if (direction === 'entrada' && p.conversationView !== 'none') {
+        if (direction === 'entrada' && current.conversationView !== 'none') {
           const privada = await c.query(
             `SELECT 1 FROM public.conversations c
              WHERE c.id = $1 AND c.status = 'pendente' AND c.pending_visibility = 'agente' AND c.assigned_user_id IS DISTINCT FROM $2
                AND ($3::boolean OR c.channel_id = ANY($4::uuid[])) AND ($5::boolean OR c.queue_id = ANY($6::uuid[]))
                AND NOT EXISTS (SELECT 1 FROM public.conversation_hidden h WHERE h.conversation_id = c.id AND h.user_id = $2)
              FOR UPDATE`,
-            [id, p.userId, p.permissions.has('channels.view_all'), p.channelIds, p.permissions.has('queues.view_all'), p.queueIds]);
+            [id, current.userId, current.permissions.has('channels.view_all'), current.channelIds, current.permissions.has('queues.view_all'), current.queueIds]);
           if (privada.rowCount) throw new HttpError(409, 'conversation_not_available', 'Conversa não está disponível para recebimento');
         }
         throw new HttpError(404, 'not_found', 'Recurso não encontrado');
@@ -1311,7 +1317,7 @@ export function buildApp(
         }
       } else {
         // Saída exige atendimento e responsável é o ator.
-        if (row.status !== 'em_atendimento' || row.assigned_user_id !== p.userId) {
+        if (row.status !== 'em_atendimento' || row.assigned_user_id !== current.userId) {
           throw new HttpError(409, 'conversation_not_available', 'Aceite a conversa antes de responder');
         }
       }
@@ -1326,15 +1332,15 @@ export function buildApp(
         `INSERT INTO public.messages (organization_id, conversation_id, direction, author_user_id, body, reply_to_message_id, delivery_status, sent_at)
          VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $3 = 'saida' THEN 'sent' ELSE NULL END, CASE WHEN $3 = 'saida' THEN now() ELSE NULL END)
          RETURNING id, direction, body, created_at, delivery_status, sent_at, delivered_at, read_at, failed_at`,
-        [p.orgId, id, direction, direction === 'saida' ? p.userId : null, body, replyToMessageId])).rows[0];
+        [p.orgId, id, direction, direction === 'saida' ? current.userId : null, body, replyToMessageId])).rows[0];
       await c.query(
         `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label)
          VALUES ($1, $2, $3, $4, $5)`,
-        [p.orgId, id, direction === 'saida' ? 'mensagem_saida' : 'mensagem_entrada', direction === 'saida' ? p.userId : null,
+        [p.orgId, id, direction === 'saida' ? 'mensagem_saida' : 'mensagem_entrada', direction === 'saida' ? current.userId : null,
           direction === 'saida' ? 'Mensagem enviada' : 'Mensagem recebida'],
       );
       await c.query('UPDATE public.conversations SET updated_at = now() WHERE id = $1', [id]);
-      await audit(c, { orgId: p.orgId, actorId: direction === 'saida' ? p.userId : null,
+      await audit(c, { orgId: p.orgId, actorId: direction === 'saida' ? current.userId : null,
         action: direction === 'saida' ? 'message_sent' : 'inbound_received', objectType: 'conversation', objectId: id, detail: { count: 1 } });
       return { id: msg.id, direction: msg.direction, body: msg.body, createdAt: msg.created_at,
         // "simulado_local": o estado 'sent' existe só no simulador local; não houve entrega externa.
@@ -1355,7 +1361,7 @@ export function buildApp(
     if (!(cfg.simulatedChannel && cfg.env === 'development')) {
       throw new HttpError(503, 'channel_not_configured', 'Canal de envio não configurado: nenhuma mensagem foi enviada nem registrada.');
     }
-    return reply.code(201).send(await appendMessage(p, id, body, 'saida', replyToMessageId));
+    return reply.code(201).send(await appendMessage(p, id, body, 'saida', 'conv.message', replyToMessageId));
   });
 
   app.post('/api/conversations/:id/simulated-reply', async (req, reply) => {
@@ -1366,7 +1372,7 @@ export function buildApp(
     const b=(req.body ?? {}) as Record<string, unknown>;
     const body = text(b, 'body', 1, 2000) ?? '';
     const replyToMessageId = b.replyToMessageId == null ? null : uuidParam(b.replyToMessageId);
-    return reply.code(201).send(await appendMessage(p, id, body, 'entrada', replyToMessageId));
+    return reply.code(201).send(await appendMessage(p, id, body, 'entrada', 'conv.simulate', replyToMessageId));
   });
 
   app.post('/api/conversations/:id/messages/:messageId/simulated-delivery', async (req) => {
@@ -1376,12 +1382,13 @@ export function buildApp(
     const messageId = uuidParam((req.params as Record<string, string>).messageId);
     const status = (req.body as Record<string, unknown> | null)?.status;
     if (status !== 'delivered' && status !== 'read' && status !== 'failed') bad('Status de entrega inválido');
-    const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
+      const currentAccess = await lockAndLoadCurrentAccess(c, p, ['conv.simulate']);
+      const vis = visibility(currentAccess, 'c', 2);
       const conv = (await c.query<{ status: string; assigned_user_id: string | null }>(
         `SELECT c.status,c.assigned_user_id FROM public.conversations c WHERE c.id=$1 AND ${vis.sql} FOR UPDATE`, [id, ...vis.params])).rows[0];
       if (!conv) throw new HttpError(404, 'not_found', 'Conversa não encontrada');
-      if (conv.status !== 'em_atendimento' || conv.assigned_user_id !== p.userId) throw new HttpError(409, 'conversation_not_available', 'Conversa não está atribuída a você');
+      if (conv.status !== 'em_atendimento' || conv.assigned_user_id !== currentAccess.userId) throw new HttpError(409, 'conversation_not_available', 'Conversa não está atribuída a você');
       const current = (await c.query<{ delivery_status: string | null }>(
         `SELECT delivery_status FROM public.messages WHERE id=$1 AND conversation_id=$2 AND direction='saida' FOR UPDATE`, [messageId,id])).rows[0];
       if (!current) throw new HttpError(404, 'not_found', 'Mensagem de saída não encontrada');
@@ -1408,12 +1415,13 @@ export function buildApp(
     const p = await requireAuth(req); need(p, 'conv.simulate'); need(p, 'conv.message');
     const id = uuidParam((req.params as Record<string, string>).id);
     const messageId = uuidParam((req.params as Record<string, string>).messageId);
-    const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.simulate', 'conv.message']);
+      const vis = visibility(current, 'c', 2);
       const conv = (await c.query<{ status:string; assigned_user_id:string|null }>(
         `SELECT c.status,c.assigned_user_id FROM public.conversations c WHERE c.id=$1 AND ${vis.sql} FOR UPDATE`, [id,...vis.params])).rows[0];
       if (!conv) throw new HttpError(404, 'not_found', 'Conversa não encontrada');
-      if (conv.status !== 'em_atendimento' || conv.assigned_user_id !== p.userId) throw new HttpError(409, 'conversation_not_available', 'Conversa não está atribuída a você');
+      if (conv.status !== 'em_atendimento' || conv.assigned_user_id !== current.userId) throw new HttpError(409, 'conversation_not_available', 'Conversa não está atribuída a você');
       const updated = await c.query<{id:string;delivery_status:string;sent_at:string;delivered_at:string|null;read_at:string|null;failed_at:string|null}>(
         `UPDATE public.messages SET delivery_status='sent',sent_at=now(),delivered_at=NULL,read_at=NULL,failed_at=NULL
          WHERE id=$1 AND conversation_id=$2 AND direction='saida' AND delivery_status='failed'
@@ -1703,8 +1711,9 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'conv.view');
     const id = uuidParam((req.params as Record<string, string>).id);
-    const vis = visibility(p, 'c', 2, { closedByActor: true });
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.view']);
+      const vis = visibility(current, 'c', 2, { closedByActor: true });
       const ok = (await c.query(`SELECT 1 FROM public.conversations c WHERE c.id = $1 AND ${vis.sql}`, [id, ...vis.params])).rowCount;
       if (!ok) throw new HttpError(404, 'not_found', 'Recurso não encontrado');
       const rows = (await c.query(
@@ -1727,7 +1736,7 @@ export function buildApp(
          FROM public.conversation_events e LEFT JOIN public.users u ON u.id = e.actor_user_id AND u.organization_id = e.organization_id
          LEFT JOIN public.flows f ON f.id = e.flow_id AND f.organization_id = e.organization_id
          WHERE e.organization_id = $1 AND e.conversation_id = $6 ORDER BY e.created_at ASC`,
-        [p.orgId, p.permissions.has('flow.view'), p.permissions.has('flow.view_global'), p.userId, p.permissions.has('flow.view_group'), id])).rows;
+        [p.orgId, current.permissions.has('flow.view'), current.permissions.has('flow.view_global'), current.userId, current.permissions.has('flow.view_group'), id])).rows;
       return { items: rows.map((r) => ({ kind: r.kind, label: r.label, observation: r.observation ?? null, flowId: r.flow_id ?? null, actorName: r.actor_name ?? null, createdAt: r.created_at })) };
     });
   });
@@ -1888,13 +1897,14 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'requisition.read');
     const id = uuidParam((req.params as Record<string, string>).id);
-    const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['requisition.read']);
+      const vis = visibility(current, 'c', 2);
       if (!(await c.query(`SELECT 1 FROM public.conversations c WHERE c.id = $1 AND ${vis.sql}`, [id, ...vis.params])).rowCount) {
         throw new HttpError(404, 'not_found', 'Recurso não encontrado');
       }
       // Determine the grant before reading the requisition so profiles without it never load health fields.
-      const sens = p.permissions.has('contact.sensitive.read');
+      const sens = current.permissions.has('contact.sensitive.read');
       const r = (await c.query<{ id: string; version: number; convenio: string | null; plano: string | null; updated_at: Date }>(
         `SELECT id, version, ${sens ? 'convenio, plano' : 'NULL::text AS convenio, NULL::text AS plano'}, updated_at
            FROM public.requisitions WHERE conversation_id = $1`, [id])).rows[0];
@@ -1944,15 +1954,16 @@ export function buildApp(
         quantity: quantity as number,
       };
     });
-    const vis = visibility(p, 'c', 2);
     try {
       return await withTenant(pool, p.orgId, async (c) => {
+        const current = await lockAndLoadCurrentAccess(c, p, ['requisition.write', 'contact.sensitive.read']);
+        const vis = visibility(current, 'c', 2);
         // Bloqueia primeiro a linha da conversa, que sempre existe; a primeira gravação concorrente fica em fila.
         const conv = (await c.query<{ status: string; assigned_user_id: string | null }>(
           `SELECT c.status, c.assigned_user_id FROM public.conversations c WHERE c.id = $1 AND ${vis.sql} FOR UPDATE`,
           [id, ...vis.params])).rows[0];
         if (!conv) throw new HttpError(404, 'not_found', 'Recurso não encontrado');
-        if (conv.status !== 'em_atendimento' || conv.assigned_user_id !== p.userId) {
+        if (conv.status !== 'em_atendimento' || conv.assigned_user_id !== current.userId) {
           throw new HttpError(409, 'conversation_not_available', 'Aceite a conversa para editar a requisição');
         }
         const cur = (await c.query<{ id: string; version: number; convenio: string | null; plano: string | null }>(
@@ -1966,14 +1977,14 @@ export function buildApp(
           await c.query(
             `UPDATE public.requisitions SET version = $2, convenio = $3, plano = $4, updated_by = $5, updated_at = now()
              WHERE id = $1`,
-            [reqId, version, convenio !== undefined ? convenio : cur.convenio, plano !== undefined ? plano : cur.plano, p.userId]);
+            [reqId, version, convenio !== undefined ? convenio : cur.convenio, plano !== undefined ? plano : cur.plano, current.userId]);
           await c.query('DELETE FROM public.requisition_items WHERE requisition_id = $1', [reqId]);
         } else {
           if (expected !== null) throw new HttpError(409, 'version_conflict', 'A requisição foi alterada. Recarregue antes de salvar.');
           reqId = (await c.query<{ id: string }>(
             `INSERT INTO public.requisitions (organization_id, conversation_id, version, convenio, plano, updated_by)
              VALUES ($1, $2, 1, $3, $4, $5) RETURNING id`,
-            [p.orgId, id, convenio ?? null, plano ?? null, p.userId])).rows[0].id;
+            [p.orgId, id, convenio ?? null, plano ?? null, current.userId])).rows[0].id;
           version = 1;
         }
         for (const it of items) {
@@ -1984,7 +1995,7 @@ export function buildApp(
         }
         await c.query(
           `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label)
-           VALUES ($1, $2, 'requisicao_salva', $3, $4)`, [p.orgId, id, p.userId, `Requisição salva (versão ${version})`]);
+           VALUES ($1, $2, 'requisicao_salva', $3, $4)`, [p.orgId, id, current.userId, `Requisição salva (versão ${version})`]);
         await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'requisition_saved', objectType: 'requisition', objectId: reqId,
           detail: { version, itemCount: items.length } });
         return { version };

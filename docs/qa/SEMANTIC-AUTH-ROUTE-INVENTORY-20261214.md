@@ -412,3 +412,7 @@ As oito rotas atuais de `backend/src/dashboards.ts` recarregam usuário/perfil/g
 ### Tags e encerramento · revogação concorrente · 2026-12-16
 
 Catálogos de tags/motivos, mutações de tags e configuração de regras de Flow agora recarregam grants atuais dentro da transação. Prévia, encerramento individual/em lote e fechamento na Entrada remontam `visibility()` com o escopo atual. Parecer `docs/qa/CLOSE-TAG-FLOW-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática, sem teste local dedicado e sem prova específica da interleaving. REC/PROP e grants não foram alterados; auditoria global continua incompleta.
+
+### Conversas, mensagens e requisição · revogação concorrente · 2026-12-16
+
+Listagem/detalhe/timeline, aceite, mensagem simulada/resposta/entrega/retry e leitura/escrita da requisição revalidam grants e escopos sob lock transacional; campos de saúde são selecionados apenas após revalidar `contact.sensitive.read`. Parecer `docs/qa/CONVERSATION-READ-MESSAGE-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática, sem teste local dedicado e sem prova específica da interleaving. Envio permanece simulado; auditoria global continua incompleta.

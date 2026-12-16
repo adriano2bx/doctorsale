@@ -1917,3 +1917,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Rotas de catálogos de tags/motivos, configuração de regras Flow, mutação de tags, prévia e encerramento individual/em lote/Entrada agora recarregam grants e escopos sob lock dentro da transação; as consultas usam `visibility()` atual.
 - Parecer `docs/qa/CLOSE-TAG-FLOW-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`, sem teste local dedicado. CI de `48e3e07` passou 5/5 nos runs push/PR `49762870633`/`49762879403`; não prova isoladamente o interleaving.
 - REC/PROP e disponibilidade de grants foram preservados. Auditoria dos 262 handlers, GATE-03/04 e aceites do primeiro cliente permanecem abertos; sem merge/deploy ou alterações em produção.
+
+## Conversas, mensagens e requisição · revalidação durante revogação concorrente · 2026-12-16
+
+- Listagem/detalhe/timeline, aceite, mensagem simulada/resposta/entrega/retry e leitura/escrita de requisição agora revalidam grants/escopos sob lock transacional. Dados de saúde só são selecionados após revalidar `contact.sensitive.read`.
+- Parecer `docs/qa/CONVERSATION-READ-MESSAGE-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`, sem teste local dedicado. CI pendente e sem prova específica da interleaving.
+- Envio segue simulado; auditoria dos 262 handlers, GATE-03/04 e aceites externos permanecem abertos. Sem alteração em produção, merge ou deploy.

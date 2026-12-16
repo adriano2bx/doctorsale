@@ -916,3 +916,7 @@ Esta é uma reconciliação da contagem atual que corrige a fotografia 70/54 ant
 ## Revalidação de autorização · dashboards e encerramento · 2026-12-16
 
 As oito leituras de Dashboard e as rotas de tags/motivos/regras Flow e encerramento agora revalidam grants/escopos correntes sob lock compartilhado dentro da transação. Pareceres `DASHBOARD-AUTHORIZATION-REVIEW-20261214.md` e `CLOSE-TAG-FLOW-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`. Revisão estática; sem teste local dedicado e sem prova específica das interleavings. Não altera classificações REC/PROP, permissões ou gates globais. `semantic_authorization_reviewed:false`; primeiro cliente NÃO LIBERADO.
+
+## Conversas e requisição · revogação concorrente · 2026-12-16
+
+Listagem/detalhe/timeline, aceite, mensagem simulada e leitura/escrita de requisição agora recarregam grants/escopos sob lock; `contact.sensitive.read` é revalidado antes de selecionar campos de saúde. Parecer `CONVERSATION-READ-MESSAGE-REVOCATION-RACE-REVIEW-20261216.md`. Revisão estática, CI pendente, sem teste local dedicado e sem prova específica da interleaving. Primeiro cliente segue NÃO LIBERADO.

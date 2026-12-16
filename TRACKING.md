@@ -2525,3 +2525,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Atualizar parecer focal e inventário preservando grants e rótulos REC/PROP.
 - [x] `git diff --check`; sem teste local dedicado; CI `48e3e07` passou 5/5 nos runs push/PR `49762870633`/`49762879403`, sem prova específica da interleaving.
 - [ ] Revisão semântica dos 262 handlers e gates do primeiro cliente seguem abertos; sem mudanças de produção.
+
+## Conversas, mensagens e requisição · revogação concorrente · 2026-12-16
+- [x] Revalidar grants e escopos correntes em listagem/detalhe/timeline, aceite, mensagens simuladas/entrega/retry e leitura/escrita da requisição.
+- [x] Revalidar `contact.sensitive.read` antes de selecionar dados de saúde; preservar envio apenas simulado.
+- [x] Parecer focal e inventário semântico atualizados; `git diff --check`; nenhum teste local dedicado.
+- [ ] CI pendente; auditoria semântica global e gates do primeiro cliente seguem abertos, sem mudanças de produção.
