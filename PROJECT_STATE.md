@@ -1,7 +1,7 @@
 ## Hosting público · rechecagem somente leitura · 2026-12-16 01:57 UTC
 
 - `GET /` segue HTTP/2 200 com título de avaliação e `robots=noindex`; `GET /api/health/ready` segue schema `0058_dsp_campaign_permanent_gate`. TLS válido via Cloudflare; headers HSTS ausentes e CSP não corresponde à Nginx versionada. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md` registra cf-ray e método.
-- O HEAD candidato é `5b532fc` documental / `7ffa7e3` código, com schema até 0092; não há prova de imagem/SHA servidos. O servidor continua intocado conforme ordem expressa; não acessar credenciais nem alterar serviços existentes.
+- O HEAD candidato é `d3e8eed` documental / `7ffa7e3` código, com schema até 0092; não há prova de imagem/SHA servidos. O servidor continua intocado conforme ordem expressa; não acessar credenciais nem alterar serviços existentes.
 - Primeiro cliente NÃO LIBERADO; GATE-04 requer uma homologação isolada autorizada e critérios do cliente ainda ausentes.
 
 ## CPB-27/ORC-02 · serialização de mutações de configuração · 2026-12-16

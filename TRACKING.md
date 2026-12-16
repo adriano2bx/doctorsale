@@ -1,6 +1,6 @@
 ## Hosting público · read-back 2026-12-16 01:57 UTC
 - [x] Consultas sem sessão: `/` HTTP/2 200, página de avaliação com noindex; `/api/health/ready` HTTP/2 200, schema `0058_dsp_campaign_permanent_gate`, HSTS ausente, Cloudflare cf-ray registrados no parecer público.
-- [x] Candidate local `5b532fc`/schema `0092` não está comprovada como versão servida. Nenhum acesso autenticado ou alteração remota; servidor/EasyPanel permanecem intocados.
+- [x] Candidate local HEAD documental `d3e8eed`, código `7ffa7e3`/schema `0092` não está comprovada como versão servida. Nenhum acesso autenticado ou alteração remota; servidor/EasyPanel permanecem intocados.
 - [ ] GATE-04/primeiro cliente pendentes: validar candidato em destino isolado autorizado, TLS/HSTS/cookies/proxy/readiness, cliente/tenant/aceite e demais gates.
 
 ## CPB-27 / ORC-02 · corrida de inativação/associação · 2026-12-16
