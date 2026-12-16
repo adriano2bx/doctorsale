@@ -16,4 +16,4 @@ GATE-03 deve permanecer bloqueado até homologar um limite por origem no edge/pr
 
 ## Limites
 
-Esta é revisão estática; nenhum teste de carga ou leitura autenticada foi executado. O finding está confirmado pelo caminho de código/configuração e migração, sem tentativa de saturar serviço. O domínio continua em avaliação e o servidor deve permanecer intocado conforme instrução expressa. Primeiro cliente NÃO LIBERADO.
+Esta é revisão estática; nenhum teste de carga ou leitura autenticada foi executado. `backend/test/login-throttle.test.ts` já cobre concorrência com `max_keys=2`, prova que o teto é aplicado (2 reservas aceitas, 10 saturadas) e restaura a fixture; essa proteção confirma o comportamento de fail-closed, mas não mitiga o uso por atacante nem cobre limitação por origem. O finding está confirmado por código/configuração e migração, sem tentativa de saturar serviço. O domínio continua em avaliação e o servidor deve permanecer intocado conforme instrução expressa. Primeiro cliente NÃO LIBERADO.
