@@ -25,3 +25,7 @@ Na revisão de `GET /api/settings/channels`, a autorização verificava se o ato
 ## Limites e prontidão
 
 Esta revisão fecha as leituras de recursos e opções de configuração tratadas aqui, não a revisão semântica global das 247 rotas. Os IDs opacos de vínculos existentes continuam no payload de recurso para preservar associações sem nome; remoção de vínculo invisível segue recusada pelos handlers de escrita. Também permanecem pendentes os demais gaps funcionais e gates de primeiro cliente; `semantic_authorization_reviewed` continua `false` e o primeiro cliente não está liberado.
+
+## Adendo · minimização de UUIDs ocultos · 2026-12-16
+
+Commit `db707ce` passou a omitir UUIDs de usuários/grupos fora da visão em recursos de canal/fila. Ao salvar, o backend preserva relações ocultas atuais automaticamente e continua recusando novas relações ocultas. A integração A-01 prova ausência de IDs na resposta e preservação no banco para canal e fila sem reapresentação pelo cliente. O primeiro CI revelou uma asserção antiga ainda esperando `403` na rota de fila; ela foi alinhada ao comportamento escolhido. CI final do commit `c2572b1`: push `49690835910` e PR `49690843899`, 5/5 jobs; backend/PostgreSQL 994/994, zero falhas/skips. Ver `CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`.

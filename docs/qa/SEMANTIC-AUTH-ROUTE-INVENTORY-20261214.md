@@ -281,7 +281,7 @@ As leituras autenticadas de tipos, listas, detalhe e conteúdo retornam `Cache-C
 
 ## Configurações de canais, filas e distribuição · 2026-12-16
 
-Revisados GET e seis handlers de mutação em `channels.ts` contra PROP §3.1, C-09/C-10 e REC §11.1/11.3. O GET limita canais/filas, redige configurações fora do escopo e filtra nomes de donos; mutações exigem grants correspondentes, visão do canal/fila, vínculos válidos e tenant. Grupo exige escopo integral; capacidade preserva overrides ocultos. O teste A-01 passou no CI do commit `666abb4` (run PR `49687856249`, backend 994/994, zero skips). Relatório `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`; a revisão dos 260 handlers continua incompleta.
+Revisados GET e seis handlers de mutação em `channels.ts` contra PROP §3.1, C-09/C-10 e REC §11.1/11.3. O GET limita canais/filas, redige configurações fora do escopo e filtra donos; mutações exigem grants correspondentes, visão do canal/fila, vínculos válidos e tenant. UUIDs de donos ocultos são omitidos, e as relações existentes são preservadas pelo backend ao salvar. Grupo exige escopo integral; capacidade preserva overrides ocultos. Teste A-01 passou no CI do commit `c2572b1` (push/PR `49690835910`/`49690843899`, backend 994/994, zero skips). Relatório `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`; a revisão dos 260 handlers continua incompleta.
 
 ## Atualização · CONV-32 criação automática de Flow no encerramento · 2026-12-15
 
