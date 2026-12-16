@@ -2428,5 +2428,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## CONV-12 / EML · revogação concorrente durante gravação · 2026-12-16
 - [x] Revalidar `conv.transfer`, `conv.view` e `conv.close` sob o lock compartilhado em cinco mutações de Pendentes/Meus E-mails; visão atual em criar/retomar pendências; ownership/tenant preservados.
 - [x] Parecer focal, dois pareceres de módulo, inventário semântico e gap map atualizados sem alterar rótulos/requisitos. `git diff --check` passou.
-- [ ] Nenhum teste local executado/adicionado; CI do diff pendente e não será evidência específica da interleaving.
+- [x] Nenhum teste local executado/adicionado; CI Node 22/PostgreSQL e demais workflows passaram 5/5 no push `49737008353` e PR `49737013462`, sem provar especificamente a interleaving.
 - [ ] Revisão global de 262 handlers segue incompleta (`semantic_authorization_reviewed:false`); CONV-12 PARCIAL, EML GATED, primeiro cliente NÃO LIBERADO. Servidor/EasyPanel/DNS/banco/volumes intocados.

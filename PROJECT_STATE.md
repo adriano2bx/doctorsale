@@ -1819,5 +1819,5 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 ## CONV-12 / EML · revogação concorrente durante gravação · 2026-12-16
 
 - Cinco operações em Pendentes e Meus E-mails agora adquirem lock compartilhado de autorização, recarregam estado/grants/visão e só então executam a escrita; escopo/ownership/tenant permanecem validados. Parecer `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216.md` e revisões específicas atualizados.
-- Revisão estática, `git diff --check` passou; testes locais não foram adicionados/executados. CI ainda pendente para este diff e não provará especificamente a interleaving.
+- Revisão estática, `git diff --check` passou; testes locais não foram adicionados/executados. CI Node 22/PostgreSQL e demais workflows passaram 5/5 no push `49737008353` e PR `49737013462`; não provam especificamente a interleaving.
 - CONV-12 permanece PARCIAL e EML GATED; `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO. Nenhum acesso de escrita ao servidor/EasyPanel/DNS/banco/volumes, sem merge/deploy.
