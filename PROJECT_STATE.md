@@ -1,3 +1,9 @@
+## CTT-22 · cache de tipos de documento · 2026-12-16
+
+- Leitura `GET /api/document-types` também envia `Cache-Control: no-store`, completando a família de leituras tenant-scoped junto a lista, detalhe e conteúdo. Teste PostgreSQL + S3 sintético inclui verificação de header dos tipos.
+- Commit `666abb442c6191180067283757d25094ed51f603` publicado na branch `codex/prod-readiness-local`; typecheck local passou. CI push/PR `49687851737`/`49687856249` está em execução.
+- O PR #1 continua OPEN/DRAFT. Primeiro cliente NÃO LIBERADO; revisão semântica de 260 rotas e gates empresariais/privacidade/provedor/hosting seguem abertos. Nenhuma alteração em produção/servidor/EasyPanel.
+
 ## CTT-22 · no-store para metadados privados · 2026-12-16
 
 - Rotas autenticadas de lista por contato/empresa e detalhe individual agora enviam `Cache-Control: no-store`, assim como conteúdo binário desde `97f0c99`. Teste PostgreSQL + S3 sintético ampliado cobre lista, detalhe e download; contrato HTTP e relatório atualizados.

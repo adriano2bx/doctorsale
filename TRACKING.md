@@ -1,3 +1,8 @@
+## CTT-22 · leitura de tipos e cache · 2026-12-16
+- [x] `GET /api/document-types` retorna `Cache-Control: no-store`; regressão sintética expandida cobre tipos, lista, detalhe e download. Contrato e QA report atualizados; typecheck e `git diff --check` passaram.
+- [x] Commit `666abb4` publicado em `codex/prod-readiness-local`; PR #1 OPEN/DRAFT. CI push/PR `49687851737`/`49687856249` em execução.
+- [ ] Confirmar CI; seguir revisão global de autorização e demais gates de primeiro cliente. Sem merge/deploy/alteração no servidor.
+
 ## CTT-22 · cache de documentos privados · 2026-12-16
 - [x] Conteúdo, detalhe e listas autenticadas de documentos CTT-22 retornam `Cache-Control: no-store`; contrato e relatório local reconciliados. Teste sintético PostgreSQL+S3 cobre três leituras. Typecheck local passou.
 - [x] Commit `ed57f4984c19e0e308fbfc381089944088ce4925` publicado em `codex/prod-readiness-local`; PR #1 permanece OPEN/DRAFT. CI push `49687111147` e PR `49687118744` concluídos 5/5 cada (backend/PostgreSQL, frontend, secret scan, Compose guards e OCI/SBOM).
