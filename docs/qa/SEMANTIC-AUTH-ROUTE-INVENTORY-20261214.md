@@ -324,7 +324,7 @@ Leitura estática de `access-policy.ts`, `access-scope.ts`, `need()`/`loadPrinci
 
 ### Revisão focal · atividades de contato e responsáveis · 2026-12-16
 
-Em `contact-activities.ts`, as gravações de CTT-21 agora revalidam grants e `contact_view` sob o lock de autorização compartilhado usado pelas rotas administrativas. A atribuição confere acesso efetivo do responsável e se a visão dele alcança o contato. Parecer `docs/qa/CONTACT-ACTIVITIES-AUTHORIZATION-RACE-REVIEW-20261216.md`. Sem mudança de permissões; CTT-21/C-08 permanecem PARCIAIS por automação externa gated e revisão global incompleta. CI do código ainda pendente.
+Em `contact-activities.ts`, as gravações de CTT-21 agora revalidam grants e `contact_view` sob o lock de autorização compartilhado usado pelas rotas administrativas. A atribuição confere acesso efetivo do responsável e se a visão dele alcança o contato. Parecer `docs/qa/CONTACT-ACTIVITIES-AUTHORIZATION-RACE-REVIEW-20261216.md`. Sem mudança de permissões; CTT-21/C-08 permanecem PARCIAIS por automação externa gated e revisão global incompleta. CI do código `f7a64e5` passou 5/5 nos runs push/PR `49726474701`/`49726480253`; a reconciliação documental atualizada no HEAD `8af41a4` passou 5/5 no push `49732111007`.
 
 ### Revisão focal · catálogo de tipos de atividade C-08 · 2026-12-16
 
