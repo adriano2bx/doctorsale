@@ -1787,3 +1787,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Revisadas as quatro rotas do catálogo contra C-08/MK-127 e migrations 0024/0031. Sessão, `access.view`/`access.manage`, tenant/RLS, colisões sem sobrescrita e regra `ever_used` observados; nenhum bypass identificado no escopo focal.
 - Parecer `docs/qa/ACTIVITY-TYPES-AUTHORIZATION-REVIEW-20261216.md`. Nenhuma permissão ou comportamento alterado; permissão própria continua sem decisão, automação externa gated e revisão global incompleta. Nenhum teste local executado.
+## Corrida de autorização · gravações do histórico do contato · 2026-12-16
+
+- `PUT /api/contacts/:id/marketing-consent` e `POST /api/contacts/:id/first-contact/remove` agora serializam a mutação contra alterações concorrentes de usuário/perfil/grupo: lock compartilhado, releitura de usuário/perfil/grant e `contact_view`, depois lock da linha do contato. Nenhuma permissão foi alterada.
+- Relatório focal: `docs/qa/CONTACT-HISTORY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`; inventário semântico e gap map atualizados. Nenhum teste adicionado ou executado localmente; CI ainda pendente.
+- Estado permanece `semantic_authorization_reviewed:false`, CTT-14/15 PARCIAIS e primeiro cliente NÃO LIBERADO. PR #1 continua em draft; sem merge/deploy e servidor/EasyPanel/DNS/banco/volumes intocados.

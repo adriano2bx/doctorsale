@@ -2599,9 +2599,15 @@ export function buildApp(
     if (!granted && b.channel !== undefined && b.channel !== 'manual') bad('A revogação deve ser registrada manualmente');
     const collectionChannel = granted ? channel as 'whatsapp'|'chatbot'|'manual' : 'manual';
     return withTenant(pool, p.orgId, async (c) => {
+      // Serialize this write against concurrent profile, user and group grant/scope changes.
+      await lockUserAccessForWrite(c, p.orgId);
+      const access = await loadUserAccess(c, p.userId);
+      if (!access?.userActive || !access.profileActive || !access.permissions.has('contact.write')) {
+        throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+      }
       if (!(await c.query(
         `SELECT ct.id FROM public.contacts ct
-          WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}
+          WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',access.contactView,2,3)}
           FOR UPDATE OF ct`, [id,p.orgId,p.userId])).rowCount) {
         throw new HttpError(404, 'not_found', 'Contato não encontrado');
       }
@@ -2630,9 +2636,15 @@ export function buildApp(
     need(p, 'contact.write');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
+      // Keep permission and visibility current until the contact mutation commits.
+      await lockUserAccessForWrite(c, p.orgId);
+      const access = await loadUserAccess(c, p.userId);
+      if (!access?.userActive || !access.profileActive || !access.permissions.has('contact.write')) {
+        throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+      }
       const current = (await c.query<{ first_contact_active: boolean; first_contact_at: Date | null }>(
         `SELECT ct.first_contact_active,ct.first_contact_at FROM public.contacts ct
-          WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}
+          WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',access.contactView,2,3)}
           FOR UPDATE OF ct`, [id,p.orgId,p.userId])).rows[0];
       if (!current) throw new HttpError(404, 'not_found', 'Contato não encontrado');
       if (current.first_contact_active) {

@@ -2398,3 +2398,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revisão estática das quatro rotas: sessão, `access.view`/`access.manage`, tenant/RLS, validação/409 sem sobrescrita e exclusão com lock + `ever_used`. Sem bypass observado no recorte.
 - [x] Parecer `docs/qa/ACTIVITY-TYPES-AUTHORIZATION-REVIEW-20261216.md`; inventário semântico atualizado. Nenhuma permissão/requisito alterado; testes não executados.
 - [ ] Gate da permissão própria continua pendente; `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO.
+## CTT-14 / CTT-15 · corrida de autorização do histórico do contato · 2026-12-16
+- [x] Em consentimento promocional e remoção manual do selo de primeiro contato, adquirir o lock compartilhado de autorização dentro da transação, reler estado/grants/visão do ator e usar `contact_view` efetivo no `FOR UPDATE` do contato.
+- [x] Registrar o achado e alcance em `docs/qa/CONTACT-HISTORY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`; atualizar inventário semântico e CTT-14/15 no gap map sem alterar seus estados.
+- [ ] Nenhum teste local adicionado/executado nesta revisão. Aguardar CI Node 22/PostgreSQL para esta candidata antes de contar a correção como validada.
+- [ ] `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO; sem merge/deploy/alterações em servidor, EasyPanel, DNS, banco ou volumes.

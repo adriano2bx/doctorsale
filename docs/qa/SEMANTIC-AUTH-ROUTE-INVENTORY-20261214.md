@@ -48,6 +48,10 @@ Na verificação adicional da mesma data, encontrei que `GET /api/conversation-c
 
 A revisão dos handlers de acesso encontrou que atribuição de perfil a usuário e convite validavam grants nominais e visão de Conversas, mas não `contact_view`. Corrigido: ambos leem a visão do perfil alvo e a comparam à visão atual do ator antes de mutar. A UI/rotas de criação e edição de perfil já aplicavam a regra. `access-routes.test.ts` 40/40; PostgreSQL real com `doctorsale_app`, migrations 0001–0085, integração 11/11: tentativa de atribuição e convite com visão `all` pelo gestor `mine` retorna 403, mantém o profile_id e não grava convite. Relatório `docs/qa/PRM-R6-CONTACT-VIEW-ASSIGNMENT-QA-20261214.md`. PRM-R6 segue parcial/proposto e a revisão semântica global permanece `false`.
 
+## Atualização focal CTT-14/CTT-15 · corrida de grants/visão · 2026-12-16
+
+`PUT /api/contacts/:id/marketing-consent` e `POST /api/contacts/:id/first-contact/remove` já aplicavam `contact.write` e a visão do contato na leitura com bloqueio da linha, mas a autorização era carregada antes da transação. Ambas agora tomam a trava compartilhada de acesso, recarregam usuário/perfil/grants/visão e usam a visão atual no `FOR UPDATE`; assim, a escrita é serializada contra revogações administrativas concorrentes. Relatório `docs/qa/CONTACT-HISTORY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`. Nenhum teste local foi executado/adicionado nesta rodada; aguarda CI. Isso não altera `semantic_authorization_reviewed:false` nem os estados de requisito.
+
 ## AST recheck of route authorization outliers · 2026-12-14
 
 A fresh TypeScript AST pass over the historical 45-file snapshot found 247 route registrations. In the current 47-file/260-registration snapshot, five routes omit `requireAuth` by design: liveness/readiness, login, invitation redemption and public LST offer lookup. Login is guarded by shared throttling; redemption by a hashed/expiring invite token; offer lookup by a non-enumerable bearer hash and a public-minimum payload. These routes are listed above; none uses the absence of a session as tenant authorization.
