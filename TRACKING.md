@@ -1,3 +1,9 @@
+## Inventário técnico de dados · reconciliação da candidata · 2026-12-16
+- [x] Atualizar `docs/privacy/TECHNICAL-DATA-INVENTORY-FIRST-CUSTOMER.md` do HEAD histórico `87c9186` para a candidata `4383e87`/migrations `0092`; registrar convites e revogação de sessão, observações/notificações, links públicos por bearer hash, fluxos CSV, orçamento e fila de exclusão privada.
+- [x] Preservar o limite: leitura estática não decide base legal, finalidade, retenção, divulgação, subprocessadores nem uso de dados reais; servidor e EasyPanel permaneceram intocados.
+- [x] Read-back público 2026-12-16 01:28 UTC: root/readiness 200, schema `0058`, HSTS ausente; branches remotas lidas: `main=d5cd615`, candidata `4383e87`. Sem login ou escrita.
+- [ ] Revisão semântica das 260 rotas e gates de primeiro cliente continuam abertos; não declarar prontidão.
+
 ## CTT-22 · leitura de tipos e cache · 2026-12-16
 - [x] `GET /api/document-types` retorna `Cache-Control: no-store`; regressão sintética expandida cobre tipos, lista, detalhe e download. Contrato e QA report atualizados; typecheck e `git diff --check` passaram.
 - [x] Commit `666abb4` publicado em `codex/prod-readiness-local`; PR #1 OPEN/DRAFT. CI push `49687851737` e PR `49687856249` concluídos 5/5 cada (backend/PostgreSQL, frontend, secret scan, Compose guards, OCI/SBOM).

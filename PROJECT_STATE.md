@@ -1,3 +1,10 @@
+## Inventário técnico de dados · 2026-12-16
+
+- `docs/privacy/TECHNICAL-DATA-INVENTORY-FIRST-CUSTOMER.md` foi reconciliado com a candidata `4383e87` e migrations `0001`–`0092`; o adendo cobre convites/sessões, novas notificações/eventos, listas públicas por bearer hash, CSV, histórico e fila de exclusão de arquivos.
+- A reconciliação é leitura estática: não aprova base legal, finalidade, retenção, divulgação de ofertas, subprocessadores ou dados reais. Não inspecionei configuração/logs do fornecedor nem alterei servidor/EasyPanel.
+- Read-back público às 2026-12-16 01:28 UTC: raiz e readiness HTTP 200, TLS via Cloudflare, HSTS ausente, readiness ainda `0058_dsp_campaign_permanent_gate`; o remoto candidate segue em `4383e87`, `main` em `d5cd615`. Candidata até `0092` não está comprovadamente implantada.
+- Prontidão do primeiro cliente continua NÃO LIBERADA. Revisão semântica dos 260 handlers, gates de produto/privacidade/fornecedor/aceite e autorização de corte permanecem abertos; servidor intocado.
+
 ## Auditoria focal · configurações de canais e distribuição · 2026-12-16
 
 - Revisados os sete handlers de `channels.ts` contra PROP §3.1, C-09/C-10 e REC §11. O teste A-01 passou dentro do CI Node 22/PostgreSQL 16 do commit de código `666abb4` (PR run `49687856249`, backend 994 testes, 0 falhas, 0 skips). Parecer `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`; inventário atualizado.

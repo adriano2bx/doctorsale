@@ -1,7 +1,7 @@
 # Inventário técnico de dados · preparação do primeiro cliente
 
 **Estado:** levantamento preliminar de código; não é avaliação jurídica, aprovação de base legal nem autorização de dados reais.
-**Referência inspecionada:** worktree local `codex/prod-readiness-local`, HEAD `87c9186561e1e519e121c334cdd944566b8a8f1e`, com alterações locais não publicadas até 2026-12-13.
+**Referência inspecionada:** worktree local `codex/prod-readiness-local`, HEAD `4383e87abfb15da192e22dc33d23cbe56f65b7d8` (2026-12-16), com migrations até `0092`.
 **Limite operacional:** nenhuma consulta ou alteração ao servidor EasyPanel/produção foi feita para este inventário.
 
 ## 1. Categorias de dados observadas no esquema e runtime
@@ -41,6 +41,20 @@ A direção dispensou backup/restore como gate de lançamento; essa dispensa nã
 - Carga somente leitura local, sem dado real: `docs/qa/D07-LOCAL-LOAD-QA-20261213.md`.
 
 Essas evidências sustentam comportamentos locais específicos. Não provam que a implantação de produção corresponda ao worktree ou que todo conteúdo sensível esteja classificado corretamente.
+
+## 4.1 Reconciliação do inventário com o candidato até migration 0092 · 2026-12-16
+
+A referência anterior `87c9186` antecedia migrations `0061`–`0092` e parte das rotas/UI atuais. A leitura desta revisão confirma que as categorias da tabela acima continuam representativas, mas o inventário anterior não nomeava alguns campos/fluxos introduzidos depois. Complementos observados no código candidato:
+
+- **Identidade e acesso:** convites de usuário guardam e-mail/nome, hash do token, vencimento, tentativas e estados; sessões permitem revogação administrativa. O token bruto do convite não é persistido. A entrega do convite permanece manual.
+- **Atendimento:** mensagens e eventos incluem tags, motivo/tag de encerramento e eventos de transferência; observação de transferência é texto livre (até 500 caracteres). Notificações de transferência armazenam destinatário, conversa, evento e horários de leitura. Lembretes/notificações de atividades registram destinatário e estado de leitura. Esses campos podem revelar contexto de relacionamento ou saúde se preenchidos com esse conteúdo.
+- **Flow e requisição/orçamento:** tarefas/checklists registram responsável, atribuidor, prazo, estado e histórico; eventos podem vincular conversa e Flow. Configurações de orçamento armazenam categoria, apresentação, cores/estilo e validade. Isso amplia os dados comerciais e texto livre já citados; não cria prova de envio externo.
+- **Listas públicas:** migration `0091` adiciona links com SHA-256 do bearer token, autor e timestamps de criação/revogação ligados à lista e ao snapshot. O token bruto existe no link entregue ao usuário e não é armazenado. A consulta anônima retorna payload de snapshot publicado e válido, sem IDs/atributos do tenant conforme o contrato local; qualquer oferta, item, preço ou apresentação incluídos tornam-se públicos para quem tiver o link. Emissão explícita não comprova que o cliente aprovou a divulgação.
+- **Importação/exportação:** cadastro/importação de contatos e produtos aceita CSV; exportações geram arquivos fora da persistência do sistema para o navegador do usuário. Limites e exclusões de campos estão nos contratos/QA correspondentes, mas não controlam cópias feitas pelo usuário após o download.
+- **Mudanças e eliminação de arquivos:** histórico registra alteração de gerente/campos e metadados de transferências. A fila de exclusão privada guarda chave opaca, contagem de tentativas, timestamps e código de erro limitado; não guarda o conteúdo do arquivo. Isso não prova deleção de versões ou cópias no fornecedor.
+- **Permissões:** migrations `0085`–`0087` alteram disponibilidade e concessão de permissões e implementam histórico da mudança de gerente. A matriz ainda possui decisões/propostas em aberto; o código não converte esses estados em aprovação de produto.
+
+Esta reconciliação é uma leitura estática de migrations/código e contratos, sem inspeção de storage ou logs externos. Não reclassifica sensibilidade legal, finalidade, controlador/operador, base legal ou prazo de retenção. O runtime público continua sem SHA/digest verificável e em schema `0058`; esses dados adicionais do candidato não devem ser presumidos presentes no servidor.
 
 ## 5. Gate para primeiro cliente
 
