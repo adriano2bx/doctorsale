@@ -3,6 +3,11 @@
 - [x] Commit `666abb4` publicado em `codex/prod-readiness-local`; PR #1 OPEN/DRAFT. CI push `49687851737` e PR `49687856249` concluídos 5/5 cada (backend/PostgreSQL, frontend, secret scan, Compose guards, OCI/SBOM).
 - [x] CI confirmado; seguir revisão global de autorização e demais gates de primeiro cliente. Sem merge/deploy/alteração no servidor.
 
+## Auditoria focal · canais, filas e distribuição · 2026-12-16
+- [x] Leitura dos sete handlers de `channels.ts` contra permissões aprovadas, escopo de canal/fila e C-09/C-10; nenhum bypass de tenant/escopo identificado. A-01 confirmado no CI PR run `49687856249` (backend 994/994, sem falhas/skips). Relatório `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md` e inventário semântico atualizados.
+- [ ] Avaliar com a direção/produto se IDs opacos de vínculos fora da visão devem continuar no payload para preservar associações. Não são nomes, mas o vínculo é metadado de escopo.
+- [ ] Revisão das demais rotas e gates segue aberta; `semantic_authorization_reviewed:false`, primeiro cliente não liberado. Sem mudança de permissões ou produção.
+
 ## CTT-22 · cache de documentos privados · 2026-12-16
 - [x] Conteúdo, detalhe e listas autenticadas de documentos CTT-22 retornam `Cache-Control: no-store`; contrato e relatório local reconciliados. Teste sintético PostgreSQL+S3 cobre três leituras. Typecheck local passou.
 - [x] Commit `ed57f4984c19e0e308fbfc381089944088ce4925` publicado em `codex/prod-readiness-local`; PR #1 permanece OPEN/DRAFT. CI push `49687111147` e PR `49687118744` concluídos 5/5 cada (backend/PostgreSQL, frontend, secret scan, Compose guards e OCI/SBOM).

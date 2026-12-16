@@ -275,9 +275,13 @@ O teste de matriz sem `flow.view` antes cobria somente ausência de atribuiçõe
 
 A tela desabilitava conclusão/reabertura para os usuários atribuídos sem `flow.move`, embora D-02/FLW-08 determinasse a atribuição automática e o handler aplicasse ownership/etapa atual sob lock, sem essa permissão. Corrigida somente a UI; tarefa avulsa segue sob `flow.task.manage`. Teste frontend 12/12 e regressão backend: ator sem `flow.view`/`flow.move` conclui e reabre item atribuído, mas não acessa detalhe do Flow. CI `689ea4e` push/PR `49683454377`/`49683461107`, 5/5 cada. Detalhes em `docs/qa/FLOW-CHECKLIST-COMPLETION-UI-AUTH-QA-20261215.md`. `semantic_authorization_reviewed:false` permanece.
 
-### Cache do conteúdo de documentos CTT-22 · 2026-12-16
+### Cache das leituras privadas de documentos CTT-22 · 2026-12-16
 
-`GET /api/documents/:id/content` já limitava bytes ao ator autenticado com grants de sensível, tenant e `contact_view`, mas faltava `Cache-Control`. Adicionado `no-store` e teste sintético PostgreSQL+S3 para status, bytes e cabeçalho; contrato atualizado. CI push `49685783156` passou, e o PR check aguarda conclusão. Parecer `docs/qa/CTT22-PRIVATE-DOCUMENT-CACHE-REVIEW-20261216.md`. Foco no cache não encerra revisão das demais rotas ou da camada externa.
+As leituras autenticadas de tipos, listas, detalhe e conteúdo retornam `Cache-Control: no-store`. A regressão PostgreSQL + S3 sintético cobre as quatro respostas; CI do commit de código `666abb4`, push/PR `49687851737`/`49687856249`, passou 5/5 jobs em cada gatilho. Parecer `docs/qa/CTT22-PRIVATE-DOCUMENT-CACHE-REVIEW-20261216.md`. O resultado não encerra revisão das demais rotas ou homologação da camada externa.
+
+## Configurações de canais, filas e distribuição · 2026-12-16
+
+Revisados GET e seis handlers de mutação em `channels.ts` contra PROP §3.1, C-09/C-10 e REC §11.1/11.3. O GET limita canais/filas, redige configurações fora do escopo e filtra nomes de donos; mutações exigem grants correspondentes, visão do canal/fila, vínculos válidos e tenant. Grupo exige escopo integral; capacidade preserva overrides ocultos. O teste A-01 passou no CI do commit `666abb4` (run PR `49687856249`, backend 994/994, zero skips). Relatório `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`; a revisão dos 260 handlers continua incompleta.
 
 ## Atualização · CONV-32 criação automática de Flow no encerramento · 2026-12-15
 

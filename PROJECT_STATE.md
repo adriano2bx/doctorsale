@@ -1,3 +1,9 @@
+## Auditoria focal · configurações de canais e distribuição · 2026-12-16
+
+- Revisados os sete handlers de `channels.ts` contra PROP §3.1, C-09/C-10 e REC §11. O teste A-01 passou dentro do CI Node 22/PostgreSQL 16 do commit de código `666abb4` (PR run `49687856249`, backend 994 testes, 0 falhas, 0 skips). Parecer `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`; inventário atualizado.
+- Nenhum bypass de tenant/escopo identificado nesta família. IDs opacos de vínculos invisíveis permanecem no payload para preservar associações; risco de minimização explicitado para avaliação do produto. Nenhuma permissão foi alterada.
+- A revisão semântica das 260 rotas continua incompleta, checker permanece `false`, e primeiro cliente NÃO LIBERADO. PR #1 OPEN/DRAFT; sem merge/deploy/alteração no servidor/EasyPanel.
+
 ## CTT-22 · cache de tipos de documento · 2026-12-16
 
 - Leitura `GET /api/document-types` também envia `Cache-Control: no-store`, completando a família de leituras tenant-scoped junto a lista, detalhe e conteúdo. Teste PostgreSQL + S3 sintético inclui verificação de header dos tipos.
