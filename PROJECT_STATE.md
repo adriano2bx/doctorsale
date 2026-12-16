@@ -1,3 +1,10 @@
+## Reconciliação do HEAD documental · 2026-12-16
+
+- Read-back do GitHub: PR #1 continua OPEN/DRAFT, branch `codex/prod-readiness-local`, HEAD `72a7ad7754491a5de3e5e5da9c340c8877edeba1`; workflow de pull request `49708413906` concluído com sucesso. O PR registra 10/10 verificações verdes. `main` continua `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
+- Read-back Orca: worktree `prod-readiness-local` ativo/in-progress, sem agente ou terminal ativo; PR vinculado #1. Catálogo do portfólio aponta para o mesmo HEAD após reconciliação.
+- Isso valida somente o HEAD da branch/PR. Auditoria semântica global dos 262 handlers, GATE-03, hosting/domínio/versão servida, privacidade/base legal/retenção, fornecedor, módulos e aceite continuam abertos. Primeiro cliente NÃO LIBERADO.
+- Restrição vigente: nenhum acesso SSH ou escrita no servidor/EasyPanel/DNS/banco/volumes, nenhum deploy/merge, sem impacto aos serviços existentes. Jira N/A: dispensado por decisão explícita da direção. Próxima ação: continuar revisão e preparação local; gates externos aguardam homologação/aceite sem alterar produção.
+
 ## CTT-18 / CONV-09 · corrida de autorização da fila preferencial · 2026-12-16
 
 - Revisão encontrou TOCTOU entre escopo carregado por `requireAuth` e escrita de fila preferencial. `validatePreferredQueue` toma o lock advisory compartilhado de autorização e relê o acesso efetivo na transação da gravação; mutações de usuários, perfis e grupos tomam o lock exclusivo até o commit.

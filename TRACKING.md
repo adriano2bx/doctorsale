@@ -89,6 +89,12 @@
 
 # Tracking — DoctorSale
 
+## Reconciliação do PR #1 e Orca · 2026-12-16
+- [x] GitHub read-back: PR #1 `OPEN/DRAFT`, branch `codex/prod-readiness-local`, HEAD `72a7ad7754491a5de3e5e5da9c340c8877edeba1`; workflow PR `49708413906` sucesso e PR metadata informa 10/10 checks verdes. `main` permanece `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
+- [x] Orca read-back do worktree correspondente: `in-progress`, PR #1 vinculado, nenhum agente/terminal ativo. Catálogo do portfólio atualizado para o mesmo HEAD e workflow.
+- [ ] Primeiro cliente segue NÃO LIBERADO: autorização semântica dos 262 handlers incompleta, GATE-03 depende do edge/proxy confiável, GATE-04 depende de homologação/versionamento do host, e permanecem gates funcionais, privacidade/base legal/retenção, fornecedor e aceite.
+- [ ] Servidor/EasyPanel/DNS/banco/volumes seguem explicitamente fora do escopo de escrita; não houve merge ou deploy. Jira: N/A, dispensado por decisão da direção. Próxima ação permanece auditoria e preparação local; não há como certificar a primeira instalação sem os gates externos autorizados.
+
 ## CTT-23 · minimização de telefone no card da empresa · 2026-12-14
 - [x] `GET /api/companies/:id` passou a retornar `phoneMasked` nos contatos vinculados; UI e contrato alinhados. Teste focal backend Node 22: 8/8; frontend typecheck código 0; `git diff --check` limpo.
 - [x] CI oficial push `49414710669` e PR `49414700839`: 5/5 jobs verdes; backend Node 22/PostgreSQL 16 987/987, frontend build/wiring, secret scan, Compose guards e OCI/SBOM passaram.
