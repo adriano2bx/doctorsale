@@ -12,6 +12,6 @@ Os gates de produto e de permissão não foram alterados. Associação de motivo
 
 ## Evidência e limites
 
-`git diff --check` passou. Nenhum teste local foi adicionado ou executado; CI para este diff ainda pendente. As suítes existentes não demonstram especificamente o interleaving de revogação concorrente. A revisão cobre apenas as rotas listadas, não a auditoria semântica dos 262 handlers.
+`git diff --check` passou. Nenhum teste local foi adicionado ou executado. CI push `49762870633` e PR `49762879403` passaram 5/5 jobs cada, incluindo backend Node 22/PostgreSQL 16, frontend, secret scan, OCI/SBOM/vulnerability scans e guards Compose. As suítes existentes não demonstram especificamente o interleaving de revogação concorrente. A revisão cobre apenas as rotas listadas, não a auditoria semântica dos 262 handlers.
 
 Sem alteração de produção, grants, permissões, deploy ou merge. `semantic_authorization_reviewed:false`; GATE-03/04 e gates externos permanecem abertos; primeiro cliente NÃO LIBERADO.

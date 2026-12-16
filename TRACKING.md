@@ -2523,5 +2523,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## Tags e encerramento · revalidação contra revogação concorrente · 2026-12-16
 - [x] Revalidar grants/visões e reconstruir escopo atual sob lock em catálogos, mutações de tag, regras Flow, prévia e encerramento individual/em lote/Entrada.
 - [x] Atualizar parecer focal e inventário preservando grants e rótulos REC/PROP.
-- [x] `git diff --check`; sem teste local dedicado; CI pendente e sem prova específica da interleaving.
+- [x] `git diff --check`; sem teste local dedicado; CI `48e3e07` passou 5/5 nos runs push/PR `49762870633`/`49762879403`, sem prova específica da interleaving.
 - [ ] Revisão semântica dos 262 handlers e gates do primeiro cliente seguem abertos; sem mudanças de produção.
