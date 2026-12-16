@@ -1829,27 +1829,27 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 ## CONV-25 · revogação concorrente em respostas pessoais · 2026-12-16
 
 - POST/PUT/DELETE de respostas rápidas pessoais agora recarregam usuário/perfil/grant sob lock compartilhado dentro da transação. Ownership pessoal e tenant permanecem na condição SQL; nenhum grant foi alterado.
-- Parecer estático `docs/qa/CONV25-PERSONAL-QUICK-REPLIES-AUTHORIZATION-RACE-REVIEW-20261216.md`; `git diff --check` passou. Nenhum teste local adicionado/executado; CI deste diff pendente e não provará a interleaving específica.
+- Parecer estático `docs/qa/CONV25-PERSONAL-QUICK-REPLIES-AUTHORIZATION-RACE-REVIEW-20261216.md`; `git diff --check` passou. Nenhum teste local adicionado/executado; CI Node 22/PostgreSQL e demais workflows passaram 5/5 no push `49740433094` e PR `49740436236`; não provam especificamente a interleaving.
 - CONV-25 mantém o status do gap map; auditoria global continua incompleta e primeiro cliente NÃO LIBERADO. Servidor/EasyPanel/DNS/banco/volumes intocados.
 ## CHT-01 · revalidação no chat interno legado · 2026-12-16
 
 - Rotas autenticadas de participantes, leitura e envio agora recarregam usuário/perfil/grant sob lock transacional antes da operação. Parecer `docs/qa/CHT01-PERSONAL-CHAT-AUTHORIZATION-RACE-REVIEW-20261216.md`; `conv.chat` segue indisponível e CHT-01 GATED.
-- Alteração não habilita a função nem resolve proposta/retencão/tempo real; revisão estática, sem teste local dedicado. CI deste diff pendente e não provará a interleaving.
+- Alteração não habilita a função nem resolve proposta/retencão/tempo real; revisão estática, sem teste local dedicado. CI `cd822c1` passou 5/5 no push `49740433094` e PR `49740436236`, sem prova específica da interleaving.
 - Primeiro cliente NÃO LIBERADO e auditoria global incompleta; servidor/EasyPanel/DNS/banco/volumes intocados.
 ## CTT-09 · revogação concorrente nas listas de qualificação · 2026-12-16
 
 - POST/PUT/DELETE de opções agora recarregam acesso e revalidam `access.manage` sob lock compartilhado antes da gravação. Regras de opções e atualização transacional dos contatos foram preservadas.
-- Parecer `docs/qa/CTT09-QUALIFICATION-OPTIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`; testes locais não adicionados/executados. CI desta alteração pendente e não provará a interleaving.
+- Parecer `docs/qa/CTT09-QUALIFICATION-OPTIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`; testes locais não adicionados/executados. CI Node 22/PostgreSQL e demais workflows passaram 5/5 no push `49740433094` e PR `49740436236`; não provam especificamente a interleaving.
 - CTT-09 mantém classificação PRONTO local; auditoria global incompleta, primeiro cliente NÃO LIBERADO. Sem mudança remota.
 ## Catálogo de tags · revogação concorrente de `access.manage` · 2026-12-16
 
 - POST/PUT de `/api/settings/tags` agora recarregam acesso e revalidam `access.manage` sob lock compartilhado dentro da transação. Regras de tipo/owner permanecem.
-- Parecer estático `docs/qa/TAG-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`; nenhum teste local dedicado; CI deste diff pendente e sem prova específica da interleaving.
+- Parecer estático `docs/qa/TAG-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`; nenhum teste local dedicado; CI Node 22/PostgreSQL e demais workflows passaram 5/5 no push `49740433094` e PR `49740436236`; não provam especificamente a interleaving.
 - Auditoria global e primeiro cliente seguem não liberados; sem alteração em produção.
 ## CTT-27 · revogação concorrente em operações de contatos · 2026-12-16
 
 - Importação CSV, exportação e ações em lote agora recarregam usuário/perfil/grants/`contact_view` sob lock compartilhado; exportação de convênio revalida `contact.sensitive.read`, e cada ação bulk revalida seus grants específicos.
-- Parecer estático `docs/qa/CTT27-CONTACT-OPERATIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; `git diff --check` passou; nenhum teste local adicionado/executado. CI de `a809e20` falhou no typecheck porque a exigência `contact_view=all` tornava impossível a verificação `mine/group`; corrigido mantendo gerente nulo na importação. CI do commit corretivo pendente e não prova a interleaving.
+- Parecer estático `docs/qa/CTT27-CONTACT-OPERATIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; `git diff --check` passou; nenhum teste local adicionado/executado. CI de `a809e20` falhou no typecheck porque `contact_view=all` tornava impossível verificar `mine/group`; o corretivo mantém gerente nulo na importação. CI do commit `cd822c1` passou 5/5 no push `49740433094` e PR `49740436236`; não prova a interleaving.
 - CTT-27 mantém classificação PRONTO local; gates do cliente e revisão semântica global continuam abertos. Sem alteração remota.
 ## CONV-24 · revogação concorrente em respostas compartilhadas · 2026-12-16
 

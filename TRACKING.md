@@ -2438,30 +2438,30 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## CONV-25 · revogação concorrente em respostas pessoais · 2026-12-16
 - [x] Revalidar `conv.personal_quick_replies.manage` sob lock compartilhado nas mutações POST/PUT/DELETE.
 - [x] Parecer estático, gap map e inventário semântico atualizados; ownership pessoal e tenant preservados; nenhum grant alterado.
-- [ ] Testes locais não adicionados/executados; CI deste diff pendente e não demonstrará especificamente a interleaving.
+- [ ] Testes locais não adicionados/executados; CI `cd822c1` passou 5/5 no push `49740433094` e PR `49740436236`, sem demonstrar especificamente a interleaving.
 - [ ] Auditoria global e demais gates do primeiro cliente permanecem abertos; sem alteração no servidor/EasyPanel/DNS/banco/volumes.
 ## CHT-01 · revalidação no chat interno legado · 2026-12-16
 - [x] Revalidar `conv.chat` sob lock compartilhado para consultas autenticadas e envio; eligibility/tenant/idempotência mantidos.
 - [x] Registrar limites sem habilitar a função nem converter proposta em requisito aprovado; CHT-01 continua GATED.
-- [ ] Revisão estática; nenhum teste local dedicado. CI deste diff pendente e não demonstra a interleaving.
+- [ ] Revisão estática; nenhum teste local dedicado. CI `cd822c1` passou 5/5 no push `49740433094` e PR `49740436236`, sem prova específica da interleaving.
 - [ ] Auditoria global e primeiro cliente continuam não liberados; sem mudança de servidor/EasyPanel/DNS/banco/volumes.
 ## CTT-09 · revogação concorrente nas listas de qualificação · 2026-12-16
 - [x] Revalidar `access.manage` sob lock compartilhado nas mutações de lista.
 - [x] Parecer estático, gap map e inventário atualizados; status do item preservado.
-- [ ] Testes locais não adicionados/executados; CI pendente e sem cobertura específica da interleaving.
+- [ ] Testes locais não adicionados/executados; CI `cd822c1` passou 5/5 no push `49740433094` e PR `49740436236`, sem cobertura específica da interleaving.
 - [ ] Auditoria global e gates de primeiro cliente seguem abertos; servidor/EasyPanel/DNS/banco/volumes intocados.
 ## Catálogo de tags · revogação concorrente · 2026-12-16
 - [x] Revalidar `access.manage` sob lock compartilhado nas mutações de criação/edição.
 - [x] Registrar parecer e inventário semântico sem alterar grants/regras.
-- [ ] Revisão estática, sem teste local dedicado; CI pendente e sem prova específica da interleaving.
+- [ ] Revisão estática, sem teste local dedicado; CI `cd822c1` passou 5/5 no push `49740433094` e PR `49740436236`, sem prova específica da interleaving.
 - [ ] Auditoria global e primeiro cliente não liberados; produção intocada.
 ## CTT-27 · revogação concorrente em operações de contatos · 2026-12-16
 - [x] Revalidar grants de import/export/bulk, grants específicos de ação e `contact_view` sob lock na transação.
 - [x] Relatório estático, gap map e inventário semântico atualizados sem reclassificar requisito.
-- [ ] Nenhum teste local adicionado/executado; CI de `a809e20` falhou no narrowing TypeScript da visão de importação e foi corrigido para gerente nulo; aguardar CI do corretivo. Nenhuma rodada prova especificamente a interleaving.
+- [ ] Nenhum teste local adicionado/executado; CI de `a809e20` falhou no narrowing TypeScript da visão de importação e foi corrigido para gerente nulo; `cd822c1` passou 5/5 no push `49740433094` e PR `49740436236`. Nenhuma rodada prova especificamente a interleaving.
 - [ ] Revisão semântica global e primeiro cliente não liberados; servidor/EasyPanel/DNS/banco/volumes intocados.
 ## CONV-24 · revogação concorrente em respostas compartilhadas · 2026-12-16
 - [x] Revalidar grants e escopos efetivos nas leituras/CRUD de respostas compartilhadas sob lock.
 - [x] Atualizar parecer, gap map e inventário mantendo decisão de produto pendente.
-- [ ] Nenhum teste local dedicado; CI pendente e sem demonstração específica da interleaving.
+- [ ] Nenhum teste local dedicado; CI `cd822c1` passou 5/5 no push `49740433094` e PR `49740436236`, sem demonstração específica da interleaving.
 - [ ] Revisão global e primeiro cliente não liberados; servidor/EasyPanel/DNS/banco/volumes sem mudança.
