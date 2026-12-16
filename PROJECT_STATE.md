@@ -1,3 +1,14 @@
+## Recontagem do catálogo de permissões · 2026-12-16
+
+- Checker atual: 71 chaves declaradas, 55 geralmente concedíveis, 15 indisponíveis e uma Master-only; zero referências inesperadas ausentes. Relatório `docs/qa/PERMISSION-REFERENCE-CHECK-20261216.md` corrige fotografia anterior 70/54, preservada como histórica.
+- Nenhuma permissão/grant foi alterada. O checker continua heurístico e registra `semantic_authorization_reviewed:false`; revisão semântica dos 262 handlers e primeiro cliente seguem NÃO LIBERADOS.
+
+## Auditoria de advisories de dependências · 2026-12-16
+
+- `npm audit --json` foi consultado para os lockfiles do backend (106 dependências reportadas) e frontend (119); 0 advisories em ambas as áreas. Relatório `docs/qa/DEPENDENCY-AUDIT-20261216.md`, com hashes e limites.
+- Nenhum pacote foi instalado/atualizado e nenhum teste/build/deploy foi executado nesta auditoria. Este resultado não prova segurança da imagem servida nem libera o primeiro cliente.
+- Primeiro cliente continua NÃO LIBERADO: GATE-03 depende de mitigação confiável por origem no edge/proxy; GATE-04 e gates funcionais, privacidade/base legal/retenção, fornecedor e aceite continuam abertos. Nenhuma alteração no servidor/EasyPanel/DNS/banco/volumes.
+
 ## Read-back público somente leitura · 2026-12-16 03:27 UTC
 
 - `GET /` e `/api/health/ready` responderam HTTP/2 200; Ray IDs Cloudflare `a6aa98511e0e8fcb-GRU` e `a6aa9854cc51566f-GRU`. O 502 anterior não se reproduziu.

@@ -892,3 +892,8 @@ O workflow agora configura Trivy nos OCI tar de API e web (OS + bibliotecas, HIG
 ## Rechecagem pública somente leitura · 2026-12-16 03:27 UTC
 
 GET anônimo confirmou HTTP/2 200 em `/` e `/api/health/ready`, mas a raiz ainda serve DoctorSale de avaliação com `noindex`, readiness ainda informa schema `0058_dsp_campaign_permanent_gate` e não identifica o SHA/digest implantado. HSTS segue ausente e a CSP pública diverge da configuração candidata versionada. O 502 anterior não se reproduziu. Evidência e Ray IDs Cloudflare em `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0327Z.md`. Nenhuma escrita remota; GATE-04 e primeiro cliente permanecem NÃO LIBERADOS.
+# Recontagem atual do catálogo de permissões · 2026-12-16
+
+O checker `node scripts/check-permission-references.mjs` no HEAD `2991043b69196d12d3f73d716f038ee7775199e0` reportou 71 permissões declaradas: 55 geralmente concedíveis, 15 explicitamente indisponíveis e uma Master-only (`products.delete`). Encontrou zero referências inesperadas ausentes e zero referências inesperadas a permissões indisponíveis; `dsp.approve_volume` não tem referência de backend. Relatório e hashes: `docs/qa/PERMISSION-REFERENCE-CHECK-20261216.md`.
+
+Esta é uma reconciliação da contagem atual que corrige a fotografia 70/54 anterior, sem alterar grants, rótulos ou disponibilidade. O checker é heurístico e mantém `semantic_authorization_reviewed:false`; a revisão semântica de 262 handlers continua incompleta e o primeiro cliente NÃO LIBERADO.

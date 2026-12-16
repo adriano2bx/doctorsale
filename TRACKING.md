@@ -89,6 +89,18 @@
 
 # Tracking — DoctorSale
 
+## Recontagem do catálogo de permissões · 2026-12-16
+
+- [x] Checker atual: 71 chaves, 55 geralmente concedíveis, 15 indisponíveis, uma Master-only; zero referências inesperadas ausentes. Evidência e hashes em `docs/qa/PERMISSION-REFERENCE-CHECK-20261216.md`.
+- [x] Corrigida a fotografia corrente que ainda dizia 70/54; contagens históricas preservadas. Nenhum grant ou rótulo alterado.
+- [ ] `semantic_authorization_reviewed:false` permanece. Checker de presença não prova semântica das 262 rotas; BL-01 e primeiro cliente continuam abertos.
+
+## Auditoria de advisories de dependências · 2026-12-16
+
+- [x] `npm audit --json`: backend 0/106 e frontend 0/119 advisories reportados. Lockfile hashes e método em `docs/qa/DEPENDENCY-AUDIT-20261216.md`.
+- [x] Somente consulta dos lockfiles ao registro npm; nenhuma instalação/atualização, teste/build, ou alteração de infraestrutura.
+- [ ] A auditoria não cobre a imagem/versão pública nem risco desconhecido; primeiro cliente continua NÃO LIBERADO. GATE-03 exige IP de cliente confiável no edge/proxy, enquanto o app mantém `trustProxy: false`; não inferir cabeçalhos nem alterar o servidor sem plano de homologação autorizado.
+
 ## Read-back público somente leitura · 2026-12-16 03:27 UTC
 - [x] `GET /` e `/api/health/ready`: HTTP/2 200; Ray IDs `a6aa98511e0e8fcb-GRU` e `a6aa9854cc51566f-GRU`. O 502 anterior não foi reproduzido.
 - [x] O host serve ainda a UI de avaliação com `noindex`; readiness `0058_dsp_campaign_permanent_gate`; HSTS ausente e CSP divergente da configuração candidata. Evidência em `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0327Z.md`.
