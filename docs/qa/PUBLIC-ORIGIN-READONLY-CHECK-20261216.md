@@ -1,22 +1,15 @@
-# Rechecagem pública somente leitura · 2026-12-16
+# Rechecagem somente leitura do domínio público
 
-Às 00:34 UTC de 2026-12-16, consultei somente `HEAD /`, `GET /` e `GET /api/health/ready` em `https://doctorsale.com.br`, sem sessão ou credenciais.
+Data/hora: 2026-12-16 02:16 UTC. Alvo: `https://doctorsale.com.br/` e `/api/health/ready`. Método: dois GETs públicos sem autenticação, sem cookies, sem alteração.
 
-- HTTPS/TLS validado pelo cliente curl; `/` respondeu HTTP/2 200.
-- O HTML continua com título `DoctorSale · MVP local (dados fictícios)` e meta `noindex`.
-- Cabeçalhos observados: CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` e `Referrer-Policy: no-referrer`; `Strict-Transport-Security` ausente.
-- Readiness público responde `{"status":"ready","schema":"0058_dsp_campaign_permanent_gate"}`. O candidato local tem migrations até `0092_revoke_public_dashboard_trigger_exec.sql`.
+## Evidência
 
-Isso confirma que o domínio público permanece uma versão de avaliação anterior ao candidato; HTTP 200/TLS não significa release de cliente nem prova qual SHA/imagem está ativa. Não acessei login, dados, EasyPanel, servidor, DNS, banco ou volumes e não fiz mudanças remotas.
+- Raiz: HTTP/2 200, TLS validado por curl; título `DoctorSale · MVP local (dados fictícios)` e `robots=noindex`.
+- Cabeçalhos de borda: CSP presente; `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`; `Strict-Transport-Security` ausente.
+- Readiness: HTTP/2 200, `Cache-Control: no-store`, corpo `{"status":"ready","schema":"0058_dsp_campaign_permanent_gate"}`.
+- Cloudflare Ray IDs: raiz `a6aa33f799298933-GRU`; readiness `a6aa33fb7d341927-GRU`.
+- O candidato no branch tem migrations até `0092`; a resposta pública não prova qual commit/digest está executando.
 
-**Decisão:** primeiro cliente continua NÃO LIBERADO. GATE-04 de hosting segue aberto; a instrução expressa de não alterar o servidor permanece em vigor. O plano de corte atualizado está em `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md`.
+## Conclusão
 
-## Read-back adicional · 2026-12-16 01:57 UTC
-
-Repeti sem sessão `GET /` e `GET /api/health/ready` via `curl`; o navegador web de pesquisa não conseguiu abrir a origem.
-
-- `GET /`: HTTP/2 200 em Cloudflare (`cf-ray a6aa13a59bfdf1eb-GRU`), título `DoctorSale · MVP local (dados fictícios)`, `robots=noindex`; TLS validado por curl.
-- Cabeçalhos incluem CSP, `nosniff`, `DENY` e `no-referrer`; `Strict-Transport-Security` continua ausente. A CSP pública também não inclui `media-src` da configuração versionada atual.
-- `GET /api/health/ready`: HTTP/2 200, `Cache-Control: no-store`, body `{"status":"ready","schema":"0058_dsp_campaign_permanent_gate"}` (`cf-ray a6aa13a93bd087f1-GRU`).
-
-Este read-back confirma a condição de 01:28 UTC: o domínio ainda atende o runtime de avaliação com schema `0058`; candidate até `0092` não está comprovada como servida. Foi somente leitura; sem login, EasyPanel, SSH ou alteração remota.
+O domínio continua servindo a instalação de avaliação e não é evidência de uma publicação pronta para cliente. GATE-04 permanece aberto. Nenhum login, SSH, EasyPanel, DNS, banco ou serviço foi acessado ou alterado; respeitada a instrução de manter o servidor intocado.

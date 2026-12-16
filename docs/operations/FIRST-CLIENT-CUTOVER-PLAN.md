@@ -1,13 +1,13 @@
 # Plano de validação isolada e corte do primeiro cliente
 
 **Estado:** plano local para revisão; nenhuma alteração remota autorizada ou executada.  
-**Candidato verificado:** PR #1 OPEN/DRAFT, branch `codex/prod-readiness-local`; HEAD documental atual `d3e8eed`, última mudança de código `7ffa7e3`. O código `7ffa7e3` corrige a corrida entre associação de categoria e inativação de design; CI push `49696645736` e PR `49696652846` passaram 5/5 jobs cada, incluindo backend Node 22/PostgreSQL 16 (995/995, zero falhas). A alteração anterior `c515c3d` para `Cache-Control: no-store` nos arquivos privados passou push/PR `49695115861`/`49695123334`, 5/5 jobs cada. Commits documentais posteriores não alteram código ou imagens. Isso não muda gates comerciais/operacionais, não atualiza o serviço público e não autoriza corte.
-**Última leitura pública:** às 01:57 UTC de 2026-12-16, raiz ainda servia página de avaliação `noindex` e readiness `0058`, HSTS ausente; candidato local segue `0092`. Ver `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md`. Nenhum acesso autenticado ou escrita.
+**Candidato verificado:** PR #1 OPEN/DRAFT, branch `codex/prod-readiness-local`; HEAD documental atual `ac1bd4c`, código atual `f01501b`. O código `f01501b` fecha a corrida de visibilidade no download de fotos privadas; CI push `49699370537` e PR `49699379353` passaram 5/5 jobs cada. O código anterior `beb360d` fecha a mesma classe no download de documentos; CI push `49698684358` e PR `49698692265` passaram 5/5 jobs cada. Ambos incluíram backend Node 22/PostgreSQL, frontend, guardas Compose, secret scan, builds/scans OCI/SBOM e proxy smoke. Nenhum teste local foi executado para essas revisões. Isso não libera PR, não muda gates comerciais/operacionais, não atualiza o serviço público e não autoriza corte.
+**Última leitura pública:** 2026-12-16 02:16 UTC, somente GET sem autenticação: raiz HTTP/2 200/TLS, título `DoctorSale · MVP local (dados fictícios)`, `noindex`, CSP/nosniff/DENY/no-referrer e sem HSTS; readiness HTTP/2 200 `0058_dsp_campaign_permanent_gate`. Cloudflare Ray IDs: `a6aa33f799298933-GRU` (raiz) e `a6aa33fb7d341927-GRU` (readiness). O candidato local está em migration `0092`; digest/commit público não identificado. Ver relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md` para histórico. Nenhum login ou escrita remota.
 **Regra de proteção:** não modificar o projeto EasyPanel atual, seus containers, volumes, rotas, banco ou serviços de terceiros.
 
 ## Objetivo
 
-Validar um candidato em um projeto EasyPanel independente, sem compartilhar banco ou arquivos com a instalação existente. Só considerar a rota pública do cliente após aceite dos gates funcionais, de segurança e privacidade. A rechecagem de 2026-12-16 confirmou que a URL pública ainda serve a página de avaliação e schema `0058`; o candidato local tem migrations até `0092`. O domínio não é evidência do candidato.
+Validar um candidato em um projeto EasyPanel independente, sem compartilhar banco ou arquivos com a instalação existente. Só considerar a rota pública do cliente após aceite dos gates funcionais, de segurança e privacidade. A rechecagem de 2026-12-16 02:16 UTC confirmou que a URL pública ainda serve página de avaliação `noindex` e schema `0058`; o candidato local tem migrations até `0092`. O domínio não é evidência do candidato.
 
 ## Estratégia isolada
 
@@ -26,7 +26,7 @@ Validar um candidato em um projeto EasyPanel independente, sem compartilhar banc
 - Jornadas de aceite do cliente definidas e executadas com dados sintéticos; não usar dados reais de pacientes nos testes ou registros de QA.
 - Storage privado e antimalware precisam de fornecedor/configuração comercial, tratamento de falha, retenção, alertas e aceite; o adapter sintético não prova isso.
 - Provedores reais só entram no escopo após identificar quais canais o cliente usará, obter autorização/contratos/credenciais e homologar os fluxos de consentimento e entrega.
-- Revisão semântica de autorização dos 260 registros, requisitos de privacidade/base legal/retenção e gaps de produto aprovados continuam gates antes de declarar 100% pronto.
+- Revisão semântica de autorização dos 260 registros, requisitos de privacidade/base legal/retenção e gaps de produto aprovados continuam gates antes de declarar 100% pronto. O verificador local segue retornando `semantic_authorization_reviewed:false`.
 
 ## Corte e reversão
 
@@ -41,7 +41,7 @@ O corte do domínio do cliente será uma mudança separada, restrita ao serviço
 
 ## Rechecagem pública de 2026-12-16
 
-`docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md` registra HTTP/2 200, TLS validado, título de avaliação, `noindex`, ausência de HSTS e readiness `0058`. Não houve sessão nem escrita remota. A comprovação externa da imagem/commit ativo e a homologação do GATE-04 continuam pendentes.
+GET sem autenticação às 02:16 UTC: HTTP/2 200, título de avaliação, `noindex`, ausência de HSTS e readiness `0058`. Ver headers, Ray IDs e schema acima. Não houve sessão nem escrita remota. A comprovação externa da imagem/commit ativo e a homologação do GATE-04 continuam pendentes.
 
 ## Mudança local feita para viabilizar isolamento
 
