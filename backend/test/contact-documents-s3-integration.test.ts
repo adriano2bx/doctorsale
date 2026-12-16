@@ -149,6 +149,11 @@ let behavior:'partial_put_failure'|'deactivate_type'|'success'='partial_put_fail
   it('metadados e download de documento privado enviam Cache-Control no-store',async()=>{
     behavior='success';
     await admin.query('UPDATE public.document_types SET active=true WHERE id=$1',[documentTypeId]);
+    const types=await app.inject({
+      method:'GET',url:'/api/document-types?ownerType=contact',headers:{cookie:`ds_session=${token}`},
+    });
+    assert.equal(types.statusCode,200,types.body);
+    assert.equal(types.headers['cache-control'],'no-store');
     const uploaded=await upload();
     assert.equal(uploaded.statusCode,201,uploaded.body);
     const documentId=JSON.parse(uploaded.body).id as string;
