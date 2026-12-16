@@ -24,6 +24,13 @@ async function lockAndVerifyCompanyWrite(c: pg.PoolClient, p: Principal, require
     throw new HttpError(403,'forbidden','Permissão insuficiente');
   }
 }
+async function lockAndLoadCompanyRead(c: pg.PoolClient, p: Principal, required: readonly Permission[]): Promise<NonNullable<Awaited<ReturnType<typeof loadUserAccess>>>> {
+  await lockUserAccessForWrite(c, p.orgId);
+  const access = await loadUserAccess(c, p.userId);
+  if (!access?.userActive) throw new HttpError(401,'unauthenticated','Sessão inválida');
+  if (!access.profileActive || required.some((permission) => !access.permissions.has(permission))) throw new HttpError(403,'forbidden','Permissão insuficiente');
+  return access;
+}
 function uuid(value:unknown):string { if(typeof value!=='string'||!UUID.test(value)) throw new HttpError(404,'not_found','Empresa não encontrada'); return value; }
 function optionalText(v:unknown,key:string,max:number):string|null {
   if(v===undefined||v===null||v==='')return null;
@@ -126,8 +133,8 @@ async function companyContactsPage(c:pg.PoolClient,orgId:string,userId:string,vi
 }
 
 export function registerContactCompanyRoutes(app:FastifyInstance,{pool,requireAuth,need}:Deps):void {
-  app.get('/api/contact-assignment-options',async(req)=>{const p=await requireAuth(req);need(p,'contact.read');return withTenant(pool,p.orgId,async(c)=>({items:(await c.query<{id:string;name:string}>("SELECT id,full_name AS name FROM public.users WHERE status='ativo' ORDER BY lower(full_name),id")).rows}));});
-  app.get('/api/account-manager-options',async(req)=>{const p=await requireAuth(req);need(p,'contact.manager.edit');return withTenant(pool,p.orgId,async(c)=>({items:(await c.query<{id:string;name:string}>(`SELECT u.id,u.full_name AS name FROM public.users u WHERE u.organization_id=$1 AND u.status='ativo' AND ($2::text='all' OR ($2::text='mine' AND u.id=$3) OR ($2::text='group' AND (u.id=$3 OR EXISTS (SELECT 1 FROM public.group_members gm1 JOIN public.access_groups g ON g.id=gm1.group_id AND g.organization_id=$1 AND g.active AND g.is_equipe JOIN public.group_members gm2 ON gm2.group_id=g.id AND gm2.user_id=u.id WHERE gm1.user_id=$3)))) ORDER BY lower(u.full_name),u.id`,[p.orgId,p.contactView,p.userId])).rows}));});
+  app.get('/api/contact-assignment-options',async(req)=>{const p=await requireAuth(req);need(p,'contact.read');return withTenant(pool,p.orgId,async(c)=>{await lockAndLoadCompanyRead(c,p,['contact.read']);return {items:(await c.query<{id:string;name:string}>("SELECT id,full_name AS name FROM public.users WHERE status='ativo' ORDER BY lower(full_name),id")).rows};});});
+  app.get('/api/account-manager-options',async(req)=>{const p=await requireAuth(req);need(p,'contact.manager.edit');return withTenant(pool,p.orgId,async(c)=>{const access=await lockAndLoadCompanyRead(c,p,['contact.manager.edit']);return {items:(await c.query<{id:string;name:string}>(`SELECT u.id,u.full_name AS name FROM public.users u WHERE u.organization_id=$1 AND u.status='ativo' AND ($2::text='all' OR ($2::text='mine' AND u.id=$3) OR ($2::text='group' AND (u.id=$3 OR EXISTS (SELECT 1 FROM public.group_members gm1 JOIN public.access_groups g ON g.id=gm1.group_id AND g.organization_id=$1 AND g.active AND g.is_equipe JOIN public.group_members gm2 ON gm2.group_id=g.id AND gm2.user_id=u.id WHERE gm1.user_id=$3)))) ORDER BY lower(u.full_name),u.id`,[p.orgId,access.contactView,p.userId])).rows};});});
   app.get('/api/companies',async(req)=>{
     const p=await requireAuth(req);need(p,'contact.read');const q=req.query as Record<string,unknown>;
     const term=(scalarQuery(q,'q')??'').trim().slice(0,120),status=scalarQuery(q,'status')??'',relationship=scalarQuery(q,'relationship')??'',managerId=scalarQuery(q,'managerId')??'';
@@ -143,11 +150,12 @@ export function registerContactCompanyRoutes(app:FastifyInstance,{pool,requireAu
     const cnpjDigits=/^[0-9./\-\s]+$/.test(term)?term.replace(/\D/g,''):'';
     // Filtros, paginação e ordenação usam apenas constantes da allowlist; valores do usuário seguem como parâmetros.
     const key=SORTS[sort].key,dirSql=dir==='desc'?'DESC':'ASC',op=dir==='desc'?'<':'>';
-    const visible=contactVisibilitySql('co',p.contactView,12,13);
-    const visibleCount=contactVisibilitySql('co',p.contactView,8,9);
     return withTenant(pool,p.orgId,async(c)=>{
+      const access=await lockAndLoadCompanyRead(c,p,['contact.read']);
+      const visible=contactVisibilitySql('co',access.contactView,12,13);
+      const visibleCount=contactVisibilitySql('co',access.contactView,8,9);
       // Âncora do cursor: precisa existir nesta organização (RLS + filtro explícito). Id de outro tenant ou linha removida → 400, nunca dados.
-      if(cursor&&!(await c.query(`SELECT 1 FROM public.companies co WHERE co.organization_id=$1 AND co.id=$2 AND ${contactVisibilitySql('co',p.contactView,3,4)}`,[p.orgId,cursor.id,p.orgId,p.userId])).rowCount)bad('cursor');
+      if(cursor&&!(await c.query(`SELECT 1 FROM public.companies co WHERE co.organization_id=$1 AND co.id=$2 AND ${contactVisibilitySql('co',access.contactView,3,4)}`,[p.orgId,cursor.id,p.orgId,p.userId])).rowCount)bad('cursor');
       // O valor da coluna da âncora é lido no próprio SQL, na mesma organização; a comparação keyset usa (valor, id).
       const anchor=`(SELECT ${key} FROM public.companies co LEFT JOIN public.users u ON u.id=co.account_manager_id WHERE co.organization_id=$1 AND co.id=$9::uuid AND ${visible})`;
       const params=[p.orgId,status,relationship,manager,term,pattern,cnpjDigits,cursor!==null,cursor?.id??NIL_UUID,limitRaw+1,offsetRaw,p.orgId,p.userId];
@@ -174,11 +182,11 @@ export function registerContactCompanyRoutes(app:FastifyInstance,{pool,requireAu
       await audit(c,{orgId:p.orgId,actorId:p.userId,action:'company_created',objectType:'crm_company',objectId:id});return publicRow(row);
     }));}catch(e){duplicate(e);}
   });
-  app.get('/api/companies/:id',async(req)=>{const p=await requireAuth(req);need(p,'contact.read');const id=uuid((req.params as {id:string}).id);return withTenant(pool,p.orgId,async(c)=>{const row=(await c.query(`${SELECT} WHERE co.organization_id=$1 AND co.id=$2 AND ${contactVisibilitySql('co',p.contactView,3,4)}`,[p.orgId,id,p.orgId,p.userId])).rows[0];if(!row)throw new HttpError(404,'not_found','Empresa não encontrada');const page=await companyContactsPage(c,p.orgId,p.userId,p.contactView,id,null);return {...publicRow(row),contacts:page.items,contactsNextCursor:page.nextCursor};});});
+  app.get('/api/companies/:id',async(req)=>{const p=await requireAuth(req);need(p,'contact.read');const id=uuid((req.params as {id:string}).id);return withTenant(pool,p.orgId,async(c)=>{const access=await lockAndLoadCompanyRead(c,p,['contact.read']);const row=(await c.query(`${SELECT} WHERE co.organization_id=$1 AND co.id=$2 AND ${contactVisibilitySql('co',access.contactView,3,4)}`,[p.orgId,id,p.orgId,p.userId])).rows[0];if(!row)throw new HttpError(404,'not_found','Empresa não encontrada');const page=await companyContactsPage(c,p.orgId,p.userId,access.contactView,id,null);return {...publicRow(row),contacts:page.items,contactsNextCursor:page.nextCursor};});});
   app.patch('/api/companies/:id/account-manager',async(req)=>{const p=await requireAuth(req);need(p,'contact.manager.edit');const id=uuid((req.params as {id:string}).id),b=(req.body??{}) as Record<string,unknown>;if(!Object.hasOwn(b,'accountManagerId'))bad('accountManagerId');const manager=b.accountManagerId===null||b.accountManagerId===''?null:uuid(b.accountManagerId);
     return withTenant(pool,p.orgId,async(c)=>{await lockUserAccessForWrite(c,p.orgId);if(manager){const valid=await c.query(`SELECT 1 FROM public.users u WHERE u.id=$1 AND u.organization_id=$2 AND u.status='ativo' AND ($3::text='all' OR ($3::text='mine' AND u.id=$4) OR ($3::text='group' AND (u.id=$4 OR EXISTS (SELECT 1 FROM public.group_members gm1 JOIN public.access_groups g ON g.id=gm1.group_id AND g.organization_id=$2 AND g.active AND g.is_equipe JOIN public.group_members gm2 ON gm2.group_id=g.id AND gm2.user_id=u.id WHERE gm1.user_id=$4))))`,[manager,p.orgId,p.contactView,p.userId]);if(!valid.rowCount)throw new HttpError(404,'not_found','Gerente ativo não encontrado no escopo permitido');}
       const row=(await c.query(`UPDATE public.companies co SET account_manager_id=$3,updated_at=now() WHERE co.id=$1 AND co.organization_id=$2 AND ${contactVisibilitySql('co',p.contactView,4,5)} AND EXISTS (SELECT 1 FROM public.users actor JOIN public.access_profiles profile ON profile.id=actor.profile_id JOIN public.access_profile_permissions grant_row ON grant_row.profile_id=profile.id AND grant_row.permission='contact.manager.edit' WHERE actor.id=$6 AND actor.organization_id=$2 AND actor.status='ativo' AND profile.active AND (profile.is_master OR profile.contact_view=$7)) RETURNING co.id`,[id,p.orgId,manager,p.orgId,p.userId,p.userId,p.contactView])).rows[0];if(!row)throw new HttpError(404,'not_found','Empresa não encontrada');await audit(c,{orgId:p.orgId,actorId:p.userId,action:'company_account_manager_changed',objectType:'crm_company',objectId:id});return {id,accountManagerId:manager};});});
-  app.get('/api/companies/:id/contacts',async(req)=>{const p=await requireAuth(req);need(p,'contact.read');const id=uuid((req.params as {id:string}).id);const raw=scalarQuery(req.query as Record<string,unknown>,'cursor');return withTenant(pool,p.orgId,async(c)=>{if(!(await c.query(`SELECT 1 FROM public.companies co WHERE co.organization_id=$1 AND co.id=$2 AND ${contactVisibilitySql('co',p.contactView,3,4)}`,[p.orgId,id,p.orgId,p.userId])).rowCount)throw new HttpError(404,'not_found','Empresa não encontrada');const after=raw===undefined?null:decodeContactCursor(raw);return companyContactsPage(c,p.orgId,p.userId,p.contactView,id,after);});});
+  app.get('/api/companies/:id/contacts',async(req)=>{const p=await requireAuth(req);need(p,'contact.read');const id=uuid((req.params as {id:string}).id);const raw=scalarQuery(req.query as Record<string,unknown>,'cursor');return withTenant(pool,p.orgId,async(c)=>{const access=await lockAndLoadCompanyRead(c,p,['contact.read']);if(!(await c.query(`SELECT 1 FROM public.companies co WHERE co.organization_id=$1 AND co.id=$2 AND ${contactVisibilitySql('co',access.contactView,3,4)}`,[p.orgId,id,p.orgId,p.userId])).rowCount)throw new HttpError(404,'not_found','Empresa não encontrada');const after=raw===undefined?null:decodeContactCursor(raw);return companyContactsPage(c,p.orgId,p.userId,access.contactView,id,after);});});
   app.get('/api/companies/:id/timeline',async(req)=>{
     const p=await requireAuth(req);need(p,'contact.read');const id=uuid((req.params as {id:string}).id);
     const q=req.query as Record<string,unknown>;const limit=intQuery(scalarQuery(q,'limit'),'limit',1,100,50);
@@ -189,8 +197,9 @@ export function registerContactCompanyRoutes(app:FastifyInstance,{pool,requireAu
       try{const decoded=Buffer.from(cursor,'base64url').toString('utf8');if(Buffer.from(decoded,'utf8').toString('base64url')!==cursor)bad('cursor');const parts=decoded.split('|');if(parts.length!==2||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(parts[0])||!Number.isFinite(Date.parse(parts[0]))||new Date(parts[0]).toISOString().slice(0,19)!==parts[0].slice(0,19)||!UUID.test(parts[1]))bad('cursor');[cursorAt,cursorId]=parts;}catch{bad('cursor');}
     }
     return withTenant(pool,p.orgId,async(c)=>{
-      if(!(await c.query(`SELECT 1 FROM public.companies co WHERE co.organization_id=$1 AND co.id=$2 AND ${contactVisibilitySql('co',p.contactView,3,4)}`,[p.orgId,id,p.orgId,p.userId])).rowCount)throw new HttpError(404,'not_found','Empresa não encontrada');
-      if(!p.permissions.has('contact.sensitive.read'))return {items:[],hasMore:false,nextCursor:null};
+      const access=await lockAndLoadCompanyRead(c,p,['contact.read']);
+      if(!(await c.query(`SELECT 1 FROM public.companies co WHERE co.organization_id=$1 AND co.id=$2 AND ${contactVisibilitySql('co',access.contactView,3,4)}`,[p.orgId,id,p.orgId,p.userId])).rowCount)throw new HttpError(404,'not_found','Empresa não encontrada');
+      if(!access.permissions.has('contact.sensitive.read'))return {items:[],hasMore:false,nextCursor:null};
       const rows=(await c.query<{id:string;contact_id:string;contact_name:string;activity_type:string;description:string;occurred_at:Date;timeline_at:Date;cursor_at:string;state:string;responsible_name:string;reminder_offset_minutes:number|null}>(
         `SELECT a.id,a.contact_id,ct.full_name AS contact_name,a.activity_type,a.description,a.occurred_at,
                 CASE WHEN a.state='completed' THEN a.completed_at ELSE a.occurred_at END AS timeline_at,
@@ -200,11 +209,11 @@ export function registerContactCompanyRoutes(app:FastifyInstance,{pool,requireAu
            JOIN public.contacts ct ON ct.id=cp.contact_id AND ct.organization_id=cp.organization_id
            JOIN public.contact_activities a ON a.contact_id=ct.id AND a.organization_id=ct.organization_id
            JOIN public.users u ON u.id=a.responsible_user_id AND u.organization_id=a.organization_id
-          WHERE cp.organization_id=$1 AND cp.company_id=$2 AND ${contactVisibilitySql('ct',p.contactView,6,7)}
+          WHERE cp.organization_id=$1 AND cp.company_id=$2 AND ${contactVisibilitySql('ct',access.contactView,6,7)}
             AND ($3::timestamptz IS NULL OR (CASE WHEN a.state='completed' THEN a.completed_at ELSE a.occurred_at END,a.id)<($3::timestamptz,$4::uuid))
           ORDER BY timeline_at DESC,a.id DESC LIMIT $5`,[p.orgId,id,cursorAt,cursorId,limit+1,p.orgId,p.userId])).rows;
       const hasMore=rows.length>limit,items=rows.slice(0,limit),last=items.at(-1);
-      return {items:items.map(a=>({id:a.id,contactId:a.contact_id,contactName:a.contact_name,type:a.activity_type,description:p.permissions.has('contact.sensitive.read')?a.description:null,occurredAt:a.timeline_at,state:a.state,responsibleName:a.responsible_name,reminderOffsetMinutes:a.reminder_offset_minutes})),hasMore,nextCursor:hasMore&&last?Buffer.from(`${last.cursor_at}|${last.id}`,'utf8').toString('base64url'):null};
+      return {items:items.map(a=>({id:a.id,contactId:a.contact_id,contactName:a.contact_name,type:a.activity_type,description:access.permissions.has('contact.sensitive.read')?a.description:null,occurredAt:a.timeline_at,state:a.state,responsibleName:a.responsible_name,reminderOffsetMinutes:a.reminder_offset_minutes})),hasMore,nextCursor:hasMore&&last?Buffer.from(`${last.cursor_at}|${last.id}`,'utf8').toString('base64url'):null};
     });
   });
   app.patch('/api/companies/:id',async(req)=>{const p=await requireAuth(req);need(p,'contact.write');const id=uuid((req.params as {id:string}).id),b=(req.body??{}) as Record<string,unknown>;if(!Object.keys(b).length)bad('body');const v=parse(b,true);if(Object.hasOwn(b,'accountManagerId'))need(p,'contact.manager.edit');if(!Object.keys(v).length)bad('body');
