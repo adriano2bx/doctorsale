@@ -2569,4 +2569,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Executar a consulta ao marcador de avaliação somente em modo `customer`; configurar o teste de startup no modo `evaluation`, que corresponde ao fixture sem migration 0093.
 - [x] Atualizar pins Alpine da imagem web de `r32` para `r34`, conforme falha observada no CI.
 - [x] `git diff --check` limpo; nenhum teste/build local executado.
-- [ ] Commit/push e CI do follow-up pendentes; sem deploy/alterações em produção.
+- [x] Correção enviada em `a198505`; CI push `49930342809` passou 5/5 jobs. CI de PR `49930351779` estava em execução; nenhum teste/build local dedicado.
+- [ ] Registrar o read-back final do CI do PR; sem deploy/alterações em produção.
