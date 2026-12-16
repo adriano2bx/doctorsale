@@ -2433,5 +2433,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## CTT-17 / CTT-28 · revogação concorrente em gravações de tags · 2026-12-16
 - [x] Revalidar `contact.write`, `contact.sensitive.read` e `contact_view` sob o lock compartilhado nas rotas de tags de contato e profissionais.
 - [x] Registrar parecer estático e atualizar gap map/inventário semântico; `git diff --check` passou.
-- [ ] Testes locais não adicionados/executados; CI pendente e não comprovará especificamente a interleaving.
+- [x] Testes locais não adicionados/executados; CI Node 22/PostgreSQL e demais workflows passaram 5/5 no push `49738081624` e PR `49738087981`, sem comprovar especificamente a interleaving.
 - [ ] CTT-17 PRONTO, CTT-28 PARCIAL mantidos; auditoria global incompleta e primeiro cliente NÃO LIBERADO. Servidor/EasyPanel/DNS/banco/volumes intocados.

@@ -1824,5 +1824,5 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 ## CTT-17 / CTT-28 · revogação concorrente em gravações de tags · 2026-12-16
 
 - As rotas que atualizam tags de contato e tags profissionais agora recarregam grants efetivos e `contact_view` sob o lock compartilhado de autorização, antes de bloquear/escrever o contato. Parecer `docs/qa/CONTACT-TAGS-AUTHORIZATION-RACE-REVIEW-20261216.md`; rótulos, grants e classificação do gap map não mudaram.
-- Revisão estática; `git diff --check` passou. Nenhum teste foi adicionado/executado localmente; CI ainda pendente e não demonstra a interleaving específica.
+- Revisão estática; `git diff --check` passou. Nenhum teste foi adicionado/executado localmente; CI Node 22/PostgreSQL e demais workflows passaram 5/5 no push `49738081624` e PR `49738087981`, sem demonstrar a interleaving específica.
 - CTT-17 permanece PRONTO e CTT-28 PARCIAL conforme o mapa; `semantic_authorization_reviewed:false`, primeiro cliente NÃO LIBERADO. Sem acesso de escrita ao servidor/EasyPanel/DNS/banco/volumes ou deploy.
