@@ -2372,3 +2372,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Corrigido `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md` que apontava para candidato/CI antigos; agora registra HEAD `b4f5bd1`, CI push/PR `49722663045`/`49722668843` (5/5) e `main` `d5cd615`.
 - [x] Plano alinhado ao read-back de origin direto e aos bloqueios atuais. `git diff --check` passou.
 - [ ] PR continua OPEN/DRAFT; sem merge/deploy ou escrita no servidor. GATE-03/04, revisão semântica, privacidade/cliente/fornecedor/aceite mantêm primeiro cliente NÃO LIBERADO.
+
+## CI da reconciliação do plano de corte · 2026-12-16
+
+- [x] Commit `ff0f4a392473470519ada6dd6b3f178cb0929724`; CI push `49723509081` e PR `49723516228`, ambos sucesso 5/5.
+- [x] Backend/PostgreSQL, frontend, guardas Compose, secret scan, builds/scans OCI/SBOM e smoke de proxy passaram. PR #1 OPEN/DRAFT, `main` não alterada.
+- [ ] Primeiro cliente continua NÃO LIBERADO pelos gates documentados. Servidor/EasyPanel/DNS/banco/volumes intactos.
