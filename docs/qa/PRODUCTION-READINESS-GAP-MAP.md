@@ -1,5 +1,7 @@
 # Mapa de lacunas de prontidão · DoctorSale
 
+> Rechecagem GATE-04 2026-12-16 04:51 UTC: origem HTTP 200, readiness `0058`, HSTS ausente e CSP diverge da candidata. A candidata emite HSTS e o smoke CI testa root/API/upload (CI `e190728` verde); o remoto não está comprovadamente executando essa build. Evidência `PUBLIC-ORIGIN-READONLY-CHECK-20261216-0451UTC.md`; host intocado.
+
 > Rechecagem GATE-04 2026-12-16 04:36 UTC: domínio permanece na avaliação/noindex, readiness schema `0058`, HSTS ausente e digest publicado não identificado. Evidência `PUBLIC-ORIGIN-READONLY-CHECK-20261216-0436UTC.md`; sem acesso autenticado ou escrita remota.
 
 > Gate de privacidade 2026-12-16: checklist por operação atualizado com referências oficiais da LGPD compilada e orientações da ANPD; L-01–L-11 continuam ABERTOS porque não há cliente/fluxos/fornecedores reais definidos nem aprovações de controlador. Ver `docs/privacy/LEGAL-READINESS-CHECKLIST-FIRST-CUSTOMER-20261216.md`; nenhum parecer jurídico ou dado real usado.

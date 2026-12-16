@@ -2354,3 +2354,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 
 - [x] Criado checklist L-01–L-11 com links para LGPD compilada, orientação ANPD sobre incidentes e guia de agentes; inventário técnico faz referência ao checklist.
 - [ ] Pendentes dados do primeiro cliente/fluxos, análise de base legal, papéis, transparência, retenção, fornecedores, direitos e resposta a incidentes. Não é parecer jurídico; não habilitar dados reais.
+
+## GATE-04 · comparação candidata ↔ origem pública · 2026-12-16 04:51 UTC
+
+- [x] Rechecados GETs públicos: HTTP 200; readiness schema `0058`; HSTS ausente e CSP pública divergente da Nginx candidata.
+- [x] Conferido que `frontend/nginx.conf` já define HSTS; smoke runtime da CI cobre raiz/API/rotas de upload e passou em ambos os eventos de `e190728` (5/5 jobs).
+- [ ] Digest/build publicado desconhecido; origem permanece sem homologação. Nenhuma escrita no host, EasyPanel, DNS, banco ou volumes.

@@ -1744,3 +1744,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Criado `docs/privacy/LEGAL-READINESS-CHECKLIST-FIRST-CUSTOMER-20261216.md`, com fontes oficiais vigentes consultadas para LGPD, direitos/transparência, agentes, retenção e incidentes. Mantém L-01–L-11 abertos e não escolhe base legal ou papel sem fatos do cliente.
 - O inventário técnico aponta para o checklist. Sem parecer jurídico, dados reais, alteração de requisito/proposta ou autorização de produção; gate de privacidade continua aberto.
+
+## GATE-04 · comparação pública de headers · 2026-12-16 04:51 UTC
+
+- GETs anônimos: raiz e readiness HTTP 200; readiness ainda schema `0058`; HSTS ausente e CSP pública não corresponde à candidata. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0451UTC.md`.
+- A candidata já emite HSTS e a CI `e190728` executou smoke cobrindo raiz, erros da API e locais de upload; isso não prova que a build esteja em execução no domínio. Digest publicado desconhecido. GATE-04 segue aberto; nenhum host/EasyPanel/DNS/banco/volume foi alterado.
