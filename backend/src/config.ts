@@ -3,12 +3,14 @@ import { parseLoginThrottleKey } from './login-throttle.js';
 import type { ClamAvConfig, S3CompatibleConfig } from './private-file-services.js';
 
 export type RuntimeEnv = 'development' | 'production';
+export type DeploymentMode = 'evaluation' | 'customer';
 
 /** Único usuário de banco aceito pelo runtime da API. O papel de migrações é separado e nunca roda a API. */
 export const RUNTIME_DB_APP_USER = 'doctorsale_app';
 
 export interface AppConfig {
   env: RuntimeEnv;
+  deploymentMode: DeploymentMode;
   port: number;
   publicOrigin: string;
   cookieSecure: boolean;
@@ -129,6 +131,10 @@ export function requireRuntimeEnv(env: NodeJS.ProcessEnv): RuntimeEnv {
 
 export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const runtime = requireRuntimeEnv(env);
+  const deploymentModeValue = env.DOCTORSALE_DEPLOYMENT_MODE ?? (runtime === 'production' ? 'customer' : 'evaluation');
+  if (deploymentModeValue !== 'evaluation' && deploymentModeValue !== 'customer') {
+    throw new Error('DOCTORSALE_DEPLOYMENT_MODE deve ser evaluation ou customer');
+  }
   const simulatedChannel = env.SIMULATED_CHANNEL === '1';
   if (runtime === 'production' && simulatedChannel) {
     throw new Error('Canal simulado não pode ser habilitado em produção');
@@ -141,6 +147,7 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   return {
     env: runtime,
+    deploymentMode: deploymentModeValue,
     port: Number(env.PORT ?? 3000),
     publicOrigin,
     cookieSecure: runtime === 'production',

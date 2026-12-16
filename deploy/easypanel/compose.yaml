@@ -1,6 +1,6 @@
-# DoctorSale · pacote de AVALIAÇÃO para EasyPanel (Compose Service a partir de fonte Git).
-# Não é implantação de produção: não há prontidão clínica/comercial. Ver GUIA-EASYPANEL.md e
-# docs/readiness/2026-12-10-easypanel-package.md antes de qualquer uso.
+# DoctorSale · pacote Compose para EasyPanel.
+# Customer é o modo padrão; go-live depende dos gates de produto, privacidade, hosting e aceite.
+# Ver GUIA-EASYPANEL.md e docs/qa/PRODUCTION-READINESS-GAP-MAP.md.
 #
 # Decisões deste arquivo:
 # - Sem `ports:`: nenhum serviço publica porta no host. Só o `web` expõe 8080 interna; o domínio,
@@ -8,12 +8,12 @@
 # - Sem `container_name` e sem `name:` em volumes: o EasyPanel nomeia projeto, containers e volumes.
 # - Segredos vêm de variáveis de ambiente do serviço no EasyPanel (bloco `secrets.environment`).
 #   Nenhum valor de segredo existe neste repositório.
-# - NODE_ENV=production e SIMULATED_CHANNEL=0 fixos. O seed de dados sintéticos é recusado em
-#   production pelo código atual; por isso este pacote não executa seed (ver guia).
+# - NODE_ENV=production e SIMULATED_CHANNEL=0 fixos. O modo customer é o padrão; o modo evaluation
+#   exige escolha explícita. Customer recusa iniciar se o banco contiver a organização sintética reservada.
 # - Migrações: serviço `migrate` executa uma vez por deploy (restart: "no"); a API só inicia se ele
 #   terminar com sucesso (service_completed_successfully). Falha vira erro observável no log.
-# - Conta Master inicial de AVALIAÇÃO: serviço `bootstrap-admin` com profiles: [bootstrap]. Só roda com
-#   COMPOSE_PROFILES=bootstrap, exige confirmação literal e cria apenas um tenant sintético em banco vazio.
+# - Conta Master inicial: serviço `bootstrap-admin` com profiles: [bootstrap]. Só roda com
+#   COMPOSE_PROFILES=bootstrap, exige confirmação literal e cria um tenant customer/evaluation explicitamente escolhido.
 #   Não é rota HTTP, não publica porta e a API não depende dele. Procedimento completo: GUIA-EASYPANEL.md, seção 9.1.
 # - Recuperação break-glass: `reset-master-password` só com `COMPOSE_PROFILES=account-recovery`; redefine
 #   uma conta Master existente e revoga suas sessões. Job local/documentado, não executado neste ambiente.
@@ -120,7 +120,7 @@ services:
       # Vazios por padrão: sem eles o CLI recusa antes de qualquer leitura de senha ou conexão.
       DOCTORSALE_BOOTSTRAP_CONFIRM: ${DOCTORSALE_BOOTSTRAP_CONFIRM:-}
       DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL: ${DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL:-}
-      DOCTORSALE_BOOTSTRAP_MODE: ${DOCTORSALE_BOOTSTRAP_MODE:-}
+      DOCTORSALE_BOOTSTRAP_MODE: ${DOCTORSALE_DEPLOYMENT_MODE:-customer}
       DOCTORSALE_BOOTSTRAP_ORG_SLUG: ${DOCTORSALE_BOOTSTRAP_ORG_SLUG:-}
       DOCTORSALE_BOOTSTRAP_ORG_NAME: ${DOCTORSALE_BOOTSTRAP_ORG_NAME:-}
       DOCTORSALE_BOOTSTRAP_ORG_TYPE: ${DOCTORSALE_BOOTSTRAP_ORG_TYPE:-}
@@ -180,6 +180,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      DOCTORSALE_DEPLOYMENT_MODE: ${DOCTORSALE_DEPLOYMENT_MODE:-customer}
       PORT: "3000"
       # Obrigatório: deve ser exatamente a origem HTTPS publicada no EasyPanel, sem barra final.
       PUBLIC_ORIGIN: '${PUBLIC_ORIGIN:?Defina PUBLIC_ORIGIN com a origem HTTPS publicada, por exemplo https://host.exemplo, sem barra final}'
@@ -215,7 +216,7 @@ services:
     build:
       context: ../../frontend
       args:
-        DOCTORSALE_WEB_MODE: ${DOCTORSALE_WEB_MODE:-evaluation}
+        DOCTORSALE_WEB_MODE: ${DOCTORSALE_DEPLOYMENT_MODE:-customer}
     image: doctorsale-easypanel-web:avaliacao
     # read_only: rootfs imutável. As únicas áreas graváveis são tmpfs explícitos com limite de tamanho:
     # /tmp (pid, corpos temporários do proxy) e /var/cache/nginx (dono 101, usuário sem root do nginx).

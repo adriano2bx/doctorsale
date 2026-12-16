@@ -103,6 +103,9 @@ export function resolveBootstrapOrganization(mode: string | undefined, values: {
   if (!values.slug || !values.name || !values.type) {
     throw new BootstrapError('Modo customer exige DOCTORSALE_BOOTSTRAP_ORG_SLUG, DOCTORSALE_BOOTSTRAP_ORG_NAME e DOCTORSALE_BOOTSTRAP_ORG_TYPE');
   }
+  if (values.slug === BOOTSTRAP_ORG_SLUG) {
+    throw new BootstrapError('Código de organização reservado para evaluation');
+  }
   return validateBootstrapOrganization({ slug: values.slug, name: values.name, type: values.type as BootstrapOrganization['type'] });
 }
 

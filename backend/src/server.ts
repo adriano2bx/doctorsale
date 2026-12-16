@@ -25,6 +25,13 @@ let stage = 'runtime_role';
 try {
   // Papel efetivo do processo da API: deve ser doctorsale_app, sem superusuário nem BYPASSRLS. O migrator não passa por aqui.
   await assertRuntimeDatabaseRole(pool);
+  stage = 'deployment_mode';
+  const evaluationOrganization = await pool.query<{ present: boolean }>(
+    'SELECT public.doctorsale_has_evaluation_org() AS present',
+  );
+  if (cfg.deploymentMode === 'customer' && evaluationOrganization.rows[0]?.present) {
+    throw new Error('Organização reservada de avaliação encontrada; inicialização customer recusada');
+  }
   // Recusa iniciar sem a configuração do limite de login no banco (migração 0041): nenhuma tentativa seria contada.
   stage = 'login_throttle';
   await new LoginThrottleStore(pool, cfg.loginThrottleKey).settings();

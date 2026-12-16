@@ -2559,3 +2559,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Typecheck passou; Vite build passou com saída `/tmp/doctorsale-visual-build` (64 módulos). Build padrão bloqueado por permissões root-owned em `node_modules`/`dist`; permissões não alteradas.
 - [x] CI `49914597342`/`49914615645`: frontend, backend, Compose guards e secret scanning passaram; container web falhou nos dois por Alpine `r32` indisponível (repositório oferece `r34`). Não alterado por estar fora do ajuste visual; requer follow-up de imagem/CI.
 - [ ] Primeiro cliente não liberado por GATE-03/04, revisão semântica dos 262 handlers e gates de aceite/privacidade/fornecedores/hospedagem.
+## Modo customer sem tenant de avaliação · 2026-12-16
+- [x] Unificar modo de deployment da API, bootstrap e build frontend; `customer` padrão e `evaluation` explícito.
+- [x] Falhar fechado em customer se banco contém o slug reservado de avaliação; proteger o slug no bootstrap customer; criar novo projeto/volume conforme guia, preservando avaliação para rollback.
+- [x] `git diff --check` passou. Nenhum teste/build local executado; push solicitado pelo usuário acionará CI GitHub.
+- [ ] CI e read-back GitHub pendentes; deploy fica a cargo do usuário. PR continua sem merge/go-live até gates abertos serem fechados.

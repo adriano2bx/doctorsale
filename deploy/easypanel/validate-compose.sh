@@ -138,17 +138,24 @@ if [ "$st" -eq 0 ]; then
   if [ "$(printf '%s\n' "$rendered" | grep -c 'NODE_ENV: production')" -ge 2 ]; then check "NODE_ENV=production em migrate e api" 0; else check "NODE_ENV=production em migrate e api" 1; fi
   if printf '%s\n' "$rendered" | grep -Eq 'NODE_ENV: development'; then check "nenhum NODE_ENV=development renderizado" 1; else check "nenhum NODE_ENV=development renderizado" 0; fi
   if printf '%s\n' "$rendered" | grep -Eq 'pg_isready -h 127\.0\.0\.1 -p 5432'; then check "healthcheck do db renderizado com TCP local" 0; else check "healthcheck do db renderizado com TCP local" 1; fi
-  if printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_WEB_MODE: evaluation$'; then check "modo do frontend assume evaluation por padrão" 0; else check "modo do frontend assume evaluation por padrão" 1; fi
+  if printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_DEPLOYMENT_MODE: customer$' \
+    && printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_WEB_MODE: customer$'; then
+    check "modo customer padrão controla API e interface" 0
+  else
+    check "modo customer padrão controla API e interface" 1
+  fi
 else
   check "renderizado: checagens pulada porque o caso feliz falhou" 1
 fi
 
-# 4b. O modo customer deve ser uma escolha explícita de build e não muda runtime/segredos.
-run $good_env DOCTORSALE_WEB_MODE=customer
-if [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_WEB_MODE: customer$'; then
-  check "modo customer é propagado explicitamente ao build do frontend" 0
+# 4b. O modo evaluation precisa ser escolhido explicitamente e controla API e interface em conjunto.
+run $good_env DOCTORSALE_DEPLOYMENT_MODE=evaluation
+if [ "$st" -eq 0 ] \
+  && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_DEPLOYMENT_MODE: evaluation$' \
+  && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_WEB_MODE: evaluation$'; then
+  check "modo evaluation explícito controla API e interface em conjunto" 0
 else
-  check "modo customer é propagado explicitamente ao build do frontend" 1
+  check "modo evaluation explícito controla API e interface em conjunto" 1
   detail "$out"
 fi
 

@@ -1,3 +1,11 @@
+## Modo customer sem tenant sintético · 2026-12-16
+
+- Candidate altera `DOCTORSALE_DEPLOYMENT_MODE` para controlar API, bootstrap e frontend com um único valor; `customer` é o padrão no Compose e `evaluation` exige escolha explícita.
+- Migration 0093 adiciona verificação booleana de tenant reservado; API em `customer` falha fechada se encontrar `doctorsale-avaliacao`. Bootstrap customer recusa esse slug.
+- Guia agora orienta projeto/volume próprios para cliente. O banco de avaliação existente não é apagado nem convertido; deve permanecer intacto. Não houve mudança no servidor/EasyPanel.
+- Implementação local ainda sem teste/build nesta rodada; CI será acionada pelo push pedido. `git diff --check` passou antes do registro.
+- Isso evita que o cliente leia a organização sintética, mas não fecha revisão funcional/semântica, privacidade, hosting, fornecedores nem aceite. Primeiro cliente permanece NÃO LIBERADO.
+
 ## GitHub e CI da candidata · 2026-12-16
 
 - Commit documental `487135b12215067a4d103a3ac6382a570362f472` foi enviado para `codex/prod-readiness-local`. GitHub read-back: PR #1 OPEN/DRAFT, sem merge, base `main` em `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
