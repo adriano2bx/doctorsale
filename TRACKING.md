@@ -2332,3 +2332,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] GETs HTTPS anônimos confirmaram `/` HTTP 200 (página de avaliação/dados fictícios/noindex) e readiness HTTP 200/schema `0058_dsp_campaign_permanent_gate`; HSTS segue ausente.
 - [x] CSP/nosniff/DENY/no-referrer presentes; Ray IDs no parecer `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0416UTC.md`.
 - [ ] GATE-04 aberto: publicação servida não corresponde ao candidato conhecido; digest não identificado. Nenhum acesso autenticado ou alteração no servidor/EasyPanel/DNS/banco/volumes.
+
+## Guia de instalação EasyPanel · 2026-12-16
+
+- [x] Removida referência a SHA histórico candidato; o guia declara que não existe SHA/tag aprovada para go-live e exige consulta ao read-back atual.
+- [x] Modo `customer` descrito como mudança visual apenas; sem inferência de funcionamento/aceite de módulos ou uso real.
+- [x] `git diff --check` limpo; CI do commit `afd6c06` passou 5/5 no push `49717942698` e PR `49717952315`. PR permanece OPEN/DRAFT, sem merge/deploy.

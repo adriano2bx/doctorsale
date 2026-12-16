@@ -1723,3 +1723,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - GETs anônimos via HTTPS em `/` e `/api/health/ready`: ambos HTTP 200; raiz ainda é página MVP local/dados fictícios com `noindex`; readiness `0058_dsp_campaign_permanent_gate`; HSTS ausente; CSP/nosniff/DENY/no-referrer presentes. Ray IDs e limites em `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0416UTC.md`.
 - Imagem/digest publicada continua não identificada. GATE-04 e primeiro cliente seguem NÃO LIBERADOS. Apenas leitura; nenhuma alteração no servidor/EasyPanel/DNS/banco/volumes.
+
+## Guia EasyPanel · validade do SHA de release · 2026-12-16
+
+- Removida do guia a referência a um SHA histórico de branch candidata que podia ser confundido com instrução atual. O texto agora afirma que não há SHA/tag de release aprovada e aponta para o read-back atual do PR/GitHub.
+- Explicado que `DOCTORSALE_WEB_MODE=customer` retira apenas os avisos gerais; não habilita integração, completa módulos nem autoriza dados reais/go-live. `git diff --check` e CI confirmaram a edição documental.
+- Commit `afd6c06c83e713b0634123320a65ba40d8bdb0f6`: push `49717942698` e PR `49717952315`, ambos 5/5 jobs. PR #1 OPEN/DRAFT; nenhum merge/deploy/servidor alterado.
