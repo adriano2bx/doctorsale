@@ -835,11 +835,11 @@ export async function moveOpenFlowByConversionTag(
 // ---------- Rotas ----------
 
 export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, need, visibility }: Deps): void {
-  async function lockAndLoadFlowRead(c: Client, p: Principal, required: Permission = 'flow.view'): Promise<Principal> {
+  async function lockAndLoadFlowRead(c: Client, p: Principal, required: Permission | null = 'flow.view'): Promise<Principal> {
     await lockUserAccessForWrite(c, p.orgId);
     const access = await loadUserAccess(c, p.userId);
     if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
-    if (!access.profileActive || !access.permissions.has(required)) forbidden();
+    if (!access.profileActive || (required && !access.permissions.has(required))) forbidden();
     return {
       ...p,
       profile: { ...p.profile, isMaster: access.isMaster },
@@ -1672,7 +1672,8 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const p = await requireAuth(req);
     need(p, 'flow.config.manage');
     return tx(pool, p.orgId, async (c) => {
-      const rows = (await c.query(`${RULE_SELECT} WHERE r.organization_id = $1 ORDER BY r.created_at, r.id`, [p.orgId])).rows;
+      const current = await lockAndLoadFlowRead(c, p, 'flow.config.manage');
+      const rows = (await c.query(`${RULE_SELECT} WHERE r.organization_id = $1 ORDER BY r.created_at, r.id`, [current.orgId])).rows;
       return { items: rows.map(presentRule) };
     });
   });
@@ -1725,8 +1726,9 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     need(p, 'flow.config.manage');
     const id = uuidParam((req.params as { id: string }).id);
     return tx(pool, p.orgId, async (c) => {
-      const rule = await ruleRow(c, p.orgId, id, false);
-      const stage = await firstOpenStage(c, p.orgId, rule.target_definition_id);
+      const current = await lockAndLoadFlowRead(c, p, 'flow.config.manage');
+      const rule = await ruleRow(c, current.orgId, id, false);
+      const stage = await firstOpenStage(c, current.orgId, rule.target_definition_id);
       const counts = (await c.query(
         `SELECT count(*)::int AS won,
                 count(*) FILTER (WHERE x.done)::int AS already_processed,
@@ -1739,7 +1741,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
            FROM public.flows f
            WHERE f.organization_id = $1 AND f.definition_id = $2 AND f.kind = 'opportunity' AND f.status = 'won'
          ) x`,
-        [p.orgId, rule.source_definition_id, id])).rows[0];
+        [current.orgId, rule.source_definition_id, id])).rows[0];
       const ready = rule.source_active === true && rule.target_active === true && stage !== null;
       return {
         rule: presentRule(rule),
@@ -1805,12 +1807,13 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const id = uuidParam((req.params as { id: string }).id);
     const limit = limitValue(single(req.query as Record<string, unknown>, 'limit'));
     return tx(pool, p.orgId, async (c) => {
-      await ruleRow(c, p.orgId, id, false);
+      const current = await lockAndLoadFlowRead(c, p, 'flow.config.manage');
+      await ruleRow(c, current.orgId, id, false);
       const rows = (await c.query(
         `SELECT e.id, e.status, e.reason_code, e.source_flow_id, e.created_flow_id, e.created_at
          FROM public.flow_automation_executions e
          WHERE e.organization_id = $1 AND e.rule_id = $2
-         ORDER BY e.created_at DESC, e.id DESC LIMIT ${limit + 1}`, [p.orgId, id])).rows;
+         ORDER BY e.created_at DESC, e.id DESC LIMIT ${limit + 1}`, [current.orgId, id])).rows;
       return {
         limit,
         hasMore: rows.length > limit,
@@ -1831,8 +1834,9 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
   app.get('/api/flow-checklist-notifications', async (req) => {
     const p = await requireAuth(req);
     return tx(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, p, null);
       const P = new Params();
-      const flowVis = visibleSql(widestScope(p), 'f', p.userId, P);
+      const flowVis = has(current, 'flow.view') ? visibleSql(widestScope(current), 'f', current.userId, P) : 'FALSE';
       const rows = (await c.query(
         `SELECT n.id, n.flow_id, n.item_id, n.created_at, n.read_at,
                 CASE WHEN ${flowVis} THEN f.title ELSE 'Flow atribuído' END AS flow_title, i.label AS item_label,
@@ -1841,7 +1845,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
            JOIN public.flows f ON f.id = n.flow_id AND f.organization_id = n.organization_id
            JOIN public.flow_stage_checklist_items i ON i.id = n.item_id AND i.organization_id = n.organization_id
            JOIN public.flow_stages s ON s.id = n.stage_id AND s.organization_id = n.organization_id
-          WHERE n.organization_id = ${P.add(p.orgId)} AND n.recipient_user_id = ${P.add(p.userId)}
+          WHERE n.organization_id = ${P.add(current.orgId)} AND n.recipient_user_id = ${P.add(current.userId)}
           ORDER BY (n.read_at IS NULL) DESC, n.created_at DESC, n.id DESC LIMIT 50`, P.values,
       )).rows;
       return { unreadCount: rows.filter((r) => !r.read_at).length, items: rows.map((r) => ({
@@ -1872,35 +1876,37 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
 
   app.get('/api/flow-tasks', async (req) => {
     const p = await requireAuth(req);
-    const canViewFlows = has(p, 'flow.view');
     const qs = req.query as Record<string, unknown>;
     const assignment = single(qs, 'assignment') ?? 'assigned';
     if (assignment !== 'assigned' && assignment !== 'created') invalid('assignment');
     const status = enumValue(single(qs, 'status') ?? 'open', TASK_STATUSES, 'status') ?? 'open';
     const bucket = enumValue(single(qs, 'bucket') ?? 'all', BUCKETS, 'bucket') ?? 'all';
     const limit = limitValue(single(qs, 'limit'));
-    const P = new Params();
-    const orgRef = P.add(p.orgId);
-    const me = `${P.add(p.userId)}::uuid`;
-    const bucketExpr = bucketSql('t', bucketBounds(new Date()), P);
-    const where = [
-      `t.organization_id = ${orgRef}`,
-      canViewFlows ? 'TRUE' : 'FALSE',
-      assignment === 'assigned' ? `t.assignee_user_id = ${me}` : `t.created_by_user_id = ${me}`,
-      taskVisibleSql(p, 't', P),
-    ];
-    if (status !== 'all') where.push(`t.status = ${P.add(status)}`);
-    const flowVis = visibleSql(widestScope(p), 'vf', p.userId, P);
-    const virtualWhere = [
-      `ca.organization_id = ${orgRef}`,
-      `ca.user_id = ${me}`,
-      assignment === 'created' ? 'FALSE' : 'TRUE',
-      `vf.status = 'open'`,
-      status === 'all' ? 'TRUE' : status === 'done' ? 'COALESCE(cs.done, false)' : 'NOT COALESCE(cs.done, false)',
-    ];
-    // Items padrão aparecem como tarefas sem prazo individual; por isso só entram na janela "Todas".
-    if (bucket !== 'all') virtualWhere.push('FALSE');
-    const rows = await tx(pool, p.orgId, async (c) => (await c.query(
+    return tx(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, p, null);
+      const canViewFlows = has(current, 'flow.view');
+      const P = new Params();
+      const orgRef = P.add(current.orgId);
+      const me = `${P.add(current.userId)}::uuid`;
+      const bucketExpr = bucketSql('t', bucketBounds(new Date()), P);
+      const where = [
+        `t.organization_id = ${orgRef}`,
+        canViewFlows ? 'TRUE' : 'FALSE',
+        assignment === 'assigned' ? `t.assignee_user_id = ${me}` : `t.created_by_user_id = ${me}`,
+        taskVisibleSql(current, 't', P),
+      ];
+      if (status !== 'all') where.push(`t.status = ${P.add(status)}`);
+      const flowVis = canViewFlows ? visibleSql(widestScope(current), 'vf', current.userId, P) : 'FALSE';
+      const virtualWhere = [
+        `ca.organization_id = ${orgRef}`,
+        `ca.user_id = ${me}`,
+        assignment === 'created' ? 'FALSE' : 'TRUE',
+        `vf.status = 'open'`,
+        status === 'all' ? 'TRUE' : status === 'done' ? 'COALESCE(cs.done, false)' : 'NOT COALESCE(cs.done, false)',
+      ];
+      // Items padrão aparecem como tarefas sem prazo individual; por isso só entram na janela "Todas".
+      if (bucket !== 'all') virtualWhere.push('FALSE');
+      const rows = (await c.query(
       `SELECT * FROM (
          SELECT t.id::text AS id, t.title, t.activity_type, t.details, t.due_at, t.status, t.flow_id, f.title AS flow_title,
                 t.created_by_user_id, t.assignee_user_id, t.completed_at, t.completion_note, t.created_at,
@@ -1921,16 +1927,17 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
           WHERE ${virtualWhere.join(' AND ')}
        ) x
        WHERE ${bucket === 'all' ? 'TRUE' : `x.bucket = ${P.add(bucket)}`}
-       ORDER BY x.due_at ASC NULLS LAST, x.id ASC LIMIT ${limit + 1}`, P.values)).rows);
-    // Título do flow vinculado só aparece quando o flow está visível (garantido por taskVisibleSql).
-    return {
-      bucket,
-      status,
-      assignment,
-      limit,
-      hasMore: rows.length > limit,
-      items: rows.slice(0, limit).map(taskPresent),
-    };
+       ORDER BY x.due_at ASC NULLS LAST, x.id ASC LIMIT ${limit + 1}`, P.values)).rows;
+      // Título do flow vinculado só aparece quando o flow está visível (grants e escopo atuais).
+      return {
+        bucket,
+        status,
+        assignment,
+        limit,
+        hasMore: rows.length > limit,
+        items: rows.slice(0, limit).map(taskPresent),
+      };
+    });
   });
 
   app.post('/api/flow-tasks', async (req, reply) => {
