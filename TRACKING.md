@@ -2530,4 +2530,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revalidar grants e escopos correntes em listagem/detalhe/timeline, aceite, mensagens simuladas/entrega/retry e leitura/escrita da requisição.
 - [x] Revalidar `contact.sensitive.read` antes de selecionar dados de saúde; preservar envio apenas simulado.
 - [x] Parecer focal e inventário semântico atualizados; `git diff --check`; nenhum teste local dedicado.
-- [ ] CI pendente; auditoria semântica global e gates do primeiro cliente seguem abertos, sem mudanças de produção.
+- [x] CI `53f0e62` passou 5/5 nos runs push/PR `49764806494`/`49764818301`; não prova a interleaving específica.
+- [ ] Auditoria semântica global e gates do primeiro cliente seguem abertos, sem mudanças de produção.
