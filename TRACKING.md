@@ -2343,3 +2343,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 
 - [x] Conferido source: `App.tsx:330` é Sair; `App.tsx:291` renderiza `CentralDisparos`; corrigida a referência no gap map.
 - [x] Mantidas classificação PARCIAL e gates de envio real BL-08/BL-10; nenhum comportamento alterado.
+
+## GATE-04 · read-back público anônimo · 2026-12-16 04:36 UTC
+
+- [x] `/` e `/api/health/ready`: HTTP 200; página MVP local/dados fictícios/noindex e readiness schema 0058.
+- [x] HSTS ausente; CSP/nosniff/DENY/no-referrer presentes. Ray IDs registrados em `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0436UTC.md`.
+- [ ] GATE-04 permanece aberto: digest servido não identificado e origem não corresponde a release comprovada. Nenhum acesso autenticado ou alteração remota.

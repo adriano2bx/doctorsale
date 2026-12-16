@@ -1734,3 +1734,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - A linha DSP/LST do mapa citava `App.tsx:330` como tela em construção. Read-back atual confirma `App.tsx:330` como botão Sair e `App.tsx:291` como render da `CentralDisparos`; corrigida a referência, sem mudar comportamento ou classificação PARCIAL.
 - Envio real continua GATED por provedores/autorização; a correção elimina somente uma afirmação factual desatualizada.
+
+## GATE-04 · origem pública · rechecagem somente leitura · 2026-12-16 04:36 UTC
+
+- GET HTTPS anônimo confirmou HTTP 200 para raiz e readiness; a raiz continua `MVP local (dados fictícios)`/`noindex`, readiness `0058_dsp_campaign_permanent_gate`, HSTS ausente e demais headers observados CSP/nosniff/DENY/no-referrer. Evidência e Ray IDs em `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0436UTC.md`.
+- Digest publicado continua desconhecido. GATE-04 e primeiro cliente NÃO LIBERADOS; nenhuma alteração em host, EasyPanel, DNS, banco ou volumes.
