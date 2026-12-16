@@ -1828,6 +1828,12 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Listagem, upload, conteúdo e exclusão de arquivos de produto revalidam `products.files.manage` sob lock compartilhado; upload revalida nas fases pré-parse, pré-scanner, reserva/finalização e leitura mantém lock ao obter bytes.
 - Parecer `docs/qa/PRD05-PRODUCT-FILES-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; fixture existente usa grants sintéticos. Não foram adicionados nem executados testes localmente.
 - CI do código `4348618` passou 5/5 no push `49743625291` e PR `49743633961`; a suíte não prova a interleaving. PRD-05, revisão semântica global e primeiro cliente permanecem não liberados. Sem alteração em servidor/EasyPanel/DNS/banco/volumes.
+
+## CTT-16 · autorização e serialização do scheduler de status · 2026-12-16
+
+- GET/PUT da configuração revalidam grants atuais sob lock compartilhado. Atualização do prazo serializa com o sweep por tenant.
+- Parecer `docs/qa/CTT16-CONTACT-STATUS-AUTOMATION-AUTHORIZATION-RACE-REVIEW-20261216.md`; CTT-16 continua PRONTO conforme gap map, sem alterar o rótulo.
+- CI `d436203` passou 5/5 no push `49744913246` e PR `49744921516`; testes locais não foram executados/adicionados e CI não prova interleaving. Auditoria global e gates do primeiro cliente continuam abertos; servidor/EasyPanel/DNS/banco/volumes intocados.
 ## CONV-12 / EML · revogação concorrente durante gravação · 2026-12-16
 
 - Cinco operações em Pendentes e Meus E-mails agora adquirem lock compartilhado de autorização, recarregam estado/grants/visão e só então executam a escrita; escopo/ownership/tenant permanecem validados. Parecer `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216.md` e revisões específicas atualizados.

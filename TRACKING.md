@@ -2482,3 +2482,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar parecer e reconciliar inventário/gap map sem alterar status de produto.
 - [x] Fixture existente usa perfil/grant sintético; nenhum teste local adicionado/executado. CI `4348618` passou 5/5 no push `49743625291` e PR `49743633961`; não demonstra interleaving específica.
 - [ ] Provider/antimalware/hosting e primeiro cliente seguem sem homologação; revisão semântica global continua incompleta. Servidor/EasyPanel/DNS/banco/volumes intocados.
+
+## CTT-16 · revogação de acesso e configuração concorrente do scheduler · 2026-12-16
+- [x] Revalidar `access.view`/`access.manage` sob lock compartilhado na leitura/escrita da configuração.
+- [x] Serializar atualização de prazo com lock do sweep do tenant; registrar parecer/inventário sem alterar status PRONTO de CTT-16.
+- [x] Nenhum teste local adicionado/executado. CI `d436203` passou 5/5 no push `49744913246` e PR `49744921516`; não cobre especificamente a corrida.
+- [ ] Scheduler/observabilidade e gates globais do primeiro cliente permanecem pendentes; servidor/EasyPanel/DNS/banco/volumes intocados.
