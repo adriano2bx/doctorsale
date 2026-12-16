@@ -487,7 +487,7 @@ export function buildApp(
     }
     return {
       ...p,
-      profile: { ...p.profile, isMaster: access.isMaster },
+      profile: { id: access.profileId, name: access.profileName, isMaster: access.isMaster },
       permissions: access.permissions,
       contactView: access.contactView,
       conversationView: access.conversationView,
@@ -505,7 +505,7 @@ export function buildApp(
     if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
     const current: Principal = {
       ...p,
-      profile: { ...p.profile, isMaster: access.isMaster },
+      profile: { id: access.profileId, name: access.profileName, isMaster: access.isMaster },
       permissions: access.permissions,
       conversationView: access.conversationView,
       contactView: access.contactView,
