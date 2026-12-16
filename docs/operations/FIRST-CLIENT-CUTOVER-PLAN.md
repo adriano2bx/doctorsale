@@ -2,7 +2,7 @@
 
 **Estado:** plano local para revisão; nenhuma alteração remota autorizada ou executada.  
 **Candidato verificado:** PR #1, branch `codex/prod-readiness-local`; HEAD documental `3820bb8`, última mudança de código `c515c3d`. CI do código `c515c3d`: push `49695115861` e PR `49695123334`, ambos passaram 5/5 jobs: backend Node 22/PostgreSQL 16, frontend, secret scan, Compose guards e build/scan OCI/SBOM. O commit documental `3820bb8` registra essas evidências e não altera código/imagens. O PR continua OPEN/DRAFT.
-**Trabalho local em andamento:** após esse CI, a revisão focal de CPB-27/ORC-02 encontrou e corrigiu uma corrida entre associação de categoria e inativação de design. A regressão PostgreSQL determinística aguarda CI. O commit de código ainda não está enviado quando este plano foi atualizado.
+**Trabalho local subsequente:** o commit `7ffa7e3` corrige a corrida entre associação de categoria e inativação de design; CI push `49696645736` e PR `49696652846` passaram 5/5 jobs cada, incluindo backend PostgreSQL 16. Isso não muda os gates comerciais/operacionais, não atualiza o serviço público e não autoriza corte.
 **Regra de proteção:** não modificar o projeto EasyPanel atual, seus containers, volumes, rotas, banco ou serviços de terceiros.
 
 ## Objetivo
