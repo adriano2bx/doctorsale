@@ -2384,3 +2384,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 
 - [x] Plano distingue HEAD documental `af76049` do código candidato `693e8e5`; CI push `49724603610` e PR `49724614350` passaram 5/5.
 - [ ] Primeiro cliente continua NÃO LIBERADO. PR draft, sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.
+
+## CTT-21 · corrida de autorização e escopo do responsável · 2026-12-16
+
+- [x] Achado focal: a sessão pré-transação podia ficar obsoleta durante revogação de grant/visão; responsável podia não ter acesso efetivo ou escopo do contato.
+- [x] Criação/conclusão agora tomam lock compartilhado, recarregam o ator efetivo; responsável ativo, permissão sensível e visão do contato são validados sob o mesmo lock. Sem grants ou requisitos alterados. Parecer `docs/qa/CONTACT-ACTIVITIES-AUTHORIZATION-RACE-REVIEW-20261216.md`.
+- [x] Inventário e gap map registram o limite; `git diff --check` limpo.
+- [ ] CI do commit da correção pendente. CTT-21/C-08 seguem PARCIAIS; automação externa segue gated; revisão semântica global e primeiro cliente continuam não liberados. Sem mudança no servidor/EasyPanel.

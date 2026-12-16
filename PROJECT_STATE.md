@@ -1770,3 +1770,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Plano distingue agora HEAD documental `af760491eec3e48a0aa935e8c5b28d49987c9a52` e candidato de código `693e8e5ee4903cb32be97873dc77bb56e0525f05`. CI do `af76049`: push `49724603610` e PR `49724614350`, ambos 5/5 (backend/PostgreSQL, frontend, Compose, secret scan, OCI/SBOM/proxy).
 - PR #1 segue OPEN/DRAFT e `main` em `d5cd61570f767356c6ba91e914e8f789c7cc897e`; nenhum merge/deploy/servidor alterado. Primeiro cliente NÃO LIBERADO pelos gates externos e semânticos já registrados.
+
+## CTT-21 · revalidação de autorização e responsável · 2026-12-16
+
+- Revisão focal encontrou TOCTOU nas gravações de atividade: grants e `contactView` vinham do principal pré-transação, sem serialização com alterações administrativas; a criação também aceitava responsável cujo acesso efetivo/visão não alcançava o contato.
+- `contact-activities.ts` agora compartilha o advisory lock de autorização, relê o acesso do ator e responsável, mantém `contact.write`/`contact.sensitive.read` e verifica a visão do responsável até o commit. Sem grant novo ou ampliado. Parecer `docs/qa/CONTACT-ACTIVITIES-AUTHORIZATION-RACE-REVIEW-20261216.md`; CTT-21/C-08 continuam PARCIAIS pela automação de canal gated, permissão de catálogo sem decisão e revisão global incompleta.
+- `git diff --check` passou; testes locais não executados. CI ainda pendente para esta alteração. Nenhuma alteração no servidor/EasyPanel/DNS/banco/volumes.

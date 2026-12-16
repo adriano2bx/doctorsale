@@ -312,3 +312,8 @@ A busca por `requireAuth` no corpo inline retornou 11 candidatos; inspeção man
 ### Revisão focal dos helpers centrais de política · 2026-12-16
 
 Leitura estática de `access-policy.ts`, `access-scope.ts`, `need()`/`loadPrincipal()` e callsites de perfil, convite e grupos. Permissões indisponíveis permanecem negadas pelo gate central mesmo com grant legado; grants comuns são limitados às permissões/visões do ator; escopos preservam vínculos existentes mas bloqueiam novas atribuições fora do alcance; filtros de contato são tenant-scoped. O convite confere grants e visões do perfil alvo. Não identifiquei bypass neste recorte. Relatório `docs/qa/ACCESS-POLICY-CENTRAL-AUTH-REVIEW-20261216.md`; testes existentes não executados nesta revisão. A análise não prova condições de corrida administrativas nem reconcilia cada requisito/handler; `semantic_authorization_reviewed:false` permanece.
+
+
+### Revisão focal · atividades de contato e responsáveis · 2026-12-16
+
+Em `contact-activities.ts`, as gravações de CTT-21 agora revalidam grants e `contact_view` sob o lock de autorização compartilhado usado pelas rotas administrativas. A atribuição confere acesso efetivo do responsável e se a visão dele alcança o contato. Parecer `docs/qa/CONTACT-ACTIVITIES-AUTHORIZATION-RACE-REVIEW-20261216.md`. Sem mudança de permissões; CTT-21/C-08 permanecem PARCIAIS por automação externa gated e revisão global incompleta. CI do código ainda pendente.
