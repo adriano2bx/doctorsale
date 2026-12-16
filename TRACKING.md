@@ -2551,3 +2551,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revalidar `org.view`/`org.manage` e `access.view`/`access.manage` na organização, departamentos/unidades e tipos de atividade dentro da transação.
 - [x] Pareceres focal, inventário e estado atualizados; revisão estática e sem testes locais. CI de `8e1f7a9` passou 5/5 em push/PR; commit integrado `5aa77e0` passou CI push/PR 5/5 (`49771634118`/`49771647948`).
 - [ ] Revisão semântica dos 262 handlers, GATE-03/04 e gates do primeiro cliente continuam abertos. Sem alteração em produção.
+
+## Aproximação visual autenticada ao mockup · 2026-12-16
+- [x] Comparar tela pública autenticada e mockup em desktop 1440×1000 e móvel 390×844; conta sintética sem filas/canais, sem criar registros ou carregar conversas por inferência.
+- [x] Iniciar navegação lateral recolhida abaixo de 1600 px para aproximar o trilho compacto da referência; controle de expansão mantido e responsividade móvel preservada.
+- [x] Registrar escopo, achados e limites em `docs/qa/MOCKUP-VISUAL-ALIGNMENT-20261216.md` sem conteúdo de contato ou screenshots versionadas.
+- [x] Typecheck passou; Vite build passou com saída `/tmp/doctorsale-visual-build` (64 módulos). Build padrão bloqueado por permissões root-owned em `node_modules`/`dist`; permissões não alteradas.
+- [ ] CI do commit de UI/docs pendente; primeiro cliente não liberado por GATE-03/04, revisão semântica dos 262 handlers e gates de aceite/privacidade/fornecedores/hospedagem.

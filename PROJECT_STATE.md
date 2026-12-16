@@ -1943,3 +1943,10 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Organização, unidades/departamentos e catálogo de tipos de atividade revalidam seus grants atuais sob lock dentro da transação.
 - Pareceres `docs/qa/CONTACT-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md` e `docs/qa/ORG-ACTIVITY-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática, sem testes locais. CI de `8e1f7a9` passou 5/5 em push/PR; o commit integrado `5aa77e0` passou CI push/PR 5/5 (`49771634118`/`49771647948`), sem provar especificamente interleavings.
 - Auditoria dos 262 handlers, GATE-03/04 e aceites do primeiro cliente continuam abertos; servidor/EasyPanel/DNS/banco/volumes intocados.
+
+## Aproximação visual ao mockup autenticado · 2026-12-16
+
+- A auditoria comparativa autenticada foi registrada em `docs/qa/MOCKUP-VISUAL-ALIGNMENT-20261216.md`. Conta de avaliação sem canais/filas no escopo; não foram criados dados nem selecionados contatos automaticamente. O mockup permanece preservado.
+- O menu lateral começa compacto em viewports abaixo de 1600 px, aproximando o shell ao trilho de ícones da referência; expansão manual permanece disponível. Responsividade móvel existente foi preservada.
+- Typecheck e build Vite em `/tmp/doctorsale-visual-build` passaram; build padrão bloqueado por diretórios locais `node_modules`/`dist` pertencentes a root. Sem testes locais, merge, deploy ou alterações de produção. CI do novo commit fica pendente.
+- GATE-03/04, auditoria semântica dos 262 handlers e gates do primeiro cliente continuam abertos.

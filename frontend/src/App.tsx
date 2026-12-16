@@ -25,8 +25,8 @@ const InternalChat = lazy(() => import('./InternalChat').then((m) => ({ default:
 const Dashboards = lazy(() => import('./Dashboards').then((m) => ({ default: m.Dashboards })));
 const MeusEmails = lazy(() => import('./EmailQueue').then((m) => ({ default: m.MeusEmails })));
 
-// Abaixo desta largura o menu inicia recolhido, para preservar a área de trabalho.
-const COLLAPSE_BELOW_PX = 1100;
+// A navegação inicia compacta no viewport de referência; o usuário pode expandi-la pelo controle existente.
+const COLLAPSE_BELOW_PX = 1600;
 const appPathname = () => window.location.pathname.replace(/\/+$/, '') || '/';
 // O token no fragment não é enviado em requisições HTTP; removemos o fragmento do histórico ao carregar o app.
 const INVITATION_TOKEN = (() => {
