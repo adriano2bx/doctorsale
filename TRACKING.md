@@ -2420,3 +2420,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Proteger as seis mutações de configuração com lock compartilhado e releitura efetiva de usuário/perfil/grants/escopos dentro da transação; aplicar o escopo atual ao canal/fila e aos vínculos preservados.
 - [x] Atualizar parecer `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`, inventário semântico e gap map. `git diff --check` limpo; nenhuma chave/permissão ou requisito foi criado.
 - [x] CI Node 22/PostgreSQL e demais jobs do código `9fd9d0c` passaram 5/5 no push `49734720501` e PR `49734724131`; nenhum teste novo/local executado e CI não prova por si só a corrida específica. Revisão global de 262 handlers incompleta; primeiro cliente NÃO LIBERADO. Sem deploy/servidor.
+
+## GATE-03/04 · rechecagem pública e direta de readiness · 2026-12-16 06:30 UTC
+- [x] Repetir GET somente leitura pelo domínio e via `--resolve` para o IP de origem: ambos 200, schema `0058`; origem respondeu `server: nginx`; HSTS ausente nas duas respostas.
+- [x] Registrar evidência em `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261216-0630UTC.md`. Digest da versão servida não identificado; GATE-03/04 abertos.
+- [x] Não houve alteração em servidor/EasyPanel/DNS/banco/volumes nem em serviços existentes.

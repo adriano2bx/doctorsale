@@ -1,6 +1,6 @@
 # Mapa de lacunas de prontidão · DoctorSale
 
-> Rechecagem GATE-04 2026-12-16 04:51 UTC: origem HTTP 200, readiness `0058`, HSTS ausente e CSP diverge da candidata. A candidata emite HSTS e o smoke CI testa root/API/upload (CI `e190728` verde); o remoto não está comprovadamente executando essa build. Evidência `PUBLIC-ORIGIN-READONLY-CHECK-20261216-0451UTC.md`; host intocado.
+> Rechecagem GATE-03/04 2026-12-16 06:30 UTC: GET via Cloudflare e direto ao IP `2.25.146.62` responderam 200 e schema `0058`; a origem é diretamente acessível. HSTS ausente em ambos; CSP idêntica neste endpoint. Digest servido não identificado. Evidência `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261216-0630UTC.md`; nenhuma alteração no host.
 
 > Rechecagem GATE-04 2026-12-16 04:36 UTC: domínio permanece na avaliação/noindex, readiness schema `0058`, HSTS ausente e digest publicado não identificado. Evidência `PUBLIC-ORIGIN-READONLY-CHECK-20261216-0436UTC.md`; sem acesso autenticado ou escrita remota.
 

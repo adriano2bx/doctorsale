@@ -1811,3 +1811,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Seis mutações em `channels.ts` passam a tomar lock compartilhado e recarregar usuário/perfil/grants/escopo efetivos antes de alterar configuração; filtros de canal/fila e preservação de relações ocultas passam a usar o acesso corrente.
 - Parecer `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`, inventário semântico e gap map atualizados. `git diff --check` passou; nenhum teste adicionado/executado localmente. CI do código `9fd9d0c` passou 5/5 no push `49734720501` e PR `49734724131`; a suíte existente não é teste específico da corrida.
 - Sem mudança de grants ou requisitos. Primeiro cliente segue NÃO LIBERADO; sem alteração em produção/servidor/EasyPanel/DNS/banco/volumes.
+
+## Rechecagem GATE-03/04 · origem direta e versão servida · 2026-12-16 06:30 UTC
+
+- GET de readiness pelo domínio via Cloudflare e pelo IP de origem `2.25.146.62` responderam 200 e `schema=0058_dsp_campaign_permanent_gate`. Resposta direta veio de `nginx`, confirmando contorno da edge; HSTS ausente nas duas respostas.
+- Relatório `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261216-0630UTC.md`. Read-only, sem sessão ou escrita. GATE-03 e GATE-04 permanecem abertos; nenhum acesso de escrita ao servidor.
