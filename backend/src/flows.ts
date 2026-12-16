@@ -871,6 +871,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     if (!kind) invalid('kind');
     const name = reqText(b.name, 'name', 3, 80);
     const id = await tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       const row = (await c.query(
         'INSERT INTO public.flow_definitions (organization_id, kind, name, active) VALUES ($1, $2, $3, false) RETURNING id',
         [p.orgId, kind, name])).rows[0];
@@ -893,6 +894,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
       : b.defaultResponsibleUserId === null ? null : uuidValue(b.defaultResponsibleUserId, 'defaultResponsibleUserId');
     if (name === undefined && b.active === undefined && !hasDefaultResponsible) invalid('corpo');
     return tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       const def = await definitionRow(c, p.orgId, id);
       if (hasDefaultResponsible) {
         if (def.kind !== 'process') invalid('defaultResponsibleUserId');
@@ -932,6 +934,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     if (!role) invalid('role');
     if (b.position !== undefined) intValue(b.position, 'position', 1, 1000);
     const created = await tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       const def = await definitionRow(c, p.orgId, defId);
       if (!(ROLES_BY_KIND[def.kind as Kind] as readonly string[]).includes(role)) invalid('role');
       const existing = await stagesOf(c, p.orgId, defId);
@@ -971,6 +974,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
       invalid('corpo');
     }
     return tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       const def = await definitionRow(c, p.orgId, defId);
       const existing = await stagesOf(c, p.orgId, defId);
       const target = existing.find((s) => s.id === stageId);
@@ -1026,6 +1030,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const b = bodyOf(req.body, ['label']);
     const label = reqText(b.label, 'label', 3, 120);
     const created = await tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       await definitionRow(c, p.orgId, defId);
       const stage = (await c.query(
         'SELECT role FROM public.flow_stages WHERE organization_id = $1 AND id = $2 AND definition_id = $3',
@@ -1058,6 +1063,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     if (b.active !== undefined && typeof b.active !== 'boolean') invalid('active');
     if (label === undefined && b.active === undefined) invalid('corpo');
     return tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       await definitionRow(c, p.orgId, defId);
       const n = (await c.query(
         `UPDATE public.flow_stage_checklist_items SET label = COALESCE($4, label), active = COALESCE($5, active), updated_at = now()
@@ -1077,6 +1083,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const kind = b.kind === 'loss' || b.kind === 'cancel' ? b.kind : invalid('kind');
     const name = reqText(b.name, 'name', 3, 80);
     const id = await tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       const row = (await c.query(
         'INSERT INTO public.flow_close_reasons (organization_id, kind, name, active) VALUES ($1, $2, $3, true) RETURNING id',
         [p.orgId, kind, name])).rows[0];
@@ -1095,6 +1102,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     if (b.active !== undefined && typeof b.active !== 'boolean') invalid('active');
     if (name === undefined && b.active === undefined) invalid('corpo');
     return tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       const n = (await c.query(
         'UPDATE public.flow_close_reasons SET name = COALESCE($3, name), active = COALESCE($4, active), updated_at = now() WHERE organization_id = $1 AND id = $2',
         [p.orgId, id, name ?? null, typeof b.active === 'boolean' ? b.active : null])).rowCount;
@@ -1376,12 +1384,12 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
   });
 
   app.patch('/api/flows/:id', async (req) => {
-    const p = await requireAuth(req);
-    need(p, 'flow.edit');
+    const initial = await requireAuth(req);
+    need(initial, 'flow.edit');
     const id = uuidParam((req.params as { id: string }).id);
     const b = bodyOf(req.body, ['title', 'contactId', 'companyId', 'valueCents', 'expectedCloseOn', 'observations', 'expectedVersion']);
-    if (b.valueCents !== undefined) need(p, 'flow.value.view');
-    if (b.contactId !== undefined || b.companyId !== undefined) need(p, 'contact.read');
+    if (b.valueCents !== undefined) need(initial, 'flow.value.view');
+    if (b.contactId !== undefined || b.companyId !== undefined) need(initial, 'contact.read');
     const version = intValue(b.expectedVersion, 'expectedVersion', 1, 1_000_000);
     const title = b.title === undefined ? undefined : reqText(b.title, 'title', 3, 120);
     const contactId = b.contactId === undefined ? undefined : (b.contactId === null ? null : uuidValue(b.contactId, 'contactId'));
@@ -1389,7 +1397,10 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const valueCents = b.valueCents === undefined ? undefined : (b.valueCents === null ? null : intValue(b.valueCents, 'valueCents', 0, 100_000_000_000));
     const expectedCloseOn = b.expectedCloseOn === undefined ? undefined : dateValue(b.expectedCloseOn, 'expectedCloseOn');
     const observations = b.observations === undefined ? undefined : optText(b.observations, 'observations', 1, 1000);
-    await tx(pool, p.orgId, async (c) => {
+    await tx(pool, initial.orgId, async (c) => {
+      const p = await lockAndLoadFlowRead(c, initial, 'flow.edit');
+      if (b.valueCents !== undefined && !has(p, 'flow.value.view')) forbidden();
+      if ((b.contactId !== undefined || b.companyId !== undefined) && !has(p, 'contact.read')) forbidden();
       const f = await lockFlow(c, p, id);
       if (f.status !== 'open') conflict('flow_closed', 'Flow encerrado não pode ser editado');
       if (f.version !== version) conflict('version_conflict', 'Flow alterado por outra operação; recarregue o card');
@@ -1426,19 +1437,23 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
       await timeline(c, p, { type: 'edited', flow: id, fields: changed });
       await audited(c, p, 'flow_edited', 'flow', id, { count: changed.length, version: version + 1 });
     });
-    return tx(pool, p.orgId, (c) => flowDetail(c, p, id));
+    return tx(pool, initial.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, initial);
+      return flowDetail(c, current, id);
+    });
   });
 
   app.put('/api/flows/:id/assignment', async (req) => {
-    const p = await requireAuth(req);
-    need(p, 'flow.assign');
+    const initial = await requireAuth(req);
+    need(initial, 'flow.assign');
     const id = uuidParam((req.params as { id: string }).id);
     const b = bodyOf(req.body, ['responsibleUserId', 'userIds', 'groupIds', 'expectedVersion']);
     const version = intValue(b.expectedVersion, 'expectedVersion', 1, 1_000_000);
     const responsible = uuidValue(b.responsibleUserId, 'responsibleUserId');
     const userIds = idList(b.userIds, 'userIds', MAX_ASSIGNEES).filter((u) => u !== responsible);
     const groupIds = idList(b.groupIds, 'groupIds', MAX_ASSIGNEES);
-    await tx(pool, p.orgId, async (c) => {
+    await tx(pool, initial.orgId, async (c) => {
+      const p = await lockAndLoadFlowRead(c, initial, 'flow.assign');
       const f = await lockFlow(c, p, id);
       if (f.status !== 'open') conflict('flow_closed', 'Flow encerrado não pode ser reatribuído');
       if (f.version !== version) conflict('version_conflict', 'Flow alterado por outra operação; recarregue o card');
@@ -1458,16 +1473,20 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
       await timeline(c, p, { type: 'assigned', flow: id, fields: ['responsible'] });
       await audited(c, p, 'flow_assigned', 'flow', id, { count: userIds.length + groupIds.length, version: version + 1 });
     });
-    return tx(pool, p.orgId, (c) => flowDetail(c, p, id));
+    return tx(pool, initial.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, initial);
+      return flowDetail(c, current, id);
+    });
   });
 
   app.put('/api/flows/:id/tags', async (req) => {
-    const p = await requireAuth(req);
-    need(p, 'flow.edit');
+    const initial = await requireAuth(req);
+    need(initial, 'flow.edit');
     const id = uuidParam((req.params as { id: string }).id);
     const b = bodyOf(req.body, ['tagIds']);
     const tagIds = idList(b.tagIds, 'tagIds', MAX_TAGS);
-    await tx(pool, p.orgId, async (c) => {
+    await tx(pool, initial.orgId, async (c) => {
+      const p = await lockAndLoadFlowRead(c, initial, 'flow.edit');
       await lockFlow(c, p, id);
       if (tagIds.length) {
         const found = (await c.query(
@@ -1486,12 +1505,15 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
       await timeline(c, p, { type: 'tag_changed', flow: id, fields: ['tags'] });
       await audited(c, p, 'flow_tags_updated', 'flow', id, { count: tagIds.length });
     });
-    return tx(pool, p.orgId, (c) => flowDetail(c, p, id));
+    return tx(pool, initial.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, initial);
+      return flowDetail(c, current, id);
+    });
   });
 
   app.post('/api/flows/:id/move', async (req) => {
-    const p = await requireAuth(req);
-    need(p, 'flow.move');
+    const initial = await requireAuth(req);
+    need(initial, 'flow.move');
     const id = uuidParam((req.params as { id: string }).id);
     const b = bodyOf(req.body, ['stageId', 'closeReasonId', 'closeWithPending', 'expectedVersion']);
     const version = intValue(b.expectedVersion, 'expectedVersion', 1, 1_000_000);
@@ -1499,7 +1521,8 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const reasonId = b.closeReasonId === undefined || b.closeReasonId === null ? null : uuidValue(b.closeReasonId, 'closeReasonId');
     if (b.closeWithPending !== undefined && typeof b.closeWithPending !== 'boolean') invalid('closeWithPending');
     const closeWithPending = b.closeWithPending === true;
-    return tx(pool, p.orgId, async (c) => {
+    return tx(pool, initial.orgId, async (c) => {
+      const p = await lockAndLoadFlowRead(c, initial, 'flow.move');
       const f = await lockFlow(c, p, id);
       if (f.status !== 'open') conflict('flow_closed', 'Flow encerrado não muda de etapa');
       if (f.version !== version) conflict('version_conflict', 'Flow alterado por outra operação; recarregue o card');
@@ -1553,13 +1576,14 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
   });
 
   app.post('/api/flows/:id/checklist/:itemId/complete', async (req) => {
-    const p = await requireAuth(req);
+    const initial = await requireAuth(req);
     const params = req.params as { id: string; itemId: string };
     const id = uuidParam(params.id);
     const itemId = uuidParam(params.itemId);
     const b = bodyOf(req.body, ['note']);
     const note = optText(b.note, 'note', 1, 500);
-    return tx(pool, p.orgId, async (c) => {
+    return tx(pool, initial.orgId, async (c) => {
+      const p = await lockAndLoadFlowRead(c, initial, null);
       const f = await lockAssignedChecklistFlow(c, p, id, itemId);
       if (f.status !== 'open') conflict('flow_closed', 'Flow encerrado não altera checklist');
       const item = (await c.query(
@@ -1584,11 +1608,12 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
   });
 
   app.post('/api/flows/:id/checklist/:itemId/reopen', async (req) => {
-    const p = await requireAuth(req);
+    const initial = await requireAuth(req);
     const params = req.params as { id: string; itemId: string };
     const id = uuidParam(params.id);
     const itemId = uuidParam(params.itemId);
-    return tx(pool, p.orgId, async (c) => {
+    return tx(pool, initial.orgId, async (c) => {
+      const p = await lockAndLoadFlowRead(c, initial, null);
       const f = await lockAssignedChecklistFlow(c, p, id, itemId);
       if (f.status !== 'open') conflict('flow_closed', 'Flow encerrado não altera checklist');
       const current = (await c.query(
@@ -1690,6 +1715,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const sourceId = uuidValue(b.sourceDefinitionId, 'sourceDefinitionId');
     const targetId = uuidValue(b.targetDefinitionId, 'targetDefinitionId');
     const id = await tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       // Modelo inexistente, de outra organização ou de tipo incompatível: mesma resposta de validação (não vaza existência).
       const src = (await c.query('SELECT kind FROM public.flow_definitions WHERE organization_id = $1 AND id = $2', [p.orgId, sourceId])).rows[0];
       if (!src || src.kind !== 'opportunity') invalid('sourceDefinitionId');
@@ -1711,6 +1737,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const b = bodyOf(req.body, ['targetDefinitionId']);
     const targetId = uuidValue(b.targetDefinitionId, 'targetDefinitionId');
     return tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       const rule = await ruleRow(c, p.orgId, id, true);
       if (rule.active) conflict('rule_active', 'Desative a regra antes de trocar o destino');
       const dst = (await c.query('SELECT kind FROM public.flow_definitions WHERE organization_id = $1 AND id = $2', [p.orgId, targetId])).rows[0];
@@ -1777,6 +1804,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     if (typeof b.reviewToken !== 'string' || !/^[0-9a-f]{64}$/.test(b.reviewToken)) invalid('reviewToken');
     const token = b.reviewToken;
     return tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       const rule = await ruleRow(c, p.orgId, id, true);
       if (rule.active) return presentRule(rule);
       const stage = await firstOpenStage(c, p.orgId, rule.target_definition_id);
@@ -1798,6 +1826,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const id = uuidParam((req.params as { id: string }).id);
     bodyOf(req.body, []);
     return tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, 'flow.config.manage');
       const rule = await ruleRow(c, p.orgId, id, true);
       if (!rule.active) return presentRule(rule);
       await c.query('UPDATE public.flow_automation_rules SET active = false WHERE organization_id = $1 AND id = $2', [p.orgId, id]);
@@ -1864,6 +1893,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const p = await requireAuth(req);
     const id = uuidParam((req.params as { id: string }).id);
     return tx(pool, p.orgId, async (c) => {
+      await lockAndLoadFlowRead(c, p, null);
       const P = new Params();
       const idRef = P.add(id);
       const orgRef = P.add(p.orgId);
@@ -1958,22 +1988,24 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const details = optText(b.details, 'details', 1, 1000);
     const flowId = b.flowId === undefined || b.flowId === null ? null : uuidValue(b.flowId, 'flowId');
     const id = await tx(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, p, 'flow.task.manage');
+      if (assignee !== current.userId && !has(current, 'flow.task.assign')) forbidden();
       if (flowId) {
         const P = new Params();
         const idRef = P.add(flowId);
         const orgRef = P.add(p.orgId);
-        const vis = visibleSql(widestScope(p), 'f', p.userId, P);
+        const vis = visibleSql(widestScope(current), 'f', current.userId, P);
         if (!(await c.query(`SELECT 1 FROM public.flows f WHERE f.organization_id = ${orgRef} AND f.id = ${idRef}::uuid AND ${vis}`, P.values)).rowCount) {
           notFound();
         }
       }
-      await activeUserIds(c, p.orgId, [assignee]);
+      await activeUserIds(c, current.orgId, [assignee]);
       const row = (await c.query(
         `INSERT INTO public.flow_tasks (organization_id, created_by_user_id, assignee_user_id, flow_id, activity_type, title, details, due_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [p.orgId, p.userId, assignee, flowId, activityType, title, details, due.toISOString()])).rows[0];
-      if (flowId) await timeline(c, p, { type: 'task_created', flow: flowId, task: row.id });
-      await audited(c, p, 'flow_task_created', 'flow_task', row.id, { count: assignee === p.userId ? 0 : 1 });
+        [current.orgId, current.userId, assignee, flowId, activityType, title, details, due.toISOString()])).rows[0];
+      if (flowId) await timeline(c, current, { type: 'task_created', flow: flowId, task: row.id });
+      await audited(c, current, 'flow_task_created', 'flow_task', row.id, { count: assignee === current.userId ? 0 : 1 });
       return row.id as string;
     });
     return reply.code(201).send({ id, title, activityType, dueAt: due.toISOString(), status: 'open', flowId, assigneeUserId: assignee });
@@ -1986,13 +2018,14 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const b = bodyOf(req.body, ['note']);
     const note = optText(b.note, 'note', 1, 500);
     return tx(pool, p.orgId, async (c) => {
-      const t = await lockTask(c, p, id);
+      const current = await lockAndLoadFlowRead(c, p, 'flow.task.manage');
+      const t = await lockTask(c, current, id);
       if (t.status !== 'open') conflict('already_done', 'Tarefa já concluída');
       await c.query(
         `UPDATE public.flow_tasks SET status = 'done', completed_at = now(), completed_by_user_id = $3, completion_note = $4, updated_at = now()
-         WHERE organization_id = $1 AND id = $2`, [p.orgId, id, p.userId, note]);
-      if (t.flow_id) await timeline(c, p, { type: 'task_completed', flow: t.flow_id, task: id });
-      await audited(c, p, 'flow_task_completed', 'flow_task', id, { count: 1 });
+         WHERE organization_id = $1 AND id = $2`, [current.orgId, id, current.userId, note]);
+      if (t.flow_id) await timeline(c, current, { type: 'task_completed', flow: t.flow_id, task: id });
+      await audited(c, current, 'flow_task_completed', 'flow_task', id, { count: 1 });
       return { id, status: 'done' };
     });
   });
@@ -2002,13 +2035,14 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     need(p, 'flow.task.manage');
     const id = uuidParam((req.params as { id: string }).id);
     return tx(pool, p.orgId, async (c) => {
-      const t = await lockTask(c, p, id);
+      const current = await lockAndLoadFlowRead(c, p, 'flow.task.manage');
+      const t = await lockTask(c, current, id);
       if (t.status !== 'done') conflict('not_done', 'Tarefa não está concluída');
       await c.query(
         `UPDATE public.flow_tasks SET status = 'open', completed_at = NULL, completed_by_user_id = NULL, completion_note = NULL, updated_at = now()
-         WHERE organization_id = $1 AND id = $2`, [p.orgId, id]);
-      if (t.flow_id) await timeline(c, p, { type: 'task_reopened', flow: t.flow_id, task: id });
-      await audited(c, p, 'flow_task_reopened', 'flow_task', id, { count: 1 });
+         WHERE organization_id = $1 AND id = $2`, [current.orgId, id]);
+      if (t.flow_id) await timeline(c, current, { type: 'task_reopened', flow: t.flow_id, task: id });
+      await audited(c, current, 'flow_task_reopened', 'flow_task', id, { count: 1 });
       return { id, status: 'open' };
     });
   });
