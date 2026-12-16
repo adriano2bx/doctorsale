@@ -5,7 +5,7 @@ import { audit } from './audit.js';
 import { HttpError, withTenant } from './db.js';
 import type { Permission } from './permissions.js';
 import type { Principal } from './app.js';
-import { contactVisibilitySql } from './access-scope.js';
+import { contactVisibilitySql, loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 
 const BATCH_SIZE = 500;
 interface Deps {
@@ -127,6 +127,14 @@ export function registerActivityReminderRoutes(app: FastifyInstance, { pool, req
     const id = (req.params as { id:string }).id;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new HttpError(404,'not_found','Notificação não encontrada');
     return withTenant(pool, p.orgId, async (c) => {
+      // Serialize this write with profile, user and group access changes, then
+      // use the current grants and contact view rather than the session snapshot.
+      await lockUserAccessForWrite(c, p.orgId);
+      const access = await loadUserAccess(c, p.userId);
+      if (!access?.userActive) throw new HttpError(401,'unauthenticated','Sessão inválida');
+      if (!access.profileActive || !access.permissions.has('contact.read') || !access.permissions.has('contact.sensitive.read')) {
+        throw new HttpError(403,'forbidden','Permissão insuficiente');
+      }
       // Serialize the visibility check with account-manager changes. Otherwise a
       // concurrent reassignment can make an out-of-scope notification markable.
       const visible = (await c.query<{ id:string }>(
@@ -134,7 +142,7 @@ export function registerActivityReminderRoutes(app: FastifyInstance, { pool, req
           JOIN public.contact_activities a ON a.id=n.activity_id AND a.organization_id=n.organization_id
           JOIN public.contacts ct ON ct.id=a.contact_id AND ct.organization_id=a.organization_id
          WHERE n.id=$1 AND n.organization_id=$2 AND n.recipient_user_id=$3
-           AND ${contactVisibilitySql('ct',p.contactView,4,5)} FOR UPDATE OF ct,n`,
+           AND ${contactVisibilitySql('ct',access.contactView,4,5)} FOR UPDATE OF ct,n`,
         [id,p.orgId,p.userId,p.orgId,p.userId],
       )).rows[0];
       if (!visible) throw new HttpError(404,'not_found','Notificação não encontrada');

@@ -1799,3 +1799,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Parecer `docs/qa/CONTACT-COMPANY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`; inventário semântico e linhas CTT-18/CTT-23 atualizados sem promover os estados.
 - Nenhum teste adicionado ou executado localmente; `git diff --check` passou. CI código `c6efc83` passou 5/5 no push `49731410125` e PR `49731416034`. Commits intermediários registram o erro de tipagem e o teste de contrato que orientou a correção final.
 - PR #1 read-back reconciliado: OPEN/DRAFT, HEAD `8af41a4`, base `d5cd615`; corpo atualizado. Orca e catálogo do portfólio apontam ao mesmo HEAD; CI documental push `49732111007` passou 5/5. Revisão semântica global e primeiro cliente seguem NÃO LIBERADOS; sem alteração em servidor/EasyPanel/DNS/banco/volumes.
+
+## CTT-21 · escrita de leitura de lembrete e revogação concorrente · 2026-12-16
+
+- Revisão focal encontrou que `POST /api/notifications/:id/read` usava grants/`contact_view` capturados antes da transação. Agora a mutação toma o lock compartilhado de acesso, recarrega usuário/perfil/grants/visão e aplica a visão atual na leitura `FOR UPDATE` antes de mudar `read_at`.
+- Parecer `docs/qa/CONTACT-ACTIVITY-REMINDER-READ-AUTHORIZATION-RACE-REVIEW-20261216.md`; inventário semântico e CTT-21 no gap map atualizados. Revisão estática; nenhum teste adicionado/executado, e CI existente não prova especificamente essa corrida. `git diff --check` passou.
+- Primeiro cliente segue NÃO LIBERADO; sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.

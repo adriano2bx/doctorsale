@@ -2410,3 +2410,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Atualizar parecer focal, inventário semântico e gap map CTT-18/CTT-23. `git diff --check` passou; nenhum teste adicionado/executado localmente.
 - [x] CI Node 22/PostgreSQL do código `c6efc83` passou 5/5 no push `49731410125` e PR `49731416034`. Os runs anteriores `937d098` e `ae15c0b` falharam (tipagem e expectativa de contrato, respectivamente); correções reconciliadas no candidato final.
 - [x] Read-back reconciliado: PR #1 OPEN/DRAFT, HEAD `8af41a4`, base `d5cd615`; corpo atualizado, Orca e catálogo do portfólio apontam ao mesmo HEAD. CI documental push `49732111007` passou 5/5; CI do código CRM `49731410125`/`49731416034` passou 5/5. `semantic_authorization_reviewed:false`; primeiro cliente não liberado. Sem merge/deploy/servidor.
+
+## CTT-21 · corrida ao marcar lembrete como lido · 2026-12-16
+- [x] Identificar TOCTOU entre grants/`contact_view` da sessão e gravação de `read_at` em `POST /api/notifications/:id/read`.
+- [x] Revalidar usuário/perfil/permissões e visão sob advisory lock compartilhado, mantendo-o até commit e preservando ownership/tenant/visibilidade. Relatório `docs/qa/CONTACT-ACTIVITY-REMINDER-READ-AUTHORIZATION-RACE-REVIEW-20261216.md`; gap map e inventário semântico reconciliados. `git diff --check` limpo.
+- [ ] Nenhum teste específico foi adicionado/executado; CI da suíte existente não demonstra esta interleaving. Primeiro cliente permanece não liberado; sem merge/deploy/servidor.

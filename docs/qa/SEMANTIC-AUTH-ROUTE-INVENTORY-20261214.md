@@ -329,3 +329,8 @@ Em `contact-activities.ts`, as gravações de CTT-21 agora revalidam grants e `c
 ### Revisão focal · catálogo de tipos de atividade C-08 · 2026-12-16
 
 As quatro rotas administrativas em `activity-types.ts` foram comparadas a C-08/MK-127 e às migrations 0024/0031. Observei sessão, `access.view`/`access.manage`, RLS/`withTenant`, colisões sem sobrescrita e exclusão serializada com `ever_used`; não identifiquei bypass nesta família. A permissão específica continua sem decisão. Parecer `docs/qa/ACTIVITY-TYPES-AUTHORIZATION-REVIEW-20261216.md`. Nenhum teste executado nesta leitura; auditoria global segue `false`.
+
+
+### CTT-21 · leitura do lembrete e revogação concorrente · 2026-12-16
+
+`POST /api/notifications/:id/read` conferia grant e `contact_view` no principal carregado antes da transação. Agora adquire o lock compartilhado de autorização, relê usuário/perfil/grants/visão e usa a visão efetiva na leitura bloqueante da notificação e do contato antes de marcar `read_at`. O escopo continua limitado ao destinatário e ao tenant. Parecer `docs/qa/CONTACT-ACTIVITY-REMINDER-READ-AUTHORIZATION-RACE-REVIEW-20261216.md`. Revisão estática; nenhum teste adicionado/executado. CI existente não demonstra especificamente esta interleaving. `semantic_authorization_reviewed:false` permanece.
