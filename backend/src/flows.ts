@@ -1222,17 +1222,17 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
   });
 
   app.post('/api/flows', async (req, reply) => {
-    const p = await requireAuth(req);
-    need(p, 'flow.create');
+    const initial = await requireAuth(req);
+    need(initial, 'flow.create');
     const b = bodyOf(req.body, ['kind', 'definitionId', 'stageId', 'title', 'contactId', 'companyId', 'conversationId', 'valueCents', 'expectedCloseOn',
       'observations', 'responsibleUserId', 'userIds', 'groupIds']);
     const conversationId = b.conversationId === undefined ? null : uuidValue(b.conversationId, 'conversationId');
     if (conversationId) {
-      need(p, 'conv.view');
-      need(p, 'contact.read');
+      need(initial, 'conv.view');
+      need(initial, 'contact.read');
     }
-    if (b.valueCents !== undefined) need(p, 'flow.value.view');
-    if (b.contactId !== undefined || b.companyId !== undefined) need(p, 'contact.read');
+    if (b.valueCents !== undefined) need(initial, 'flow.value.view');
+    if (b.contactId !== undefined || b.companyId !== undefined) need(initial, 'contact.read');
     const kind = typeof b.kind === 'string' ? enumValue(b.kind, KINDS, 'kind') : undefined;
     if (!kind) invalid('kind');
     const definitionId = uuidValue(b.definitionId, 'definitionId');
@@ -1251,7 +1251,11 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const userIds = idList(b.userIds, 'userIds', MAX_ASSIGNEES);
     const groupIds = idList(b.groupIds, 'groupIds', MAX_ASSIGNEES);
 
-    const id = await tx(pool, p.orgId, async (c) => {
+    const id = await tx(pool, initial.orgId, async (c) => {
+      const p = await lockAndLoadFlowRead(c, initial, 'flow.create');
+      if (conversationId && (!has(p, 'conv.view') || !has(p, 'contact.read'))) forbidden();
+      if (b.valueCents !== undefined && !has(p, 'flow.value.view')) forbidden();
+      if ((contactId || companyId) && !has(p, 'contact.read')) forbidden();
       let accountManagerId: string | null = null;
       if (conversationId) {
         const vis = visibility(p, 'c', 3, { closedByActor: true });
@@ -1354,9 +1358,10 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
       await audited(c, p, 'flow_created', 'flow', row.id, { count: extraUsers.length + groupIds.length });
       return row.id as string;
     });
-    const detail = has(p, 'flow.view')
-      ? await tx(pool, p.orgId, (c) => flowDetail(c, p, id))
-      : { id };
+    const detail = await tx(pool, initial.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, initial, null);
+      return has(current, 'flow.view') ? flowDetail(c, current, id) : { id };
+    });
     return reply.code(201).send(detail);
   });
 
