@@ -91,18 +91,28 @@ async function found(c:pg.PoolClient,orgId:string,t:ActivityTypeRow,snapshot:str
 export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireAuth,need}:Deps):void {
   app.get('/api/contact-activity-types',async req=>{
     const p=await requireAuth(req);need(p,'contact.read');need(p,'contact.sensitive.read');
-    return withTenant(pool,p.orgId,async c=>({items:(await c.query<ActivityTypeRow>(
-      'SELECT id,name,behavior,active FROM public.activity_types WHERE organization_id=$1 AND active ORDER BY sort_order,lower(name)',[p.orgId]
-    )).rows.map(r=>({id:r.id,name:r.name,behavior:r.behavior}))}));
+    return withTenant(pool,p.orgId,async c=>{
+      await lockUserAccessForWrite(c,p.orgId);
+      const access=await loadUserAccess(c,p.userId);
+      if(!access?.userActive)throw new HttpError(401,'unauthenticated','Sessão inválida');
+      if(!access.profileActive||!access.permissions.has('contact.read')||!access.permissions.has('contact.sensitive.read'))throw new HttpError(403,'forbidden','Permissão insuficiente');
+      return {items:(await c.query<ActivityTypeRow>(
+        'SELECT id,name,behavior,active FROM public.activity_types WHERE organization_id=$1 AND active ORDER BY sort_order,lower(name)',[p.orgId]
+      )).rows.map(r=>({id:r.id,name:r.name,behavior:r.behavior}))};
+    });
   });
   app.get('/api/contacts/:id/activities',async req=>{
     const p=await requireAuth(req);need(p,'contact.read');const id=contactId((req.params as {id:string}).id);
     return withTenant(pool,p.orgId,async c=>{
-      const exists=(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount;
+      await lockUserAccessForWrite(c,p.orgId);
+      const access=await loadUserAccess(c,p.userId);
+      if(!access?.userActive)throw new HttpError(401,'unauthenticated','Sessão inválida');
+      if(!access.profileActive||!access.permissions.has('contact.read'))throw new HttpError(403,'forbidden','Permissão insuficiente');
+      const exists=(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ${contactVisibilitySql('ct',access.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount;
       if(!exists)throw new HttpError(404,'not_found','Contato não encontrado');
-      if(!p.permissions.has('contact.sensitive.read'))return {items:[]};
-      const rows=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',p.contactView,1,3)} WHERE a.organization_id=$1 AND a.contact_id=$2 ORDER BY a.occurred_at DESC,a.created_at DESC,a.id DESC LIMIT 100`,[p.orgId,id,p.userId])).rows;
-      return {items:rows.map(row=>map(row,p.permissions.has('contact.sensitive.read')))};
+      if(!access.permissions.has('contact.sensitive.read'))return {items:[]};
+      const rows=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',access.contactView,1,3)} WHERE a.organization_id=$1 AND a.contact_id=$2 ORDER BY a.occurred_at DESC,a.created_at DESC,a.id DESC LIMIT 100`,[p.orgId,id,p.userId])).rows;
+      return {items:rows.map(row=>map(row,access.permissions.has('contact.sensitive.read')))};
     });
   });
   app.post('/api/contacts/:id/activities',async(req,reply)=>{
