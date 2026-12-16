@@ -467,6 +467,26 @@ export function buildApp(
     }
   }
 
+  /** Revalida acesso dentro da transação antes de ler dados do contato e mantém o lock até o fim. */
+  async function lockAndLoadContactRead(c: pg.PoolClient, p: Principal): Promise<Principal> {
+    await lockUserAccessForWrite(c, p.orgId);
+    const access = await loadUserAccess(c, p.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive || !access.permissions.has('contact.read')) {
+      throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    }
+    return {
+      ...p,
+      profile: { ...p.profile, isMaster: access.isMaster },
+      permissions: access.permissions,
+      contactView: access.contactView,
+      conversationView: access.conversationView,
+      channelIds: access.channels.map((x) => x.id),
+      queueIds: access.queues.map((x) => x.id),
+      scope: { channels: access.channels, queues: access.queues },
+    };
+  }
+
   // PERM-01/04: cada recurso de contato/empresa por ID passa pela visão do perfil antes de qualquer handler.
   // A resposta 404 não revela se o registro existe fora do escopo.
   app.addHook('preHandler', async (req) => {
@@ -2517,7 +2537,8 @@ export function buildApp(
     need(p, 'contact.read');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
-      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount) {
+      const current = await lockAndLoadContactRead(c, p);
+      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',current.contactView,2,3)}`,[id,current.orgId,current.userId])).rowCount) {
         throw new HttpError(404, 'not_found', 'Contato não encontrado');
       }
       const items = (await c.query(
@@ -2526,7 +2547,7 @@ export function buildApp(
                 COALESCE(u.full_name,'Sistema') AS "actorName", h.created_at AS "createdAt"
          FROM public.contact_status_history h
          LEFT JOIN public.users u ON u.id=h.actor_user_id AND u.organization_id=h.organization_id
-         WHERE h.organization_id=$1 AND h.contact_id=$2 ORDER BY h.created_at DESC, h.id DESC LIMIT 100`, [p.orgId,id,p.permissions.has('contact.sensitive.read')])).rows;
+         WHERE h.organization_id=$1 AND h.contact_id=$2 ORDER BY h.created_at DESC, h.id DESC LIMIT 100`, [current.orgId,id,current.permissions.has('contact.sensitive.read')])).rows;
       return { items };
     });
   });
@@ -2536,16 +2557,17 @@ export function buildApp(
     need(p, 'contact.read');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
-      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount) {
+      const current = await lockAndLoadContactRead(c, p);
+      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',current.contactView,2,3)}`,[id,current.orgId,current.userId])).rowCount) {
         throw new HttpError(404, 'not_found', 'Contato não encontrado');
       }
       const visibleFields = [
         'fullName','phone','email','emailType','status','origin','relationship','category',
-        ...(p.permissions.has('contact.manager.edit') ? ['accountManager'] : []),
+        ...(current.permissions.has('contact.manager.edit') ? ['accountManager'] : []),
         'professionalActivity','companyId','jobTitle','workMobile','workPhone','workEmail',
         'social.whatsapp','social.linkedin','social.facebook','social.instagram','social.telegram','social.tiktok',
-        ...(p.permissions.has('contact.sensitive.read') ? ['birthDate','cpf','observations'] : []),
-        ...(p.permissions.has('contact.sensitive.read') && p.orgType === 'saude' ? ['convenio','plano','sex'] : []),
+        ...(current.permissions.has('contact.sensitive.read') ? ['birthDate','cpf','observations'] : []),
+        ...(current.permissions.has('contact.sensitive.read') && current.orgType === 'saude' ? ['convenio','plano','sex'] : []),
       ];
       const rows = (await c.query<{ changed_fields: string[]; actor_name: string; created_at: Date }>(
         `SELECT ARRAY(SELECT field FROM unnest(h.changed_fields) AS field WHERE field=ANY($3::text[])) AS changed_fields,
@@ -2554,7 +2576,7 @@ export function buildApp(
            JOIN public.users u ON u.id=h.actor_user_id AND u.organization_id=h.organization_id
           WHERE h.organization_id=$1 AND h.contact_id=$2
             AND h.changed_fields && $3::text[]
-          ORDER BY h.created_at DESC,h.id DESC LIMIT 100`, [p.orgId,id,visibleFields])).rows;
+          ORDER BY h.created_at DESC,h.id DESC LIMIT 100`, [current.orgId,id,visibleFields])).rows;
       return { items: rows.map((row) => ({
         fields: row.changed_fields,
         actorName: row.actor_name,
@@ -2568,14 +2590,15 @@ export function buildApp(
     need(p, 'contact.read');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
-      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount) {
+      const current = await lockAndLoadContactRead(c, p);
+      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',current.contactView,2,3)}`,[id,current.orgId,current.userId])).rowCount) {
         throw new HttpError(404, 'not_found', 'Contato não encontrado');
       }
       const items = (await c.query(
         `SELECT h.kind, h.occurred_at AS "occurredAt", u.full_name AS "actorName"
          FROM public.contact_first_contact_history h
          LEFT JOIN public.users u ON u.id=h.actor_user_id AND u.organization_id=h.organization_id
-         WHERE h.organization_id=$1 AND h.contact_id=$2 ORDER BY h.occurred_at DESC, h.id DESC LIMIT 100`, [p.orgId,id])).rows;
+         WHERE h.organization_id=$1 AND h.contact_id=$2 ORDER BY h.occurred_at DESC, h.id DESC LIMIT 100`, [current.orgId,id])).rows;
       return { items };
     });
   });
@@ -2585,7 +2608,8 @@ export function buildApp(
     need(p, 'contact.read');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
-      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount) {
+      const current = await lockAndLoadContactRead(c, p);
+      if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',current.contactView,2,3)}`,[id,current.orgId,current.userId])).rowCount) {
         throw new HttpError(404, 'not_found', 'Contato não encontrado');
       }
       const items = (await c.query(
@@ -2594,7 +2618,7 @@ export function buildApp(
            FROM public.contact_marketing_consent_events e
            LEFT JOIN public.users u ON u.id=e.actor_user_id AND u.organization_id=e.organization_id
           WHERE e.organization_id=$1 AND e.contact_id=$2
-          ORDER BY e.revision DESC LIMIT 100`, [p.orgId,id])).rows;
+          ORDER BY e.revision DESC LIMIT 100`, [current.orgId,id])).rows;
       return { items };
     });
   });
