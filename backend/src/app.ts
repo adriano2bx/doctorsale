@@ -2898,8 +2898,6 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'contact.read');
     const id = uuidParam((req.params as Record<string, string>).id);
-    const vis = visibility(p, 'c', 2);
-    const contactVis = contactVisibilitySql('ct',p.contactView,2,3);
     // CONV-37 (contrato local): com `q`, busca por palavra no corpo das mensagens dos protocolos visíveis.
     // Sem `q`, a resposta é a de antes. O termo nunca vai para auditoria, logs nem mensagens de erro.
     assertSingleQueryParams(req.url, ['q']);
@@ -2910,6 +2908,10 @@ export function buildApp(
       const len = Array.from(term).length;
       if (len < 2 || len > 100) bad('Termo de busca (q) deve ter de 2 a 100 caracteres');
       return withTenant(pool, p.orgId, async (c) => {
+        const current = await lockAndLoadContactRead(c, p);
+        if (!current.permissions.has('conv.view')) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+        const vis = visibility(current, 'c', 2);
+        const contactVis = contactVisibilitySql('ct',current.contactView,2,3);
         if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVis}`,[id,p.orgId,p.userId])).rowCount) {
           throw new HttpError(404,'not_found','Contato não encontrado');
         }
@@ -2946,6 +2948,10 @@ export function buildApp(
       });
     }
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadContactRead(c, p);
+      if (!current.permissions.has('conv.view')) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+      const vis = visibility(current, 'c', 2);
+      const contactVis = contactVisibilitySql('ct',current.contactView,2,3);
       if (!(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVis}`,[id,p.orgId,p.userId])).rowCount) {
         throw new HttpError(404,'not_found','Contato não encontrado');
       }
