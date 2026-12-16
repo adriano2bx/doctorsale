@@ -2572,3 +2572,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Correção enviada em `a198505`; CI push/PR `49930342809`/`49930351779` passou 5/5 jobs cada.
 - [x] Reconciliação documental `bbfc0cf`; CI push/PR `49930881854`/`49930889365` passou 5/5 jobs cada. Nenhum teste/build local dedicado.
 - [ ] GATE-03/04, revisão semântica global e gates legais/privacidade/fornecedor/aceite do primeiro cliente seguem abertos; sem deploy/alterações em produção.
+
+## Avisos de dados fictícios por modo · 2026-12-16
+- [x] Remover “dados sintéticos” do formulário usado para cadastro de contato real.
+- [x] Distinguir no chat interno a avaliação sintética do uso customer, com texto de minimização de dados; distinguir no disparos a avaliação do aviso de provedor não conectado.
+- [x] Confirmar pelo código que API rejeita canal simulado com `NODE_ENV=production`; nenhum dado de seed pode ser criado por `seed.ts` em produção.
+- [x] `git diff --check`; sem teste/build local dedicado. CI GitHub será executado após o push.
+- [ ] Auditoria ampla e gates de primeiro cliente permanecem abertos; sem deploy/alterações no servidor.

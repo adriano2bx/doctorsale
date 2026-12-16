@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, api, can, type Me } from './api';
+import { isEvaluationBuild } from './deployment-mode';
 import { Icon, type IconName } from './shell';
 
 /*
@@ -701,7 +702,9 @@ export function ListasInteligentes({ me }: { me: Me }) {
       <ModuleHead icon="spark" title="Listas Inteligentes">
         Ofertas e rascunhos locais. Publicar cria um snapshot local: nada é enviado e não há página pública nesta fatia.
       </ModuleHead>
-      <Notice kind="info">Ambiente local com dados fictícios. Esta tela não envia mensagens nem publica ofertas externamente.</Notice>
+      <Notice kind="info">{isEvaluationBuild
+        ? 'Ambiente de avaliação com dados fictícios. Esta tela não envia mensagens nem publica ofertas externamente.'
+        : 'Nenhum provedor de envio está conectado. Esta tela não envia mensagens nem publica ofertas externamente.'}</Notice>
       {flash && <Notice kind={flash.kind}>{flash.text}</Notice>}
 
       <div className="dsp-layout">

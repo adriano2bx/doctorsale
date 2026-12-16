@@ -1967,3 +1967,10 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Reconciliação atual `bbfc0cf`: CI push/PR `49930881854`/`49930889365` também passou 5/5 jobs cada.
 - `git diff --check` limpo. Testes/build locais não executados; validação foi feita pelo CI GitHub.
 - PR #1 permanece OPEN/DRAFT; nenhum deploy, merge ou alteração no servidor.
+
+## Ajustes de avisos visíveis no build customer · 2026-12-16
+
+- Removido o rótulo “dados sintéticos” do cadastro real de contato; o aviso do chat interno agora diferencia avaliação de customer e recomenda minimização de dados pessoais/de saúde.
+- O aviso do módulo de disparos diferencia avaliação de customer e continua informando com clareza que não há provedor conectado nem envio/publicação externa.
+- Canal simulado continua indisponível em produção: a API exige `SIMULATED_CHANNEL=0`, e a configuração rejeita explicitamente sua ativação com `NODE_ENV=production`.
+- `git diff --check` limpo; CI do novo commit pendente. Sem deploy/merge/alteração no servidor.

@@ -788,7 +788,7 @@ function NewContact({ me, inlineCompany, lists, defaults, canOpenDuplicate, onCr
   const submit = (e:React.FormEvent) => {e.preventDefault();void save(false)};
   return (
     <form className="contact-form" onSubmit={submit}>
-      <h3>Novo contato (dados sintéticos)</h3>
+      <h3>Novo contato</h3>
       <label>Nome completo<input value={f.fullName} onChange={(e) => updateField('fullName', e.target.value)} minLength={3} required /></label>
       <label>Telefone<input value={f.phone} onChange={(e) => updateField('phone', e.target.value)} required /></label>
       <label>E-mail<input type="email" value={f.email} onChange={(e) => updateField('email', e.target.value)} /></label>
