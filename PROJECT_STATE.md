@@ -1831,3 +1831,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - POST/PUT/DELETE de respostas rápidas pessoais agora recarregam usuário/perfil/grant sob lock compartilhado dentro da transação. Ownership pessoal e tenant permanecem na condição SQL; nenhum grant foi alterado.
 - Parecer estático `docs/qa/CONV25-PERSONAL-QUICK-REPLIES-AUTHORIZATION-RACE-REVIEW-20261216.md`; `git diff --check` passou. Nenhum teste local adicionado/executado; CI deste diff pendente e não provará a interleaving específica.
 - CONV-25 mantém o status do gap map; auditoria global continua incompleta e primeiro cliente NÃO LIBERADO. Servidor/EasyPanel/DNS/banco/volumes intocados.
+## CHT-01 · revalidação no chat interno legado · 2026-12-16
+
+- Rotas autenticadas de participantes, leitura e envio agora recarregam usuário/perfil/grant sob lock transacional antes da operação. Parecer `docs/qa/CHT01-PERSONAL-CHAT-AUTHORIZATION-RACE-REVIEW-20261216.md`; `conv.chat` segue indisponível e CHT-01 GATED.
+- Alteração não habilita a função nem resolve proposta/retencão/tempo real; revisão estática, sem teste local dedicado. CI deste diff pendente e não provará a interleaving.
+- Primeiro cliente NÃO LIBERADO e auditoria global incompleta; servidor/EasyPanel/DNS/banco/volumes intocados.

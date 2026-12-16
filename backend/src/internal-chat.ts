@@ -13,6 +13,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { audit } from './audit.js';
 import { HttpError, withTenant } from './db.js';
+import { loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 import type { Permission } from './permissions.js';
 import type { Principal } from './app.js';
 
@@ -99,6 +100,16 @@ function decodeCursor(raw: string, pair: string): { t: string; i: string } {
   return { t, i: i.toLowerCase() };
 }
 
+async function lockAndReloadChatAccess(c: pg.PoolClient, p: Principal, need: Deps['need']): Promise<Principal> {
+  await lockUserAccessForWrite(c, p.orgId);
+  const access = await loadUserAccess(c, p.userId);
+  if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+  if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+  const current: Principal = { ...p, profile: { ...p.profile, isMaster: access.isMaster }, permissions: access.permissions };
+  need(current, 'conv.chat');
+  return current;
+}
+
 /** Corpo de envio: exatamente { clientMessageId, body }. Texto é validado após trim. */
 function parseSend(raw: unknown): { clientMessageId: string; body: string } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) invalid('Corpo inválido');
@@ -181,10 +192,12 @@ export function registerInternalChatRoutes(app: FastifyInstance, { pool, require
   app.get('/api/chat/participants', async (req) => {
     const p = await requireAuth(req);
     need(p, 'conv.chat');
-    return withTenant(pool, p.orgId, async (c) => ({
-      items: (await c.query<{ id: string; name: string }>(PARTICIPANTS_SQL, [p.orgId, p.userId])).rows
+    return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadChatAccess(c, p, need);
+      return { items: (await c.query<{ id: string; name: string }>(PARTICIPANTS_SQL, [p.orgId, current.userId])).rows
         .map((r) => ({ id: r.id, name: r.name })),
-    }));
+      };
+    });
   });
 
   app.get('/api/chat/threads/:peerId/messages', async (req) => {
@@ -199,8 +212,9 @@ export function registerInternalChatRoutes(app: FastifyInstance, { pool, require
     const cursor = rawCursor === undefined ? undefined : decodeCursor(rawCursor, pair);
 
     return withTenant(pool, p.orgId, async (c) => {
-      await requireEligiblePeer(c, p.orgId, peer, p.userId);
-      const params: unknown[] = [p.orgId, p.userId, peer];
+      const current = await lockAndReloadChatAccess(c, p, need);
+      await requireEligiblePeer(c, p.orgId, peer, current.userId);
+      const params: unknown[] = [p.orgId, current.userId, peer];
       let keyset = '';
       if (cursor) {
         params.push(cursor.t, cursor.i);
@@ -220,7 +234,7 @@ export function registerInternalChatRoutes(app: FastifyInstance, { pool, require
       const page = rows.slice(0, limit);
       const last = page[page.length - 1];
       const nextCursor = rows.length > limit && last ? encodeCursor(pair, last.cursor_t, last.id) : null;
-      return { items: page.map((r) => toMessage(r, p.userId)), nextCursor };
+      return { items: page.map((r) => toMessage(r, current.userId)), nextCursor };
     });
   });
 
@@ -233,31 +247,32 @@ export function registerInternalChatRoutes(app: FastifyInstance, { pool, require
 
     // A resposta só sai depois do COMMIT: withTenant desfaz tudo em caso de erro, inclusive a auditoria.
     const result = await withTenant(pool, p.orgId, async (c) => {
-      await requireEligiblePeer(c, p.orgId, peer, p.userId);
-      await c.query(THREAD_INSERT_SQL, [p.orgId, p.userId, peer]);
-      const threadId = (await c.query<{ id: string }>(THREAD_SELECT_SQL, [p.orgId, p.userId, peer])).rows[0].id;
+      const current = await lockAndReloadChatAccess(c, p, need);
+      await requireEligiblePeer(c, p.orgId, peer, current.userId);
+      await c.query(THREAD_INSERT_SQL, [p.orgId, current.userId, peer]);
+      const threadId = (await c.query<{ id: string }>(THREAD_SELECT_SQL, [p.orgId, current.userId, peer])).rows[0].id;
 
       const inserted = (await c.query<MessageInsertRow>(MESSAGE_INSERT_SQL,
-        [p.orgId, threadId, p.userId, input.clientMessageId, input.body])).rows[0];
+        [p.orgId, threadId, current.userId, input.clientMessageId, input.body])).rows[0];
       if (inserted) {
         await audit(c, {
           orgId: p.orgId,
-          actorId: p.userId,
+          actorId: current.userId,
           action: 'internal_chat_message_sent',
           objectType: 'internal_chat_message',
           objectId: inserted.id,
           detail: {},
         });
-        return { status: 201, message: toMessage(inserted, p.userId) };
+        return { status: 201, message: toMessage(inserted, current.userId) };
       }
 
       // Repetição do mesmo ator com o mesmo clientMessageId: mesma mensagem apenas se mesmo par e mesmo corpo.
       const existing = (await c.query<MessageInsertRow>(MESSAGE_BY_CLIENT_ID_SQL,
-        [p.orgId, p.userId, input.clientMessageId])).rows[0];
+        [p.orgId, current.userId, input.clientMessageId])).rows[0];
       if (!existing || existing.thread_id !== threadId || existing.body !== input.body) {
         throw new HttpError(409, 'idempotency_conflict', 'Este envio já foi registrado com outro conteúdo ou conversa');
       }
-      return { status: 200, message: toMessage(existing, p.userId) };
+      return { status: 200, message: toMessage(existing, current.userId) };
     });
     return reply.code(result.status).send({ message: result.message });
   });

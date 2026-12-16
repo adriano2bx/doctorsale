@@ -222,7 +222,7 @@ O módulo tem núcleo backend (`backend/src/flows.ts`, migrações 0040 e 0045),
 
 | ID | Recurso | Status na fonte | Classificação | Evidência local | Dependência / gate |
 |---|---|---|---|---|---|
-| CHT-01 | Chat interno entre usuários (texto, áudio, arquivos, mídia) | Aplicado (v2.1.0) | GATED | Texto 1:1 legado permanece no código; `conv.chat` está indisponível pela migration 0085 e não é devolvida como permissão efetiva. | Permissão de uso é ➕ na PROP e não foi aprovada. Áudio/anexos/imagens/vídeos seguem ausentes; retenção, presença/tempo real e aceite também pendentes. |
+| CHT-01 | Chat interno entre usuários (texto, áudio, arquivos, mídia) | Aplicado (v2.1.0) | GATED | Texto 1:1 legado permanece no código; `conv.chat` está indisponível pela migration 0085 e não é devolvida como permissão efetiva. Endpoints legados revalidam o grant sob lock; parecer estático `docs/qa/CHT01-PERSONAL-CHAT-AUTHORIZATION-RACE-REVIEW-20261216.md`. | Permissão de uso é ➕ na PROP e não foi aprovada. Áudio/anexos/imagens/vídeos seguem ausentes; retenção, presença/tempo real e aceite também pendentes. |
 | COB-01 | Central de Cobranças | Aplicado (v2.2.0) | MOCKUP | Sem código. A fonte declara "apenas visual", sem requisitos, sem configurações e sem integração. | Fora da meta de prontidão. Não usar mockup como cobertura. |
 
 ### 3.6 Listas Inteligentes (LST) · REC §1 · todos Validado

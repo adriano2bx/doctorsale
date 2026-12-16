@@ -352,3 +352,7 @@ Relatório consolidado: `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216
 ### CONV-25 · respostas rápidas pessoais · 2026-12-16
 
 `POST`, `PUT` e `DELETE /api/personal-quick-replies` revalidam o grant de gestão sob o lock de acesso antes da escrita. Parecer `docs/qa/CONV25-PERSONAL-QUICK-REPLIES-AUTHORIZATION-RACE-REVIEW-20261216.md`. Revisão estática; status CONV-25 não alterado e auditoria semântica global segue incompleta.
+
+### CHT-01 · chat interno legado · 2026-12-16
+
+Leituras autenticadas e envio revalidam `conv.chat` sob lock antes da consulta/gravação. Parecer `docs/qa/CHT01-PERSONAL-CHAT-AUTHORIZATION-RACE-REVIEW-20261216.md`. A chave continua indisponível; CHT-01 permanece GATED e nenhuma autorização de produto foi inferida.

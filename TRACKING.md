@@ -2440,3 +2440,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Parecer estático, gap map e inventário semântico atualizados; ownership pessoal e tenant preservados; nenhum grant alterado.
 - [ ] Testes locais não adicionados/executados; CI deste diff pendente e não demonstrará especificamente a interleaving.
 - [ ] Auditoria global e demais gates do primeiro cliente permanecem abertos; sem alteração no servidor/EasyPanel/DNS/banco/volumes.
+## CHT-01 · revalidação no chat interno legado · 2026-12-16
+- [x] Revalidar `conv.chat` sob lock compartilhado para consultas autenticadas e envio; eligibility/tenant/idempotência mantidos.
+- [x] Registrar limites sem habilitar a função nem converter proposta em requisito aprovado; CHT-01 continua GATED.
+- [ ] Revisão estática; nenhum teste local dedicado. CI deste diff pendente e não demonstra a interleaving.
+- [ ] Auditoria global e primeiro cliente continuam não liberados; sem mudança de servidor/EasyPanel/DNS/banco/volumes.
