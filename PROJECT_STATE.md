@@ -1826,3 +1826,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - As rotas que atualizam tags de contato e tags profissionais agora recarregam grants efetivos e `contact_view` sob o lock compartilhado de autorização, antes de bloquear/escrever o contato. Parecer `docs/qa/CONTACT-TAGS-AUTHORIZATION-RACE-REVIEW-20261216.md`; rótulos, grants e classificação do gap map não mudaram.
 - Revisão estática; `git diff --check` passou. Nenhum teste foi adicionado/executado localmente; CI Node 22/PostgreSQL e demais workflows passaram 5/5 no push `49738081624` e PR `49738087981`, sem demonstrar a interleaving específica.
 - CTT-17 permanece PRONTO e CTT-28 PARCIAL conforme o mapa; `semantic_authorization_reviewed:false`, primeiro cliente NÃO LIBERADO. Sem acesso de escrita ao servidor/EasyPanel/DNS/banco/volumes ou deploy.
+## CONV-25 · revogação concorrente em respostas pessoais · 2026-12-16
+
+- POST/PUT/DELETE de respostas rápidas pessoais agora recarregam usuário/perfil/grant sob lock compartilhado dentro da transação. Ownership pessoal e tenant permanecem na condição SQL; nenhum grant foi alterado.
+- Parecer estático `docs/qa/CONV25-PERSONAL-QUICK-REPLIES-AUTHORIZATION-RACE-REVIEW-20261216.md`; `git diff --check` passou. Nenhum teste local adicionado/executado; CI deste diff pendente e não provará a interleaving específica.
+- CONV-25 mantém o status do gap map; auditoria global continua incompleta e primeiro cliente NÃO LIBERADO. Servidor/EasyPanel/DNS/banco/volumes intocados.

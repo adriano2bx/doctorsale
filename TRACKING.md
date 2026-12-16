@@ -2435,3 +2435,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar parecer estático e atualizar gap map/inventário semântico; `git diff --check` passou.
 - [x] Testes locais não adicionados/executados; CI Node 22/PostgreSQL e demais workflows passaram 5/5 no push `49738081624` e PR `49738087981`, sem comprovar especificamente a interleaving.
 - [ ] CTT-17 PRONTO, CTT-28 PARCIAL mantidos; auditoria global incompleta e primeiro cliente NÃO LIBERADO. Servidor/EasyPanel/DNS/banco/volumes intocados.
+## CONV-25 · revogação concorrente em respostas pessoais · 2026-12-16
+- [x] Revalidar `conv.personal_quick_replies.manage` sob lock compartilhado nas mutações POST/PUT/DELETE.
+- [x] Parecer estático, gap map e inventário semântico atualizados; ownership pessoal e tenant preservados; nenhum grant alterado.
+- [ ] Testes locais não adicionados/executados; CI deste diff pendente e não demonstrará especificamente a interleaving.
+- [ ] Auditoria global e demais gates do primeiro cliente permanecem abertos; sem alteração no servidor/EasyPanel/DNS/banco/volumes.

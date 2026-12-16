@@ -348,3 +348,7 @@ Relatório consolidado: `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216
 ### CTT-17 / CTT-28 · mutações de tags de contato · 2026-12-16
 
 `PUT /api/contacts/:id/tags` e `PUT /api/contacts/:id/professional-tags` recarregam grants efetivos e `contact_view` sob o lock de acesso antes de bloquear/escrever o contato. Parecer `docs/qa/CONTACT-TAGS-AUTHORIZATION-RACE-REVIEW-20261216.md`; CTT-17/28 mantêm rótulos e classificação atuais, e `semantic_authorization_reviewed:false` permanece. Revisão estática; sem teste específico local.
+
+### CONV-25 · respostas rápidas pessoais · 2026-12-16
+
+`POST`, `PUT` e `DELETE /api/personal-quick-replies` revalidam o grant de gestão sob o lock de acesso antes da escrita. Parecer `docs/qa/CONV25-PERSONAL-QUICK-REPLIES-AUTHORIZATION-RACE-REVIEW-20261216.md`. Revisão estática; status CONV-25 não alterado e auditoria semântica global segue incompleta.
