@@ -487,6 +487,26 @@ export function buildApp(
     };
   }
 
+  /** Revalida grants e escopos de qualquer rota de conversas antes da consulta/mutação. */
+  async function lockAndLoadCurrentAccess(c: pg.PoolClient, p: Principal, required: readonly Permission[]): Promise<Principal> {
+    await lockUserAccessForWrite(c, p.orgId);
+    const access = await loadUserAccess(c, p.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    const current: Principal = {
+      ...p,
+      profile: { ...p.profile, isMaster: access.isMaster },
+      permissions: access.permissions,
+      conversationView: access.conversationView,
+      contactView: access.contactView,
+      channelIds: access.channels.map((x) => x.id),
+      queueIds: access.queues.map((x) => x.id),
+      scope: { channels: access.channels, queues: access.queues },
+    };
+    for (const permission of required) need(current, permission);
+    return current;
+  }
+
   // PERM-01/04: cada recurso de contato/empresa por ID passa pela visão do perfil antes de qualquer handler.
   // A resposta 404 não revela se o registro existe fora do escopo.
   app.addHook('preHandler', async (req) => {
@@ -827,8 +847,13 @@ export function buildApp(
     need(p, 'conv.view');
     if (p.permissions.has('conv.close')) need(p, 'conv.close');
     else need(p, 'conv.close.bulk');
-    const rows = await withTenant(pool, p.orgId, async (c) => (await c.query<{ id: string; name: string }>(
-      'SELECT id, name FROM public.close_reasons WHERE active ORDER BY name')).rows);
+    const rows = await withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.view']);
+      if (current.permissions.has('conv.close')) need(current, 'conv.close');
+      else need(current, 'conv.close.bulk');
+      return (await c.query<{ id: string; name: string }>(
+        'SELECT id, name FROM public.close_reasons WHERE active ORDER BY name')).rows;
+    });
     return { items: rows };
   });
 
@@ -837,18 +862,26 @@ export function buildApp(
     need(p, 'conv.view');
     if (p.permissions.has('conv.close')) need(p, 'conv.close');
     else need(p, 'conv.close.bulk');
-    return withTenant(pool, p.orgId, async (c) => ({ items: (await c.query<{id:string;name:string;color:string}>(
-      `SELECT id,name,color FROM public.tags
-       WHERE tag_type='conversation' AND active ORDER BY name`)).rows }));
+    return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.view']);
+      if (current.permissions.has('conv.close')) need(current, 'conv.close');
+      else need(current, 'conv.close.bulk');
+      return { items: (await c.query<{id:string;name:string;color:string}>(
+        `SELECT id,name,color FROM public.tags
+         WHERE tag_type='conversation' AND active ORDER BY name`)).rows };
+    });
   });
 
   // CONV-36 / D-38: catálogo do tenant para classificação manual; leitura acompanha acesso a conversas.
   app.get('/api/conversation-tags', async (req) => {
     const p = await requireAuth(req);
     need(p, 'conv.view');
-    return withTenant(pool, p.orgId, async (c) => ({ items: (await c.query<{id:string;name:string;color:string}>(
-      `SELECT id,name,color FROM public.tags
-       WHERE tag_type='conversation' AND active ORDER BY name`)).rows }));
+    return withTenant(pool, p.orgId, async (c) => {
+      await lockAndLoadCurrentAccess(c, p, ['conv.view']);
+      return { items: (await c.query<{id:string;name:string;color:string}>(
+        `SELECT id,name,color FROM public.tags
+         WHERE tag_type='conversation' AND active ORDER BY name`)).rows };
+    });
   });
 
   app.put('/api/conversations/:id/tags', async (req) => {
@@ -864,8 +897,9 @@ export function buildApp(
     }
     const tagIds = (b.tagIds as string[]).map((tagId) => tagId.toLowerCase());
     if (new Set(tagIds).size !== tagIds.length) throw new HttpError(400, 'validation_error', 'Não repita IDs de tags.');
-    const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.view', 'conv.tag.apply']);
+      const vis = visibility(current, 'c', 2);
       const conversation = (await c.query<{status:string;version:number}>(
         `SELECT c.status,c.version FROM public.conversations c WHERE c.id=$1 AND ${vis.sql} FOR UPDATE OF c`,
         [id, ...vis.params])).rows[0];
@@ -890,14 +924,14 @@ export function buildApp(
         `INSERT INTO public.conversation_tags(organization_id,conversation_id,tag_id,applied_by_user_id)
          SELECT $1,$2,t.id,$4 FROM public.tags t
          WHERE t.organization_id=$1 AND t.tag_type='conversation' AND t.active AND t.id=ANY($3::uuid[])`,
-        [p.orgId, id, tagIds, p.userId]);
+        [p.orgId, id, tagIds, current.userId]);
       const version = (await c.query<{version:number}>(
         `UPDATE public.conversations SET version=version+1,updated_at=now()
          WHERE id=$1 RETURNING version`, [id])).rows[0].version;
       await c.query(
         `INSERT INTO public.conversation_events(organization_id,conversation_id,kind,actor_user_id,label)
-         VALUES($1,$2,'tags_atualizadas',$3,'Tags da conversa atualizadas')`, [p.orgId,id,p.userId]);
-      await audit(c,{orgId:p.orgId,actorId:p.userId,action:'conversation_tags_updated',objectType:'conversation',objectId:id,
+         VALUES($1,$2,'tags_atualizadas',$3,'Tags da conversa atualizadas')`, [p.orgId,id,current.userId]);
+      await audit(c,{orgId:p.orgId,actorId:current.userId,action:'conversation_tags_updated',objectType:'conversation',objectId:id,
         detail:{addedCount,removedCount}});
       return { id, version, tags };
     });
@@ -907,8 +941,11 @@ export function buildApp(
   app.get('/api/settings/close-reasons', async (req) => {
     const p = await requireAuth(req);
     need(p, 'access.view');
-    return withTenant(pool, p.orgId, async (c) => ({ items: (await c.query<{id:string;name:string;active:boolean}>(
-      'SELECT id,name,active FROM public.close_reasons ORDER BY active DESC, name')) .rows }));
+    return withTenant(pool, p.orgId, async (c) => {
+      await lockAndLoadCurrentAccess(c, p, ['access.view']);
+      return { items: (await c.query<{id:string;name:string;active:boolean}>(
+        'SELECT id,name,active FROM public.close_reasons ORDER BY active DESC, name')) .rows };
+    });
   });
 
   app.post('/api/settings/close-reasons', async (req, reply) => {
@@ -921,6 +958,7 @@ export function buildApp(
     const name = b.name.trim();
     try {
       return await withTenant(pool, p.orgId, async (c) => {
+        await lockAndLoadCurrentAccess(c, p, ['access.manage']);
         const row = (await c.query<{id:string;name:string;active:boolean}>(
           `INSERT INTO public.close_reasons (organization_id,name) VALUES ($1,$2)
            RETURNING id,name,active`, [p.orgId, name])).rows[0];
@@ -945,6 +983,7 @@ export function buildApp(
     const active = b.active;
     try {
       return await withTenant(pool, p.orgId, async (c) => {
+        await lockAndLoadCurrentAccess(c, p, ['access.manage']);
         const current = (await c.query<{name:string}>(
           'SELECT name FROM public.close_reasons WHERE id=$1 AND organization_id=$2 FOR UPDATE', [id,p.orgId])).rows[0];
         if (!current) throw new HttpError(404, 'not_found', 'Motivo de encerramento não encontrado');
@@ -981,6 +1020,7 @@ export function buildApp(
       throw new HttpError(400, 'validation_error', 'Regra inválida ou revisão ausente.');
     }
     return withTenant(pool, p.orgId, async (c) => {
+      await lockAndLoadCurrentAccess(c, p, ['access.manage', 'flow.config.manage']);
       const reason = (await c.query('SELECT id FROM public.close_reasons WHERE id=$1 AND organization_id=$2', [id,p.orgId])).rowCount;
       if (!reason) throw new HttpError(404, 'not_found', 'Motivo de encerramento não encontrado.');
       if (active) {
@@ -1015,6 +1055,7 @@ export function buildApp(
     const p=await requireAuth(req); need(p,'access.view'); need(p,'flow.config.manage');
     const id=uuidParam((req.params as Record<string,string>).id);
     return withTenant(pool,p.orgId,async(c)=>{
+      await lockAndLoadCurrentAccess(c,p,['access.view','flow.config.manage']);
       const reason=(await c.query('SELECT id FROM public.close_reasons WHERE id=$1 AND organization_id=$2',[id,p.orgId])).rowCount;
       if(!reason)throw new HttpError(404,'not_found','Motivo de encerramento não encontrado.');
       const rule=(await c.query(`SELECT id,active,allow_skip,revision,definition_id,stage_id,responsible_user_id
@@ -1030,6 +1071,7 @@ export function buildApp(
   app.get('/api/settings/conversion-flow-rules', async (req) => {
     const p=await requireAuth(req);need(p,'access.view');need(p,'flow.config.manage');
     return withTenant(pool,p.orgId,async(c)=>{
+      await lockAndLoadCurrentAccess(c,p,['access.view','flow.config.manage']);
       const tags=(await c.query(`SELECT t.id AS tag_id,t.name AS tag_name,t.color,t.active AS tag_active,r.id,r.active,r.revision,
           r.definition_id,d.name AS definition_name,d.kind,r.target_stage_id,s.name AS target_stage_name
         FROM public.tags t LEFT JOIN public.conversion_tag_flow_rules r ON r.tag_id=t.id AND r.organization_id=t.organization_id
@@ -1053,6 +1095,7 @@ export function buildApp(
     if(typeof active!=='boolean'||!Number.isInteger(b.expectedRevision)||(b.expectedRevision as number)<0||(active&&(!definitionId||!targetStageId)))
       throw new HttpError(400,'validation_error','Configuração da tag inválida ou revisão ausente.');
     return withTenant(pool,p.orgId,async(c)=>{
+      await lockAndLoadCurrentAccess(c,p,['access.manage','flow.config.manage']);
       const tag=(await c.query(`SELECT id FROM public.tags WHERE id=$1 AND organization_id=$2 AND tag_type='conversation' AND active`,[tagId,p.orgId])).rowCount;
       if(!tag)throw new HttpError(404,'not_found','Tag de conversa ativa não encontrada.');
       if(active){
@@ -1392,8 +1435,9 @@ export function buildApp(
     const id = uuidParam((req.params as Record<string,string>).id);
     const reasonId = (req.query as Record<string,unknown>).reasonId;
     if (typeof reasonId !== 'string' || !UUID.test(reasonId)) throw new HttpError(400,'validation_error','Motivo inválido.');
-    const vis = visibility(p,'c',2);
     return withTenant(pool,p.orgId,async(c)=>{
+      const current = await lockAndLoadCurrentAccess(c,p,['conv.close']);
+      const vis = visibility(current,'c',2);
       const conv=(await c.query<{version:number;status:string;contact_id:string}>(`SELECT c.version,c.status,c.contact_id FROM public.conversations c WHERE c.id=$1 AND ${vis.sql}`,[id,...vis.params])).rows[0];
       if(!conv) throw new HttpError(404,'not_found','Conversa não encontrada.');
       const rule=(await c.query<{id:string;revision:number;allow_skip:boolean;definition_id:string;definition_name:string;kind:string;stage_id:string;stage_name:string;responsible_user_id:string;responsible_name:string}>(
@@ -1441,8 +1485,9 @@ export function buildApp(
     if (b.conversionTagId !== undefined && b.conversionTagId !== null && b.conversionTagId !== '' && !conversionTagId) {
       throw new HttpError(400, 'validation_error', 'Tag de conversão inválida');
     }
-    const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.close']);
+      const vis = visibility(current, 'c', 2);
       const row = (await c.query<{ status: string; assigned_user_id: string | null; version: number; contact_id:string }>(
         `SELECT c.status, c.assigned_user_id, c.version,c.contact_id FROM public.conversations c WHERE c.id = $1 AND ${vis.sql} FOR UPDATE`,
         [id, ...vis.params])).rows[0];
@@ -1568,8 +1613,9 @@ export function buildApp(
       throw new HttpError(400, 'validation_error', 'Tag de conversão inválida.');
     }
     const ids = [...versions.keys()].sort();
-    const vis = visibility(p, 'c', 3);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.close.bulk']);
+      const vis = visibility(current, 'c', 3);
       const locked = await c.query<{ id: string; status: string; version: number; queue_id: string }>(
         `SELECT c.id,c.status,c.version,c.queue_id FROM public.conversations c
          WHERE c.id=ANY($1::uuid[]) AND c.queue_id=$2 AND ${vis.sql}
@@ -1621,8 +1667,9 @@ export function buildApp(
     if (!reason) throw new HttpError(400, 'reason_invalid', 'Motivo inválido para encerramento na Entrada');
     const expected = b.expectedVersion;
     if (!(Number.isInteger(expected) && (expected as number) >= 1)) throw new HttpError(400, 'version_required', 'Informe a versão da conversa');
-    const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.close_in_queue']);
+      const vis = visibility(current, 'c', 2);
       const row = (await c.query<{ status: string; version: number; queue_kind: string }>(
         `SELECT c.status, c.version, q.kind AS queue_kind
          FROM public.conversations c JOIN public.queues q ON q.id = c.queue_id AND q.organization_id = c.organization_id

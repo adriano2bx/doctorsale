@@ -1911,3 +1911,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - As oito leituras de dashboard recarregam acesso efetivo sob lock compartilhado dentro da transação e revalidam grants de página/domínio antes das consultas. Visão de conversas/contatos e acesso a valores monetários vêm do estado atual.
 - Parecer focal atualizado em `docs/qa/DASHBOARD-AUTHORIZATION-REVIEW-20261214.md`; inventário semântico reconciliado. Revisão estática e `git diff --check`; nenhum teste local adicionado/executado e a suíte existente não prova a interleaving.
 - `semantic_authorization_reviewed:false`, gates GATE-03/04 e aceites do primeiro cliente continuam abertos. Sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.
+
+## Tags e encerramento · revalidação durante revogação concorrente · 2026-12-16
+
+- Rotas de catálogos de tags/motivos, configuração de regras Flow, mutação de tags, prévia e encerramento individual/em lote/Entrada agora recarregam grants e escopos sob lock dentro da transação; as consultas usam `visibility()` atual.
+- Parecer `docs/qa/CLOSE-TAG-FLOW-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`, sem teste local dedicado. CI pendente e não prova isoladamente o interleaving.
+- REC/PROP e disponibilidade de grants foram preservados. Auditoria dos 262 handlers, GATE-03/04 e aceites do primeiro cliente permanecem abertos; sem merge/deploy ou alterações em produção.

@@ -912,3 +912,7 @@ Esta é uma reconciliação da contagem atual que corrige a fotografia 70/54 ant
 `CLOSE-TAG-FLOW-SEMANTIC-REVIEW-20261216.md` registra leitura estática de tagging de conversa, motivos, regras de Flow, prévia e encerramento na Entrada. Não foi identificado bypass óbvio nessa família. A análise não cobre autorização semântica global nem resolve divergências de rótulos/escopo REC/PROP; primeiro cliente permanece NÃO LIBERADO.
 
 > GATE-03 2026-12-16 04:57 UTC: GET anônimo direto ao IP informado (`2.25.146.62`) serviu `doctorsale.com.br` em HTTPS, readiness `0058`; porta 80 redireciona. Cloudflare-only rate limiting é bypassável; precisa proteção no origin. Evidência `ORIGIN-DIRECT-READONLY-CHECK-20261216-0457UTC.md`; nenhum serviço alterado.
+
+## Revalidação de autorização · dashboards e encerramento · 2026-12-16
+
+As oito leituras de Dashboard e as rotas de tags/motivos/regras Flow e encerramento agora revalidam grants/escopos correntes sob lock compartilhado dentro da transação. Pareceres `DASHBOARD-AUTHORIZATION-REVIEW-20261214.md` e `CLOSE-TAG-FLOW-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`. Revisão estática; sem teste local dedicado e sem prova específica das interleavings. Não altera classificações REC/PROP, permissões ou gates globais. `semantic_authorization_reviewed:false`; primeiro cliente NÃO LIBERADO.

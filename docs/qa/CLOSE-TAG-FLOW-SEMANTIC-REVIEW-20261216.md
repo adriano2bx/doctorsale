@@ -21,3 +21,7 @@ REC classifica CONV-36/38/39/40 como `Validado`. PROP mantém a gestão de tags 
 ## Limites e conclusão
 
 Esta revisão cobre apenas a família de encerramento/tags/Flow e a leitura do código no candidato atual. Não comprova comportamento em produção, autorização para todas as 262 rotas, aceite de cliente, controles operacionais, configuração real do proxy nem prontidão para o primeiro cliente. Relatórios focais anteriores incluem testes locais, mas não foram reexecutados nesta revisão. Nenhum código de produto, permissão, servidor ou configuração externa foi alterado.
+
+## Errata · revogação concorrente
+
+Após a leitura estática, as rotas cobertas receberam revalidação transacional dos grants e escopos atuais sob lock compartilhado. Detalhes em `CLOSE-TAG-FLOW-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`. Esta errata não altera a conclusão de que a auditoria semântica global e os gates do primeiro cliente permanecem abertos.
