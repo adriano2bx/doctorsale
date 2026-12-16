@@ -3235,6 +3235,7 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'access.view');
     return withTenant(pool, p.orgId, async (c) => {
+      await lockAndLoadCurrentAccess(c, p, ['access.view']);
       const ids = (await c.query<{ id: string }>('SELECT id FROM public.access_profiles ORDER BY is_master DESC, name')).rows;
       return { items: await Promise.all(ids.map((r) => profileRow(c, r.id))) };
     });
@@ -3394,6 +3395,7 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'access.view');
     return withTenant(pool, p.orgId, async (c) => {
+      await lockAndLoadCurrentAccess(c, p, ['access.view']);
       const rows = (await c.query<{ id: string; email_norm: string; full_name: string; profile_id: string; profile_name: string;
         created_at: Date; expires_at: Date; accepted_at: Date | null; revoked_at: Date | null }>(
         `SELECT i.id,i.email_norm,i.full_name,i.profile_id,pr.name AS profile_name,
@@ -3543,7 +3545,10 @@ export function buildApp(
   app.get('/api/access/groups', async (req) => {
     const p = await requireAuth(req);
     need(p, 'access.view');
-    return withTenant(pool, p.orgId, async (c) => ({ items: await groupRows(c) }));
+    return withTenant(pool, p.orgId, async (c) => {
+      await lockAndLoadCurrentAccess(c, p, ['access.view']);
+      return { items: await groupRows(c) };
+    });
   });
 
   app.post('/api/access/groups', async (req, reply) => {
@@ -3631,6 +3636,7 @@ export function buildApp(
     need(p, 'access.view');
     // Sem e-mail e sem dados pessoais além do nome: o administrador identifica pelo nome e pelo perfil.
     return withTenant(pool, p.orgId, async (c) => {
+      await lockAndLoadCurrentAccess(c, p, ['access.view']);
       const rows = (await c.query(
         `SELECT u.id, u.full_name, u.status, u.profile_id, pr.name AS profile_name, pr.is_master,
                 ARRAY(SELECT gm.group_id::text FROM public.group_members gm WHERE gm.user_id = u.id ORDER BY gm.group_id) AS group_ids,
@@ -3656,6 +3662,7 @@ export function buildApp(
     need(p, 'access.view');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
+      await lockAndLoadCurrentAccess(c, p, ['access.view']);
       const target = await loadUserAccess(c, id);
       if (!target) throw new HttpError(404, 'not_found', 'Usuário não encontrado');
 
@@ -4003,19 +4010,20 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'access.view');
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['access.view']);
       // R1/R2: access.view does not itself reveal every channel/queue. The access
       // editor receives only assignable resources; explicit view_all grants are
       // the organization-wide exceptions. Existing hidden assignments remain in
       // the user's draft as opaque IDs and are retained unless explicitly changed.
-      const channels = p.permissions.has('channels.view_all')
+      const channels = current.permissions.has('channels.view_all')
         ? await c.query<{ id: string; name: string }>('SELECT id, name FROM public.channels ORDER BY name')
         : await c.query<{ id: string; name: string }>(
-          'SELECT id, name FROM public.channels WHERE id = ANY($1::uuid[]) ORDER BY name', [p.channelIds]);
-      const queues = p.permissions.has('queues.view_all')
+          'SELECT id, name FROM public.channels WHERE id = ANY($1::uuid[]) ORDER BY name', [current.channelIds]);
+      const queues = current.permissions.has('queues.view_all')
         ? await c.query<{ id: string; name: string; channel_id: string }>(
           'SELECT id, name, channel_id FROM public.queues ORDER BY name')
         : await c.query<{ id: string; name: string; channel_id: string }>(
-          'SELECT id, name, channel_id FROM public.queues WHERE id = ANY($1::uuid[]) ORDER BY name', [p.queueIds]);
+          'SELECT id, name, channel_id FROM public.queues WHERE id = ANY($1::uuid[]) ORDER BY name', [current.queueIds]);
       return {
         channels: channels.rows,
         queues: queues.rows.map((q) => ({ id: q.id, name: q.name, channelId: q.channel_id })),

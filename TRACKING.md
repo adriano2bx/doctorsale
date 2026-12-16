@@ -2538,3 +2538,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar parecer focal/inventário; contratos preservados; `git diff --check` limpo; sem teste local dedicado.
 - [x] CI `db8897e` passou 5/5 nos runs push/PR `49766364334`/`49766377958`; não prova a interleaving específica.
 - [ ] Auditoria semântica global e gates do cliente continuam abertos. Sem mudança de produção.
+
+## Administração de acesso · revogação concorrente · 2026-12-16
+- [x] Revalidar `access.manage`, autoridade de concessão e escopos atuais sob lock exclusivo em mutações de perfis, grupos, usuários, convites e revogação de sessões.
+- [x] Corrigir reuso de conversa no inbound simulado para montar visibilidade com o principal recarregado.
+- [x] Revalidar `access.view` e escopos nas leituras de perfis, convites, grupos, usuários, prévia de visibilidade e recursos.
+- [x] Parecer e inventário semântico atualizados; CI das mutações `30c6197` passou 5/5 nos runs push/PR `49768209667`/`49768218840`. Nenhum teste local dedicado; CI não prova especificamente a interleaving.
+- [ ] CI do follow-up de leituras e escopo completo dos 262 handlers seguem abertos; GATE-03/04 e primeiro cliente permanecem NÃO LIBERADOS. Sem alterações de produção.

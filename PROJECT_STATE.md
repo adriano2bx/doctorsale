@@ -1929,3 +1929,10 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Transferência, destinos elegíveis e leitura/marcação de notificações de transferência agora revalidam `conv.transfer`/`conv.view`, perfil ativo e escopos atuais sob lock compartilhado antes da consulta/mutação.
 - Parecer focal `docs/qa/CONVERSATION-TRANSFER-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`, sem teste local dedicado. CI de `db8897e` passou 5/5 nos runs push/PR `49766364334`/`49766377958`; não prova a interleaving específica.
 - Auditoria dos 262 handlers e gates do primeiro cliente permanecem abertos; sem merge/deploy ou alterações em produção.
+
+## Administração de acesso · revalidação sob revogação concorrente · 2026-12-16
+
+- Mutações de perfis, grupos, usuários, convites e revogação de sessões agora adquirem o lock administrativo exclusivo, recarregam o acesso do ator e revalidam `access.manage`/autoridade antes de gravar. As validações de grants e escopos usam o estado atual.
+- Leituras de perfis, convites, grupos, usuários, prévia de visibilidade e recursos também usam `access.view` e escopos atuais sob lock compartilhado; CI deste follow-up ainda pendente.
+- Parecer focal `docs/qa/ACCESS-ADMINISTRATION-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática. CI de `30c6197` passou 5/5 nos runs push/PR `49768209667`/`49768218840`; nenhuma prova específica de interleaving foi adicionada.
+- `semantic_authorization_reviewed:false`, auditoria semântica dos 262 handlers, GATE-03/04 e aceites do primeiro cliente continuam abertos. PR #1 OPEN/DRAFT; sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.

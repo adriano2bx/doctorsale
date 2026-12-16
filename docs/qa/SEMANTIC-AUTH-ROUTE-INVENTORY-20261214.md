@@ -420,3 +420,7 @@ Listagem/detalhe/timeline, aceite, mensagens simuladas/resposta/inbound/entrega/
 ### Transferências e notificações · revogação concorrente · 2026-12-16
 
 Transferência, destinos elegíveis e leitura/marcação de notificações agora revalidam grants/visões/escopos sob lock dentro da transação. Parecer `docs/qa/CONVERSATION-TRANSFER-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática, sem teste local dedicado, CI pendente e sem prova específica da interleaving. Auditoria global continua incompleta.
+
+### Administração de acesso · revogação concorrente · 2026-12-16
+
+Mutações de perfis, grupos, usuários, convites e revogação de sessões agora adquirem o lock administrativo exclusivo, recarregam o ator e revalidam `access.manage`/autoridade de grants e escopos dentro da transação. Leituras de perfis, convites, grupos, usuários, prévia de visibilidade e recursos usam o principal/escopos atuais sob lock compartilhado. A entrada simulada monta a visibilidade de conversa reutilizada com o principal atual. Parecer `docs/qa/ACCESS-ADMINISTRATION-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática; CI do código `30c6197` passou push/PR 5/5, sem teste dedicado que prove a interleaving; CI das leituras está pendente. O escopo global de 262 handlers segue incompleto.
