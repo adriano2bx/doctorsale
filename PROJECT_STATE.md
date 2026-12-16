@@ -1841,3 +1841,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - POST/PUT/DELETE de opções agora recarregam acesso e revalidam `access.manage` sob lock compartilhado antes da gravação. Regras de opções e atualização transacional dos contatos foram preservadas.
 - Parecer `docs/qa/CTT09-QUALIFICATION-OPTIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`; testes locais não adicionados/executados. CI desta alteração pendente e não provará a interleaving.
 - CTT-09 mantém classificação PRONTO local; auditoria global incompleta, primeiro cliente NÃO LIBERADO. Sem mudança remota.
+## Catálogo de tags · revogação concorrente de `access.manage` · 2026-12-16
+
+- POST/PUT de `/api/settings/tags` agora recarregam acesso e revalidam `access.manage` sob lock compartilhado dentro da transação. Regras de tipo/owner permanecem.
+- Parecer estático `docs/qa/TAG-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`; nenhum teste local dedicado; CI deste diff pendente e sem prova específica da interleaving.
+- Auditoria global e primeiro cliente seguem não liberados; sem alteração em produção.

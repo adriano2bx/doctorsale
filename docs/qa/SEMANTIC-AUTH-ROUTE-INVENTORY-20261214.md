@@ -360,3 +360,7 @@ Leituras autenticadas e envio revalidam `conv.chat` sob lock antes da consulta/g
 ### CTT-09 · configuração das listas de qualificação · 2026-12-16
 
 POST/PUT/DELETE de opções revalidam `access.manage` sob lock compartilhado antes de modificar catálogo e dados relacionados. Parecer `docs/qa/CTT09-QUALIFICATION-OPTIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`. Revisão estática; classificação de CTT-09 preservada.
+
+### Catálogo geral de tags · 2026-12-16
+
+POST/PUT de `/api/settings/tags` revalidam `access.manage` sob lock compartilhado. Parecer `docs/qa/TAG-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`. Revisão estática; regras por tipo preservadas.

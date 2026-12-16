@@ -2450,3 +2450,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Parecer estático, gap map e inventário atualizados; status do item preservado.
 - [ ] Testes locais não adicionados/executados; CI pendente e sem cobertura específica da interleaving.
 - [ ] Auditoria global e gates de primeiro cliente seguem abertos; servidor/EasyPanel/DNS/banco/volumes intocados.
+## Catálogo de tags · revogação concorrente · 2026-12-16
+- [x] Revalidar `access.manage` sob lock compartilhado nas mutações de criação/edição.
+- [x] Registrar parecer e inventário semântico sem alterar grants/regras.
+- [ ] Revisão estática, sem teste local dedicado; CI pendente e sem prova específica da interleaving.
+- [ ] Auditoria global e primeiro cliente não liberados; produção intocada.
