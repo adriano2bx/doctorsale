@@ -1,3 +1,8 @@
+## CPB-27 / ORC-02 · corrida de inativação/associação · 2026-12-16
+- [x] Unificar o advisory transaction lock nas mutações de categorias de requisição e de designs de orçamento; o bloqueio conserva validações de tenant/estado e fecha a janela TOCTOU.
+- [x] Adicionar regressão de concorrência PostgreSQL sintética que pausa a transação no trigger e observa o pedido concorrente no lock organizacional; typecheck local passou em Node 20.19.2.
+- [ ] CI Node 22/PostgreSQL ainda pendente. CPB-27/ORC-02 seguem PARCIAIS; fluxo de criação/consumo de orçamento e matriz de perfis cliente ausentes.
+
 ## PRD-05 · cache de anexos privados de produto · 2026-12-16
 - [x] Tornar explícito `Cache-Control: no-store` no handler de listagem de arquivos e download privado; Nginx continua com sua própria política. Atualizar contrato e teste E2E via proxy.
 - [x] Teste direto Fastify de metadados/bytes 1/1 passou; typecheck local passou em Node 20.19.2. CI Node 22/PostgreSQL 16 do commit `c515c3d` passou 5/5 jobs em push `49695115861` e PR `49695123334`, incluindo backend completo, frontend, secret scan, Compose guards e OCI/SBOM.

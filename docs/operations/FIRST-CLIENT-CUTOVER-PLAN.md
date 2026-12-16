@@ -1,7 +1,8 @@
 # Plano de validação isolada e corte do primeiro cliente
 
 **Estado:** plano local para revisão; nenhuma alteração remota autorizada ou executada.  
-**Candidato verificado:** PR #1, branch `codex/prod-readiness-local`; última mudança de código `689ea4e`. CI de código `689ea4e`: push `49683454377` e PR `49683461107`; CI documental `9d1e071`: push `49684004740` e PR `49684015390`; ambos os pares passaram 5/5 jobs. Revisões posteriores do HEAD foram somente documentais e não alteraram código/imagens.
+**Candidato verificado:** PR #1, branch `codex/prod-readiness-local`; HEAD documental `3820bb8`, última mudança de código `c515c3d`. CI do código `c515c3d`: push `49695115861` e PR `49695123334`, ambos passaram 5/5 jobs: backend Node 22/PostgreSQL 16, frontend, secret scan, Compose guards e build/scan OCI/SBOM. O commit documental `3820bb8` registra essas evidências e não altera código/imagens. O PR continua OPEN/DRAFT.
+**Trabalho local em andamento:** após esse CI, a revisão focal de CPB-27/ORC-02 encontrou e corrigiu uma corrida entre associação de categoria e inativação de design. A regressão PostgreSQL determinística aguarda CI. O commit de código ainda não está enviado quando este plano foi atualizado.
 **Regra de proteção:** não modificar o projeto EasyPanel atual, seus containers, volumes, rotas, banco ou serviços de terceiros.
 
 ## Objetivo

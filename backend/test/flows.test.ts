@@ -1212,6 +1212,67 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     await denied(master, 'PATCH', `/api/settings/requisition-categories/${initial.categories[0].id}`, 409, 'default_category_required', { active: false });
     await denied(master, 'PATCH', `/api/settings/quote-design-categories/${design.id}`, 409, 'quote_design_in_use', { active: false });
 
+    // Race: deactivation checks for references, then pauses in a DB trigger while another
+    // request tries to associate a new category. The organization lock must serialize both.
+    const raceDesign = await ok(master, 'POST', '/api/settings/quote-design-categories', {
+      name: 'Design Corrida Sintética', title: 'Oferta', presentationMessage: '', titleStyle: 'solid',
+      titleBackgroundStart: '#123456', titleBackgroundEnd: '#654321', titleColor: '#FFFFFF',
+      totalBandColor: '#112233', actionColor: '#116655', validityDays: 30,
+    }, 201);
+    const gateKey = '8242026121601';
+    await admin.query(`CREATE OR REPLACE FUNCTION public.qa_pause_quote_design_deactivation() RETURNS trigger
+      LANGUAGE plpgsql AS $$ BEGIN
+        IF OLD.active AND NOT NEW.active THEN PERFORM pg_advisory_xact_lock(${gateKey}::bigint); END IF;
+        RETURN NEW;
+      END $$`);
+    await admin.query(`CREATE TRIGGER qa_pause_quote_design_deactivation BEFORE UPDATE OF active
+      ON public.quote_design_categories FOR EACH ROW WHEN (OLD.active AND NOT NEW.active)
+      EXECUTE FUNCTION public.qa_pause_quote_design_deactivation()`);
+    const raceGate = await admin.connect();
+    await raceGate.query('BEGIN');
+    await raceGate.query('SELECT pg_advisory_xact_lock($1::bigint)', [gateKey]);
+    try {
+      const deactivation = api(master, 'PATCH', `/api/settings/quote-design-categories/${raceDesign.id}`, { active: false });
+      let triggerWaiting = false;
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const waiting = await admin.query<{ count: string }>(
+          `SELECT count(*)::text AS count FROM pg_stat_activity
+            WHERE datname=current_database() AND wait_event_type='Lock'
+              AND query ILIKE 'UPDATE public.quote_design_categories SET name=COALESCE%'`);
+        if (Number(waiting.rows[0].count) > 0) { triggerWaiting = true; break; }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      const association = api(master, 'POST', '/api/settings/requisition-categories', {
+        name: 'Categoria Corrida Sintética', flowDefinitionId: defOpp, quoteDesignCategoryId: raceDesign.id,
+      });
+      let associationWaiting = false;
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const waiting = await admin.query<{ count: string }>(
+          `SELECT count(*)::text AS count FROM pg_stat_activity
+            WHERE datname=current_database() AND wait_event_type='Lock'
+              AND query ILIKE 'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 89027))%'`);
+        if (Number(waiting.rows[0].count) > 0) { associationWaiting = true; break; }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      await raceGate.query('COMMIT');
+      const [deactivated, associated] = await Promise.all([deactivation, association]);
+      assert.ok(triggerWaiting, 'desativação chegou ao ponto de sincronização do banco');
+      assert.ok(associationWaiting, 'associação aguardou o lock organizacional em curso');
+      assert.equal(deactivated.statusCode, 200, deactivated.body);
+      assert.equal(associated.statusCode, 404, associated.body);
+      assert.equal(associated.json().error.code, 'quote_design_category_not_found');
+      const invariant = await withTenant(pool, orgA, (c) => c.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM public.requisition_categories r
+           JOIN public.quote_design_categories q ON q.id=r.quote_design_category_id AND q.organization_id=r.organization_id
+          WHERE r.organization_id=$1 AND r.active AND NOT q.active`, [orgA]));
+      assert.equal(invariant.rows[0].n, 0, 'nenhuma categoria ativa ficou ligada a design inativo');
+    } finally {
+      try { await raceGate.query('ROLLBACK'); } catch {}
+      raceGate.release();
+      await admin.query('DROP TRIGGER IF EXISTS qa_pause_quote_design_deactivation ON public.quote_design_categories');
+      await admin.query('DROP FUNCTION IF EXISTS public.qa_pause_quote_design_deactivation()');
+    }
+
     const runtimeRead = await withTenant(pool, orgA, (c) => c.query<{ n: number }>(
       'SELECT count(*)::int AS n FROM public.requisition_categories'));
     assert.equal(runtimeRead.rows[0].n, 2);

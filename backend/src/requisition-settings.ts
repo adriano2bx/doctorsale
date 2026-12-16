@@ -167,6 +167,7 @@ export function registerRequisitionSettingsRoutes(app: FastifyInstance, { pool, 
     if ('active' in body && typeof body.active !== 'boolean') invalid('active');
     if (!Object.keys(input).length && !('active' in body)) invalid('body');
     return withTenant(pool, p.orgId, async (c) => {
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 89027))', [p.orgId]);
       const current = (await c.query<{ is_default: boolean }>(
         'SELECT is_default FROM public.quote_design_categories WHERE id=$1 AND organization_id=$2 FOR UPDATE', [id, p.orgId])).rows[0];
       if (!current) throw new HttpError(404, 'not_found', 'Categoria de orçamento não encontrada');
@@ -242,6 +243,7 @@ export function registerRequisitionSettingsRoutes(app: FastifyInstance, { pool, 
     if (b.active !== undefined && typeof b.active !== 'boolean') invalid('active');
     if (name === undefined && flowId === undefined && quoteId === undefined && b.active === undefined) invalid('body');
     return withTenant(pool, p.orgId, async (c) => {
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 89027))', [p.orgId]);
       const current = (await c.query<{ is_default: boolean; flow_definition_id: string | null; quote_design_category_id: string }>(
         'SELECT is_default, flow_definition_id, quote_design_category_id FROM public.requisition_categories WHERE id=$1 AND organization_id=$2 FOR UPDATE', [id, p.orgId])).rows[0];
       if (!current) throw new HttpError(404, 'not_found', 'Categoria de requisição não encontrada');
