@@ -363,9 +363,9 @@ Timeline de contato, tipos e atividades revalidam grants, `contact_view` e escop
 
 `GET /api/contacts/:id`, `POST /api/contacts/search` e históricos de status, alterações, primeiro contato, consentimento e conversas agora recarregam usuário/perfil/grants/`contact_view` sob lock compartilhado. Histórico de conversas também exige `conv.view` efetivo e usa `visibility()` do acesso atual. Parecer `docs/qa/CONTACT-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI de `07b2ca3` passou 5/5 no PR `49750518167`; CI de `3342960` passou 5/5 push/PR `49751244622`/`49751252438`. Revisão focal estática, não comprova a interleaving nem conclui `semantic_authorization_reviewed`.
 
-### Flows · leituras com dados de Contatos/Empresas · 2026-12-16
+### Flows · autorização concorrente de leituras e mutações · 2026-12-16
 
-Rotas GET de Flows, configuração, automações, execuções, notificações e tarefas agora recarregam grants/escopos atuais sob lock. Valores respeitam `flow.value.view`; IDs de conversa exigem `conv.view`; títulos são mascarados quando falta `flow.view`. Parecer `docs/qa/FLOW-CRM-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI de `981f958`, `72cfb36`, `fdf742d` e `06d169a` passou 5/5 em push/PR (`49752636905`/`49752648058`, `49753951251`/`49753963410`, `49755039184`/`49755051661`, `49755528281`/`49755538203`). Revisão não cobre mutações nem prova a interleaving.
+Rotas GET de Flows, configuração, automações, execuções, notificações e tarefas recarregam grants/escopos atuais sob lock. Valores respeitam `flow.value.view`; IDs de conversa exigem `conv.view`; títulos são mascarados quando falta `flow.view`. Mutações de Flow, checklist, configuração, automações e tarefas revalidam grants e usuário ativo dentro da transação; campos de contato/conversa/valor seguem os grants atuais. Parecer `docs/qa/FLOW-CRM-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI de `981f958`, `72cfb36`, `fdf742d` e `06d169a` passou 5/5 em push/PR (`49752636905`/`49752648058`, `49753951251`/`49753963410`, `49755039184`/`49755051661`, `49755528281`/`49755538203`); `f45cb4a` passou 5/5 (`49756671417`/`49756683852`) e `2b0810c` passou 5/5 (`49757017905`/`49757027339`). Revisão estática; não demonstra a interleaving nem conclui a auditoria semântica global.
 
 ### Canais, filas e distribuição · revogação concorrente · 2026-12-16
 

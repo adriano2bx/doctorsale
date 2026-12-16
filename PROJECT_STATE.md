@@ -1898,8 +1898,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Parecer `docs/qa/CONTACT-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática, `git diff --check` limpo. Nenhum teste local adicionado/executado. CI do commit `07b2ca3` passou 5/5 no PR `49750518167` e `3342960` passou 5/5 no push/PR `49751244622`/`49751252438`, sem prova específica da interleaving.
 - CTT-23 permanece PARCIAL; `semantic_authorization_reviewed:false`, GATE-03/04 e primeiro cliente NÃO LIBERADO. PR #1 OPEN/DRAFT; sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.
 
-## Leituras CRM de Flows · 2026-12-16
+## Autorização CRM de Flows · 2026-12-16
 
 - Todas as rotas GET de Flows/configuração/automações/notificações/tarefas recarregam o grant requerido e escopos atuais sob lock; `flow.value.view` e `conv.view` são verificados com acesso atual e títulos são mascarados sem `flow.view`.
-- Parecer focal `docs/qa/FLOW-CRM-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI `981f958`, `72cfb36`, `fdf742d` e `06d169a` passaram 5/5 nos runs `49752636905`/`49752648058`, `49753951251`/`49753963410`, `49755039184`/`49755051661` e `49755528281`/`49755538203`. Nenhum teste local foi adicionado/executado e a suíte não prova a interleaving.
+- Atualização `2b0810c`: mutações de Flow, checklist, configuração, automações e tarefas revalidam grants e usuário ativo dentro da transação; campos de contato/conversa/valor são revalidados conforme o payload. Criação `f45cb4a` passou 5/5 nos runs `49756671417`/`49756683852`; `2b0810c` passou 5/5 nos runs `49757017905`/`49757027339`.
+- Parecer focal `docs/qa/FLOW-CRM-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; nenhum teste local foi adicionado/executado e a suíte não prova a interleaving.
 - CTT-19 mantém o status existente; `semantic_authorization_reviewed:false`, auditoria dos 262 handlers e gates GATE-03/04/cliente continuam abertos. Sem merge/deploy ou alterações em produção.

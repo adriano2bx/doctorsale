@@ -2483,6 +2483,13 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Fixture existente usa perfil/grant sintético; nenhum teste local adicionado/executado. CI `4348618` passou 5/5 no push `49743625291` e PR `49743633961`; não demonstra interleaving específica.
 - [ ] Provider/antimalware/hosting e primeiro cliente seguem sem homologação; revisão semântica global continua incompleta. Servidor/EasyPanel/DNS/banco/volumes intocados.
 
+## Flows CRM · revogação concorrente em leituras e mutações · 2026-12-16
+- [x] Revalidar grants e escopos atuais sob lock em leituras; mascarar valores/títulos/IDs de conversa conforme grants atuais.
+- [x] Revalidar grants, usuário ativo, vínculos de contato/conversa/valor e atribuições de checklist durante escrita.
+- [x] Atualizar parecer, inventário semântico e gap map sem mudar status de CTT-19 ou grants.
+- [x] Revisão estática e `git diff --check`; sem testes locais adicionados/executados. CI leitura `981f958`/`72cfb36`/`fdf742d`/`06d169a`, criação `f45cb4a` e mutações `2b0810c` verdes em push/PR (últimos runs `49757017905`/`49757027339`, 5/5). Suítes existentes não provam interleaving.
+- [ ] `semantic_authorization_reviewed:false`; auditoria dos 262 handlers e gates de primeiro cliente seguem abertos. Servidor/EasyPanel/DNS/banco/volumes intocados.
+
 ## CTT-16 · revogação de acesso e configuração concorrente do scheduler · 2026-12-16
 - [x] Revalidar `access.view`/`access.manage` sob lock compartilhado na leitura/escrita da configuração.
 - [x] Serializar atualização de prazo com lock do sweep do tenant; registrar parecer/inventário sem alterar status PRONTO de CTT-16.
