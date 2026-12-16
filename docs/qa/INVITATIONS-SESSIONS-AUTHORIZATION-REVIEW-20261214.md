@@ -17,3 +17,7 @@ Não encontrei bypass de autorização neste recorte. Esta conclusão é focal e
 ## Estado
 
 Nenhuma chave de permissão ou proposta foi alterada/promovida. `semantic_authorization_reviewed:false` continua correto; aceite de cliente e gates de lançamento permanecem fora do alcance desta revisão.
+
+### Atualização de evidência · 2026-12-15
+
+A CI do commit `65decaadc023b0a4e1c0a3e7ba9a360b5573ba4c` executou typecheck/build, inicializou PostgreSQL descartável e passou a suíte backend completa, incluindo a integração deste arquivo: push `49680026936` e PR `49680038071`, ambos com os cinco jobs verdes. A tentativa local focal em Node 20 terminou com `SIGSEGV` do runner antes de completar o teste; não é tratada como aprovação nem como falha do produto. Nenhuma implementação foi alterada nesta fatia. Os controles de convite ficam validados pela suíte CI Node 22/PostgreSQL 16; os demais limites deste parecer permanecem.

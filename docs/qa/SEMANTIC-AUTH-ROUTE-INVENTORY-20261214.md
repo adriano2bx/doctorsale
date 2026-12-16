@@ -276,3 +276,7 @@ Esta descoberta confirma que a conclusão de “nenhum bypass” de revisões fo
 ### D-02 · notificações de checklist de Flow · 2026-12-15
 
 Revisados listagem e mark-read: o GET restringe tenant/destinatário e mascara título quando o Flow não está visível; o POST limita tenant, ID e destinatário, respondendo 404 sem alterar notificação de outro usuário/tenant. E2E reforçado com minimização de campos e ramo de título mascarado; suíte Flows 7/7 em PostgreSQL 16/Chrome sintético. Relatório `docs/qa/FLOW-CHECKLIST-NOTIFICATION-AUTH-REVIEW-20261215.md`. Nenhum bypass encontrado neste recorte; conclusão não amplia a revisão para as demais rotas.
+
+## Resgate de convite e sessão criada · evidência CI · 2026-12-15
+
+Revisão focada da rota anônima `POST /api/auth/invitations/redeem` e migration `0062`: token de uso único com hash persistido, perfil/expiração/estado revalidados sob lock, senha Argon2id, limite de cinco reservas e criação atômica do usuário/aceitação. A sessão é criada no tenant após resgate. Testes de uso único, replay, revogação, limite e sessão fazem parte de `backend/test/access-session-revocation-integration.test.ts`; a suíte integral passou no CI Node 22/PostgreSQL 16 nos runs push/PR `49680026936`/`49680038071` (5/5 cada). Tentativa local Node 20 abortou com SIGSEGV do runner e não conta como evidência. Relatório `docs/qa/INVITATIONS-SESSIONS-AUTHORIZATION-REVIEW-20261214.md`. Sem bypass identificado nesta fatia; inventário global permanece incompleto.

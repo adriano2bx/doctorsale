@@ -2162,3 +2162,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Conferir tenant/destinatário e leitura cruzada; confirmar mascaramento do título do Flow e payload mínimo.
 - [x] Reforçar teste E2E e rodar suíte Flows completa: 7/7 em PostgreSQL 16/Chrome sintético.
 - [ ] Resultado focal sem bypass não completa a revisão global; primeiro cliente NÃO LIBERADO.
+
+## Resgate de convites · revisão de evidência · 2026-12-15
+
+- [x] Reconciliar análise da rota pública e migration 0062 com execução da suíte backend completa em CI Node 22/PostgreSQL 16: push `49680026936`, PR `49680038071`, ambos 5/5.
+- [x] Registrar tentativa local Node 20 interrompida por SIGSEGV sem contabilizar como aprovação.
+- [ ] Revisão global e gates de primeiro cliente continuam abertos.

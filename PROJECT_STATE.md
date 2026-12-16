@@ -1581,3 +1581,9 @@ A instrução desta sessão identifica `/home/adriano/orca/workspaces/Doctorsale
 - Revisado GET/mark-read: listagem por tenant e destinatário, título do Flow mascarado quando fora da visão; marcação de lido restringe tenant/ID/destinatário e falha 404 sem mutação cruzada.
 - Reforçada suíte E2E com minimização do payload e branch mascarado. E2E Flows 7/7 em PostgreSQL 16/Chrome sintético. Relatório `docs/qa/FLOW-CHECKLIST-NOTIFICATION-AUTH-REVIEW-20261215.md`.
 - Nenhum handler alterado; sem bypass neste recorte. Revisão global permanece incompleta e primeiro cliente NÃO LIBERADO.
+
+## Resgate de convites · revisão de evidência · 2026-12-15
+
+- Revistos token de uso único/hash, expiração, reserva limitada, transação de resgate e sessão no tenant. CI do commit `65decaadc` passou backend Node 22/PostgreSQL 16 com a integração de convites; push `49680026936` e PR `49680038071`, 5/5 jobs cada.
+- Runner local Node 20 terminou com SIGSEGV antes de completar a suíte focal; esse resultado não conta como aprovação. Relatório atualizado `docs/qa/INVITATIONS-SESSIONS-AUTHORIZATION-REVIEW-20261214.md`.
+- Nenhuma mudança de implementação. `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO permanecem.
