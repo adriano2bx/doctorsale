@@ -2390,4 +2390,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Achado focal: a sessão pré-transação podia ficar obsoleta durante revogação de grant/visão; responsável podia não ter acesso efetivo ou escopo do contato.
 - [x] Criação/conclusão agora tomam lock compartilhado, recarregam o ator efetivo; responsável ativo, permissão sensível e visão do contato são validados sob o mesmo lock. Sem grants ou requisitos alterados. Parecer `docs/qa/CONTACT-ACTIVITIES-AUTHORIZATION-RACE-REVIEW-20261216.md`.
 - [x] Inventário e gap map registram o limite; `git diff --check` limpo.
-- [ ] CI do commit da correção pendente. CTT-21/C-08 seguem PARCIAIS; automação externa segue gated; revisão semântica global e primeiro cliente continuam não liberados. Sem mudança no servidor/EasyPanel.
+- [x] CI do commit `f7a64e5` passou 5/5: push `49726474701`, PR `49726480253`, incluindo backend/PostgreSQL. Nenhuma suíte foi executada localmente.
+- [ ] CTT-21/C-08 seguem PARCIAIS; automação externa segue gated; revisão semântica global e primeiro cliente continuam não liberados. Sem mudança no servidor/EasyPanel.

@@ -1775,4 +1775,10 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Revisão focal encontrou TOCTOU nas gravações de atividade: grants e `contactView` vinham do principal pré-transação, sem serialização com alterações administrativas; a criação também aceitava responsável cujo acesso efetivo/visão não alcançava o contato.
 - `contact-activities.ts` agora compartilha o advisory lock de autorização, relê o acesso do ator e responsável, mantém `contact.write`/`contact.sensitive.read` e verifica a visão do responsável até o commit. Sem grant novo ou ampliado. Parecer `docs/qa/CONTACT-ACTIVITIES-AUTHORIZATION-RACE-REVIEW-20261216.md`; CTT-21/C-08 continuam PARCIAIS pela automação de canal gated, permissão de catálogo sem decisão e revisão global incompleta.
-- `git diff --check` passou; testes locais não executados. CI ainda pendente para esta alteração. Nenhuma alteração no servidor/EasyPanel/DNS/banco/volumes.
+- CI do commit `f7a64e5ecbc208feec123b378c9ce26a405acd6a` passou 5/5 em push `49726474701` e PR `49726480253` (backend/PostgreSQL, frontend, Compose, secret scan, OCI/SBOM e proxy smoke). `git diff --check` passou; testes não foram executados localmente. Nenhuma alteração no servidor/EasyPanel/DNS/banco/volumes.
+
+
+## CI · correção focal CTT-21 · 2026-12-16
+
+- Commit `f7a64e5ecbc208feec123b378c9ce26a405acd6a` passou 5/5 jobs no push `49726474701` e PR `49726480253`, incluindo backend Node 22/PostgreSQL 16. O CI cobre a suíte backend existente; nenhum teste de corrida novo foi adicionado ou executado localmente.
+- PR permanece OPEN/DRAFT e primeiro cliente NÃO LIBERADO.
