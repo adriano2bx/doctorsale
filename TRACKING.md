@@ -2319,3 +2319,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] CI de `7c7c2fb`: push `49703827421` e PR `49703835490` passaram 5/5 jobs cada (backend Node22/PostgreSQL, frontend, Compose guards, secret scan e OCI/SBOM/Trivy).
 - [x] Parecer `docs/qa/QA-RUNNER-ISOLATION-GUARD-20261215.md`.
 - [ ] Suíte E2E ampla do runner não executada localmente: o Docker local tem múltiplos stacks ativos e 3.3 GiB disponíveis; CI verde do runtime não elimina a necessidade de homologação isolada. Primeiro cliente permanece NÃO LIBERADO pelos gates externos e de produto.
+# Encerramento, tags e regras de Flow · revisão focal · 2026-12-16
+
+- [x] Leitura estática focal das rotas de encerramento/tagging/configuração e migrations 0082–0084; nenhum bypass óbvio encontrado neste recorte.
+- [x] Parecer `docs/qa/CLOSE-TAG-FLOW-SEMANTIC-REVIEW-20261216.md` registra divergências REC/PROP e limites da revisão.
+- [x] Nenhum teste local executado; nenhum runtime/servidor alterado.
+- [ ] Auditoria semântica de todos os handlers, aceite do primeiro cliente e gates de hosting/privacidade continuam abertos. Primeiro cliente NÃO LIBERADO.

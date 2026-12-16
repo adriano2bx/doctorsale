@@ -1711,3 +1711,9 @@ Revisão estática da rota e migration 0041 encontrou bloqueador de disponibilid
 ## Runner local de QA · colisão de projeto/recursos · 2026-12-15
 
 O Docker local já possuía containers ativos e volume para o projeto padrão `doctorsale-verify`. `scripts/verify-local.sh` poderia reutilizá-los no próximo `up`. O runner agora consulta o daemon em modo somente leitura e recusa projeto, volume ou redes Compose existentes antes de criar evidências/segredos ou executar Compose. Testes negativos do guard: 21/21; preflight real recusou o projeto padrão com código 2. CI do commit `7c7c2fb`: push `49703827421` e PR `49703835490`, 5/5 jobs cada (backend Node 22/PostgreSQL, frontend, Compose guards, secret scan, OCI/SBOM/Trivy). Nenhum container, volume, rede ou serviço local foi alterado. Evidência `docs/qa/QA-RUNNER-ISOLATION-GUARD-20261215.md`. Primeiro cliente segue NÃO LIBERADO pelos gates funcionais, semânticos, hosting, privacidade e aceite.
+# Encerramento, tags e regras de Flow · revisão semântica focal · 2026-12-16
+
+- Revisão estática focal de rotas em `backend/src/app.ts` e migrations `0082`–`0084`: não foi identificado bypass óbvio de permissão/tenant neste recorte. Escopo inclui tagging manual, configuração de motivos/regras, prévia e encerramento na fila.
+- Parecer `docs/qa/CLOSE-TAG-FLOW-SEMANTIC-REVIEW-20261216.md`. Nenhum teste foi executado nesta revisão; os resultados dos QAs prévios permanecem evidências históricas.
+- REC/PROP preservam estados diferentes e escopos não implementados (associação de motivo por canal, resposta rápida e pesquisa). Não tratar este parecer como aceite da matriz nem como conclusão da auditoria global de 262 handlers.
+- Nenhum runtime ou infraestrutura alterado. Primeiro cliente NÃO LIBERADO; bloqueios semânticos, produto, host, privacidade e aceite permanecem.

@@ -897,3 +897,6 @@ GET anônimo confirmou HTTP/2 200 em `/` e `/api/health/ready`, mas a raiz ainda
 O checker `node scripts/check-permission-references.mjs` no HEAD `2991043b69196d12d3f73d716f038ee7775199e0` reportou 71 permissões declaradas: 55 geralmente concedíveis, 15 explicitamente indisponíveis e uma Master-only (`products.delete`). Encontrou zero referências inesperadas ausentes e zero referências inesperadas a permissões indisponíveis; `dsp.approve_volume` não tem referência de backend. Relatório e hashes: `docs/qa/PERMISSION-REFERENCE-CHECK-20261216.md`.
 
 Esta é uma reconciliação da contagem atual que corrige a fotografia 70/54 anterior, sem alterar grants, rótulos ou disponibilidade. O checker é heurístico e mantém `semantic_authorization_reviewed:false`; a revisão semântica de 262 handlers continua incompleta e o primeiro cliente NÃO LIBERADO.
+# Revisão focal adicional · 2026-12-16
+
+`CLOSE-TAG-FLOW-SEMANTIC-REVIEW-20261216.md` registra leitura estática de tagging de conversa, motivos, regras de Flow, prévia e encerramento na Entrada. Não foi identificado bypass óbvio nessa família. A análise não cobre autorização semântica global nem resolve divergências de rótulos/escopo REC/PROP; primeiro cliente permanece NÃO LIBERADO.
