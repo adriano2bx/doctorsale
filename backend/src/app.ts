@@ -458,13 +458,23 @@ export function buildApp(
   }
 
   /** Revalida grant e visão antes de escrever contato, mantendo o lock até o commit. */
-  async function lockAndVerifyContactWrite(c: pg.PoolClient, p: Principal, required: readonly Permission[]): Promise<void> {
+  async function lockAndVerifyContactWrite(c: pg.PoolClient, p: Principal, required: readonly Permission[]): Promise<Principal> {
     await lockUserAccessForWrite(c, p.orgId);
     const access = await loadUserAccess(c, p.userId);
     if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
-    if (!access.profileActive || access.contactView !== p.contactView || required.some((permission) => !access.permissions.has(permission))) {
-      throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
-    }
+    if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    const current: Principal = {
+      ...p,
+      profile: { id: access.profileId, name: access.profileName, isMaster: access.isMaster },
+      permissions: access.permissions,
+      conversationView: access.conversationView,
+      contactView: access.contactView,
+      channelIds: access.channels.map((x) => x.id),
+      queueIds: access.queues.map((x) => x.id),
+      scope: { channels: access.channels, queues: access.queues },
+    };
+    for (const permission of required) need(current, permission);
+    return current;
   }
 
   /** Revalida acesso dentro da transação antes de ler dados do contato e mantém o lock até o fim. */
@@ -2489,19 +2499,11 @@ export function buildApp(
 
   async function validatePreferredQueue(c: pg.PoolClient, p: Principal, id: string | null | undefined) {
     if (id === undefined || id === null) return;
-    // Principal was loaded before this write transaction. Lock and reload every
-    // authorization source so a direct or group scope revocation cannot race the
-    // preferred-queue check and contact write.
-    await lockUserAccessForWrite(c, p.orgId);
-    const access = await loadUserAccess(c, p.userId);
-    if (!access?.userActive || !access.profileActive || !access.permissions.has('contact.write')) {
-      throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
-    }
     const row = (await c.query<{ id: string }>(
       `SELECT q.id FROM public.queues q
         WHERE q.id=$1 AND q.organization_id=$2 AND q.active AND q.kind='entrada'
           AND ($3::boolean OR q.channel_id=ANY($4::uuid[])) AND ($5::boolean OR q.id=ANY($6::uuid[]))`,
-      [id, p.orgId, access.permissions.has('channels.view_all'), access.channels.map((x) => x.id), access.permissions.has('queues.view_all'), access.queues.map((x) => x.id)])).rows[0];
+      [id, p.orgId, p.permissions.has('channels.view_all'), p.channelIds, p.permissions.has('queues.view_all'), p.queueIds])).rows[0];
     if (!row) throw new HttpError(404, 'not_found', 'Fila preferencial não encontrada');
   }
 
@@ -2529,11 +2531,15 @@ export function buildApp(
     }
     try {
       const card = await withTenant(pool, p.orgId, async (c) => {
-        await lockAndVerifyContactWrite(c, p, [
+        const current = await lockAndVerifyContactWrite(c, p, [
           'contact.write',
           ...(b.accountManagerId !== undefined ? ['contact.manager.edit' as const] : []),
           ...(SENSITIVE_KEYS.some((key) => b[key] !== undefined && b[key] !== null && b[key] !== '') ? ['contact.sensitive.read' as const] : []),
         ]);
+        const managerId = requestedManagerId ?? (current.contactView === 'mine' || current.contactView === 'group' ? current.userId : null);
+        if (requestedManagerId && current.contactView === 'mine' && requestedManagerId !== current.userId) {
+          throw new HttpError(403, 'forbidden', 'A visão Só os meus permite atribuir somente ao próprio usuário');
+        }
         await lockContactCreation(c,p.orgId);
         const defaults = await contactQualificationDefaults(c, p.orgId);
         const status = v.status ?? defaults.status;
@@ -2541,19 +2547,19 @@ export function buildApp(
         const category = v.category ?? defaults.category;
         for (const [kind, value] of [['status',status],['relationship',relationship],['category',category]] as const) await requireContactOption(c,p.orgId,kind,value);
         if (v.origin) await requireContactOption(c,p.orgId,'origin',v.origin);
-        await validatePreferredQueue(c, p, v.preferredQueueId);
+        await validatePreferredQueue(c, current, v.preferredQueueId);
         if (managerId && !(await c.query("SELECT 1 FROM public.users WHERE id=$1 AND organization_id=$2 AND status='ativo'",[managerId,p.orgId])).rowCount) {
           bad('Gerente de contas ativo não encontrado nesta organização');
         }
-        if (requestedManagerId && p.contactView === 'group' && requestedManagerId !== p.userId && !(await c.query(
+        if (requestedManagerId && current.contactView === 'group' && requestedManagerId !== current.userId && !(await c.query(
           `SELECT 1 FROM public.group_members gm1 JOIN public.access_groups g ON g.id=gm1.group_id AND g.organization_id=$1 AND g.active AND g.is_equipe
              JOIN public.group_members gm2 ON gm2.group_id=g.id WHERE gm1.user_id=$2 AND gm2.user_id=$3 LIMIT 1`,
-          [p.orgId,p.userId,requestedManagerId])).rowCount) {
+          [current.orgId,current.userId,requestedManagerId])).rowCount) {
           throw new HttpError(403, 'forbidden', 'A visão Do meu grupo permite atribuir somente a membros de grupos Equipe ativos');
         }
         if(!confirmSimilar) {
-          const matches=await findSimilarContacts(c,p,v);
-          if(matches.length) throw new HttpError(409,'similar_contact','Há contatos parecidos. Revise antes de criar outro cadastro.',{items:presentSimilarContacts(matches,p)});
+          const matches=await findSimilarContacts(c,current,v);
+          if(matches.length) throw new HttpError(409,'similar_contact','Há contatos parecidos. Revise antes de criar outro cadastro.',{items:presentSimilarContacts(matches,current)});
         }
         const id = (await c.query<{ id: string }>(
           `INSERT INTO public.contacts (organization_id, full_name, phone_digits, email_norm, email_type, birth_date, account_manager_id, preferred_queue_id, status, origin, relationship, category)
@@ -2573,30 +2579,36 @@ export function buildApp(
           'INSERT INTO public.contact_observations (contact_id,organization_id,observation,updated_by) VALUES ($1,$2,$3,$4)',
           [id,p.orgId,v.observations,p.userId]);
         await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'contact_created', objectType: 'contact', objectId: id });
-        return contactCard(c, p, id);
+        return contactCard(c, current, id);
       });
       return reply.code(201).send(card);
     } catch (err) {
       if(err instanceof HttpError&&err.code==='similar_contact') await withTenant(pool,p.orgId,c=>audit(c,{orgId:p.orgId,actorId:p.userId,action:'contact_similarity_blocked',objectType:'contact',detail:{by:'manual'}}));
       if ((err as { code?: string }).code === '23505') {
-        const duplicateHasCpf = Boolean(v.cpf);
-        const duplicate = await withTenant(pool, p.orgId, async (c) => (await c.query<{ id: string; full_name: string; match_field: string }>(
-          `SELECT ct.id, ct.full_name,
-                  CASE WHEN ct.phone_digits = $2 THEN 'telefone'
-                       ${duplicateHasCpf ? "WHEN $4::text IS NOT NULL AND cs.cpf_digits = $4 THEN 'CPF'" : ''}
-                       ELSE 'e-mail individual' END AS match_field
-           FROM public.contacts ct
-           ${duplicateHasCpf ? 'LEFT JOIN public.contact_sensitive cs ON cs.contact_id = ct.id AND cs.organization_id = ct.organization_id' : ''}
-           WHERE ct.organization_id = $1
-             AND (ct.phone_digits = $2
-              ${duplicateHasCpf ? 'OR ($4::text IS NOT NULL AND cs.cpf_digits = $4)' : ''}
-              OR ($3::text IS NOT NULL AND ${duplicateHasCpf ? '$5' : '$4'}::text = 'Individual' AND ct.email_norm = $3 AND ct.email_type = 'Individual'))
-           ORDER BY CASE WHEN ct.phone_digits = $2 THEN 1
-                         ${duplicateHasCpf ? 'WHEN $4::text IS NOT NULL AND cs.cpf_digits = $4 THEN 2' : ''} ELSE 3 END
-           LIMIT 1`, duplicateHasCpf
-          ? [p.orgId, v.phone, v.email ?? null, v.cpf, v.emailType ?? 'Individual']
-          : [p.orgId, v.phone, v.email ?? null, v.emailType ?? 'Individual'])).rows[0] ?? null);
-        const details = duplicate && p.permissions.has('contact.read')
+        const duplicate = await withTenant(pool, p.orgId, async (c) => {
+          const current = await lockAndLoadCurrentAccess(c, p, []);
+          if (!current.permissions.has('contact.read')) return null;
+          const duplicateHasCpf = Boolean(v.cpf && current.permissions.has('contact.sensitive.read'));
+          const emailTypeParam = duplicateHasCpf ? '$5' : '$4';
+          const userParam = duplicateHasCpf ? 6 : 5;
+          return (await c.query<{ id: string; full_name: string; match_field: string }>(
+            `SELECT ct.id, ct.full_name,
+                    CASE WHEN ct.phone_digits = $2 THEN 'telefone'
+                         ${duplicateHasCpf ? "WHEN $4::text IS NOT NULL AND cs.cpf_digits = $4 THEN 'CPF'" : ''}
+                         ELSE 'e-mail individual' END AS match_field
+             FROM public.contacts ct
+             ${duplicateHasCpf ? 'LEFT JOIN public.contact_sensitive cs ON cs.contact_id = ct.id AND cs.organization_id = ct.organization_id' : ''}
+             WHERE ct.organization_id = $1 AND ${contactVisibilitySql('ct',current.contactView,1,userParam)}
+               AND (ct.phone_digits = $2
+                ${duplicateHasCpf ? 'OR ($4::text IS NOT NULL AND cs.cpf_digits = $4)' : ''}
+                OR ($3::text IS NOT NULL AND ${emailTypeParam}::text = 'Individual' AND ct.email_norm = $3 AND ct.email_type = 'Individual'))
+             ORDER BY CASE WHEN ct.phone_digits = $2 THEN 1
+                           ${duplicateHasCpf ? 'WHEN $4::text IS NOT NULL AND cs.cpf_digits = $4 THEN 2' : ''} ELSE 3 END
+             LIMIT 1`, duplicateHasCpf
+            ? [current.orgId, v.phone, v.email ?? null, v.cpf, v.emailType ?? 'Individual', current.userId]
+            : [current.orgId, v.phone, v.email ?? null, v.emailType ?? 'Individual', current.userId])).rows[0] ?? null;
+        });
+        const details = duplicate
           ? { contactId: duplicate.id, fullName: duplicate.full_name, matchField: duplicate.match_field }
           : undefined;
         throw new HttpError(409, 'duplicate_contact', 'Telefone, CPF ou e-mail individual já cadastrado', details);
@@ -2791,19 +2803,19 @@ export function buildApp(
     if (!Object.hasOwn(body, 'accountManagerId')) bad('accountManagerId');
     const managerId = body.accountManagerId === null || body.accountManagerId === '' ? null : uuidParam(body.accountManagerId);
     return withTenant(pool,p.orgId,async(c)=>{
-      await lockAndVerifyContactWrite(c, p, ['contact.manager.edit']);
+      const current = await lockAndVerifyContactWrite(c, p, ['contact.manager.edit']);
       const contact=(await c.query<{account_manager_id:string|null}>(`SELECT ct.account_manager_id FROM public.contacts ct
-        WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)} FOR UPDATE`,[id,p.orgId,p.userId])).rows[0];
+        WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',current.contactView,2,3)} FOR UPDATE`,[id,current.orgId,current.userId])).rows[0];
       if(!contact)throw new HttpError(404,'not_found','Contato não encontrado');
       if(managerId){const valid=await c.query(`SELECT 1 FROM public.users u WHERE u.id=$1 AND u.organization_id=$2 AND u.status='ativo'
         AND ($3::text='all' OR ($3::text='mine' AND u.id=$4) OR ($3::text='group' AND (u.id=$4 OR EXISTS (
           SELECT 1 FROM public.group_members gm1 JOIN public.access_groups g ON g.id=gm1.group_id AND g.organization_id=$2 AND g.active AND g.is_equipe
-          JOIN public.group_members gm2 ON gm2.group_id=g.id AND gm2.user_id=u.id WHERE gm1.user_id=$4))))`,[managerId,p.orgId,p.contactView,p.userId]);
+          JOIN public.group_members gm2 ON gm2.group_id=g.id AND gm2.user_id=u.id WHERE gm1.user_id=$4))))`,[managerId,current.orgId,current.contactView,current.userId]);
         if(!valid.rowCount)throw new HttpError(404,'not_found','Gerente ativo não encontrado no escopo permitido');}
       if(contact.account_manager_id!==managerId){
-        await c.query('UPDATE public.contacts SET account_manager_id=$3,updated_at=now() WHERE id=$1 AND organization_id=$2',[id,p.orgId,managerId]);
-        await c.query(`INSERT INTO public.contact_change_history (organization_id,contact_id,actor_user_id,changed_fields) VALUES ($1,$2,$3,ARRAY['accountManager'])`,[p.orgId,id,p.userId]);
-        await audit(c,{orgId:p.orgId,actorId:p.userId,action:'contact_account_manager_changed',objectType:'contact',objectId:id});
+        await c.query('UPDATE public.contacts SET account_manager_id=$3,updated_at=now() WHERE id=$1 AND organization_id=$2',[id,current.orgId,managerId]);
+        await c.query(`INSERT INTO public.contact_change_history (organization_id,contact_id,actor_user_id,changed_fields) VALUES ($1,$2,$3,ARRAY['accountManager'])`,[current.orgId,id,current.userId]);
+        await audit(c,{orgId:current.orgId,actorId:current.userId,action:'contact_account_manager_changed',objectType:'contact',objectId:id});
       }
       return {id,accountManagerId:managerId};
     });
@@ -2826,7 +2838,7 @@ export function buildApp(
     if (SENSITIVE_KEYS.some((k) => b[k] !== undefined)) need(p, 'contact.sensitive.read');
     try {
       return await withTenant(pool, p.orgId, async (c) => {
-        await lockAndVerifyContactWrite(c, p, [
+        const currentAccess = await lockAndVerifyContactWrite(c, p, [
           'contact.write',
           ...(managerId !== undefined ? ['contact.manager.edit' as const] : []),
           ...(SENSITIVE_KEYS.some((key) => b[key] !== undefined) ? ['contact.sensitive.read' as const] : []),
@@ -2839,7 +2851,7 @@ export function buildApp(
           `SELECT ct.full_name,ct.phone_digits,ct.email_norm,ct.email_type,to_char(ct.birth_date,'YYYY-MM-DD') AS birth_date,
                   ct.status,ct.origin,ct.relationship,ct.category,ct.preferred_queue_id,ct.account_manager_id
              FROM public.contacts ct
-            WHERE ct.id = $1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)} FOR UPDATE OF ct`, [id,p.orgId,p.userId])).rows[0];
+            WHERE ct.id = $1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',currentAccess.contactView,2,3)} FOR UPDATE OF ct`, [id,currentAccess.orgId,currentAccess.userId])).rows[0];
         if (!current) {
           throw new HttpError(404, 'not_found', 'Contato não encontrado');
         }
@@ -2856,7 +2868,7 @@ export function buildApp(
         track('origin',b.origin!==undefined,current.origin,v.origin);
         track('relationship',v.relationship!==undefined,current.relationship,v.relationship);
         track('category',v.category!==undefined,current.category,v.category);
-        await validatePreferredQueue(c, p, v.preferredQueueId);
+        await validatePreferredQueue(c, currentAccess, v.preferredQueueId);
         track('preferredQueue',v.preferredQueueId!==undefined,current.preferred_queue_id,v.preferredQueueId);
         if (managerId !== undefined && managerId !== current.account_manager_id) {
           if (managerId) {
@@ -2864,7 +2876,7 @@ export function buildApp(
               AND ($3::text='all' OR ($3::text='mine' AND u.id=$4) OR ($3::text='group' AND (u.id=$4 OR EXISTS (
                 SELECT 1 FROM public.group_members gm1 JOIN public.access_groups g ON g.id=gm1.group_id AND g.organization_id=$2 AND g.active AND g.is_equipe
                 JOIN public.group_members gm2 ON gm2.group_id=g.id AND gm2.user_id=u.id WHERE gm1.user_id=$4))))`,
-              [managerId,p.orgId,p.contactView,p.userId]);
+              [managerId,currentAccess.orgId,currentAccess.contactView,currentAccess.userId]);
             if (!valid.rowCount) throw new HttpError(404,'not_found','Gerente ativo não encontrado no escopo permitido');
           }
           changedFields.add('accountManager');
@@ -2968,7 +2980,7 @@ export function buildApp(
         }
         await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'contact_updated', objectType: 'contact', objectId: id,
           detail: { fields: Object.keys(b).length } });
-        return contactCard(c, p, id);
+        return contactCard(c, currentAccess, id);
       });
     } catch (err) {
       if ((err as { code?: string }).code === '23505') throw new HttpError(409, 'duplicate_contact', 'Telefone, CPF ou e-mail individual já cadastrado');
