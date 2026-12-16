@@ -17,3 +17,9 @@ Leitura estática de `backend/src/channels.ts` e `backend/test/channels.test.ts`
 - O teste de integração `A-01` em `backend/test/channels.test.ts` cobre perfis sem grant, sem escopo, canal manager, queue manager, Master, grupo fora de escopo, default oculto, capacidade individual invisível, minimização de UUIDs e preservação das relações ocultas em canais e filas. CI do commit `c2572b17680806c850233ca1293e5a5c7c912564`: push `49690835910` e PR `49690843899` passaram 5/5 jobs cada. Backend Node 22 + PostgreSQL 16: 994/994, 0 falhas, 0 skips; os dois novos subtestes passaram.
 - Não identifiquei bypass de tenant ou de escopo nos handlers examinados. A exposição dos UUIDs foi eliminada e a regressão confirma preservação das associações; não prova todos os campos/concorrências do produto nem conclui a matriz das 260 rotas.
 - PR #1 permanece OPEN/DRAFT. `semantic_authorization_reviewed:false`; primeiro cliente NÃO LIBERADO. Sem mudança em permissões, servidor, EasyPanel ou serviços existentes.
+
+## Corrida de revogação concorrente · 2026-12-16
+
+A leitura focal anterior confirmou tenant, grants e escopo na sessão, mas não serializava as seis mutações contra revogação de grant, inativação de perfil/usuário ou alteração de vínculos enquanto a operação estava em andamento. As mutações agora adquirem o advisory lock compartilhado dentro da transação, recarregam usuário/perfil/grants e escopos atuais de canais/filas, revalidam o grant da operação e usam esse principal atual nas verificações de escopo e preservação de vínculos. O lock permanece até commit.
+
+Este é um hardening focal, sem alteração de permissões ou requisitos. `git diff --check` passou; nenhum teste foi adicionado ou executado localmente. CI dos testes existentes ainda precisa confirmar build/regressão e não substitui uma prova específica de interleaving. Revisão semântica global continua incompleta.

@@ -5,6 +5,7 @@ import { HttpError, withTenant } from './db.js';
 import { audit } from './audit.js';
 import type { Principal } from './app.js';
 import type { Permission } from './permissions.js';
+import { loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 
 interface Deps { pool: pg.Pool; requireAuth: (r: FastifyRequest) => Promise<Principal>; need: (p: Principal, perm: Permission) => void }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -90,6 +91,24 @@ function requireResourceScope(p: Principal, kind: keyof typeof LINK_TABLES, reso
   if (p.permissions.has(viewAll)) return;
   const scope = kind === 'channels' ? p.channelIds : p.queueIds;
   if (!scope.includes(resourceId)) throw new HttpError(403, 'forbidden', 'Recurso fora do seu escopo');
+}
+
+/** Hold authorization steady through configuration writes and use current scopes. */
+async function lockAndReloadChannelAccess(c: pg.PoolClient, p: Principal, need: Deps['need'], permission: Permission): Promise<Principal> {
+  await lockUserAccessForWrite(c, p.orgId);
+  const access = await loadUserAccess(c, p.userId);
+  if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+  if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+  const current: Principal = {
+    ...p,
+    profile: { ...p.profile, isMaster: access.isMaster },
+    permissions: access.permissions,
+    channelIds: access.channels.map((channel) => channel.id),
+    queueIds: access.queues.map((queue) => queue.id),
+    scope: { channels: access.channels, queues: access.queues },
+  };
+  need(current, permission);
+  return current;
 }
 
 /**
@@ -230,7 +249,8 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
     const groupId = param(req); const b = object(req.body ?? {}, 'body');
     if (typeof b.distributionEnabled !== 'boolean') fail('distributionEnabled');
     return withTenant(pool, p.orgId, async (c) => {
-      if (!p.profile.isMaster && (await outOfScopeOwners(c, p, 'groups', [groupId])).has(groupId)) {
+      const authorized = await lockAndReloadChannelAccess(c, p, need, 'queues.manage');
+      if (!authorized.profile.isMaster && (await outOfScopeOwners(c, authorized, 'groups', [groupId])).has(groupId)) {
         throw new HttpError(403, 'forbidden', 'Grupo fora do seu escopo');
       }
       const row = (await c.query(
@@ -249,6 +269,7 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
     const p = await requireAuth(req); need(p, 'queues.manage');
     const cfg = validateHoursConfig(object(req.body ?? {}, 'body').hours, 'hours');
     return withTenant(pool, p.orgId, async (c) => {
+      await lockAndReloadChannelAccess(c, p, need, 'queues.manage');
       await c.query('UPDATE public.organizations SET hours_config=$2::jsonb WHERE id=$1', [p.orgId, JSON.stringify(cfg)]);
       await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'general_hours_updated', objectType: 'organization', objectId: p.orgId });
       return { hours: cfg };
@@ -262,11 +283,12 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
     const overrides=(b.userCapacities as unknown[]).map((raw)=>{const r=object(raw,'userCapacities');return {userId:id(r.userId,'userId'),capacity:validateQueueCapacity(r.capacity)}});
     if(overrides.some(x=>x.capacity===null)||new Set(overrides.map(x=>x.userId)).size!==overrides.length) fail('userCapacities');
     return withTenant(pool,p.orgId,async(c)=>{
+      const authorized=await lockAndReloadChannelAccess(c,p,need,'queues.manage');
       const ids=overrides.map(x=>x.userId);
       const found=(await c.query('SELECT count(*)::int n FROM public.users WHERE organization_id=$1 AND id=ANY($2::uuid[]) AND status=\'ativo\'',[p.orgId,ids])).rows[0].n;
       if(found!==ids.length) fail('userCapacities');
       const activeUserIds=(await c.query<{id:string}>("SELECT id FROM public.users WHERE organization_id=$1 AND status='ativo'",[p.orgId])).rows.map((x)=>x.id);
-      const hiddenUsers=p.profile.isMaster?new Set<string>():await outOfScopeOwners(c,p,'users',activeUserIds);
+      const hiddenUsers=authorized.profile.isMaster?new Set<string>():await outOfScopeOwners(c,authorized,'users',activeUserIds);
       if(ids.some((userId)=>hiddenUsers.has(userId))) fail('userCapacities');
       const visibleUserIds=activeUserIds.filter((userId)=>!hiddenUsers.has(userId));
       await c.query('UPDATE public.organizations SET distribution_capacity=$2 WHERE id=$1',[p.orgId,global]);
@@ -286,20 +308,21 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
       : b.defaultQueueId === null ? null : id(b.defaultQueueId, 'defaultQueueId');
     const schedule = validateHoursConfig(b.hoursOverride, 'hoursOverride');
     const userIds = listIds(b.userIds, 'userIds'); const groupIds = listIds(b.groupIds, 'groupIds');
-    requireResourceScope(p, 'channels', channelId);
     try { return await withTenant(pool, p.orgId, async (c) => {
-      const current = (await c.query<{ default_queue_id: string | null }>('SELECT default_queue_id FROM public.channels WHERE id=$1 FOR UPDATE', [channelId])).rows[0];
-      const currentDefault = current?.default_queue_id ?? null;
+      const authorized = await lockAndReloadChannelAccess(c, p, need, 'channels.manage');
+      requireResourceScope(authorized, 'channels', channelId);
+      const channel = (await c.query<{ default_queue_id: string | null }>('SELECT default_queue_id FROM public.channels WHERE id=$1 FOR UPDATE', [channelId])).rows[0];
+      const currentDefault = channel?.default_queue_id ?? null;
       if (requestedQueueId !== undefined && requestedQueueId !== currentDefault) {
         // Trocar ou remover a fila padrão exige ver a nova e a atual: nada muda em silêncio.
-        if (requestedQueueId) requireResourceScope(p, 'queues', requestedQueueId);
-        if (currentDefault) requireResourceScope(p, 'queues', currentDefault);
+        if (requestedQueueId) requireResourceScope(authorized, 'queues', requestedQueueId);
+        if (currentDefault) requireResourceScope(authorized, 'queues', currentDefault);
       }
       const queueId = requestedQueueId === undefined ? currentDefault : requestedQueueId;
       if (queueId && !(await c.query('SELECT id FROM public.queues WHERE id=$1 AND channel_id=$2', [queueId, channelId])).rowCount) throw new HttpError(400, 'invalid_association', 'A fila padrão precisa pertencer ao canal');
       if ((await c.query('SELECT count(*)::int n FROM public.users WHERE organization_id=$1 AND id=ANY($2::uuid[])', [p.orgId,userIds])).rows[0].n !== userIds.length ||
           (await c.query('SELECT count(*)::int n FROM public.access_groups WHERE organization_id=$1 AND id=ANY($2::uuid[]) AND active', [p.orgId,groupIds])).rows[0].n !== groupIds.length) fail('access');
-      const links = await preserveOutOfScopeLinks(c, p, 'channels', channelId, userIds, groupIds);
+      const links = await preserveOutOfScopeLinks(c, authorized, 'channels', channelId, userIds, groupIds);
       const updated = (await c.query(`UPDATE public.channels SET distribution_enabled=$3,default_queue_id=$4,hours_override=$5::jsonb
         WHERE id=$1 AND organization_id=$2 RETURNING id,name,kind,provider,connection_state,distribution_enabled,default_queue_id,hours_override`,
         [channelId,p.orgId,distribution,queueId,JSON.stringify(schedule)])).rows[0];
@@ -309,7 +332,7 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
       if (links.userIds.length) await c.query('INSERT INTO public.user_channels(organization_id,user_id,channel_id) SELECT $1,unnest($2::uuid[]),$3',[p.orgId,links.userIds,channelId]);
       if (links.groupIds.length) await c.query('INSERT INTO public.group_channels(organization_id,group_id,channel_id) SELECT $1,unnest($2::uuid[]),$3',[p.orgId,links.groupIds,channelId]);
       await audit(c,{orgId:p.orgId,actorId:p.userId,action:'channel_configuration_updated',objectType:'channel',objectId:channelId,detail:{distribution,users:links.userIds.length,groups:links.groupIds.length}});
-      const defaultQueueVisible = !updated.default_queue_id || p.profile.isMaster || p.permissions.has('queues.view_all') || p.queueIds.includes(updated.default_queue_id);
+      const defaultQueueVisible = !updated.default_queue_id || authorized.profile.isMaster || authorized.permissions.has('queues.view_all') || authorized.queueIds.includes(updated.default_queue_id);
       return { ...updated, default_queue_id: defaultQueueVisible ? updated.default_queue_id : null,
         defaultQueueVisible, channelConfigurable: true };
     }); } catch (err) { conflict(err); }
@@ -317,11 +340,13 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
 
   app.post('/api/settings/channels/:id/queues', async (req, reply) => {
     const p = await requireAuth(req); need(p, 'queues.manage');
-    const channelId = param(req); requireResourceScope(p, 'channels', channelId);
+    const channelId = param(req);
     const b = object(req.body ?? {}, 'body'); const queueName = name(b.name);
     const kind = b.kind === undefined ? 'restrita' : b.kind;
     if (kind !== 'entrada' && kind !== 'restrita') fail('kind');
     try { const row = await withTenant(pool,p.orgId,async (c) => {
+      const authorized = await lockAndReloadChannelAccess(c, p, need, 'queues.manage');
+      requireResourceScope(authorized, 'channels', channelId);
       const channel = (await c.query('SELECT id FROM public.channels WHERE id=$1 AND organization_id=$2 FOR UPDATE',[channelId,p.orgId])).rows[0];
       if (!channel) throw new HttpError(404,'not_found','Canal não encontrado');
       const q = (await c.query(`INSERT INTO public.queues(organization_id,channel_id,name,kind) VALUES($1,$2,$3,$4)
@@ -332,16 +357,18 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
 
   app.put('/api/settings/queues/:id', async (req) => {
     const p = await requireAuth(req); need(p, 'queues.manage');
-    const queueId=param(req); requireResourceScope(p, 'queues', queueId);
+    const queueId=param(req);
     const b=object(req.body ?? {},'body'); const queueName=name(b.name);
     if (typeof b.active !== 'boolean' || typeof b.distributionEnabled !== 'boolean') fail('queue settings');
     const schedule=validateHoursConfig(b.hoursOverride,'hoursOverride');
     const userIds=listIds(b.userIds,'userIds'), groupIds=listIds(b.groupIds,'groupIds');
     try { return await withTenant(pool,p.orgId,async(c)=>{
+      const authorized = await lockAndReloadChannelAccess(c, p, need, 'queues.manage');
+      requireResourceScope(authorized, 'queues', queueId);
       await c.query('SELECT id FROM public.queues WHERE id=$1 FOR UPDATE',[queueId]);
       if ((await c.query('SELECT count(*)::int n FROM public.users WHERE organization_id=$1 AND id=ANY($2::uuid[])',[p.orgId,userIds])).rows[0].n !== userIds.length ||
           (await c.query('SELECT count(*)::int n FROM public.access_groups WHERE organization_id=$1 AND id=ANY($2::uuid[]) AND active',[p.orgId,groupIds])).rows[0].n !== groupIds.length) fail('access');
-      const links = await preserveOutOfScopeLinks(c, p, 'queues', queueId, userIds, groupIds);
+      const links = await preserveOutOfScopeLinks(c, authorized, 'queues', queueId, userIds, groupIds);
       const row=(await c.query(`UPDATE public.queues SET name=$3,active=$4,distribution_enabled=$5,hours_override=$6::jsonb
         WHERE id=$1 AND organization_id=$2 RETURNING id,channel_id,name,kind,active,distribution_enabled,hours_override`,
         [queueId,p.orgId,queueName,b.active,b.distributionEnabled,JSON.stringify(schedule)])).rows[0];

@@ -1805,3 +1805,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Revisão focal encontrou que `POST /api/notifications/:id/read` usava grants/`contact_view` capturados antes da transação. Agora a mutação toma o lock compartilhado de acesso, recarrega usuário/perfil/grants/visão e aplica a visão atual na leitura `FOR UPDATE` antes de mudar `read_at`.
 - Parecer `docs/qa/CONTACT-ACTIVITY-REMINDER-READ-AUTHORIZATION-RACE-REVIEW-20261216.md`; inventário semântico e CTT-21 no gap map atualizados. Revisão estática; nenhum teste adicionado/executado, e CI existente não prova especificamente essa corrida. `git diff --check` passou.
 - Primeiro cliente segue NÃO LIBERADO; sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.
+
+## Canais e filas · corrida entre gravação e revogação de acesso · 2026-12-16
+
+- Seis mutações em `channels.ts` passam a tomar lock compartilhado e recarregar usuário/perfil/grants/escopo efetivos antes de alterar configuração; filtros de canal/fila e preservação de relações ocultas passam a usar o acesso corrente.
+- Parecer `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`, inventário semântico e gap map atualizados. `git diff --check` passou; nenhum teste adicionado/executado localmente. CI ainda pendente; a suíte existente não é teste específico da corrida.
+- Sem mudança de grants ou requisitos. Primeiro cliente segue NÃO LIBERADO; sem alteração em produção/servidor/EasyPanel/DNS/banco/volumes.

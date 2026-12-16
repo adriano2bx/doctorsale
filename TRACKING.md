@@ -2415,3 +2415,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Identificar TOCTOU entre grants/`contact_view` da sessão e gravação de `read_at` em `POST /api/notifications/:id/read`.
 - [x] Revalidar usuário/perfil/permissões e visão sob advisory lock compartilhado, mantendo-o até commit e preservando ownership/tenant/visibilidade. Relatório `docs/qa/CONTACT-ACTIVITY-REMINDER-READ-AUTHORIZATION-RACE-REVIEW-20261216.md`; gap map e inventário semântico reconciliados. `git diff --check` limpo.
 - [ ] Nenhum teste específico foi adicionado/executado; CI da suíte existente não demonstra esta interleaving. Primeiro cliente permanece não liberado; sem merge/deploy/servidor.
+
+## Canais e filas · revalidação em corrida de revogação · 2026-12-16
+- [x] Proteger as seis mutações de configuração com lock compartilhado e releitura efetiva de usuário/perfil/grants/escopos dentro da transação; aplicar o escopo atual ao canal/fila e aos vínculos preservados.
+- [x] Atualizar parecer `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`, inventário semântico e gap map. `git diff --check` limpo; nenhuma chave/permissão ou requisito foi criado.
+- [ ] Nenhum teste novo/local executado; CI oficial pendente e não prova por si só a corrida específica. Revisão global de 262 handlers incompleta; primeiro cliente NÃO LIBERADO. Sem deploy/servidor.

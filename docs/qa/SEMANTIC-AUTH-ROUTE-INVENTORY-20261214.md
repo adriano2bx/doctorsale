@@ -334,3 +334,7 @@ As quatro rotas administrativas em `activity-types.ts` foram comparadas a C-08/M
 ### CTT-21 · leitura do lembrete e revogação concorrente · 2026-12-16
 
 `POST /api/notifications/:id/read` conferia grant e `contact_view` no principal carregado antes da transação. Agora adquire o lock compartilhado de autorização, relê usuário/perfil/grants/visão e usa a visão efetiva na leitura bloqueante da notificação e do contato antes de marcar `read_at`. O escopo continua limitado ao destinatário e ao tenant. Parecer `docs/qa/CONTACT-ACTIVITY-REMINDER-READ-AUTHORIZATION-RACE-REVIEW-20261216.md`. Revisão estática; nenhum teste adicionado/executado. CI existente não demonstra especificamente esta interleaving. `semantic_authorization_reviewed:false` permanece.
+
+### Canais, filas e distribuição · revogação concorrente · 2026-12-16
+
+As seis mutações de configuração em `channels.ts` agora adquirem o lock compartilhado de autorização, recarregam usuário/perfil/grants e escopos atuais de canais/filas dentro da transação e só então verificam permissão e escopo, preservando lock até commit. Abrange distribuição de grupo, horário geral, capacidade, edição de canal, criação de fila e edição de fila. Parecer atualizado `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`. Revisão estática; nenhum teste adicionado ou executado localmente. `semantic_authorization_reviewed:false` permanece.
