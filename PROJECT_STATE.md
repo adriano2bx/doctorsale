@@ -1822,6 +1822,12 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Documentos privados e fotos de contatos revalidam usuário/perfil/grants sob lock compartilhado nas rotas de leitura, gravação, exclusão e nas etapas relevantes dos uploads. Fixtures existentes receberam apenas dados sintéticos para modelar usuário/perfil/grants efetivos; não foram adicionados nem executados testes localmente.
 - Pareceres `docs/qa/CTT22-DOCUMENT-ACCESS-REVOCATION-RACE-REVIEW-20261216.md` e `docs/qa/CTT13-CONTACT-PHOTO-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; inventário e gap map atualizados sem alterar estados de produto.
 - CI do código `3c2cc6a` passou 5/5 no push `49742199710` e PR `49742206532`. Suíte existente passa; não demonstra a interleaving específica. `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO permanecem. Sem merge/deploy e servidor/EasyPanel/DNS/banco/volumes intocados.
+
+## PRD-05 · revalidação de acesso a arquivos privados de produtos · 2026-12-16
+
+- Listagem, upload, conteúdo e exclusão de arquivos de produto revalidam `products.files.manage` sob lock compartilhado; upload revalida nas fases pré-parse, pré-scanner, reserva/finalização e leitura mantém lock ao obter bytes.
+- Parecer `docs/qa/PRD05-PRODUCT-FILES-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; fixture existente usa grants sintéticos. Não foram adicionados nem executados testes localmente.
+- CI do código `4348618` passou 5/5 no push `49743625291` e PR `49743633961`; a suíte não prova a interleaving. PRD-05, revisão semântica global e primeiro cliente permanecem não liberados. Sem alteração em servidor/EasyPanel/DNS/banco/volumes.
 ## CONV-12 / EML · revogação concorrente durante gravação · 2026-12-16
 
 - Cinco operações em Pendentes e Meus E-mails agora adquirem lock compartilhado de autorização, recarregam estado/grants/visão e só então executam a escrita; escopo/ownership/tenant permanecem validados. Parecer `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216.md` e revisões específicas atualizados.

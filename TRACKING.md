@@ -2476,3 +2476,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Atualizar parecer, inventário semântico e BL-07 sem mudar a classificação do requisito.
 - [x] Fixtures existentes usam usuário/perfil/grants sintéticos; nenhum teste foi adicionado ou executado localmente. CI `3c2cc6a` passou 5/5 no push `49742199710` e PR `49742206532`; a suíte não demonstra especificamente a interleaving.
 - [ ] CTT-13 mantém status atual; revisão semântica global e gates do primeiro cliente permanecem abertos. Servidor/EasyPanel/DNS/banco/volumes intocados.
+
+## PRD-05 · revogação concorrente em arquivos privados de produtos · 2026-12-16
+- [x] Revalidar `products.files.manage` sob lock em listagem, upload, conteúdo e exclusão; upload repete validação antes do parse/scanner e na reserva/finalização.
+- [x] Registrar parecer e reconciliar inventário/gap map sem alterar status de produto.
+- [x] Fixture existente usa perfil/grant sintético; nenhum teste local adicionado/executado. CI `4348618` passou 5/5 no push `49743625291` e PR `49743633961`; não demonstra interleaving específica.
+- [ ] Provider/antimalware/hosting e primeiro cliente seguem sem homologação; revisão semântica global continua incompleta. Servidor/EasyPanel/DNS/banco/volumes intocados.
