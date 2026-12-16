@@ -2369,7 +2369,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 
 ## Reconciliação do plano de corte · 2026-12-16
 
-- [x] Corrigido `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md` que apontava para candidato/CI antigos; agora registra HEAD `b4f5bd1`, CI push/PR `49722663045`/`49722668843` (5/5) e `main` `d5cd615`.
+- [x] Corrigido `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md` que apontava para candidato/CI antigos; agora registra HEAD `693e8e5`, CI push/PR `49724018703`/`49724023431` (5/5) e `main` `d5cd615`.
 - [x] Plano alinhado ao read-back de origin direto e aos bloqueios atuais. `git diff --check` passou.
 - [ ] PR continua OPEN/DRAFT; sem merge/deploy ou escrita no servidor. GATE-03/04, revisão semântica, privacidade/cliente/fornecedor/aceite mantêm primeiro cliente NÃO LIBERADO.
 

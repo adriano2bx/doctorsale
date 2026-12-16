@@ -1757,7 +1757,7 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 ## Reconciliação do plano de corte · 2026-12-16
 
-- `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md` agora aponta para o HEAD correto `b4f5bd1750a3dd2214fd4da9a9293c1106a9f55b` e CI 5/5 em push `49722663045` e PR `49722668843`; main permanece `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
+- `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md` agora aponta para o HEAD `693e8e5ee4903cb32be97873dc77bb56e0525f05` e CI 5/5 em push `49724018703` e PR `49724023431`; main permanece `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
 - O plano incorpora a evidência de acesso direto ao origin e explicita os gates externos ainda necessários. `git diff --check` passou. PR segue OPEN/DRAFT; nenhum servidor, EasyPanel, DNS, banco ou volume foi alterado; sem merge/deploy. Primeiro cliente NÃO LIBERADO.
 
 ## CI da reconciliação do plano de corte · 2026-12-16
