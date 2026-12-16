@@ -1824,7 +1824,7 @@ export function buildApp(
       let reused = false;
       let effectiveQueueId = queueId;
       if (anyOpen) {
-        const vis = visibility(p, 'c', 2);
+        const vis = visibility(current, 'c', 2);
         const visible = (await c.query(`SELECT 1 FROM public.conversations c WHERE c.id = $1 AND ${vis.sql}`, [anyOpen.id, ...vis.params])).rowCount;
         if (!visible) throw new HttpError(409, 'conversation_not_available', 'Contato já possui atendimento em andamento');
         convId = anyOpen.id;
