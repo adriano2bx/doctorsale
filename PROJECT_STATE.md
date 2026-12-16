@@ -1,3 +1,9 @@
+## PRD-05 · cache de anexos privados de produto · 2026-12-16
+
+- `GET /api/products/:productId/files` e `GET /api/products/files/:fileId/content` agora definem `Cache-Control: no-store` no handler; o contrato HTTP e E2E via proxy foram atualizados. Parecer `docs/qa/PRODUCT-FILES-PRIVATE-CACHE-QA-20261216.md`.
+- Teste Fastify direto de metadados/bytes passou 1/1 e typecheck passou localmente em Node 20.19.2 (abaixo do requisito Node 22). A CI no Node 22 ainda é necessária para aceite suportado; nenhum teste E2E de stack foi executado nesta máquina.
+- `git diff --check` passou. Sem mudança no servidor/EasyPanel ou uso de dados reais. CTT-22/PRD-05 e primeiro cliente permanecem parciais por fornecedor, retenção, base legal e demais gates.
+
 ## Inventário técnico de dados · 2026-12-16
 
 - `docs/privacy/TECHNICAL-DATA-INVENTORY-FIRST-CUSTOMER.md` foi reconciliado com a candidata `4383e87` e migrations `0001`–`0092`; o adendo cobre convites/sessões, novas notificações/eventos, listas públicas por bearer hash, CSV, histórico e fila de exclusão de arquivos.

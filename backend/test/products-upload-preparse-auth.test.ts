@@ -21,6 +21,15 @@ function harness(options: { authenticated?: boolean; permitted?: boolean; produc
       return {
         async query(sql: string) {
           if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK' || sql.startsWith('SELECT set_config')) return { rows: [], rowCount: 0 };
+          if (sql.startsWith('SELECT id FROM public.products')) return { rows: [{ id: productId }], rowCount: 1 };
+          if (sql.startsWith('SELECT id, original_name, mime_type, size_bytes, file_type, created_at')) return { rows: [{
+            id: '00000000-0000-4000-8000-000000000004', original_name: 'synthetic.png', mime_type: 'image/png',
+            size_bytes: png.length, file_type: 'photo', created_at: new Date('2026-12-16T00:00:00Z'),
+          }], rowCount: 1 };
+          if (sql.startsWith('SELECT id, original_name, stored_name, mime_type, size_bytes, storage_backend')) return { rows: [{
+            id: '00000000-0000-4000-8000-000000000004', original_name: 'synthetic.png', stored_name: '0123456789abcdef0123456789abcdef',
+            mime_type: 'image/png', size_bytes: png.length, storage_backend: 's3',
+          }], rowCount: 1 };
           if (sql.startsWith('SELECT 1 FROM public.products')) {
             productChecks++;
             const missing = options.productExists === false || (options.disappearsAfterPreparse === true && productChecks > 1);
@@ -43,7 +52,7 @@ function harness(options: { authenticated?: boolean; permitted?: boolean; produc
     },
     need: () => { if (options.permitted === false) throw new HttpError(403, 'forbidden', 'Sem permissão'); },
     storageDir: '/tmp/unused-doctorsale-product-storage',
-    objectStore: { async put() { storageCalls++; }, async get() { return Buffer.alloc(0); }, async delete() {} },
+    objectStore: { async put() { storageCalls++; }, async get() { return png; }, async delete() {} },
     malwareScanner: { async scan() { scannerCalls++; } },
     allowLocalStorage: false,
   });
@@ -82,5 +91,19 @@ test('PRD-05 upload: alvo removido após parse não consome scanner nem storage'
     assert.equal(h.bodyParses, 1);
     assert.equal(h.scannerCalls, 0);
     assert.equal(h.storageCalls, 0);
+  } finally { await h.app.close(); }
+});
+
+test('PRD-05 arquivos privados: lista e bytes definem Cache-Control no-store no handler', async () => {
+  const h = harness();
+  try {
+    const metadata = await h.app.inject({ method: 'GET', url: `/api/products/${productId}/files` });
+    assert.equal(metadata.statusCode, 200, metadata.body);
+    assert.equal(metadata.headers['cache-control'], 'no-store');
+
+    const content = await h.app.inject({ method: 'GET', url: '/api/products/files/00000000-0000-4000-8000-000000000004/content' });
+    assert.equal(content.statusCode, 200, content.body);
+    assert.equal(content.headers['cache-control'], 'no-store');
+    assert.deepEqual(content.rawPayload, png);
   } finally { await h.app.close(); }
 });

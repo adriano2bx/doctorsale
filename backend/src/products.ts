@@ -501,17 +501,18 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     await chmod(privateDir, 0o700);
   };
 
-  app.get<{ Params: { productId: string } }>('/api/products/:productId/files', async (req) => {
+  app.get<{ Params: { productId: string } }>('/api/products/:productId/files', async (req, reply) => {
     const p = await requireAuth(req); need(p, 'products.files.manage');
     const productId = UUID.test(req.params.productId) ? req.params.productId : null;
     if (!productId) throw new HttpError(404, 'not_found', 'Produto não encontrado');
-    const updated = await withTenant(pool, p.orgId, async (c) => {
+    const result = await withTenant(pool, p.orgId, async (c) => {
       const product = (await c.query('SELECT id FROM public.products WHERE id = $1 AND organization_id = $2', [productId, p.orgId])).rows[0];
       if (!product) throw new HttpError(404, 'not_found', 'Produto não encontrado');
       const rows = (await c.query<any>(`SELECT id, original_name, mime_type, size_bytes, file_type, created_at
         FROM public.product_files WHERE organization_id = $1 AND product_id = $2 AND storage_status = 'ready' ORDER BY sort_order, created_at, id`, [p.orgId, productId])).rows;
       return { items: rows.map((r) => ({ id: r.id, name: r.original_name, mimeType: r.mime_type, sizeBytes: r.size_bytes, fileType: r.file_type, createdAt: r.created_at })) };
     });
+    return reply.header('Cache-Control', 'no-store').send(result);
   });
 
   app.post<{ Params: { productId: string }; Body: Buffer }>('/api/products/:productId/files', {
@@ -623,7 +624,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     } catch { throw new HttpError(404, 'file_bytes_missing', 'Bytes do arquivo não encontrados'); }
     if (bytes.length !== Number(row.size_bytes)) throw new HttpError(404, 'file_bytes_invalid', 'Bytes do arquivo não correspondem aos metadados');
     const asciiName = row.original_name.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 100) || 'arquivo';
-    return reply.type(row.mime_type).header('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(row.original_name)}`)
+    return reply.header('Cache-Control', 'no-store').type(row.mime_type).header('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(row.original_name)}`)
       .header('X-Content-Type-Options', 'nosniff').send(bytes);
   });
 

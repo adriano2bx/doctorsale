@@ -43,7 +43,10 @@ test('PRD-05: sessão, menor privilégio, MIME, CRUD e isolamento tenant de arqu
   assert.equal(created.data.sizeBytes, body.length);
   assert.equal(created.raw.includes('/var/lib/doctorsale/product-files'), false);
   const fileId = created.data.id;
-  assert.equal((await call('GET', listPath, { cookie: master.cookie })).data.items[0].id, fileId);
+  const metadata = await fetch(`${BASE}${listPath}`, { headers: { cookie: master.cookie } });
+  assert.equal(metadata.status, 200);
+  assert.equal(metadata.headers.get('cache-control'), 'no-store');
+  assert.equal((await metadata.json()).items[0].id, fileId);
   const mp4 = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
   const webm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x00]);
   const pptx = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]);
@@ -69,6 +72,7 @@ test('PRD-05: sessão, menor privilégio, MIME, CRUD e isolamento tenant de arqu
   const content = await fetch(`${process.env.BASE_URL}/api/products/files/${fileId}/content`, { headers: { cookie: master.cookie } });
   assert.equal(content.status, 200);
   assert.equal(content.headers.get('content-type'), 'image/png');
+  assert.equal(content.headers.get('cache-control'), 'no-store');
   assert.match(content.headers.get('x-content-type-options') ?? '', /nosniff/);
   assert.deepEqual(Buffer.from(await content.arrayBuffer()), body);
 

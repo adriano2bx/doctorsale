@@ -23,3 +23,7 @@ Leitura estática das 40 rotas registradas em `backend/src/products.ts`, catálo
 ## Resultado
 
 Não encontrei bypass de tenant ou de custo/estoque nesta família. Não alterei grants, propostas nem classificações. Aprovação de desconto e uso financeiro persistido permanecem bloqueadores funcionais de produção; não habilitar `products.discount.approve` até existir fluxo que exija pedido vinculado e aprovação independente.
+
+## Adendo · cache de anexos privados · 2026-12-16
+
+Os handlers da lista de arquivos de produto e do download agora definem `Cache-Control: no-store` diretamente, além do cabeçalho no proxy. O teste direto de Fastify `products-upload-preparse-auth.test.ts` verificou metadados e bytes (1/1 em Node 20.19.2); o E2E via proxy foi atualizado e typecheck passou, mas a máquina está abaixo do mínimo Node 22. A CI do commit ainda será a evidência suportada. Relatório: `docs/qa/PRODUCT-FILES-PRIVATE-CACHE-QA-20261216.md`. Isso não fecha a homologação de storage, retenção nem a revisão semântica global.
