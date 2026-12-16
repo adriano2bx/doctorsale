@@ -5,6 +5,7 @@ import { audit } from './audit.js';
 import { HttpError, withTenant } from './db.js';
 import type { Permission } from './permissions.js';
 import type { Principal } from './app.js';
+import { loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 
 const SWEEP_BATCH_SIZE = 500;
 
@@ -121,9 +122,17 @@ export function createContactStatusScheduler(pool: pg.Pool, intervalMs = 60_000)
 }
 
 export function registerContactStatusAutomationRoutes(app: FastifyInstance, { pool, requireAuth, need, scheduler }: Deps): void {
+  const lockAndReloadPermission = async (c: pg.PoolClient, principal: Principal, permission: Permission): Promise<Principal> => {
+    await lockUserAccessForWrite(c, principal.orgId);
+    const access = await loadUserAccess(c, principal.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive || !access.permissions.has(permission)) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    return { ...principal, profile: { ...principal.profile, isMaster: access.isMaster }, permissions: access.permissions };
+  };
   app.get('/api/settings/contact-status-automation', async (req) => {
     const p = await requireAuth(req); need(p, 'access.view');
     return withTenant(pool, p.orgId, async (c) => {
+      await lockAndReloadPermission(c, p, 'access.view');
       const row = (await c.query<{ inactivity_days: number | null }>(
         'SELECT inactivity_days FROM public.contact_status_automation_settings WHERE organization_id=$1', [p.orgId],
       )).rows[0];
@@ -139,13 +148,15 @@ export function registerContactStatusAutomationRoutes(app: FastifyInstance, { po
       throw new HttpError(400, 'validation_error', 'Informe um prazo inteiro de pelo menos um dia ou deixe sem configuração');
     }
     const row = await withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadPermission(c, p, 'access.manage');
+      await c.query("SELECT pg_advisory_xact_lock(hashtextextended('contact-status:' || $1, 0))", [current.orgId]);
       const saved = (await c.query<{ inactivity_days: number | null }>(
         `INSERT INTO public.contact_status_automation_settings (organization_id,inactivity_days,updated_by_user_id)
          VALUES ($1,$2,$3) ON CONFLICT (organization_id) DO UPDATE
            SET inactivity_days=EXCLUDED.inactivity_days,updated_by_user_id=EXCLUDED.updated_by_user_id,updated_at=now()
-         RETURNING inactivity_days`, [p.orgId, days, p.userId],
+         RETURNING inactivity_days`, [current.orgId, days, current.userId],
       )).rows[0];
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'contact_status_automation_updated', objectType: 'organization', detail: { active: days !== null } });
+      await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'contact_status_automation_updated', objectType: 'organization', detail: { active: days !== null } });
       return { inactivityDays: saved.inactivity_days };
     });
     await scheduler.ensureOrganization(p.orgId);
