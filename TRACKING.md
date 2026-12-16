@@ -1,3 +1,8 @@
+## CTT-18 / CONV-09 · corrida de autorização da fila preferencial · 2026-12-16
+- [x] Revisar opções, criação e edição de contatos: escopo é carregado antes da transação de escrita; fila revogada durante a janela pode ser aceita com principal desatualizado. Parecer focal em `docs/qa/CONTACT-PREFERRED-QUEUE-AUTHORIZATION-RACE-REVIEW-20261216.md`.
+- [ ] Implementar serialização comum para uso de grants e mutações de grant direto/grupo/perfil; cobrir TOCTOU por PostgreSQL em regressões diretas e por grupo antes de fechar.
+- [ ] CTT-18/CONV-09 e primeiro cliente continuam NÃO LIBERADOS; sem mudança no servidor/EasyPanel.
+
 ## Hosting público · read-back 2026-12-16 01:57 UTC
 - [x] Consultas sem sessão: `/` HTTP/2 200, página de avaliação com noindex; `/api/health/ready` HTTP/2 200, schema `0058_dsp_campaign_permanent_gate`, HSTS ausente, Cloudflare cf-ray registrados no parecer público.
 - [x] Candidate local HEAD documental `d3e8eed`, código `7ffa7e3`/schema `0092` não está comprovada como versão servida. Nenhum acesso autenticado ou alteração remota; servidor/EasyPanel permanecem intocados.
