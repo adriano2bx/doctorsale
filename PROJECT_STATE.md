@@ -1654,4 +1654,4 @@ Revisão estática identificou que `GET /api/documents/:id/content` consultava a
 
 ## CTT-13 · concorrência no download da foto privada · 2026-12-16
 
-Revisão estática encontrou intervalo entre validação `contact_view` e leitura da foto privada. `GET /api/contacts/:contactId/photo` agora mantém bloqueio da linha do contato durante a leitura e validação do objeto, liberando antes do envio HTTP. Parecer `docs/qa/CTT13-CONTACT-PHOTO-VISIBILITY-RACE-REVIEW-20261216.md`; CI pendente, sem testes locais. Sem dados reais ou alterações de infraestrutura; primeiro cliente NÃO LIBERADO.
+Revisão estática encontrou intervalo entre validação `contact_view` e leitura da foto privada. `GET /api/contacts/:contactId/photo` agora mantém bloqueio da linha do contato durante a leitura e validação do objeto, liberando antes do envio HTTP. Parecer `docs/qa/CTT13-CONTACT-PHOTO-VISIBILITY-RACE-REVIEW-20261216.md`; CI push `49699370537` e PR `49699379353` passaram 5/5 jobs cada, com typecheck/build, suíte PostgreSQL, Compose, secret scan, OCI/SBOM e proxy smoke. Sem testes locais. Sem dados reais ou alterações de infraestrutura; primeiro cliente NÃO LIBERADO.

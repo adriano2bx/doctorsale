@@ -1,7 +1,7 @@
 # CTT-13 · concorrência entre escopo e foto privada
 
 Data: 2026-12-16  
-Status: correção candidata; CI pendente.
+Status: correção validada no CI em Node 22 + PostgreSQL 16.
 
 ## Achado
 
@@ -13,4 +13,4 @@ A rota mantém `FOR UPDATE` na linha do contato durante a consulta da foto, leit
 
 ## Limites
 
-Nenhum teste local foi executado. A validação automatizada do CI está pendente. Não foram usados dados reais nem alterados servidor, EasyPanel, DNS ou serviços. O primeiro cliente continua NÃO LIBERADO.
+Nenhum teste local foi executado. CI de push `49699370537` e PR `49699379353` passou 5/5 jobs em cada, incluindo typecheck/build e suíte backend PostgreSQL completa, Compose, scans OCI e proxy smoke. Não foram usados dados reais nem alterados servidor, EasyPanel, DNS ou serviços. O primeiro cliente continua NÃO LIBERADO.

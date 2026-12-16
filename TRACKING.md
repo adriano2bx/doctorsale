@@ -2249,4 +2249,4 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 
 - [x] Corrigida localmente a janela de troca de `contact_view` durante a leitura da foto.
 - [x] Parecer registra limites; nenhum teste local executado.
-- [ ] Aguardar typecheck e suíte backend do CI. CTT-13 e prontidão do primeiro cliente permanecem abertos.
+- [x] CI push `49699370537` e PR `49699379353` passaram 5/5 jobs cada; backend PostgreSQL, typecheck/build, Compose, scans e proxy smoke verdes.
