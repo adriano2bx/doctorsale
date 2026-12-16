@@ -2406,6 +2406,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [ ] `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO; sem merge/deploy/alterações em servidor, EasyPanel, DNS, banco ou volumes.
 
 ## Corrida de autorização · gravações CRM de Contatos e Empresas · 2026-12-16
-- [x] Proteger criação/edição de Contatos, alterações de gerente e criação/edição/exclusão de Empresas com lock compartilhado e revalidação de usuário/perfil/grants/visão até o commit. Nenhum grant foi alterado.
+- [x] Proteger criação/edição de Contatos, alterações de gerente e criação/edição/exclusão de Empresas com lock compartilhado e revalidação de usuário/perfil/grants/visão até o commit. O endpoint independente de gerente de empresa confere grant/visão no `UPDATE`, sem introduzir dependência de `contact.write`.
 - [x] Atualizar parecer focal, inventário semântico e gap map CTT-18/CTT-23. `git diff --check` passou; nenhum teste adicionado/executado localmente.
-- [ ] CI oficial Node 22/PostgreSQL ainda pendente para este candidato. `semantic_authorization_reviewed:false`; primeiro cliente não liberado. Sem merge/deploy/servidor.
+- [x] CI Node 22/PostgreSQL do código `c6efc83` passou 5/5 no push `49731410125` e PR `49731416034`. Os runs anteriores `937d098` e `ae15c0b` falharam (tipagem e expectativa de contrato, respectivamente); correções reconciliadas no candidato final.
+- [ ] PR #1 read-back do novo HEAD e atualização Orca/portfólio pendentes. `semantic_authorization_reviewed:false`; primeiro cliente não liberado. Sem merge/deploy/servidor.

@@ -1795,6 +1795,7 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 ## Corrida de autorização · gravações CRM de Contatos e Empresas · 2026-12-16
 
-- Sete handlers de criação/edição/exclusão agora adquirem o lock compartilhado de acesso no início da transação e revalidam grants/visão efetivos; alterações de visão no meio da requisição falham fechado.
+- Sete handlers de criação/edição/exclusão adquirem o lock compartilhado de acesso no início da transação e revalidam grants/visão efetivos; o endpoint separado de gerente de empresa confere o grant efetivo no `UPDATE`, preservando `contact.manager.edit` sem exigir `contact.write`. Alterações de visão concorrentes falham fechado.
 - Parecer `docs/qa/CONTACT-COMPANY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`; inventário semântico e linhas CTT-18/CTT-23 atualizados sem promover os estados.
-- Nenhum teste adicionado ou executado localmente; `git diff --check` passou. CI oficial deste novo candidato está pendente. Revisão semântica global e primeiro cliente seguem NÃO LIBERADOS; sem alteração em servidor/EasyPanel/DNS/banco/volumes.
+- Nenhum teste adicionado ou executado localmente; `git diff --check` passou. CI código `c6efc83` passou 5/5 no push `49731410125` e PR `49731416034`. Commits intermediários registram o erro de tipagem e o teste de contrato que orientou a correção final.
+- PR #1 permanece OPEN/DRAFT; read-back do HEAD ainda será reconciliado. Revisão semântica global e primeiro cliente seguem NÃO LIBERADOS; sem alteração em servidor/EasyPanel/DNS/banco/volumes.

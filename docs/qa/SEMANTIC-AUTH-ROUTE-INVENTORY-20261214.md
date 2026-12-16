@@ -54,7 +54,7 @@ A revisão dos handlers de acesso encontrou que atribuição de perfil a usuári
 
 ## Atualização focal · gravações CRM de Contatos e Empresas · 2026-12-16
 
-`POST /api/contacts`, `PATCH /api/contacts/:id`, alteração de gerente de contato, cadastro/edição/exclusão de empresa agora revalidam grants e visão sob lock compartilhado no início da transação. Grants opcionais para gerente e dados sensíveis também são relidos quando os campos são enviados. Visão alterada durante a requisição falha fechado. Parecer `docs/qa/CONTACT-COMPANY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`; nenhum teste local foi executado/adicionado nesta rodada, CI pendente. Auditoria semântica global continua `false`.
+`POST /api/contacts`, `PATCH /api/contacts/:id`, alteração de gerente de contato, cadastro/edição/exclusão de empresa agora revalidam grants e visão sob lock compartilhado no início da transação. Grants opcionais para gerente e dados sensíveis também são relidos quando os campos são enviados. O endpoint dedicado de gerente de empresa mantém a permissão independente `contact.manager.edit` e valida grant/visão atual no `UPDATE`. Visão alterada durante a requisição falha fechado. Parecer `docs/qa/CONTACT-COMPANY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`; nenhum teste local foi executado/adicionado nesta rodada. CI `49731410125`/`49731416034` passou 5/5 para `c6efc83`. Auditoria semântica global continua `false`.
 
 ## AST recheck of route authorization outliers · 2026-12-14
 
