@@ -16,6 +16,7 @@ O runner agora faz preflight read-only antes de criar diretórios de evidência 
 - `sh scripts/test-release-guards.sh`: todos os 21 casos passaram, incluindo as três colisões simuladas.
 - Execução real sem overrides: recusada com código 2 ao detectar containers do projeto existente `doctorsale-verify`. O preflight não criou diretório de evidência/segredos nem executou Compose.
 - A execução real fez somente consultas de leitura ao daemon (`docker info`, `docker ps`, `docker volume ls`); não parou nem alterou containers, redes ou volumes existentes.
+- CI do commit `7c7c2fb0fb7c49ded05d0dca522e310532a47cbf`: push run `49703827421` e PR run `49703835490` concluíram com sucesso, 5/5 jobs cada. Isso confirma a regressão backend Node 22/PostgreSQL, frontend, Compose, secret scan e builds/scans OCI; a suíte dos guardas do shell foi executada localmente acima.
 
 ## Limites
 

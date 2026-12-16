@@ -2281,5 +2281,6 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Encontrado conflito real: defaults `doctorsale-verify*` já existiam no Docker local, incluindo projeto ativo e volume persistente.
 - [x] `scripts/verify-local.sh` recusa containers, volumes ou redes do projeto escolhido antes de criar evidência/segredos ou chamar Compose; teste fake Docker prova os três caminhos.
 - [x] `sh -n` e `scripts/test-release-guards.sh` passaram (21 casos); preflight real default recusou com código 2. Só consultas read-only ao daemon; nenhum recurso existente alterado.
+- [x] CI de `7c7c2fb`: push `49703827421` e PR `49703835490` passaram 5/5 jobs cada (backend Node22/PostgreSQL, frontend, Compose guards, secret scan e OCI/SBOM/Trivy).
 - [x] Parecer `docs/qa/QA-RUNNER-ISOLATION-GUARD-20261215.md`.
-- [ ] Suíte E2E ampla não executada: host local tem 205 containers existentes e 3.3 GiB disponíveis; CI recente do código já é verde. Primeiro cliente permanece NÃO LIBERADO pelos gates externos e de produto.
+- [ ] Suíte E2E ampla do runner não executada localmente: o Docker local tem múltiplos stacks ativos e 3.3 GiB disponíveis; CI verde do runtime não elimina a necessidade de homologação isolada. Primeiro cliente permanece NÃO LIBERADO pelos gates externos e de produto.
