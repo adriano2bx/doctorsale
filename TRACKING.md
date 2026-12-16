@@ -2360,3 +2360,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Rechecados GETs públicos: HTTP 200; readiness schema `0058`; HSTS ausente e CSP pública divergente da Nginx candidata.
 - [x] Conferido que `frontend/nginx.conf` já define HSTS; smoke runtime da CI cobre raiz/API/rotas de upload e passou em ambos os eventos de `e190728` (5/5 jobs).
 - [ ] Digest/build publicado desconhecido; origem permanece sem homologação. Nenhuma escrita no host, EasyPanel, DNS, banco ou volumes.
+
+## GATE-03 · reachability direta do origin · 2026-12-16 04:57 UTC
+
+- [x] GET direto ao IP informado pelo usuário com Host/SNI do domínio respondeu readiness 0058; porta 80 redireciona para HTTPS.
+- [x] Confirmado que limite/WAF apenas na Cloudflare seria bypassável; evidência em `docs/qa/ORIGIN-DIRECT-READONLY-CHECK-20261216-0457UTC.md`.
+- [ ] Proteção de origin, limiter e alerta seguem pendentes. Sem escrita em servidor/firewall/Nginx/EasyPanel/DNS/banco/volumes.

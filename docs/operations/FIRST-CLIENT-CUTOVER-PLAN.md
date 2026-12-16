@@ -50,3 +50,5 @@ O alias da rede overlay foi parametrizado com padrão compatível com o serviço
 ### Bloqueio adicional · GATE-03 de login · 2026-12-16
 
 `docs/qa/LOGIN-THROTTLE-CAPACITY-REVIEW-20261216.md` identifica que 10.000 chaves aleatórias podem saturar o limitador compartilhado; a resposta é 503 fail-closed para todos até varredura. Homologar limitação por origem no proxy confiável, impedir bypass direto ao origin e configurar observabilidade/alerta antes de aceitar login de cliente. Não confiar em IP de cabeçalho arbitrário e não mudar o proxy/servidor, dada a instrução vigente.
+
+Read-back direto em 2026-12-16 04:57 UTC confirmou que o IP do servidor fornecido pelo usuário responde ao Host/SNI `doctorsale.com.br` com readiness `0058`; porta 80 redireciona para HTTPS. Portanto, um rate limit só na Cloudflare é contornável. Evidência `docs/qa/ORIGIN-DIRECT-READONLY-CHECK-20261216-0457UTC.md`. GATE-03 exige uma proteção no origin; nenhuma ACL, Nginx, firewall, painel, DNS ou serviço foi modificado.

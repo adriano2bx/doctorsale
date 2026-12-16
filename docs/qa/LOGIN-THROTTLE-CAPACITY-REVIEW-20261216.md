@@ -17,3 +17,7 @@ GATE-03 deve permanecer bloqueado até homologar um limite por origem no edge/pr
 ## Limites
 
 Esta é revisão estática; nenhum teste de carga ou leitura autenticada foi executado. `backend/test/login-throttle.test.ts` já cobre concorrência com `max_keys=2`, prova que o teto é aplicado (2 reservas aceitas, 10 saturadas) e restaura a fixture; essa proteção confirma o comportamento de fail-closed, mas não mitiga o uso por atacante nem cobre limitação por origem. O finding está confirmado por código/configuração e migração, sem tentativa de saturar serviço. O domínio continua em avaliação e o servidor deve permanecer intocado conforme instrução expressa. Primeiro cliente NÃO LIBERADO.
+
+## Rechecagem direta do origin · 2026-12-16 04:57 UTC
+
+Um GET HTTPS anônimo com `curl --resolve` diretamente ao IP de servidor fornecido pelo usuário (`2.25.146.62`) recebeu 200 de nginx para o domínio, com readiness schema `0058`; HSTS ausente. HTTP direto na porta 80 redirecionou para HTTPS. Evidência `docs/qa/ORIGIN-DIRECT-READONLY-CHECK-20261216-0457UTC.md`. Isso confirma que uma regra Cloudflare isolada não protege o login contra bypass do origin. Para fechar GATE-03 seriam necessárias restrição de acesso à origem ou outra barreira autenticada no origin, além de limiter confiável e monitoramento. Nenhuma regra/ACL/servidor foi alterado; a proibição expressa segue vigente.

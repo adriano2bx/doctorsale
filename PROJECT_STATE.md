@@ -1749,3 +1749,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - GETs anônimos: raiz e readiness HTTP 200; readiness ainda schema `0058`; HSTS ausente e CSP pública não corresponde à candidata. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0451UTC.md`.
 - A candidata já emite HSTS e a CI `e190728` executou smoke cobrindo raiz, erros da API e locais de upload; isso não prova que a build esteja em execução no domínio. Digest publicado desconhecido. GATE-04 segue aberto; nenhum host/EasyPanel/DNS/banco/volume foi alterado.
+
+## GATE-03 · acesso direto ao origin · 2026-12-16 04:57 UTC
+
+- GET HTTPS anônimo diretamente a `2.25.146.62` com Host/SNI `doctorsale.com.br` retornou readiness `0058`; porta 80 redirecionou para HTTPS. Evidência `docs/qa/ORIGIN-DIRECT-READONLY-CHECK-20261216-0457UTC.md`.
+- O origin é alcançável fora da Cloudflare, então limiter somente no edge seria contornável. É necessária proteção no origin e homologação do limiter/alerta. Nenhuma ACL, firewall, Nginx, painel ou outro serviço foi alterado; GATE-03 segue aberto.
