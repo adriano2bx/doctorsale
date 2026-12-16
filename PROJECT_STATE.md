@@ -1718,3 +1718,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - REC/PROP preservam estados diferentes e escopos não implementados (associação de motivo por canal, resposta rápida e pesquisa). Não tratar este parecer como aceite da matriz nem como conclusão da auditoria global de 262 handlers.
 - Nenhum runtime ou infraestrutura alterado. Primeiro cliente NÃO LIBERADO; bloqueios semânticos, produto, host, privacidade e aceite permanecem.
 - CI do commit `80cc4d6a771303ca5b87e53706057a26becbc3ad`: push `49715814185` e PR `49715822161`, ambos 5/5 jobs; PR #1 permaneceu OPEN/DRAFT após read-back. Worktree, Orca e catálogo foram reconciliados; Jira N/A por decisão da direção.
+
+## GATE-04 · origem pública · rechecagem somente leitura · 2026-12-16 04:16 UTC
+
+- GETs anônimos via HTTPS em `/` e `/api/health/ready`: ambos HTTP 200; raiz ainda é página MVP local/dados fictícios com `noindex`; readiness `0058_dsp_campaign_permanent_gate`; HSTS ausente; CSP/nosniff/DENY/no-referrer presentes. Ray IDs e limites em `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0416UTC.md`.
+- Imagem/digest publicada continua não identificada. GATE-04 e primeiro cliente seguem NÃO LIBERADOS. Apenas leitura; nenhuma alteração no servidor/EasyPanel/DNS/banco/volumes.

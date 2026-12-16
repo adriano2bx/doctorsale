@@ -2326,3 +2326,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Nenhum teste local executado; nenhum runtime/servidor alterado.
 - [ ] Auditoria semântica de todos os handlers, aceite do primeiro cliente e gates de hosting/privacidade continuam abertos. Primeiro cliente NÃO LIBERADO.
 - [x] CI do commit `80cc4d6a771303ca5b87e53706057a26becbc3ad` passou 5/5 em push `49715814185` e PR `49715822161`; PR #1 continua OPEN/DRAFT, sem merge/deploy.
+
+## GATE-04 · origem pública · rechecagem somente leitura · 2026-12-16 04:16 UTC
+
+- [x] GETs HTTPS anônimos confirmaram `/` HTTP 200 (página de avaliação/dados fictícios/noindex) e readiness HTTP 200/schema `0058_dsp_campaign_permanent_gate`; HSTS segue ausente.
+- [x] CSP/nosniff/DENY/no-referrer presentes; Ray IDs no parecer `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0416UTC.md`.
+- [ ] GATE-04 aberto: publicação servida não corresponde ao candidato conhecido; digest não identificado. Nenhum acesso autenticado ou alteração no servidor/EasyPanel/DNS/banco/volumes.
