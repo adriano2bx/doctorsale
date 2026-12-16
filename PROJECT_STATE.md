@@ -1840,6 +1840,12 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Prévia agregada LST, recipientes DSP e simulação/lançamento local revalidam grants atuais e `contact_view` sob lock compartilhado antes de consultar ou persistir o snapshot de candidatos. Nenhum envio real foi habilitado.
 - Parecer `docs/qa/DSP-AUDIENCE-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI do código `357cd23` passou 5/5 nos runs push `49746083555` e PR `49746091424`.
 - Revisão focal, sem teste local adicionado/executado; CI existente não prova a corrida e a família LST/DSP não foi inteiramente revista. Estados dos requisitos mantidos; auditoria semântica global e primeiro cliente seguem NÃO LIBERADOS. Nenhuma alteração de infraestrutura.
+
+## CTT-20/21 · leituras privadas de timeline e atividades · 2026-12-16
+
+- Timeline, catálogo de tipos e leituras de atividades revalidam permissões, `contact_view` e escopo de conversas sob lock antes de buscar eventos/descrições.
+- Parecer `docs/qa/CTT20-21-PRIVATE-TIMELINE-ACTIVITY-READ-REVALIDATION-20261216.md`; gap map e inventário semântico reconciliados mantendo CTT-20/21 PARCIAIS.
+- CI do código `01ecf65` passou 5/5 no push `49747825943` e PR `49747834241`; nenhum teste local adicionado/executado e suíte não prova a corrida. Auditoria global e primeiro cliente continuam NÃO LIBERADOS; servidor/EasyPanel/DNS/banco/volumes intocados.
 ## CONV-12 / EML · revogação concorrente durante gravação · 2026-12-16
 
 - Cinco operações em Pendentes e Meus E-mails agora adquirem lock compartilhado de autorização, recarregam estado/grants/visão e só então executam a escrita; escopo/ownership/tenant permanecem validados. Parecer `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216.md` e revisões específicas atualizados.

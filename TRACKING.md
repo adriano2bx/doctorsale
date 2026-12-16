@@ -2494,3 +2494,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar parecer e atualizar inventário/gap map; simulação continua sem envio real.
 - [x] CI `357cd23` passou 5/5 no push `49746083555` e PR `49746091424`; nenhum teste local adicionado/executado, e suíte não prova interleaving específica.
 - [ ] Revisão focal não cobre a família inteira; envio real, auditoria semântica global e gates do primeiro cliente permanecem abertos. Servidor/EasyPanel/DNS/banco/volumes intocados.
+
+## CTT-20/21 · revalidação de leituras privadas · 2026-12-16
+- [x] Revalidar grants, `contact_view` e escopo de conversas antes de leituras da timeline, catálogo de atividade e atividades privadas.
+- [x] Registrar parecer focal e reconciliar inventário/gap map sem mudar status dos requisitos.
+- [x] CI `01ecf65` passou 5/5 no push `49747825943` e PR `49747834241`; nenhum teste local adicionado/executado e CI não prova interleaving específica.
+- [ ] Revisão semântica global e aceites externos do primeiro cliente continuam abertos; servidor/EasyPanel/DNS/banco/volumes intocados.
