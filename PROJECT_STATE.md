@@ -1729,3 +1729,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Removida do guia a referência a um SHA histórico de branch candidata que podia ser confundido com instrução atual. O texto agora afirma que não há SHA/tag de release aprovada e aponta para o read-back atual do PR/GitHub.
 - Explicado que `DOCTORSALE_WEB_MODE=customer` retira apenas os avisos gerais; não habilita integração, completa módulos nem autoriza dados reais/go-live. `git diff --check` e CI confirmaram a edição documental.
 - Commit `afd6c06c83e713b0634123320a65ba40d8bdb0f6`: push `49717942698` e PR `49717952315`, ambos 5/5 jobs. PR #1 OPEN/DRAFT; nenhum merge/deploy/servidor alterado.
+
+## Mapa de lacunas · correção de referência da Central de Disparos · 2026-12-16
+
+- A linha DSP/LST do mapa citava `App.tsx:330` como tela em construção. Read-back atual confirma `App.tsx:330` como botão Sair e `App.tsx:291` como render da `CentralDisparos`; corrigida a referência, sem mudar comportamento ou classificação PARCIAL.
+- Envio real continua GATED por provedores/autorização; a correção elimina somente uma afirmação factual desatualizada.
