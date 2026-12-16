@@ -2404,3 +2404,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Nenhum teste local adicionado/executado nesta revisão. CI Node 22/PostgreSQL e demais jobs passaram 5/5 no push `49728907359` e PR `49728913004` para o código `d524c18`.
 - [x] PR read-back #1 OPEN/DRAFT, head `d524c18e577f17356b29c8e1a07d1756c5a714b3`, base `main` `d5cd61570f767356c6ba91e914e8f789c7cc897e`; corpo atualizado. `main` inalterada.
 - [ ] `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO; sem merge/deploy/alterações em servidor, EasyPanel, DNS, banco ou volumes.
+
+## Corrida de autorização · gravações CRM de Contatos e Empresas · 2026-12-16
+- [x] Proteger criação/edição de Contatos, alterações de gerente e criação/edição/exclusão de Empresas com lock compartilhado e revalidação de usuário/perfil/grants/visão até o commit. Nenhum grant foi alterado.
+- [x] Atualizar parecer focal, inventário semântico e gap map CTT-18/CTT-23. `git diff --check` passou; nenhum teste adicionado/executado localmente.
+- [ ] CI oficial Node 22/PostgreSQL ainda pendente para este candidato. `semantic_authorization_reviewed:false`; primeiro cliente não liberado. Sem merge/deploy/servidor.

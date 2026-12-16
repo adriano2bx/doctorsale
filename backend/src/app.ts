@@ -457,6 +457,16 @@ export function buildApp(
     if (!p.permissions.has(perm)) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
   }
 
+  /** Revalida grant e visão antes de escrever contato, mantendo o lock até o commit. */
+  async function lockAndVerifyContactWrite(c: pg.PoolClient, p: Principal, required: readonly Permission[]): Promise<void> {
+    await lockUserAccessForWrite(c, p.orgId);
+    const access = await loadUserAccess(c, p.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive || access.contactView !== p.contactView || required.some((permission) => !access.permissions.has(permission))) {
+      throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    }
+  }
+
   // PERM-01/04: cada recurso de contato/empresa por ID passa pela visão do perfil antes de qualquer handler.
   // A resposta 404 não revela se o registro existe fora do escopo.
   app.addHook('preHandler', async (req) => {
@@ -2413,6 +2423,11 @@ export function buildApp(
     }
     try {
       const card = await withTenant(pool, p.orgId, async (c) => {
+        await lockAndVerifyContactWrite(c, p, [
+          'contact.write',
+          ...(b.accountManagerId !== undefined ? ['contact.manager.edit' as const] : []),
+          ...(SENSITIVE_KEYS.some((key) => b[key] !== undefined && b[key] !== null && b[key] !== '') ? ['contact.sensitive.read' as const] : []),
+        ]);
         await lockContactCreation(c,p.orgId);
         const defaults = await contactQualificationDefaults(c, p.orgId);
         const status = v.status ?? defaults.status;
@@ -2665,6 +2680,7 @@ export function buildApp(
     if (!Object.hasOwn(body, 'accountManagerId')) bad('accountManagerId');
     const managerId = body.accountManagerId === null || body.accountManagerId === '' ? null : uuidParam(body.accountManagerId);
     return withTenant(pool,p.orgId,async(c)=>{
+      await lockAndVerifyContactWrite(c, p, ['contact.manager.edit']);
       const contact=(await c.query<{account_manager_id:string|null}>(`SELECT ct.account_manager_id FROM public.contacts ct
         WHERE ct.id=$1 AND ct.organization_id=$2 AND ${contactVisibilitySql('ct',p.contactView,2,3)} FOR UPDATE`,[id,p.orgId,p.userId])).rows[0];
       if(!contact)throw new HttpError(404,'not_found','Contato não encontrado');
@@ -2699,6 +2715,11 @@ export function buildApp(
     if (SENSITIVE_KEYS.some((k) => b[k] !== undefined)) need(p, 'contact.sensitive.read');
     try {
       return await withTenant(pool, p.orgId, async (c) => {
+        await lockAndVerifyContactWrite(c, p, [
+          'contact.write',
+          ...(managerId !== undefined ? ['contact.manager.edit' as const] : []),
+          ...(SENSITIVE_KEYS.some((key) => b[key] !== undefined) ? ['contact.sensitive.read' as const] : []),
+        ]);
         const current = (await c.query<{
           full_name:string;phone_digits:string;email_norm:string|null;email_type:string;birth_date:string|null;
           status:string;origin:string|null;relationship:string;category:string;

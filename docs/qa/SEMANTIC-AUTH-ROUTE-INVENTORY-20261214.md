@@ -52,6 +52,10 @@ A revisão dos handlers de acesso encontrou que atribuição de perfil a usuári
 
 `PUT /api/contacts/:id/marketing-consent` e `POST /api/contacts/:id/first-contact/remove` já aplicavam `contact.write` e a visão do contato na leitura com bloqueio da linha, mas a autorização era carregada antes da transação. Ambas agora tomam a trava compartilhada de acesso, recarregam usuário/perfil/grants/visão e usam a visão atual no `FOR UPDATE`; assim, a escrita é serializada contra revogações administrativas concorrentes. Relatório `docs/qa/CONTACT-HISTORY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`. Nenhum teste local foi executado/adicionado nesta rodada; aguarda CI. Isso não altera `semantic_authorization_reviewed:false` nem os estados de requisito.
 
+## Atualização focal · gravações CRM de Contatos e Empresas · 2026-12-16
+
+`POST /api/contacts`, `PATCH /api/contacts/:id`, alteração de gerente de contato, cadastro/edição/exclusão de empresa agora revalidam grants e visão sob lock compartilhado no início da transação. Grants opcionais para gerente e dados sensíveis também são relidos quando os campos são enviados. Visão alterada durante a requisição falha fechado. Parecer `docs/qa/CONTACT-COMPANY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`; nenhum teste local foi executado/adicionado nesta rodada, CI pendente. Auditoria semântica global continua `false`.
+
 ## AST recheck of route authorization outliers · 2026-12-14
 
 A fresh TypeScript AST pass over the historical 45-file snapshot found 247 route registrations. In the current 47-file/260-registration snapshot, five routes omit `requireAuth` by design: liveness/readiness, login, invitation redemption and public LST offer lookup. Login is guarded by shared throttling; redemption by a hashed/expiring invite token; offer lookup by a non-enumerable bearer hash and a public-minimum payload. These routes are listed above; none uses the absence of a session as tenant authorization.

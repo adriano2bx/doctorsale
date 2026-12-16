@@ -1792,3 +1792,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - `PUT /api/contacts/:id/marketing-consent` e `POST /api/contacts/:id/first-contact/remove` agora serializam a mutação contra alterações concorrentes de usuário/perfil/grupo: lock compartilhado, releitura de usuário/perfil/grant e `contact_view`, depois lock da linha do contato. Nenhuma permissão foi alterada.
 - Relatório focal: `docs/qa/CONTACT-HISTORY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`; inventário semântico e gap map atualizados. Nenhum teste adicionado ou executado localmente. CI do código `d524c18` passou 5/5 nos workflows push `49728907359` e PR `49728913004`.
 - Read-back: PR #1 OPEN/DRAFT, HEAD `d524c18e577f17356b29c8e1a07d1756c5a714b3`, base `main` `d5cd61570f767356c6ba91e914e8f789c7cc897e`. PR body reconciliado. Estado permanece `semantic_authorization_reviewed:false`, CTT-14/15 PARCIAIS e primeiro cliente NÃO LIBERADO; sem merge/deploy e servidor/EasyPanel/DNS/banco/volumes intocados.
+
+## Corrida de autorização · gravações CRM de Contatos e Empresas · 2026-12-16
+
+- Sete handlers de criação/edição/exclusão agora adquirem o lock compartilhado de acesso no início da transação e revalidam grants/visão efetivos; alterações de visão no meio da requisição falham fechado.
+- Parecer `docs/qa/CONTACT-COMPANY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`; inventário semântico e linhas CTT-18/CTT-23 atualizados sem promover os estados.
+- Nenhum teste adicionado ou executado localmente; `git diff --check` passou. CI oficial deste novo candidato está pendente. Revisão semântica global e primeiro cliente seguem NÃO LIBERADOS; sem alteração em servidor/EasyPanel/DNS/banco/volumes.
