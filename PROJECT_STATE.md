@@ -1764,3 +1764,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Commit `ff0f4a392473470519ada6dd6b3f178cb0929724` atualizou o plano de corte ao read-back presente. GitHub PR #1 segue OPEN/DRAFT, base `d5cd61570f767356c6ba91e914e8f789c7cc897e`; workflows push `49723509081` e pull request `49723516228` passaram 5/5 jobs cada (backend/PostgreSQL, frontend, Compose guards, secret scan, OCI/SBOM e proxy smoke).
 - Reconciliados plano, PR e Orca neste checkpoint. Primeiro cliente segue NÃO LIBERADO; nenhum servidor, EasyPanel, DNS, banco, volume, merge ou deploy foi alterado.
+
+
+## Alinhamento do corte ao HEAD documental atual · 2026-12-16
+
+- Plano distingue agora HEAD documental `af760491eec3e48a0aa935e8c5b28d49987c9a52` e candidato de código `693e8e5ee4903cb32be97873dc77bb56e0525f05`. CI do `af76049`: push `49724603610` e PR `49724614350`, ambos 5/5 (backend/PostgreSQL, frontend, Compose, secret scan, OCI/SBOM/proxy).
+- PR #1 segue OPEN/DRAFT e `main` em `d5cd61570f767356c6ba91e914e8f789c7cc897e`; nenhum merge/deploy/servidor alterado. Primeiro cliente NÃO LIBERADO pelos gates externos e semânticos já registrados.

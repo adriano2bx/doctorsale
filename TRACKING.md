@@ -2378,3 +2378,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Commit `ff0f4a392473470519ada6dd6b3f178cb0929724`; CI push `49723509081` e PR `49723516228`, ambos sucesso 5/5.
 - [x] Backend/PostgreSQL, frontend, guardas Compose, secret scan, builds/scans OCI/SBOM e smoke de proxy passaram. PR #1 OPEN/DRAFT, `main` não alterada.
 - [ ] Primeiro cliente continua NÃO LIBERADO pelos gates documentados. Servidor/EasyPanel/DNS/banco/volumes intactos.
+
+
+## Alinhamento do corte ao HEAD documental atual · 2026-12-16
+
+- [x] Plano distingue HEAD documental `af76049` do código candidato `693e8e5`; CI push `49724603610` e PR `49724614350` passaram 5/5.
+- [ ] Primeiro cliente continua NÃO LIBERADO. PR draft, sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.

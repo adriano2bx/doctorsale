@@ -1,7 +1,7 @@
 # Plano de validação isolada e corte do primeiro cliente
 
 **Estado:** plano local para revisão; nenhuma alteração remota autorizada ou executada.  
-**Candidato verificado:** PR #1 OPEN/DRAFT, branch `codex/prod-readiness-local`; HEAD `693e8e5ee4903cb32be97873dc77bb56e0525f05`. CI push `49724018703` e PR `49724023431` passaram 5/5 jobs cada: backend/PostgreSQL, frontend, guardas Compose, secret scan, builds/scans OCI/SBOM e proxy smoke. `main` segue em `d5cd61570f767356c6ba91e914e8f789c7cc897e`. Isso não libera o PR, não muda gates comerciais/operacionais, não atualiza o serviço público e não autoriza corte.
+**Candidato verificado:** PR #1 OPEN/DRAFT, branch `codex/prod-readiness-local`; HEAD documental `af760491eec3e48a0aa935e8c5b28d49987c9a52`; commit de código candidato `693e8e5ee4903cb32be97873dc77bb56e0525f05`. CI HEAD push `49724603610` e PR `49724614350` passaram 5/5 jobs cada: backend/PostgreSQL, frontend, guardas Compose, secret scan, builds/scans OCI/SBOM e proxy smoke. `main` segue em `d5cd61570f767356c6ba91e914e8f789c7cc897e`. Isso não libera o PR, não muda gates comerciais/operacionais, não atualiza o serviço público e não autoriza corte.
 **Última leitura pública:** 2026-12-16 02:16 UTC, somente GET sem autenticação: raiz HTTP/2 200/TLS, título `DoctorSale · MVP local (dados fictícios)`, `noindex`, CSP/nosniff/DENY/no-referrer e sem HSTS; readiness HTTP/2 200 `0058_dsp_campaign_permanent_gate`. Cloudflare Ray IDs: `a6aa33f799298933-GRU` (raiz) e `a6aa33fb7d341927-GRU` (readiness). O candidato local está em migration `0092`; digest/commit público não identificado. Ver relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md` para histórico. Nenhum login ou escrita remota.
 **Regra de proteção:** não modificar o projeto EasyPanel atual, seus containers, volumes, rotas, banco ou serviços de terceiros.
 
@@ -56,7 +56,7 @@ Read-back direto em 2026-12-16 04:57 UTC confirmou que o IP do servidor fornecid
 
 ## Reconciliação atual · 2026-12-16
 
-- GitHub: PR #1 segue OPEN/DRAFT no HEAD `693e8e5ee4903cb32be97873dc77bb56e0525f05`; CI push `49724018703` e PR `49724023431` concluídos 5/5. `main` segue em `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
+- GitHub: PR #1 segue OPEN/DRAFT no HEAD documental `af760491eec3e48a0aa935e8c5b28d49987c9a52`; CI push `49724603610` e PR `49724614350` concluídos 5/5. `main` segue em `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
 - Evidência somente leitura direta ao IP `2.25.146.62`: o domínio responde fora da Cloudflare e readiness informa schema 0058; limiter só no edge pode ser contornado. Relatório `docs/qa/ORIGIN-DIRECT-READONLY-CHECK-20261216-0457UTC.md`.
 - Permanecem gates: proteção no origin e limite/alerta homologados, imagem/commit servidos identificados, candidata validada em ambiente isolado autorizado, auditoria semântica dos 262 handlers, requisitos e escopo do cliente aprovados, base legal/transparência/retenção/fornecedor resolvidos, critérios de aceite e operação confirmados.
 - Sem SSH, painel ou escrita no servidor/EasyPanel/DNS/banco/volumes, sem merge e sem deploy. Portanto primeiro cliente continua **NÃO LIBERADO**.
