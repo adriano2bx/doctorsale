@@ -2242,5 +2242,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 
 - [x] Corrigida localmente a janela entre a autorização `contact_view` e a leitura de bytes: leitura protegida por bloqueio da linha do contato/empresa até validação do objeto.
 - [x] Parecer documenta limite da evidência; não foram executados testes localmente nesta revisão.
-- [ ] Typecheck e suíte backend no CI ainda precisam passar; CTT-22 e prontidão do primeiro cliente permanecem abertos.
+- [x] CI push `49698684358` e PR `49698692265` passaram 5/5 jobs cada, com typecheck/build, regressão backend PostgreSQL, Compose, secret scan, builds/scans OCI e proxy smoke. Nenhuma execução local.
 - [x] Nenhuma alteração em servidor, EasyPanel, DNS ou serviços publicados.

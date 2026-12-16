@@ -1,7 +1,7 @@
 # CTT-22 · concorrência entre escopo e download privado
 
 Data: 2026-12-16  
-Status: correção local candidata; validação CI pendente.
+Status: correção validada pelo CI em Node 22 + PostgreSQL 16.
 
 ## Achado
 
@@ -13,4 +13,4 @@ O handler agora bloqueia a linha do contato/empresa com `FOR UPDATE` usando a me
 
 ## Limites da evidência
 
-Não foram executados testes localmente nesta revisão. O diff requer typecheck e suíte backend completa no CI antes de ser considerado validado. Não houve dados reais, acesso ou alteração de servidor, EasyPanel, DNS, serviços ou domínio público. A prontidão global do primeiro cliente continua aberta.
+Nenhum teste foi executado localmente nesta revisão. O CI de push `49698684358` e PR `49698692265` passou 5/5 jobs em cada, incluindo typecheck/build e suíte backend completa em PostgreSQL; os dois builds/scans OCI e o runtime smoke também passaram. Não houve dados reais, acesso ou alteração de servidor, EasyPanel, DNS, serviços ou domínio público. A prontidão global do primeiro cliente continua aberta.
