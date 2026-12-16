@@ -1,3 +1,9 @@
+## CTT-22 · no-store para metadados privados · 2026-12-16
+
+- Rotas autenticadas de lista por contato/empresa e detalhe individual agora enviam `Cache-Control: no-store`, assim como conteúdo binário desde `97f0c99`. Teste PostgreSQL + S3 sintético ampliado cobre lista, detalhe e download; contrato HTTP e relatório atualizados.
+- Implementação commit `ed57f4984c19e0e308fbfc381089944088ce4925` em `codex/prod-readiness-local`, enviado para PR #1 OPEN/DRAFT. CI push `49687111147` e PR `49687118744` concluídos com sucesso, 5/5 jobs cada (backend Node 22/PostgreSQL 16, frontend, secret scan, Compose guards e OCI/SBOM). Typecheck Node 22 local e `git diff --check` passaram.
+- CTT-22 e primeiro cliente permanecem NÃO LIBERADOS: revisão semântica integral, privacidade/base legal/retenção, provider comercial, operação/aceite e gates de hospedagem seguem pendentes. Sem alteração em `main`, servidor/EasyPanel ou serviços existentes.
+
 ## Busca de e-mail respeitando a visão de contatos · 2026-12-14
 
 - Encontrada e corrigida falha em que busca por nome na caixa própria consultava contato com `contact.read`, mas sem `contact_view`; itens e contagens podiam revelar associação a contato fora da visão.

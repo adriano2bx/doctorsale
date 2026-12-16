@@ -7,7 +7,7 @@ As rotas autenticadas de conteúdo, detalhe e listas de documentos CTT-22 aplica
 ## Evidência
 
 - Teste de integração com PostgreSQL + S3 sintético cobre upload privado de fixture PDF e leituras autenticadas de detalhe, lista do contato e conteúdo; as três retornam `cache-control: no-store`, e o conteúdo preserva os bytes.
-- Teste executado pelo CI `97f0c99`: push `49685783156` e PR `49685792116` passaram 5/5 jobs cada. O log registra `download de documento privado envia Cache-Control no-store` como aprovado dentro da suíte backend completa.
+- CI oficial do commit `ed57f4984c19e0e308fbfc381089944088ce4925`: push `49687111147` e PR `49687118744` passaram 5/5 jobs cada. O job backend Node 22 + PostgreSQL 16 aprovou o teste ampliado de metadados e download; frontend, secret scan, Compose guards e OCI/SBOM também passaram.
 - `npm run typecheck` do backend e `git diff --check` passaram localmente. CI executa ainda builds de frontend/OCI, secret scan, Compose, scans HIGH/CRITICAL e smoke do proxy.
 - Contrato atualizado em `docs/contracts/LOCAL-CTT22-DOCUMENTS.md`.
 

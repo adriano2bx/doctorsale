@@ -1,3 +1,8 @@
+## CTT-22 · cache de documentos privados · 2026-12-16
+- [x] Conteúdo, detalhe e listas autenticadas de documentos CTT-22 retornam `Cache-Control: no-store`; contrato e relatório local reconciliados. Teste sintético PostgreSQL+S3 cobre três leituras. Typecheck local passou.
+- [x] Commit `ed57f4984c19e0e308fbfc381089944088ce4925` publicado em `codex/prod-readiness-local`; PR #1 permanece OPEN/DRAFT. CI push `49687111147` e PR `49687118744` concluídos 5/5 cada (backend/PostgreSQL, frontend, secret scan, Compose guards e OCI/SBOM).
+- [x] CI aprovado; reconciliar fontes de estado e continuar revisão dos gates de primeiro cliente. Nenhum merge/deploy/servidor.
+
 ## Busca de e-mail e escopo `contact_view` · 2026-12-14
 - [x] Busca por nome na caixa própria de e-mail agora aplica `contactVisibilitySql` à correspondência por contato e às contagens, além do grant `contact.read` já exigido.
 - [x] Teste focal ampliado cobre perfil `mine`, ocultação do item/contagem e visibilidade após troca de gerente. Typecheck, compilação temporária e 3 asserções SQL puras passaram.
