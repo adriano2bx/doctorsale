@@ -1663,3 +1663,7 @@ GETs sem autenticação à raiz e readiness: HTTP/2 200/TLS; título de avaliaç
 ## Recontagem AST de handlers e revisão de autenticação inline · 2026-12-16
 
 Passagem AST sem instalação de dependências em 47 arquivos `backend/src`: 260 chamadas com método literal (`app.get/post/put/patch/delete`) e um `app.route` genérico com GET/POST, total de 261 chamadas de registro e 262 handlers HTTP. A busca textual por `requireAuth` inline sinalizou 11; inspeção manual confirma cinco rotas públicas intencionais (health, login, resgate por token e oferta LST), um endpoint de conversa que autentica e responde 403 fail-closed e cinco rotas que usam helper `authorize` com sessão/permissão/escopo. Nenhum bypass foi identificado nesse recorte. Parecer atualizado em `docs/qa/SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`; não conclui a auditoria semântica global (`semantic_authorization_reviewed:false`).
+
+## Revisão focal da política central de acesso · 2026-12-16
+
+Revisão estática de `access-policy.ts`, `access-scope.ts`, `need()`/`loadPrincipal()` e callsites de perfis/convites/grupos: grants indisponíveis seguem fail-closed, grants/visões comuns limitados pelo ator e novas atribuições de escopo fora da visão são recusadas. Não identifiquei bypass nesta fatia. Parecer `docs/qa/ACCESS-POLICY-CENTRAL-AUTH-REVIEW-20261216.md`; sem testes locais ou alteração de runtime. Revisão das 262 rotas continua incompleta; `semantic_authorization_reviewed:false`; primeiro cliente NÃO LIBERADO.

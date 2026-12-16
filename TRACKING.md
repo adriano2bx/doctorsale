@@ -2263,3 +2263,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Recontagem atual: 261 registros, incluindo 260 chamadas com verbo e um `app.route` com GET/POST = 262 handlers HTTP.
 - [x] Triagem manual dos 11 resultados sem `requireAuth` inline; todos explicados por rota pública intencional, fail-closed ou helper de autorização.
 - [ ] Revisão semântica requisito/campo/escopo/estado/perfil/concorrência dos 262 handlers permanece incompleta.
+
+## Helpers centrais de política de acesso · 2026-12-16
+
+- [x] Revisão estática de grantability, hierarquia de visão, filtros de contato e validação de escopo/grupos; nenhum bypass identificado nesta fatia.
+- [x] Parecer focal registrado; testes existentes não foram executados localmente.
+- [ ] Condições de corrida e reconciliação dos 262 handlers contra todos os requisitos/perfis continuam pendentes.
