@@ -15,7 +15,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { audit } from './audit.js';
-import { contactVisibilitySql } from './access-scope.js';
+import { contactVisibilitySql, loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 import { HttpError, withTenant } from './db.js';
 import type { ContactView, Permission } from './permissions.js';
 import type { Principal } from './app.js';
@@ -117,6 +117,24 @@ export function searchClause(patternRef: string, canReadContacts: boolean, conta
 function needMailbox(p: Principal, perm: Permission, need: Deps['need']): void {
   need(p, perm);
   if (p.conversationView === 'none') throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+}
+
+async function lockAndReloadMailboxAccess(c: pg.PoolClient, p: Principal, permission: Permission, need: Deps['need']): Promise<Principal> {
+  await lockUserAccessForWrite(c, p.orgId);
+  const access = await loadUserAccess(c, p.userId);
+  if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+  if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+  const current: Principal = {
+    ...p,
+    profile: { ...p.profile, isMaster: access.isMaster },
+    conversationView: access.conversationView,
+    permissions: access.permissions,
+    channelIds: access.channels.map((channel) => channel.id),
+    queueIds: access.queues.map((queue) => queue.id),
+    scope: { channels: access.channels, queues: access.queues },
+  };
+  needMailbox(current, permission, need);
+  return current;
 }
 
 /** Cláusula de dono: a caixa do item precisa pertencer ao usuário autenticado, ativa, na mesma organização. */
@@ -242,6 +260,7 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
     const body = (req.body ?? {}) as Record<string, unknown>;
     if (typeof body.read !== 'boolean') bad('Informe read como verdadeiro ou falso');
     return withTenant(pool, p.orgId, async (c) => {
+      await lockAndReloadMailboxAccess(c, p, 'conv.view', need);
       const row = (await c.query<{ direction: string; state: string }>(
         `SELECT i.direction, i.state FROM public.email_items i
          JOIN public.email_accounts a ON a.id = i.account_id AND a.organization_id = i.organization_id
@@ -273,11 +292,12 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
     const expectedVersion = body.version === undefined ? null : (body.version as number);
 
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadMailboxAccess(c, p, 'conv.close', need);
       const item = (await c.query<{ direction: string; state: string; version: number }>(
         `SELECT i.direction, i.state, i.version FROM public.email_items i
          JOIN public.email_accounts a ON a.id = i.account_id AND a.organization_id = i.organization_id
          WHERE i.id = $1 AND i.organization_id = $2 AND ${ownerSql('$3::uuid', '$2::uuid')}
-         FOR UPDATE OF i`, [id, p.orgId, p.userId])).rows[0];
+         FOR UPDATE OF i`, [id, p.orgId, current.userId])).rows[0];
       if (!item) notFound();
       if (item.direction !== 'recebido' || item.state !== 'aberto') {
         throw new HttpError(409, 'email_item_not_open', 'Só e-mails recebidos e abertos podem ser encerrados');
@@ -296,14 +316,14 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
       const upd = await c.query<{ version: number }>(
         `UPDATE public.email_items SET state = 'encerrado', close_reason_id = $3, closed_at = now(),
                 closed_by_user_id = $4, version = version + 1
-         WHERE id = $1 AND organization_id = $2 RETURNING version`, [id, p.orgId, reasonId, p.userId]);
+         WHERE id = $1 AND organization_id = $2 RETURNING version`, [id, p.orgId, reasonId, current.userId]);
       await c.query(
         `INSERT INTO public.email_item_tags (organization_id, item_id, tag_id, applied_by_user_id)
-         VALUES ($1, $2, $3, $4)`, [p.orgId, id, tagId, p.userId]);
+         VALUES ($1, $2, $3, $4)`, [p.orgId, id, tagId, current.userId]);
       await c.query(
         `INSERT INTO public.email_item_events (organization_id, item_id, kind, actor_user_id, close_reason_id, tag_id)
-         VALUES ($1, $2, 'encerrado', $3, $4, $5)`, [p.orgId, id, p.userId, reasonId, tagId]);
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'email_item_closed', objectType: 'email_item', objectId: id,
+         VALUES ($1, $2, 'encerrado', $3, $4, $5)`, [p.orgId, id, current.userId, reasonId, tagId]);
+      await audit(c, { orgId: p.orgId, actorId: current.userId, action: 'email_item_closed', objectType: 'email_item', objectId: id,
         detail: { reasonId } });
       return { id, state: 'encerrado', version: upd.rows[0].version, closeReason: { id: reasonId }, tagId };
     });

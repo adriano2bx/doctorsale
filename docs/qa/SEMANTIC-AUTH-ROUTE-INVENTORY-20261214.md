@@ -338,3 +338,9 @@ As quatro rotas administrativas em `activity-types.ts` foram comparadas a C-08/M
 ### Canais, filas e distribuição · revogação concorrente · 2026-12-16
 
 As seis mutações de configuração em `channels.ts` agora adquirem o lock compartilhado de autorização, recarregam usuário/perfil/grants e escopos atuais de canais/filas dentro da transação e só então verificam permissão e escopo, preservando lock até commit. Abrange distribuição de grupo, horário geral, capacidade, edição de canal, criação de fila e edição de fila. Parecer atualizado `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`. Revisão estática; nenhum teste adicionado ou executado localmente. `semantic_authorization_reviewed:false` permanece.
+
+### CONV-12 e EML · revogação durante gravação · 2026-12-16
+
+As gravações `POST /api/conversations/:id/pending`, `POST /api/conversations/:id/resume`, baixa do lembrete Pendentes, `PATCH /api/email/items/:id/read` e `POST /api/email/items/:id/close` agora adquirem o lock compartilhado de acesso, recarregam usuário/perfil/grants e revalidam `conv.transfer`, `conv.view` ou `conv.close` dentro da transação. A visibilidade em criar/retomar Pendentes usa os escopos atuais de canal/fila. Pareceres `docs/qa/PENDING-CONVERSATIONS-AUTHORIZATION-REVIEW-20261214.md` e `docs/qa/EMAIL-QUEUE-AUTHORIZATION-REVIEW-20261214.md`. Revisão estática; nenhum teste específico adicionado/executado localmente. `semantic_authorization_reviewed:false` permanece.
+
+Relatório consolidado: `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216.md`.

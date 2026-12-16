@@ -24,6 +24,7 @@ import type { Permission } from './permissions.js';
 import { visibility, type Principal } from './app.js';
 import { maskPhone } from './security.js';
 import { parseReminderTime } from './pending-reminder-time.js';
+import { loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 
 interface Deps {
   pool: pg.Pool;
@@ -40,6 +41,24 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** SQL booleano: há mensagem de entrada nos últimos 24 h para a conversa `c` (alias fixo). */
 export const WINDOW_OPEN_SQL = `EXISTS (SELECT 1 FROM public.messages wm WHERE wm.conversation_id = c.id
   AND wm.direction = 'entrada' AND wm.created_at > now() - interval '24 hours')`;
+
+async function lockAndReloadConversationAccess(c: pg.PoolClient, p: Principal, need: Deps['need'], permission: Permission): Promise<Principal> {
+  await lockUserAccessForWrite(c, p.orgId);
+  const access = await loadUserAccess(c, p.userId);
+  if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+  if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+  const current: Principal = {
+    ...p,
+    profile: { ...p.profile, isMaster: access.isMaster },
+    conversationView: access.conversationView,
+    permissions: access.permissions,
+    channelIds: access.channels.map((channel) => channel.id),
+    queueIds: access.queues.map((queue) => queue.id),
+    scope: { channels: access.channels, queues: access.queues },
+  };
+  need(current, permission);
+  return current;
+}
 
 function bad(message: string): never {
   throw new HttpError(400, 'validation_error', message);
@@ -152,8 +171,9 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
     let remindAt: Date | null;
     try { remindAt = parseReminderTime(b.remindAt); }
     catch { bad('Escolha uma data e hora futura válida para o lembrete'); }
-    const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadConversationAccess(c, p, need, 'conv.transfer');
+      const vis = visibility(current, 'c', 2);
       const conv = (await c.query<{ status: string; assigned_user_id: string | null }>(
         `SELECT c.status, c.assigned_user_id FROM public.conversations c WHERE c.id = $1 AND ${vis.sql} FOR UPDATE`,
         [id, ...vis.params])).rows[0];
@@ -164,16 +184,16 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
       const upd = (await c.query<{ version: number }>(
         `UPDATE public.conversations SET status = 'pendente', pending_visibility = $2, updated_at = now(), version = version + 1
           WHERE id = $1 AND status = 'em_atendimento' AND assigned_user_id = $3 RETURNING version`,
-        [id, visibilityChoice, p.userId])).rows[0];
+        [id, visibilityChoice, current.userId])).rows[0];
       if (!upd) throw new HttpError(409, 'conversation_not_available', 'Conversa não está mais em atendimento');
       await c.query(
         `INSERT INTO public.conversation_pendencies (organization_id, conversation_id, visibility, note, created_by_user_id, remind_at)
-         VALUES ($1, $2, $3, $4, $5, $6)`, [p.orgId, id, visibilityChoice, note, p.userId, remindAt]);
+         VALUES ($1, $2, $3, $4, $5, $6)`, [p.orgId, id, visibilityChoice, note, current.userId, remindAt]);
       await c.query(
         `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label)
-         VALUES ($1, $2, 'pendente', $3, 'Enviada para pendentes')`, [p.orgId, id, p.userId]);
+         VALUES ($1, $2, 'pendente', $3, 'Enviada para pendentes')`, [p.orgId, id, current.userId]);
       // Auditoria: somente o tipo de pendência. A observação não é registrada em nenhuma forma.
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_pending', objectType: 'conversation', objectId: id,
+      await audit(c, { orgId: p.orgId, actorId: current.userId, action: 'conversation_pending', objectType: 'conversation', objectId: id,
         detail: { visibility: visibilityChoice, version: upd.version } });
       return { id, status: 'pendente', version: upd.version, visibility: visibilityChoice, assignedToMe: true };
     });
@@ -203,6 +223,7 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
     need(p, 'conv.view');
     const id = uuidParam((req.params as Record<string,string>).id);
     return withTenant(pool,p.orgId,async c=>{
+      await lockAndReloadConversationAccess(c,p,need,'conv.view');
       const row=(await c.query<{id:string;read_at:Date}>(
         `UPDATE public.conversation_pendencies SET reminder_read_at=COALESCE(reminder_read_at,now())
           WHERE id=$1 AND organization_id=$2 AND created_by_user_id=$3 AND resolved_at IS NULL
@@ -218,15 +239,16 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
     const p = await requireAuth(req);
     need(p, 'conv.transfer');
     const id = uuidParam((req.params as Record<string, string>).id);
-    const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadConversationAccess(c, p, need, 'conv.transfer');
+      const currentVisibility = visibility(current, 'c', 2);
       // Verifica existência e autorização básica (canal, fila, tenant, proprietário se "Do agente").
       // A visibilidade atual inclui o status 'pendente'; se a retomada vencedora já commitou, o fallback abaixo
       // devolve 409 a quem enxergava o protocolo enquanto pendente (ver a checagem após o authCheck).
       // Autorização de "Do agente": conferida apenas se a pendência for "Do agente" de outro agente (404 nesse caso).
       const authCheck = (await c.query<{ status: string; pending_visibility: string; assigned_user_id: string | null }>(
-        `SELECT c.status, c.pending_visibility, c.assigned_user_id FROM public.conversations c WHERE c.id = $1 AND ${vis.sql}`,
-        [id, ...vis.params])).rows[0];
+        `SELECT c.status, c.pending_visibility, c.assigned_user_id FROM public.conversations c WHERE c.id = $1 AND ${currentVisibility.sql}`,
+        [id, ...currentVisibility.params])).rows[0];
       if (!authCheck) {
         // Corrida, ordem em que a retomada vencedora já commitou: a visibilidade atual não enxerga mais a conversa.
         // Quem enxergava o protocolo enquanto pendente recebe 409 (contrato §3/§5), não 404. A checagem usa o estado
@@ -241,7 +263,7 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
                               WHERE conversation_id = cv.id AND resolved_at IS NOT NULL
                               ORDER BY resolved_at DESC LIMIT 1) pen ON true
               WHERE cv.id = $1 AND cv.status <> 'pendente') c
-           WHERE ${vis.sql}`, [id, ...vis.params])).rows[0];
+           WHERE ${currentVisibility.sql}`, [id, ...currentVisibility.params])).rows[0];
         if (enxergavaPendente) throw new HttpError(409, 'conversation_not_available', 'A conversa não está mais em pendentes: já foi retomada');
         throw new HttpError(404, 'not_found', 'Recurso não encontrado');
       }
@@ -262,16 +284,16 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
       const upd = (await c.query<{ version: number }>(
         `UPDATE public.conversations SET status = 'em_atendimento', assigned_user_id = $2, pending_visibility = NULL,
                 updated_at = now(), version = version + 1
-          WHERE id = $1 AND status = 'pendente' RETURNING version`, [id, p.userId])).rows[0];
+          WHERE id = $1 AND status = 'pendente' RETURNING version`, [id, current.userId])).rows[0];
       if (!upd) throw new HttpError(409, 'conversation_not_available', 'A conversa não está mais em pendentes: já foi retomada');
       // A observação é apagada ao resolver a pendência (minimização); o registro fica com data e ator.
       await c.query(
         `UPDATE public.conversation_pendencies SET resolved_at = now(), resolved_by_user_id = $2, note = NULL
-          WHERE conversation_id = $1 AND resolved_at IS NULL`, [id, p.userId]);
+          WHERE conversation_id = $1 AND resolved_at IS NULL`, [id, current.userId]);
       await c.query(
         `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label)
-         VALUES ($1, $2, 'retomada', $3, 'Retomada da pendência')`, [p.orgId, id, p.userId]);
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_resumed', objectType: 'conversation', objectId: id,
+         VALUES ($1, $2, 'retomada', $3, 'Retomada da pendência')`, [p.orgId, id, current.userId]);
+      await audit(c, { orgId: p.orgId, actorId: current.userId, action: 'conversation_resumed', objectType: 'conversation', objectId: id,
         detail: { version: upd.version } });
       return { id, status: 'em_atendimento', version: upd.version, assignedToMe: true };
     });

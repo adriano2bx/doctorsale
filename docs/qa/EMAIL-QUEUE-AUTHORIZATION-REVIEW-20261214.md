@@ -14,3 +14,7 @@ Leitura estática de `backend/src/email-queue.ts`, migration `0043_email_queue.s
 ## Limites e gates
 
 Isto não homologa envio/recebimento real, OAuth/IMAP/SMTP, caixas coletivas/Entrada/distribuição, anexos, integração do e-mail à conversa/protocolo ou retenção/purga de corpos e endereços. A migration registra retenção como não decidida e nenhum job de purga. Esses gates impedem tratar EML como pronto para primeiro cliente que dependa de e-mail. A revisão não avalia autorização semântica dos demais módulos; `semantic_authorization_reviewed:false` permanece.
+
+## Revalidação contra revogação concorrente · 2026-12-16
+
+`PATCH /api/email/items/:id/read` e `POST /api/email/items/:id/close` agora tomam o advisory lock compartilhado dentro da transação e recarregam usuário/perfil/grants antes de revalidar `conv.view` ou `conv.close`; encerramento mantém a validação de `conversationView` atual. Owner, tenant, estado do item e colunas alteradas permanecem limitados como antes. Nenhum grant/requisito foi alterado. Revisão estática; nenhum teste específico adicionado/executado localmente; CI da suíte existente não prova essa corrida.

@@ -14,3 +14,7 @@ Leitura estática de `backend/src/conv-pending.ts`, helper `visibility()`/`level
 ## Limites
 
 A revisão não certifica a política global de exposição de dados básicos do contato em conversas, integração de canais ou retomada com template: o comportamento atual bloqueia a retomada quando a janela fecha e não cria mensagem/template. Esses requisitos e demais limitações CONV-12 permanecem no mapa de lacunas. Isto não fecha os demais handlers nem a revisão semântica global (`semantic_authorization_reviewed:false`).
+
+## Revalidação contra revogação concorrente · 2026-12-16
+
+As gravações de criação/retomada da pendência e de baixa do lembrete agora tomam o advisory lock compartilhado dentro da transação, recarregam usuário/perfil/grants e escopos de canal/fila e revalidam `conv.transfer` ou `conv.view`. Criação e retomada constroem `visibility()` com a visão atual antes de ler/bloquear a conversa. Ownership do lembrete pelo criador continua. Sem alteração de grants/requisitos. Revisão estática; nenhum teste específico adicionado/executado localmente; CI da suíte existente não prova a interleaving.

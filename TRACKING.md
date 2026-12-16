@@ -2425,3 +2425,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Repetir GET somente leitura pelo domínio e via `--resolve` para o IP de origem: ambos 200, schema `0058`; origem respondeu `server: nginx`; HSTS ausente nas duas respostas.
 - [x] Registrar evidência em `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261216-0630UTC.md`. Digest da versão servida não identificado; GATE-03/04 abertos.
 - [x] Não houve alteração em servidor/EasyPanel/DNS/banco/volumes nem em serviços existentes.
+## CONV-12 / EML · revogação concorrente durante gravação · 2026-12-16
+- [x] Revalidar `conv.transfer`, `conv.view` e `conv.close` sob o lock compartilhado em cinco mutações de Pendentes/Meus E-mails; visão atual em criar/retomar pendências; ownership/tenant preservados.
+- [x] Parecer focal, dois pareceres de módulo, inventário semântico e gap map atualizados sem alterar rótulos/requisitos. `git diff --check` passou.
+- [ ] Nenhum teste local executado/adicionado; CI do diff pendente e não será evidência específica da interleaving.
+- [ ] Revisão global de 262 handlers segue incompleta (`semantic_authorization_reviewed:false`); CONV-12 PARCIAL, EML GATED, primeiro cliente NÃO LIBERADO. Servidor/EasyPanel/DNS/banco/volumes intocados.
