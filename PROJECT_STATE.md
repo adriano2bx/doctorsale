@@ -1948,5 +1948,5 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - A auditoria comparativa autenticada foi registrada em `docs/qa/MOCKUP-VISUAL-ALIGNMENT-20261216.md`. Conta de avaliação sem canais/filas no escopo; não foram criados dados nem selecionados contatos automaticamente. O mockup permanece preservado.
 - O menu lateral começa compacto em viewports abaixo de 1600 px, aproximando o shell ao trilho de ícones da referência; expansão manual permanece disponível. Responsividade móvel existente foi preservada.
-- Typecheck e build Vite em `/tmp/doctorsale-visual-build` passaram; build padrão bloqueado por diretórios locais `node_modules`/`dist` pertencentes a root. Sem testes locais, merge, deploy ou alterações de produção. CI do novo commit fica pendente.
+- Typecheck e build Vite em `/tmp/doctorsale-visual-build` passaram; build padrão bloqueado por diretórios locais `node_modules`/`dist` pertencentes a root. Sem testes locais, merge, deploy ou alterações de produção. CI `49914597342`/`49914615645`: web build falha por pin de pacote Alpine `r32` indisponível (índice atual oferece `r34`); jobs frontend, backend, Compose e secret scan passaram. Pin de container não alterado nesta tarefa visual.
 - GATE-03/04, auditoria semântica dos 262 handlers e gates do primeiro cliente continuam abertos.

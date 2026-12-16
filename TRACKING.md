@@ -2557,4 +2557,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Iniciar navegação lateral recolhida abaixo de 1600 px para aproximar o trilho compacto da referência; controle de expansão mantido e responsividade móvel preservada.
 - [x] Registrar escopo, achados e limites em `docs/qa/MOCKUP-VISUAL-ALIGNMENT-20261216.md` sem conteúdo de contato ou screenshots versionadas.
 - [x] Typecheck passou; Vite build passou com saída `/tmp/doctorsale-visual-build` (64 módulos). Build padrão bloqueado por permissões root-owned em `node_modules`/`dist`; permissões não alteradas.
-- [ ] CI do commit de UI/docs pendente; primeiro cliente não liberado por GATE-03/04, revisão semântica dos 262 handlers e gates de aceite/privacidade/fornecedores/hospedagem.
+- [x] CI `49914597342`/`49914615645`: frontend, backend, Compose guards e secret scanning passaram; container web falhou nos dois por Alpine `r32` indisponível (repositório oferece `r34`). Não alterado por estar fora do ajuste visual; requer follow-up de imagem/CI.
+- [ ] Primeiro cliente não liberado por GATE-03/04, revisão semântica dos 262 handlers e gates de aceite/privacidade/fornecedores/hospedagem.

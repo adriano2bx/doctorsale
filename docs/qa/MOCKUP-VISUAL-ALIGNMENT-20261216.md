@@ -20,5 +20,5 @@ Comparação visual da tela de Conversas & Atendimentos no mockup preservado `do
 - `npm run typecheck`: passou.
 - Vite build: passou com 64 módulos, direcionando a saída descartável para `/tmp/doctorsale-visual-build`.
 - `npm run build` no diretório padrão não concluiu porque `frontend/node_modules` e `frontend/dist` têm arquivos pertencentes a `root` sem permissão de escrita para o usuário local. Não foram alteradas permissões nem arquivos desses diretórios.
-- Sem testes adicionados/executados. Nenhum deploy, merge ou alteração no servidor/EasyPanel/DNS/banco/volumes.
+- CI `49914597342` (push) e `49914615645` (PR): frontend, backend, Compose static guards e secret scanning passaram; build de imagem do web falhou nos dois por pin Alpine `r32` indisponível (o índice oferece `r34`). Falha não causada pela mudança de UI. Sem testes locais adicionados/executados. Nenhum deploy, merge ou alteração no servidor/EasyPanel/DNS/banco/volumes.
 - A comparação visual equivalente da conversa e do contato continua limitada pela ausência de itens no escopo da conta de avaliação.
