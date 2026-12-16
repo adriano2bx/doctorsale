@@ -1163,13 +1163,16 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const qs = req.query as Record<string, unknown>;
     const kind = enumValue(single(qs, 'kind'), KINDS, 'kind');
     const definitionId = single(qs, 'definitionId');
-    const scope = requestedScope(p, single(qs, 'scope'));
-    const P = new Params();
-    const orgRef = P.add(p.orgId);
-    const defFilter = [kind ? `AND s.definition_kind = ${P.add(kind)}` : '', definitionId ? `AND s.definition_id = ${P.add(uuidValue(definitionId, 'definitionId'))}::uuid` : ''].join(' ');
-    const vis = visibleSql(scope, 'f', p.userId, P);
-    const valueCol = has(p, 'flow.value.view') ? ', sum(f.value_cents)::text AS value_cents' : '';
-    const rows = await tx(pool, p.orgId, async (c) => (await c.query(
+    return tx(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, p);
+      const scope = requestedScope(current, single(qs, 'scope'));
+      const P = new Params();
+      const orgRef = P.add(current.orgId);
+      const defFilter = [kind ? `AND s.definition_kind = ${P.add(kind)}` : '', definitionId ? `AND s.definition_id = ${P.add(uuidValue(definitionId, 'definitionId'))}::uuid` : ''].join(' ');
+      const vis = visibleSql(scope, 'f', current.userId, P);
+      const canViewValue = has(current, 'flow.value.view');
+      const valueCol = canViewValue ? ', sum(f.value_cents)::text AS value_cents' : '';
+      const rows = (await c.query(
       `SELECT s.definition_id, s.id AS stage_id, s.name AS stage_name, s.percent, s.position,
               count(f.id)::int AS n,
               count(f.id) FILTER (WHERE f.expected_close_on < (now() AT TIME ZONE 'UTC')::date)::int AS late${valueCol}
@@ -1177,22 +1180,23 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
        LEFT JOIN public.flows f ON f.stage_id = s.id AND f.organization_id = s.organization_id AND f.status = 'open' AND ${vis}
        WHERE s.organization_id = ${orgRef} AND s.active ${defFilter}
        GROUP BY s.definition_id, s.id, s.name, s.percent, s.position
-       ORDER BY s.definition_id, s.position`, P.values)).rows);
-    const byStage = rows.map((r) => ({
-      definitionId: r.definition_id,
-      stageId: r.stage_id,
-      stageName: r.stage_name,
-      percent: r.percent,
-      count: r.n,
-      late: r.late,
-      ...(has(p, 'flow.value.view') ? { valueCents: r.value_cents === null ? '0' : r.value_cents } : {}),
-    }));
-    return {
-      scope,
-      openCount: byStage.reduce((sum, r) => sum + r.count, 0),
-      lateCount: byStage.reduce((sum, r) => sum + r.late, 0),
-      byStage,
-    };
+       ORDER BY s.definition_id, s.position`, P.values)).rows;
+      const byStage = rows.map((r) => ({
+        definitionId: r.definition_id,
+        stageId: r.stage_id,
+        stageName: r.stage_name,
+        percent: r.percent,
+        count: r.n,
+        late: r.late,
+        ...(canViewValue ? { valueCents: r.value_cents === null ? '0' : r.value_cents } : {}),
+      }));
+      return {
+        scope,
+        openCount: byStage.reduce((sum, r) => sum + r.count, 0),
+        lateCount: byStage.reduce((sum, r) => sum + r.late, 0),
+        byStage,
+      };
+    });
   });
 
   // Catálogo mínimo para a ação aprovada Criar Flow manualmente; não expõe dados de cards e não requer flow.view.
@@ -1599,17 +1603,18 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const id = uuidParam((req.params as { id: string }).id);
     const limit = limitValue(single(req.query as Record<string, unknown>, 'limit'));
     return tx(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, p);
       const P = new Params();
       const idRef = P.add(id);
-      const orgRef = P.add(p.orgId);
-      const vis = visibleSql(widestScope(p), 'f', p.userId, P);
+      const orgRef = P.add(current.orgId);
+      const vis = visibleSql(widestScope(current), 'f', current.userId, P);
       const visible = (await c.query(
         `SELECT 1 FROM public.flows f WHERE f.organization_id = ${orgRef} AND f.id = ${idRef}::uuid AND ${vis}`, P.values)).rowCount;
       if (!visible) notFound();
       // The Flow timeline may mention a linked conversation only when the actor can
       // also open that conversation. `flow.view` alone must not reveal its identifier.
-      const conversationVis = has(p, 'conv.view')
-        ? visibility(p, 'c', 3, { closedByActor: true })
+      const conversationVis = has(current, 'conv.view')
+        ? visibility(current, 'c', 3, { closedByActor: true })
         : { sql: 'FALSE', params: [] as unknown[] };
       const rows = (await c.query(
         `SELECT e.id, e.event_type, e.origin, e.actor_user_id, u.full_name AS actor_name, e.created_at,
@@ -1619,7 +1624,7 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
          FROM public.flow_timeline_events e JOIN public.users u ON u.id = e.actor_user_id AND u.organization_id = e.organization_id
          LEFT JOIN public.conversations c ON c.id = e.conversation_id AND c.organization_id = e.organization_id
          WHERE e.organization_id = $1 AND e.flow_id = $2 ORDER BY e.created_at DESC, e.id DESC LIMIT ${limit + 1}`,
-        [p.orgId, id, ...conversationVis.params])).rows;
+        [current.orgId, id, ...conversationVis.params])).rows;
       return {
         limit,
         hasMore: rows.length > limit,
