@@ -2281,13 +2281,10 @@ export function buildApp(
       need(p, 'contact.sensitive.read');
       if (convenio.length > 80) bad('Filtro de convênio inválido');
     }
-    const showConvenio = p.orgType === 'saude' && p.permissions.has('contact.sensitive.read');
-    const convenioSearchPredicate = showConvenio ? '($9::text IS NULL OR sj.convenio = $9)' : '$9::text IS NULL';
     const sortRaw = input.sort;
     if (!Object.prototype.hasOwnProperty.call(CONTACT_SORT_EXPR, sortRaw)) bad('Ordenação inválida (sort)');
     const sort = sortRaw as ContactSortKey;
     const dir: ContactSortDir = input.dir;
-    if (sort === 'convenio' && !showConvenio) bad('Ordenação por convênio indisponível para esta visão');
     const paged = by === 'term' || by === 'name' || by === 'email';
     const cursorRaw = input.cursor;
     if (cursorRaw && !paged) bad('Paginação indisponível para esta busca');
@@ -2296,17 +2293,24 @@ export function buildApp(
     if (by === 'term' && !q && !Object.values(filters).some(Boolean) && !convenio && !onlyFirstContact) bad('Informe uma busca ou filtro');
     let page: { items: Record<string, unknown>[]; nextCursor: string | null } = { items: [], nextCursor: null };
     await withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadContactRead(c, p);
+      if (convenio && (current.orgType !== 'saude' || !current.permissions.has('contact.sensitive.read'))) {
+        throw new HttpError(403, 'forbidden', 'Filtro de convênio indisponível para esta visão');
+      }
+      const showConvenio = current.orgType === 'saude' && current.permissions.has('contact.sensitive.read');
+      if (sort === 'convenio' && !showConvenio) bad('Ordenação por convênio indisponível para esta visão');
+      const convenioSearchPredicate = showConvenio ? '($9::text IS NULL OR sj.convenio = $9)' : '$9::text IS NULL';
       for (const key of ['status', 'origin', 'relationship', 'category'] as const) {
-        if (filters[key]) await requireContactOption(c, p.orgId, key as ContactOptionKind, filters[key]!, true);
+        if (filters[key]) await requireContactOption(c, current.orgId, key as ContactOptionKind, filters[key]!, true);
       }
       const run = (where: string, params: unknown[]) =>
-        contactSearchPage(c, { orgId: p.orgId, userId: p.userId, contactView: p.contactView,
-          where, params, sort, dir, cursor, paged, showConvenio, joinSensitive: by === 'cpf' && p.permissions.has('contact.sensitive.read') });
+        contactSearchPage(c, { orgId: current.orgId, userId: current.userId, contactView: current.contactView,
+          where, params, sort, dir, cursor, paged, showConvenio, joinSensitive: by === 'cpf' && current.permissions.has('contact.sensitive.read') });
       if (by === 'term') {
         if (q && (q.length < 3 || q.length > 254)) bad('Busca exige de 3 a 254 caracteres');
         const pat = q ? `%${escapeLike(q.toLowerCase())}%` : null;
         const digits = normalizeDigits(q);
-        const canSearchCpf = p.permissions.has('contact.sensitive.read');
+        const canSearchCpf = current.permissions.has('contact.sensitive.read');
         const cpfTermPredicate = canSearchCpf
           ? `OR ($2 <> '' AND $4::boolean AND EXISTS (
                    SELECT 1 FROM public.contact_sensitive cs
@@ -2333,7 +2337,7 @@ export function buildApp(
       } else if (by === 'cpf') {
         const d = normalizeDigits(q);
         if (!/^[0-9]{11}$/.test(d)) bad('CPF deve ter 11 dígitos');
-        if (p.permissions.has('contact.sensitive.read')) {
+        if (current.permissions.has('contact.sensitive.read')) {
           page = await run('sj.cpf_digits = $1', [d]);
         }
       } else if (by === 'email') {
@@ -2343,7 +2347,7 @@ export function buildApp(
         if (q.length < 3 || q.length > 120) bad('Busca por nome exige de 3 a 120 caracteres');
         page = await run(`lower(ct.full_name) LIKE $1 ESCAPE '\\'`, [`${escapeLike(q.toLowerCase())}%`]);
       }
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'contact_search', objectType: 'contact', detail: { by, count: page.items.length } });
+      await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'contact_search', objectType: 'contact', detail: { by, count: page.items.length } });
     });
     return { items: page.items.map(maskedFromCard), nextCursor: page.nextCursor };
   });
@@ -2524,9 +2528,10 @@ export function buildApp(
     need(p, 'contact.read');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
-      const card = await contactCard(c, p, id);
-      if (p.permissions.has('contact.sensitive.read')) {
-        await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'contact_viewed', objectType: 'contact', objectId: id });
+      const current = await lockAndLoadContactRead(c, p);
+      const card = await contactCard(c, current, id);
+      if (current.permissions.has('contact.sensitive.read')) {
+        await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'contact_viewed', objectType: 'contact', objectId: id });
       }
       return card;
     });
