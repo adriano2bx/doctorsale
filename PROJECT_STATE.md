@@ -1651,3 +1651,7 @@ A instrução desta sessão identifica `/home/adriano/orca/workspaces/Doctorsale
 ## CTT-22 · concorrência no download privado · 2026-12-16
 
 Revisão estática identificou que `GET /api/documents/:id/content` consultava a visibilidade do contato/empresa antes de obter os bytes e mantinha intervalo entre autorização e leitura do objeto. Candidato local passa a bloquear a linha do proprietário com a regra de visibilidade até concluir e validar a leitura, liberando antes do envio HTTP. Parecer `docs/qa/CTT22-DOCUMENT-DOWNLOAD-VISIBILITY-RACE-REVIEW-20261216.md`; CI push `49698684358` e PR `49698692265` passou 5/5 jobs cada, incluindo typecheck/build, suíte backend PostgreSQL, Compose, secret scan, builds/scans OCI e proxy smoke. Nenhum teste local executado. Não houve alteração em servidor/EasyPanel. Primeiro cliente segue NÃO LIBERADO.
+
+## CTT-13 · concorrência no download da foto privada · 2026-12-16
+
+Revisão estática encontrou intervalo entre validação `contact_view` e leitura da foto privada. `GET /api/contacts/:contactId/photo` agora mantém bloqueio da linha do contato durante a leitura e validação do objeto, liberando antes do envio HTTP. Parecer `docs/qa/CTT13-CONTACT-PHOTO-VISIBILITY-RACE-REVIEW-20261216.md`; CI pendente, sem testes locais. Sem dados reais ou alterações de infraestrutura; primeiro cliente NÃO LIBERADO.

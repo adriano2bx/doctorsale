@@ -113,20 +113,21 @@ export function registerContactPhotoRoutes(app: FastifyInstance, deps: Deps): vo
     const principal = await requireAuth(req); need(principal, 'contact.read');
     const contactId = UUID.test(req.params.contactId) ? req.params.contactId : null;
     if (!contactId) notFound();
-    const photo = await withTenant(pool, principal.orgId, async (c) => {
-      await checkContact(c, principal, contactId);
-      return (await c.query<StoredPhoto>(`SELECT id,stored_name,mime_type,size_bytes,storage_backend
-        FROM public.contact_photos WHERE organization_id=$1 AND contact_id=$2 AND storage_status='ready'`, [principal.orgId, contactId])).rows[0] ?? null;
+    const result = await withTenant(pool, principal.orgId, async (c) => {
+      await checkContact(c, principal, contactId, true);
+      const photo = (await c.query<StoredPhoto>(`SELECT id,stored_name,mime_type,size_bytes,storage_backend
+        FROM public.contact_photos WHERE organization_id=$1 AND contact_id=$2 AND storage_status='ready'`, [principal.orgId, contactId])).rows[0];
+      if (!photo) throw new HttpError(404, 'photo_not_found', 'Foto não cadastrada');
+      let bytes: Buffer;
+      try {
+        bytes = photo.storage_backend === 's3'
+          ? await objectStore!.get(photo.stored_name, MAX_BYTES)
+          : allowLocalStorage ? await readFile(keyPath(privateDir, photo.stored_name)) : Buffer.alloc(0);
+      } catch { throw new HttpError(503, 'private_storage_unavailable', 'Foto indisponível'); }
+      if (bytes.length !== photo.size_bytes) throw new HttpError(503, 'private_storage_unavailable', 'Foto indisponível');
+      return { photo, bytes };
     });
-    if (!photo) throw new HttpError(404, 'photo_not_found', 'Foto não cadastrada');
-    let bytes: Buffer;
-    try {
-      bytes = photo.storage_backend === 's3'
-        ? await objectStore!.get(photo.stored_name, MAX_BYTES)
-        : allowLocalStorage ? await readFile(keyPath(privateDir, photo.stored_name)) : Buffer.alloc(0);
-    } catch { throw new HttpError(503, 'private_storage_unavailable', 'Foto indisponível'); }
-    if (bytes.length !== photo.size_bytes) throw new HttpError(503, 'private_storage_unavailable', 'Foto indisponível');
-    return reply.type(photo.mime_type).header('Content-Disposition', 'inline').header('Cache-Control', 'no-store').send(bytes);
+    return reply.type(result.photo.mime_type).header('Content-Disposition', 'inline').header('Cache-Control', 'no-store').send(result.bytes);
   });
 
   app.put<{ Params: { contactId: string }; Body: Buffer }>('/api/contacts/:contactId/photo', {
