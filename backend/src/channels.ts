@@ -92,11 +92,6 @@ function requireResourceScope(p: Principal, kind: keyof typeof LINK_TABLES, reso
   if (!scope.includes(resourceId)) throw new HttpError(403, 'forbidden', 'Recurso fora do seu escopo');
 }
 
-function symmetricDifference(a: string[], b: string[]): string[] {
-  const inA = new Set(a); const inB = new Set(b);
-  return [...a.filter((x) => !inB.has(x)), ...b.filter((x) => !inA.has(x))];
-}
-
 /**
  * Entidades (usuários ou grupos) com pelo menos um canal ou fila, direto ou por grupo ativo,
  * fora do escopo do ator. Espelha validateNoInvisibleMembersExpansion: entidade com recurso
@@ -137,25 +132,31 @@ async function outOfScopeOwners(c: pg.PoolClient, p: Principal, owners: 'users' 
 }
 
 /**
- * Valida, dentro da transação, a troca de vínculos de usuários e grupos de um canal ou fila.
- * Fail-closed: vínculos que entram ou saem (diferença entre o atual e o pedido) precisam ser
- * visíveis ao ator. Vínculos já existentes e invisíveis podem ser mantidos, mas não removidos
- * silenciosamente nem acrescentados. A remoção de vínculo invisível só ocorre por decisão
- * explícita, que o sistema ainda não tem; por isso a operação é recusada.
+ * Preserva no servidor as associações fora da visão do ator, sem expor seus UUIDs no payload.
+ * Uma associação oculta nova continua recusada; associações visíveis seguem editáveis.
  */
-async function assertLinkScope(c: pg.PoolClient, p: Principal, kind: keyof typeof LINK_TABLES, resourceId: string,
-  userIds: string[], groupIds: string[]): Promise<void> {
-  if (p.profile.isMaster) return;
+async function preserveOutOfScopeLinks(c: pg.PoolClient, p: Principal, kind: keyof typeof LINK_TABLES, resourceId: string,
+  userIds: string[], groupIds: string[]): Promise<{ userIds: string[]; groupIds: string[] }> {
+  if (p.profile.isMaster) return { userIds, groupIds };
   const t = LINK_TABLES[kind];
   const currentUsers = (await c.query<{ id: string }>(`SELECT user_id AS id FROM public.${t.users} WHERE ${t.column} = $1`, [resourceId])).rows.map((r) => r.id);
   const currentGroups = (await c.query<{ id: string }>(`SELECT group_id AS id FROM public.${t.groups} WHERE ${t.column} = $1`, [resourceId])).rows.map((r) => r.id);
-  const touchedUsers = symmetricDifference(currentUsers, userIds);
-  const touchedGroups = symmetricDifference(currentGroups, groupIds);
-  const hiddenUsers = touchedUsers.length ? await outOfScopeOwners(c, p, 'users', touchedUsers) : new Set<string>();
-  const hiddenGroups = touchedGroups.length ? await outOfScopeOwners(c, p, 'groups', touchedGroups) : new Set<string>();
-  if (hiddenUsers.size || hiddenGroups.size) {
+  const [hiddenCurrentUsers, hiddenCurrentGroups, hiddenRequestedUsers, hiddenRequestedGroups] = await Promise.all([
+    currentUsers.length ? outOfScopeOwners(c, p, 'users', currentUsers) : new Set<string>(),
+    currentGroups.length ? outOfScopeOwners(c, p, 'groups', currentGroups) : new Set<string>(),
+    userIds.length ? outOfScopeOwners(c, p, 'users', userIds) : new Set<string>(),
+    groupIds.length ? outOfScopeOwners(c, p, 'groups', groupIds) : new Set<string>(),
+  ]);
+  const currentUserSet = new Set(currentUsers); const currentGroupSet = new Set(currentGroups);
+  const attemptsToAddHiddenUser = userIds.some((ownerId) => hiddenRequestedUsers.has(ownerId) && !currentUserSet.has(ownerId));
+  const attemptsToAddHiddenGroup = groupIds.some((ownerId) => hiddenRequestedGroups.has(ownerId) && !currentGroupSet.has(ownerId));
+  if (attemptsToAddHiddenUser || attemptsToAddHiddenGroup) {
     throw new HttpError(403, 'forbidden', 'Vínculo de usuário ou grupo fora do seu escopo');
   }
+  return {
+    userIds: [...new Set([...userIds.filter((ownerId) => !hiddenRequestedUsers.has(ownerId)), ...currentUsers.filter((ownerId) => hiddenCurrentUsers.has(ownerId))])],
+    groupIds: [...new Set([...groupIds.filter((ownerId) => !hiddenRequestedGroups.has(ownerId)), ...currentGroups.filter((ownerId) => hiddenCurrentGroups.has(ownerId))])],
+  };
 }
 
 export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
@@ -191,6 +192,8 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
         ...g, distribution_enabled: managesQueues ? g.distribution_enabled : null,
       }));
       const visibleUserIds = users.map((x) => x.id);
+      const visibleUserIdSet = new Set(visibleUserIds);
+      const visibleGroupIdSet = new Set(groups.map((x) => x.id));
       const userCapacities = managesQueues
         ? (await c.query('SELECT user_id,capacity FROM public.user_conversation_capacities WHERE organization_id=$1 AND user_id=ANY($2::uuid[]) ORDER BY user_id',[p.orgId,visibleUserIds])).rows
         : [];
@@ -204,8 +207,15 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
           ...(!channelConfigurable ? { provider: null, connection_state: null, distribution_enabled: false,
             default_queue_id: null, hours_override: null, user_ids: [], group_ids: [] } : {}),
           ...(channelConfigurable && !defaultQueueVisible ? { default_queue_id: null } : {}),
+          ...(channelConfigurable ? {
+            user_ids: (ch.user_ids as string[]).filter((ownerId) => visibleUserIdSet.has(ownerId)),
+            group_ids: (ch.group_ids as string[]).filter((ownerId) => visibleGroupIdSet.has(ownerId)),
+          } : {}),
           queues: (ch.queues as any[]).map((q) => ({
-            ...q, ...resolveEffectiveHours(ch.hours_override, q.hours_override, general),
+            ...q,
+            user_ids: (q.user_ids as string[]).filter((ownerId) => visibleUserIdSet.has(ownerId)),
+            group_ids: (q.group_ids as string[]).filter((ownerId) => visibleGroupIdSet.has(ownerId)),
+            ...resolveEffectiveHours(ch.hours_override, q.hours_override, general),
           })),
         };
       });
@@ -289,16 +299,16 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
       if (queueId && !(await c.query('SELECT id FROM public.queues WHERE id=$1 AND channel_id=$2', [queueId, channelId])).rowCount) throw new HttpError(400, 'invalid_association', 'A fila padrão precisa pertencer ao canal');
       if ((await c.query('SELECT count(*)::int n FROM public.users WHERE organization_id=$1 AND id=ANY($2::uuid[])', [p.orgId,userIds])).rows[0].n !== userIds.length ||
           (await c.query('SELECT count(*)::int n FROM public.access_groups WHERE organization_id=$1 AND id=ANY($2::uuid[]) AND active', [p.orgId,groupIds])).rows[0].n !== groupIds.length) fail('access');
-      await assertLinkScope(c, p, 'channels', channelId, userIds, groupIds);
+      const links = await preserveOutOfScopeLinks(c, p, 'channels', channelId, userIds, groupIds);
       const updated = (await c.query(`UPDATE public.channels SET distribution_enabled=$3,default_queue_id=$4,hours_override=$5::jsonb
         WHERE id=$1 AND organization_id=$2 RETURNING id,name,kind,provider,connection_state,distribution_enabled,default_queue_id,hours_override`,
         [channelId,p.orgId,distribution,queueId,JSON.stringify(schedule)])).rows[0];
       if (!updated) throw new HttpError(404,'not_found','Canal não encontrado');
       await c.query('DELETE FROM public.user_channels WHERE channel_id=$1',[channelId]);
       await c.query('DELETE FROM public.group_channels WHERE channel_id=$1',[channelId]);
-      if (userIds.length) await c.query('INSERT INTO public.user_channels(organization_id,user_id,channel_id) SELECT $1,unnest($2::uuid[]),$3',[p.orgId,userIds,channelId]);
-      if (groupIds.length) await c.query('INSERT INTO public.group_channels(organization_id,group_id,channel_id) SELECT $1,unnest($2::uuid[]),$3',[p.orgId,groupIds,channelId]);
-      await audit(c,{orgId:p.orgId,actorId:p.userId,action:'channel_configuration_updated',objectType:'channel',objectId:channelId,detail:{distribution,users:userIds.length,groups:groupIds.length}});
+      if (links.userIds.length) await c.query('INSERT INTO public.user_channels(organization_id,user_id,channel_id) SELECT $1,unnest($2::uuid[]),$3',[p.orgId,links.userIds,channelId]);
+      if (links.groupIds.length) await c.query('INSERT INTO public.group_channels(organization_id,group_id,channel_id) SELECT $1,unnest($2::uuid[]),$3',[p.orgId,links.groupIds,channelId]);
+      await audit(c,{orgId:p.orgId,actorId:p.userId,action:'channel_configuration_updated',objectType:'channel',objectId:channelId,detail:{distribution,users:links.userIds.length,groups:links.groupIds.length}});
       const defaultQueueVisible = !updated.default_queue_id || p.profile.isMaster || p.permissions.has('queues.view_all') || p.queueIds.includes(updated.default_queue_id);
       return { ...updated, default_queue_id: defaultQueueVisible ? updated.default_queue_id : null,
         defaultQueueVisible, channelConfigurable: true };
@@ -331,14 +341,14 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
       await c.query('SELECT id FROM public.queues WHERE id=$1 FOR UPDATE',[queueId]);
       if ((await c.query('SELECT count(*)::int n FROM public.users WHERE organization_id=$1 AND id=ANY($2::uuid[])',[p.orgId,userIds])).rows[0].n !== userIds.length ||
           (await c.query('SELECT count(*)::int n FROM public.access_groups WHERE organization_id=$1 AND id=ANY($2::uuid[]) AND active',[p.orgId,groupIds])).rows[0].n !== groupIds.length) fail('access');
-      await assertLinkScope(c, p, 'queues', queueId, userIds, groupIds);
+      const links = await preserveOutOfScopeLinks(c, p, 'queues', queueId, userIds, groupIds);
       const row=(await c.query(`UPDATE public.queues SET name=$3,active=$4,distribution_enabled=$5,hours_override=$6::jsonb
         WHERE id=$1 AND organization_id=$2 RETURNING id,channel_id,name,kind,active,distribution_enabled,hours_override`,
         [queueId,p.orgId,queueName,b.active,b.distributionEnabled,JSON.stringify(schedule)])).rows[0];
       if(!row) throw new HttpError(404,'not_found','Fila não encontrada');
       await c.query('DELETE FROM public.user_queues WHERE queue_id=$1',[queueId]); await c.query('DELETE FROM public.group_queues WHERE queue_id=$1',[queueId]);
-      if(userIds.length) await c.query('INSERT INTO public.user_queues(organization_id,user_id,queue_id) SELECT $1,unnest($2::uuid[]),$3',[p.orgId,userIds,queueId]);
-      if(groupIds.length) await c.query('INSERT INTO public.group_queues(organization_id,group_id,queue_id) SELECT $1,unnest($2::uuid[]),$3',[p.orgId,groupIds,queueId]);
+      if(links.userIds.length) await c.query('INSERT INTO public.user_queues(organization_id,user_id,queue_id) SELECT $1,unnest($2::uuid[]),$3',[p.orgId,links.userIds,queueId]);
+      if(links.groupIds.length) await c.query('INSERT INTO public.group_queues(organization_id,group_id,queue_id) SELECT $1,unnest($2::uuid[]),$3',[p.orgId,links.groupIds,queueId]);
       await audit(c,{orgId:p.orgId,actorId:p.userId,action:'queue_updated',objectType:'queue',objectId:queueId,detail:{active:b.active as boolean,distribution:b.distributionEnabled as boolean}}); return row;
     }); } catch(err){ conflict(err); }
   });

@@ -339,18 +339,33 @@ describe('A-01 · escopo de atribuições em canais e filas (API + PostgreSQL de
     assert.equal((await admin.query('SELECT default_queue_id FROM public.channels WHERE id=$1', [ids.chIn])).rows[0].default_queue_id, ids.qHid);
   });
 
-  it('PATCH de canal do escopo: remoção silenciosa de vínculo invisível é recusada; manutenção explícita é aceita', async () => {
+  it('GET oculta UUIDs de vínculos invisíveis e PATCH os preserva sem reapresentação', async () => {
     await baseline();
     await admin.query('INSERT INTO public.user_channels(organization_id,user_id,channel_id) VALUES($1,$2,$3)', [ids.org, ids.inv, ids.chIn]);
-    const omit = await call(actorCookie, 'PATCH', `/api/settings/channels/${ids.chIn}`,
-      channelBody({ userIds: [ids.actor, ids.vis], groupIds: [ids.gVis] }));
-    assert.equal(omit.statusCode, 403);
-    assert.deepEqual(await owners('user_channels', 'channel_id', ids.chIn, 'user_id'), sorted([ids.actor, ids.vis, ids.inv]));
+    await admin.query('INSERT INTO public.group_channels(organization_id,group_id,channel_id) VALUES($1,$2,$3)', [ids.org, ids.gInv, ids.chIn]);
+    const channelRead = await app.inject({ method: 'GET', url: '/api/settings/channels', cookies: { ds_session: actorCookie } });
+    assert.equal(channelRead.statusCode, 200);
+    assert.equal(channelRead.body.includes(ids.inv), false);
+    assert.equal(channelRead.body.includes(ids.gInv), false);
 
-    const keep = await call(actorCookie, 'PATCH', `/api/settings/channels/${ids.chIn}`,
-      channelBody({ userIds: [ids.actor, ids.vis, ids.inv], groupIds: [ids.gVis] }));
-    assert.equal(keep.statusCode, 200);
+    const channelSave = await call(actorCookie, 'PATCH', `/api/settings/channels/${ids.chIn}`,
+      channelBody({ userIds: [ids.actor, ids.vis], groupIds: [ids.gVis] }));
+    assert.equal(channelSave.statusCode, 200, channelSave.body);
     assert.deepEqual(await owners('user_channels', 'channel_id', ids.chIn, 'user_id'), sorted([ids.actor, ids.vis, ids.inv]));
+    assert.deepEqual(await owners('group_channels', 'channel_id', ids.chIn, 'group_id'), sorted([ids.gVis, ids.gInv]));
+
+    await baseline();
+    await admin.query('INSERT INTO public.user_queues(organization_id,user_id,queue_id) VALUES($1,$2,$3)', [ids.org, ids.inv, ids.qIn]);
+    await admin.query('INSERT INTO public.group_queues(organization_id,group_id,queue_id) VALUES($1,$2,$3)', [ids.org, ids.gInv, ids.qIn]);
+    const queueRead = await app.inject({ method: 'GET', url: '/api/settings/channels', cookies: { ds_session: actorCookie } });
+    assert.equal(queueRead.statusCode, 200);
+    assert.equal(queueRead.body.includes(ids.inv), false);
+    assert.equal(queueRead.body.includes(ids.gInv), false);
+    const queueSave = await call(actorCookie, 'PUT', `/api/settings/queues/${ids.qIn}`,
+      queueBody({ userIds: [ids.actor, ids.vis], groupIds: [ids.gVis] }));
+    assert.equal(queueSave.statusCode, 200, queueSave.body);
+    assert.deepEqual(await owners('user_queues', 'queue_id', ids.qIn, 'user_id'), sorted([ids.actor, ids.vis, ids.inv]));
+    assert.deepEqual(await owners('group_queues', 'queue_id', ids.qIn, 'group_id'), sorted([ids.gVis, ids.gInv]));
   });
 
   it('PATCH positivo dentro do escopo: ator, membro e grupo visíveis e fila padrão do escopo', async () => {
