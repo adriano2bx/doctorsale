@@ -2419,4 +2419,4 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## Canais e filas · revalidação em corrida de revogação · 2026-12-16
 - [x] Proteger as seis mutações de configuração com lock compartilhado e releitura efetiva de usuário/perfil/grants/escopos dentro da transação; aplicar o escopo atual ao canal/fila e aos vínculos preservados.
 - [x] Atualizar parecer `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`, inventário semântico e gap map. `git diff --check` limpo; nenhuma chave/permissão ou requisito foi criado.
-- [ ] Nenhum teste novo/local executado; CI oficial pendente e não prova por si só a corrida específica. Revisão global de 262 handlers incompleta; primeiro cliente NÃO LIBERADO. Sem deploy/servidor.
+- [x] CI Node 22/PostgreSQL e demais jobs do código `9fd9d0c` passaram 5/5 no push `49734720501` e PR `49734724131`; nenhum teste novo/local executado e CI não prova por si só a corrida específica. Revisão global de 262 handlers incompleta; primeiro cliente NÃO LIBERADO. Sem deploy/servidor.
