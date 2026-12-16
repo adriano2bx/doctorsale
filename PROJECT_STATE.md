@@ -1927,5 +1927,5 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 ## Transferências e notificações · revalidação contra revogação concorrente · 2026-12-16
 
 - Transferência, destinos elegíveis e leitura/marcação de notificações de transferência agora revalidam `conv.transfer`/`conv.view`, perfil ativo e escopos atuais sob lock compartilhado antes da consulta/mutação.
-- Parecer focal `docs/qa/CONVERSATION-TRANSFER-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`, sem teste local dedicado. CI pendente e sem prova específica da interleaving.
+- Parecer focal `docs/qa/CONVERSATION-TRANSFER-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`, sem teste local dedicado. CI de `db8897e` passou 5/5 nos runs push/PR `49766364334`/`49766377958`; não prova a interleaving específica.
 - Auditoria dos 262 handlers e gates do primeiro cliente permanecem abertos; sem merge/deploy ou alterações em produção.

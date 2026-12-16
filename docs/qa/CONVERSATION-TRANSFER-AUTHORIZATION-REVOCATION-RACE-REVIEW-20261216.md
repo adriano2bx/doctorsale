@@ -12,6 +12,6 @@ Elegibilidade do destinatário continua baseada em acesso efetivo do alvo (usuá
 
 ## Evidência e limites
 
-Revisão estática e `git diff --check`; nenhum teste local foi adicionado ou executado. CI deste diff está pendente e não provará especificamente a interleaving. Esta fatia não encerra autorização semântica dos 262 handlers.
+Revisão estática e `git diff --check`; nenhum teste local foi adicionado ou executado. CI push `49766364334` e PR `49766377958` passaram 5/5 jobs cada, incluindo backend Node 22/PostgreSQL 16, frontend, secret scan, OCI/SBOM/vulnerability scans e Compose guards. As suites existentes não provam especificamente a interleaving. Esta fatia não encerra autorização semântica dos 262 handlers.
 
 Sem alteração de produção, grants, merge ou deploy. `semantic_authorization_reviewed:false`; primeiro cliente NÃO LIBERADO.
