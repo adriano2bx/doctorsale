@@ -507,6 +507,29 @@ export function buildApp(
     return current;
   }
 
+  /** Revalida gestão de acesso sob lock exclusivo, serializado com alterações de perfis/usuários/grupos. */
+  async function lockAndLoadCurrentAccessForAdministration(c: pg.PoolClient, p: Principal, required: readonly Permission[]): Promise<Principal> {
+    await c.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || $1::text, 0))",
+      [p.orgId],
+    );
+    const access = await loadUserAccess(c, p.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    const current: Principal = {
+      ...p,
+      profile: { id: access.profileId, name: access.profileName, isMaster: access.isMaster },
+      permissions: access.permissions,
+      conversationView: access.conversationView,
+      contactView: access.contactView,
+      channelIds: access.channels.map((x) => x.id),
+      queueIds: access.queues.map((x) => x.id),
+      scope: { channels: access.channels, queues: access.queues },
+    };
+    for (const permission of required) need(current, permission);
+    return current;
+  }
+
   // PERM-01/04: cada recurso de contato/empresa por ID passa pela visão do perfil antes de qualquer handler.
   // A resposta 404 não revela se o registro existe fora do escopo.
   app.addHook('preHandler', async (req) => {
@@ -3235,6 +3258,16 @@ export function buildApp(
     validateContactViewGrant(input.contactView, p.profile.isMaster, p.contactView);
     try {
       const card = await withTenant(pool, p.orgId, async (c) => {
+        const current = await lockAndLoadCurrentAccessForAdministration(c, p, ['access.manage']);
+        if (input.permissions.includes('conv.close.bulk') && !current.profile.isMaster) {
+          throw new HttpError(403, 'forbidden', 'Somente o perfil Master pode conceder encerramento em lote.');
+        }
+        if (input.permissions.includes('conv.tag.apply') && !current.profile.isMaster) {
+          throw new HttpError(403, 'forbidden', 'Somente o perfil Master pode conceder aplicação de tags em conversas.');
+        }
+        validatePermissionGrant(input.permissions, current.profile.isMaster, current.permissions);
+        validateViewGrant(input.conversationView, current.profile.isMaster, current.conversationView);
+        validateContactViewGrant(input.contactView, current.profile.isMaster, current.contactView);
         const id = (await c.query<{ id: string }>(
           `INSERT INTO public.access_profiles (organization_id, name, conversation_view, contact_view, active)
            VALUES ($1, $2, $3, $4, $5) RETURNING id`, [p.orgId, input.name, input.conversationView, input.contactView, input.active])).rows[0].id;
@@ -3269,10 +3302,16 @@ export function buildApp(
     validateContactViewGrant(input.contactView, p.profile.isMaster, p.contactView);
     try {
       return await withTenant(pool, p.orgId, async (c) => {
-        await c.query(
-          "SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || $1::text, 0))",
-          [p.orgId],
-        );
+        const current = await lockAndLoadCurrentAccessForAdministration(c, p, ['access.manage']);
+        if (input.permissions.includes('conv.close.bulk') && !current.profile.isMaster) {
+          throw new HttpError(403, 'forbidden', 'Somente o perfil Master pode conceder encerramento em lote.');
+        }
+        if (input.permissions.includes('conv.tag.apply') && !current.profile.isMaster) {
+          throw new HttpError(403, 'forbidden', 'Somente o perfil Master pode conceder aplicação de tags em conversas.');
+        }
+        validatePermissionGrant(input.permissions, current.profile.isMaster, current.permissions);
+        validateViewGrant(input.conversationView, current.profile.isMaster, current.conversationView);
+        validateContactViewGrant(input.contactView, current.profile.isMaster, current.contactView);
         const cur = (await c.query<{ is_master: boolean; name: string; active: boolean; conversation_view: ConversationView;
           conv_view: boolean; flow_view: boolean }>(
           `SELECT pr.is_master, pr.name, pr.active, pr.conversation_view,
@@ -3286,7 +3325,7 @@ export function buildApp(
         )).rows.map((row) => row.permission);
         validateGrantablePermissions(input.permissions, currentPermissions);
         validateMasterOnlyPermissionGrants(input.permissions, currentPermissions);
-        if (p.profile.id === id && (!input.active
+        if (current.profile.id === id && (!input.active
             || !input.permissions.includes('access.manage')
             || !input.permissions.includes('access.view'))) {
           throw new HttpError(409, 'self_lockout', 'Você não pode desativar o próprio perfil nem remover seu acesso de consulta e gestão');
@@ -3337,6 +3376,7 @@ export function buildApp(
     need(p, 'access.manage');
     const id = uuidParam((req.params as Record<string, string>).id);
     await withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccessForAdministration(c, p, ['access.manage']);
       const cur = (await c.query<{ is_master: boolean }>('SELECT is_master FROM public.access_profiles WHERE id = $1 FOR UPDATE', [id])).rows[0];
       if (!cur) throw new HttpError(404, 'not_found', 'Perfil não encontrado');
       if (cur.is_master) throw new HttpError(409, 'master_fixed', 'O perfil Master é fixo e não pode ser removido');
@@ -3345,7 +3385,7 @@ export function buildApp(
         throw new HttpError(409, 'profile_in_use', 'Perfil em uso: inative o perfil em vez de excluir');
       }
       await c.query('DELETE FROM public.access_profiles WHERE id = $1', [id]);
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'access_profile_deleted', objectType: 'profile', objectId: id });
+      await audit(c, { orgId: p.orgId, actorId: current.userId, action: 'access_profile_deleted', objectType: 'profile', objectId: id });
     });
     return reply.code(204).send();
   });
@@ -3387,6 +3427,7 @@ export function buildApp(
     const expiresAt = new Date(Date.now() + 24 * 60 * 60_000);
     try {
       const invitation = await withTenant(pool, p.orgId, async (c) => {
+        const current = await lockAndLoadCurrentAccessForAdministration(c, p, ['access.manage']);
         await c.query("SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:user-invitations:' || $1::text, 0))", [p.orgId]);
         const limits = (await c.query<{ pending: number; recent_by_actor: number }>(
           `SELECT count(*) FILTER (WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now())::int AS pending,
@@ -3403,10 +3444,10 @@ export function buildApp(
              FROM public.access_profiles pr WHERE pr.id=$1`, [profileId])).rows[0];
         if (!target || !target.active) throw new HttpError(400, 'invitation_profile_invalid', 'Escolha um perfil ativo desta organização');
         if (target.is_master) throw new HttpError(400, 'master_invitation_forbidden', 'O perfil Master não pode ser atribuído por convite');
-        if (!p.profile.isMaster) {
-          validatePermissionGrant(target.permissions as Permission[], false, p.permissions);
-          validateViewGrant(target.conversation_view, false, p.conversationView);
-          validateContactViewGrant(target.contact_view, false, p.contactView);
+        if (!current.profile.isMaster) {
+          validatePermissionGrant(target.permissions as Permission[], false, current.permissions);
+          validateViewGrant(target.conversation_view, false, current.conversationView);
+          validateContactViewGrant(target.contact_view, false, current.contactView);
         }
         const previous = (await c.query<{ id: string; expires_at: Date }>(
           `SELECT id,expires_at FROM public.user_invitations
@@ -3441,11 +3482,12 @@ export function buildApp(
     need(p, 'access.manage');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccessForAdministration(c, p, ['access.manage']);
       const row = (await c.query<{ id: string }>(
         `UPDATE public.user_invitations SET revoked_at=now()
           WHERE id=$1 AND accepted_at IS NULL AND revoked_at IS NULL RETURNING id`, [id])).rows[0];
       if (!row) throw new HttpError(404, 'not_found', 'Convite pendente não encontrado');
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'user_invitation_revoked',
+      await audit(c, { orgId: p.orgId, actorId: current.userId, action: 'user_invitation_revoked',
         objectType: 'invitation', objectId: row.id });
       return { id: row.id, status: 'revoked' as const };
     });
@@ -3510,20 +3552,17 @@ export function buildApp(
     const g = groupInput((req.body ?? {}) as Record<string, unknown>);
     try {
       const card = await withTenant(pool, p.orgId, async (c) => {
-        await c.query(
-          "SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || $1::text, 0))",
-          [p.orgId],
-        );
+        const current = await lockAndLoadCurrentAccessForAdministration(c, p, ['access.manage']);
         await checkGroupRefs(c, g);
         // Equipe membership changes contact visibility for profiles with contact_view=group.
         // Only a principal with organization-wide contact visibility may administer it.
-        if (!p.profile.isMaster && p.contactView !== 'all' && g.isEquipe) {
+        if (!current.profile.isMaster && current.contactView !== 'all' && g.isEquipe) {
           throw new HttpError(403, 'forbidden', 'Visão global de contatos necessária para administrar grupos Equipe');
         }
         // Scope validation: non-Master can only assign resources within their scope.
-        if (!p.profile.isMaster) {
-          validateScopeAssignment(g.channelIds, [], p.channelIds, p.permissions.has('channels.view_all'), 'canais');
-          validateScopeAssignment(g.queueIds, [], p.queueIds, p.permissions.has('queues.view_all'), 'filas');
+        if (!current.profile.isMaster) {
+          validateScopeAssignment(g.channelIds, [], current.channelIds, current.permissions.has('channels.view_all'), 'canais');
+          validateScopeAssignment(g.queueIds, [], current.queueIds, current.permissions.has('queues.view_all'), 'filas');
         }
         const id = (await c.query<{ id: string }>(
           'INSERT INTO public.access_groups (organization_id, name, is_equipe, active) VALUES ($1, $2, $3, $4) RETURNING id',
@@ -3547,35 +3586,32 @@ export function buildApp(
     const g = groupInput((req.body ?? {}) as Record<string, unknown>);
     try {
       return await withTenant(pool, p.orgId, async (c) => {
-        await c.query(
-          "SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || $1::text, 0))",
-          [p.orgId],
-        );
+        const current = await lockAndLoadCurrentAccessForAdministration(c, p, ['access.manage']);
         const currentGroup = (await c.query<{ is_equipe: boolean }>(
           'SELECT is_equipe FROM public.access_groups WHERE id = $1 FOR UPDATE', [id])).rows[0];
         if (!currentGroup) {
           throw new HttpError(404, 'not_found', 'Grupo não encontrado');
         }
-        if (!p.profile.isMaster && p.contactView !== 'all' && g.isEquipe) {
+        if (!current.profile.isMaster && current.contactView !== 'all' && g.isEquipe) {
           throw new HttpError(403, 'forbidden', 'Visão global de contatos necessária para administrar grupos Equipe');
         }
         await checkGroupRefs(c, g);
         // Scope validation: non-Master can only assign resources within their scope (or retain existing invisible ones).
-        if (!p.profile.isMaster) {
+        if (!current.profile.isMaster) {
           const currentChannels = (await c.query<{ id: string }>('SELECT channel_id AS id FROM public.group_channels WHERE group_id = $1', [id])).rows.map(r => r.id);
           const currentQueues = (await c.query<{ id: string }>('SELECT queue_id AS id FROM public.group_queues WHERE group_id = $1', [id])).rows.map(r => r.id);
           const currentMembers = (await c.query<{ id: string }>('SELECT user_id AS id FROM public.group_members WHERE group_id = $1', [id])).rows.map(r => r.id);
-          validateScopeAssignment(g.channelIds, currentChannels, p.channelIds, p.permissions.has('channels.view_all'), 'canais');
-          validateScopeAssignment(g.queueIds, currentQueues, p.queueIds, p.permissions.has('queues.view_all'), 'filas');
+          validateScopeAssignment(g.channelIds, currentChannels, current.channelIds, current.permissions.has('channels.view_all'), 'canais');
+          validateScopeAssignment(g.queueIds, currentQueues, current.queueIds, current.permissions.has('queues.view_all'), 'filas');
           validateNoInvisibleMembersExpansion(
             g.memberIds,
             currentMembers,
             g.channelIds,
             g.queueIds,
-            p.channelIds,
-            p.queueIds,
-            p.permissions.has('channels.view_all'),
-            p.permissions.has('queues.view_all')
+            current.channelIds,
+            current.queueIds,
+            current.permissions.has('channels.view_all'),
+            current.permissions.has('queues.view_all')
           );
         }
         await c.query('UPDATE public.access_groups SET name = $2, is_equipe = $3, active = $4 WHERE id = $1', [id, g.name, g.isEquipe, g.active]);
@@ -3696,21 +3732,22 @@ export function buildApp(
     need(p, 'access.manage');
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccessForAdministration(c, p, ['access.manage']);
       const target = (await c.query<{ id: string; is_master: boolean }>(
         `SELECT u.id, pr.is_master
            FROM public.users u JOIN public.access_profiles pr ON pr.id = u.profile_id
           WHERE u.id = $1 FOR UPDATE OF u`, [id])).rows[0];
       if (!target) throw new HttpError(404, 'not_found', 'Usuário não encontrado');
-      if (target.is_master && !p.profile.isMaster) {
+      if (target.is_master && !current.profile.isMaster) {
         throw new HttpError(403, 'master_only', 'Somente o Master pode derrubar sessões de outro Master');
       }
-      if (id === p.userId) {
+      if (id === current.userId) {
         throw new HttpError(409, 'self_session_revoke', 'Use Sair para encerrar sua sessão atual');
       }
       const revoked = (await c.query<{ revoked_count: number }>(
         'SELECT public.session_revoke_user_sessions($1, $2)::int AS revoked_count', [p.orgId, id])).rows[0];
       const revokedCount = revoked.revoked_count;
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'access_user_sessions_revoked',
+      await audit(c, { orgId: p.orgId, actorId: current.userId, action: 'access_user_sessions_revoked',
         objectType: 'user', objectId: id, detail: { count: revokedCount } });
       return { revokedCount };
     });
@@ -3737,10 +3774,7 @@ export function buildApp(
       // Serializa alterações de acesso dentro da organização para que duas remoções de Master
       // não contem, ao mesmo tempo, a mesma visão desatualizada de outros Masters ativos.
       // O lock transacional no PostgreSQL cobre todas as instâncias da API.
-      await c.query(
-        "SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || $1::text, 0))",
-        [p.orgId],
-      );
+      const current = await lockAndLoadCurrentAccessForAdministration(c, p, ['access.manage']);
       const cur = (await c.query<{ profile_id: string; status: string; is_master: boolean; profile_name: string; contact_view: ContactView }>(
         `SELECT u.profile_id, u.status, pr.is_master, pr.name AS profile_name, pr.contact_view
          FROM public.users u JOIN public.access_profiles pr ON pr.id = u.profile_id WHERE u.id = $1 FOR UPDATE OF u`, [id])).rows[0];
@@ -3757,15 +3791,15 @@ export function buildApp(
       if (!target.active) throw new HttpError(409, 'profile_inactive', 'Perfil inativo não pode ser atribuído');
 
       // Perfil Master: só o Master altera o perfil Master e seus vínculos (REC §9 item 0).
-      if ((cur.is_master || target.is_master) && !p.profile.isMaster) {
+      if ((cur.is_master || target.is_master) && !current.profile.isMaster) {
         throw new HttpError(403, 'master_only', 'Somente o Master altera o perfil Master');
       }
 
       // PRM-R6: Validate that actor can assign target profile (non-Master can only assign profiles with permissions they have).
-      if (!p.profile.isMaster) {
-        validatePermissionGrant(target.permissions as Permission[], false, p.permissions);
-        validateViewGrant(target.conversation_view, false, p.conversationView);
-        validateContactViewGrant(target.contact_view, false, p.contactView);
+      if (!current.profile.isMaster) {
+        validatePermissionGrant(target.permissions as Permission[], false, current.permissions);
+        validateViewGrant(target.conversation_view, false, current.conversationView);
+        validateContactViewGrant(target.contact_view, false, current.contactView);
       }
       // Sempre existe ao menos um Master ativo (REC §9 item 0).
       const keepsMaster = target.is_master && status === 'ativo';
@@ -3776,7 +3810,7 @@ export function buildApp(
         if (others === 0) throw new HttpError(409, 'last_master', 'Deve existir ao menos um Master ativo');
       }
       // Não se tranca fora: manter gestão sem leitura ainda impediria abrir as telas de acesso.
-      if (id === p.userId && (status !== 'ativo' || !target.grants_manage || !target.grants_view)) {
+      if (id === current.userId && (status !== 'ativo' || !target.grants_manage || !target.grants_view)) {
         throw new HttpError(409, 'self_lockout', 'Você não pode inativar a si mesmo nem remover seu acesso de consulta e gestão');
       }
       if (!(await idsExist(c, 'channels', channelIds)) || !(await idsExist(c, 'queues', queueIds))) bad('Canal ou fila inválidos');
@@ -3784,28 +3818,28 @@ export function buildApp(
       if (validGroups !== groupIds.length) bad('Grupo inválido');
 
       // Scope validation: non-Master can only assign resources within their scope (or retain existing invisible ones).
-      if (!p.profile.isMaster) {
+      if (!current.profile.isMaster) {
         const currentChannels = (await c.query<{ id: string }>('SELECT channel_id AS id FROM public.user_channels WHERE user_id = $1', [id])).rows.map(r => r.id);
         const currentQueues = (await c.query<{ id: string }>('SELECT queue_id AS id FROM public.user_queues WHERE user_id = $1', [id])).rows.map(r => r.id);
         const currentGroupIds = (await c.query<{ id: string }>('SELECT group_id AS id FROM public.group_members WHERE user_id = $1', [id])).rows.map(r => r.id);
         // contact_view=group makes active Equipe membership an authorization grant over
         // every member's contacts. An access manager with narrower contact visibility
         // cannot add a user to a team outside their own visible group scope.
-        if (target.contact_view === 'group' && status === 'ativo' && p.contactView !== 'all') {
+        if (target.contact_view === 'group' && status === 'ativo' && current.contactView !== 'all') {
           const outsideTeamGroups = (await c.query<{ id: string }>(
             `SELECT g.id FROM public.access_groups g
              WHERE g.organization_id = $1 AND g.id = ANY($2::uuid[]) AND g.active AND g.is_equipe
                AND ($3::text <> 'group' OR NOT EXISTS (
                  SELECT 1 FROM public.group_members gm
                   WHERE gm.organization_id = g.organization_id AND gm.group_id = g.id AND gm.user_id = $4
-               ))`, [p.orgId, groupIds, p.contactView, p.userId])).rows.map(r => r.id);
+               ))`, [p.orgId, groupIds, current.contactView, current.userId])).rows.map(r => r.id);
           const targetAlreadyHadGroupView = cur.status === 'ativo' && cur.contact_view === 'group';
           if (outsideTeamGroups.some(groupId => !targetAlreadyHadGroupView || !currentGroupIds.includes(groupId))) {
             throw new HttpError(403, 'forbidden', 'Não é possível conceder visão de contatos por uma Equipe fora do seu próprio escopo');
           }
         }
-        validateScopeAssignment(channelIds, currentChannels, p.channelIds, p.permissions.has('channels.view_all'), 'canais');
-        validateScopeAssignment(queueIds, currentQueues, p.queueIds, p.permissions.has('queues.view_all'), 'filas');
+        validateScopeAssignment(channelIds, currentChannels, current.channelIds, current.permissions.has('channels.view_all'), 'canais');
+        validateScopeAssignment(queueIds, currentQueues, current.queueIds, current.permissions.has('queues.view_all'), 'filas');
 
         // Validate that new groups don't provide access outside manager's scope
         const newGroupIds = groupIds.filter(gid => !currentGroupIds.includes(gid));
@@ -3817,8 +3851,8 @@ export function buildApp(
             [newGroupIds])).rows;
           const newChannelIds = groupResources.filter(r => r.channel_id).map(r => r.channel_id!);
           const newQueueIds = groupResources.filter(r => r.queue_id).map(r => r.queue_id!);
-          validateScopeAssignment(newChannelIds, [], p.channelIds, p.permissions.has('channels.view_all'), 'canais de grupo');
-          validateScopeAssignment(newQueueIds, [], p.queueIds, p.permissions.has('queues.view_all'), 'filas de grupo');
+          validateScopeAssignment(newChannelIds, [], current.channelIds, current.permissions.has('channels.view_all'), 'canais de grupo');
+          validateScopeAssignment(newQueueIds, [], current.queueIds, current.permissions.has('queues.view_all'), 'filas de grupo');
         }
       }
 
