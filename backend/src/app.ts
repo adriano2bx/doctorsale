@@ -548,22 +548,21 @@ export function buildApp(
     const companyId = /^\/api\/companies\/([0-9a-f-]{36})(?:\/|$)/i.exec(path)?.[1];
     if (!contactId && !companyId) return;
     const p = await requireAuth(req);
-    // Do not let this resource-existence probe override the route's permission response.
-    // A read, write, or sensitive grant is enough to require row scope; with no such grant,
-    // the route handler returns its normal 403 before any resource lookup.
-    if (!['contact.read', 'contact.write', 'contact.sensitive.read'].some((perm) => p.permissions.has(perm as Permission))) return;
+    // Scope the existence probe with current access; handlers still enforce their route-specific grant.
     const visible = await withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, []);
+      if (!['contact.read', 'contact.write', 'contact.sensitive.read'].some((perm) => current.permissions.has(perm as Permission))) return null;
       const entity = contactId ? 'public.contacts' : 'public.companies';
       const alias = contactId ? 'ct' : 'co';
       const id = contactId ?? companyId;
-      const predicate = contactVisibilitySql(alias, p.contactView, 1, 3);
+      const predicate = contactVisibilitySql(alias, current.contactView, 1, 3);
       const result = await c.query(
         `SELECT 1 FROM ${entity} ${alias} WHERE ${alias}.id = $2::uuid AND ${predicate}`,
-        [p.orgId, id, p.userId],
+        [current.orgId, id, current.userId],
       );
       return (result.rowCount ?? 0) > 0;
     });
-    if (!visible) throw new HttpError(404, 'not_found', contactId ? 'Contato não encontrado' : 'Empresa não encontrada');
+    if (visible === false) throw new HttpError(404, 'not_found', contactId ? 'Contato não encontrado' : 'Empresa não encontrada');
   });
 
   registerContactQualificationRoutes(app, { pool, requireAuth, need });
