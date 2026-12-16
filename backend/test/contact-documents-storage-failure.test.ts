@@ -26,6 +26,8 @@ function harness(options:{putFails?:boolean;typeInactiveDuringFinalize?:boolean;
         async query(sql:string,values?:unknown[]){
           statements.push({transaction,sql,values});
           if(sql==='BEGIN'){transaction++;return {rows:[],rowCount:0}}
+          if(sql.includes('FROM public.users u JOIN public.access_profiles p'))return {rows:[{id:userId,full_name:'Synthetic user',status:'ativo',profile_id:'synthetic-profile',profile_name:'Synthetic',is_master:false,profile_active:true,conversation_view:'all',contact_view:'all'}],rowCount:1};
+          if(sql.includes('FROM public.access_profile_permissions'))return {rows:[{permission:'contact.read'},{permission:'contact.write'},{permission:'contact.sensitive.read'}],rowCount:3};
           if(sql.startsWith('SELECT 1 FROM public.contacts ct'))return options.ownerVisible===false?{rows:[],rowCount:0}:{rows:[{}],rowCount:1};
           if(sql.startsWith('SELECT 1 FROM public.document_types')){
             if(options.typeActive===false||sql.includes('FOR SHARE')&&options.typeInactiveDuringFinalize)return {rows:[],rowCount:0};

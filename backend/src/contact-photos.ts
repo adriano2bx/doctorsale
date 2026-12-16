@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { audit } from './audit.js';
-import { contactVisibilitySql } from './access-scope.js';
+import { contactVisibilitySql, loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 import { HttpError, withTenant } from './db.js';
 import { MalwareDetectedError, type MalwareScanner, type PrivateObjectStore } from './private-file-services.js';
 import type { Principal } from './app.js';
@@ -108,13 +108,21 @@ export function registerContactPhotoRoutes(app: FastifyInstance, deps: Deps): vo
     const row = await c.query(`SELECT id FROM public.contacts ct WHERE ct.id=$1 AND ${contactVisibilitySql('ct', principal.contactView, 2, 3)}${lock ? ' FOR UPDATE OF ct' : ''}`, [contactId, principal.orgId, principal.userId]);
     if (!row.rowCount) notFound();
   };
+  const lockAndReloadContactAccess = async (c: pg.PoolClient, principal: Principal, permission: Permission): Promise<Principal> => {
+    await lockUserAccessForWrite(c, principal.orgId);
+    const access = await loadUserAccess(c, principal.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive || !access.permissions.has(permission)) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    return { ...principal, profile: { ...principal.profile, isMaster: access.isMaster }, permissions: access.permissions, contactView: access.contactView };
+  };
 
   app.get<{ Params: { contactId: string } }>('/api/contacts/:contactId/photo', async (req, reply) => {
     const principal = await requireAuth(req); need(principal, 'contact.read');
     const contactId = UUID.test(req.params.contactId) ? req.params.contactId : null;
     if (!contactId) notFound();
     const result = await withTenant(pool, principal.orgId, async (c) => {
-      await checkContact(c, principal, contactId, true);
+      const current = await lockAndReloadContactAccess(c, principal, 'contact.read');
+      await checkContact(c, current, contactId, true);
       const photo = (await c.query<StoredPhoto>(`SELECT id,stored_name,mime_type,size_bytes,storage_backend
         FROM public.contact_photos WHERE organization_id=$1 AND contact_id=$2 AND storage_status='ready'`, [principal.orgId, contactId])).rows[0];
       if (!photo) throw new HttpError(404, 'photo_not_found', 'Foto não cadastrada');
@@ -137,7 +145,7 @@ export function registerContactPhotoRoutes(app: FastifyInstance, deps: Deps): vo
       const principal = await requireAuth(req); need(principal, 'contact.write');
       const contactId = UUID.test(req.params.contactId) ? req.params.contactId : null;
       if (!contactId) notFound();
-      await withTenant(pool, principal.orgId, async (c) => checkContact(c, principal, contactId));
+      await withTenant(pool, principal.orgId, async (c) => { const current = await lockAndReloadContactAccess(c, principal, 'contact.write'); await checkContact(c, current, contactId); });
       return payload;
     },
   }, async (req, reply) => {
@@ -149,7 +157,7 @@ export function registerContactPhotoRoutes(app: FastifyInstance, deps: Deps): vo
     if (!objectStore && !localMode) throw new HttpError(503, 'private_storage_unavailable', 'Armazenamento privado indisponível');
     if (!malwareScanner && !localMode) throw new HttpError(503, 'malware_scan_unavailable', 'Varredura antimalware indisponível');
     // Recheck contact visibility after parse and before scanning to cover concurrent scope changes.
-    await withTenant(pool, principal.orgId, async (c) => checkContact(c, principal, contactId));
+    await withTenant(pool, principal.orgId, async (c) => { const current = await lockAndReloadContactAccess(c, principal, 'contact.write'); await checkContact(c, current, contactId); });
     if (malwareScanner) {
       try { await malwareScanner.scan(image.bytes); }
       catch (error) {
@@ -161,7 +169,8 @@ export function registerContactPhotoRoutes(app: FastifyInstance, deps: Deps): vo
     const storedName = randomUUID().replaceAll('-', '');
     const backend = objectStore ? 's3' : 'local';
     const pendingId = await withTenant(pool, principal.orgId, async (c) => {
-      await checkContact(c, principal, contactId);
+      const current = await lockAndReloadContactAccess(c, principal, 'contact.write');
+      await checkContact(c, current, contactId);
       return (await c.query<{ id: string }>(`INSERT INTO public.contact_photos
         (organization_id,contact_id,stored_name,mime_type,size_bytes,storage_backend,storage_status,created_by)
         VALUES($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING id`,
@@ -178,7 +187,8 @@ export function registerContactPhotoRoutes(app: FastifyInstance, deps: Deps): vo
         try { await handle.writeFile(image.bytes); } finally { await handle.close(); }
       }
       const oldLocalKeys = await withTenant(pool, principal.orgId, async (c) => {
-        await checkContact(c, principal, contactId, true);
+        const current = await lockAndReloadContactAccess(c, principal, 'contact.write');
+        await checkContact(c, current, contactId, true);
         const pending = (await c.query('SELECT id FROM public.contact_photos WHERE id=$1 AND organization_id=$2 AND storage_status=\'pending\' FOR UPDATE', [pendingId, principal.orgId])).rowCount;
         if (!pending) throw new HttpError(409, 'photo_upload_expired', 'Envio da foto não pôde ser concluído');
         const old = (await c.query<StoredPhoto>(`SELECT id,stored_name,mime_type,size_bytes,storage_backend FROM public.contact_photos
@@ -190,7 +200,7 @@ export function registerContactPhotoRoutes(app: FastifyInstance, deps: Deps): vo
         await c.query(`DELETE FROM public.contact_photos WHERE organization_id=$1 AND contact_id=$2 AND storage_status='ready'`, [principal.orgId, contactId]);
         const updated = await c.query(`UPDATE public.contact_photos SET storage_status='ready' WHERE id=$1 AND organization_id=$2 AND storage_status='pending'`, [pendingId, principal.orgId]);
         if (updated.rowCount !== 1) throw new HttpError(409, 'photo_upload_expired', 'Envio da foto não pôde ser concluído');
-        await audit(c, { orgId: principal.orgId, actorId: principal.userId, action: 'contact_photo_uploaded', objectType: 'contact', objectId: contactId });
+        await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'contact_photo_uploaded', objectType: 'contact', objectId: contactId });
         return old.filter((row) => row.storage_backend === 'local').map((row) => row.stored_name);
       });
       await Promise.all(oldLocalKeys.map((key) => unlink(keyPath(privateDir, key)).catch(() => undefined)));
@@ -210,7 +220,8 @@ export function registerContactPhotoRoutes(app: FastifyInstance, deps: Deps): vo
     const contactId = UUID.test(req.params.contactId) ? req.params.contactId : null;
     if (!contactId) notFound();
     const localKeys = await withTenant(pool, principal.orgId, async (c) => {
-      await checkContact(c, principal, contactId, true);
+      const current = await lockAndReloadContactAccess(c, principal, 'contact.write');
+      await checkContact(c, current, contactId, true);
       const rows = (await c.query<StoredPhoto>(`SELECT id,stored_name,mime_type,size_bytes,storage_backend FROM public.contact_photos
         WHERE organization_id=$1 AND contact_id=$2 AND storage_status='ready' FOR UPDATE`, [principal.orgId, contactId])).rows;
       for (const row of rows) {
@@ -218,7 +229,7 @@ export function registerContactPhotoRoutes(app: FastifyInstance, deps: Deps): vo
           VALUES($1,$2) ON CONFLICT(organization_id,object_key) DO NOTHING`, [principal.orgId, row.stored_name]);
       }
       await c.query(`DELETE FROM public.contact_photos WHERE organization_id=$1 AND contact_id=$2 AND storage_status='ready'`, [principal.orgId, contactId]);
-      if (rows.length) await audit(c, { orgId: principal.orgId, actorId: principal.userId, action: 'contact_photo_deleted', objectType: 'contact', objectId: contactId });
+      if (rows.length) await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'contact_photo_deleted', objectType: 'contact', objectId: contactId });
       return rows.filter((row) => row.storage_backend === 'local').map((row) => row.stored_name);
     });
     if (allowLocalStorage) await Promise.all(localKeys.map((key) => unlink(keyPath(privateDir, key)).catch(() => undefined)));

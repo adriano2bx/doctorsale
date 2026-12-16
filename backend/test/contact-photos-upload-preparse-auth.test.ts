@@ -19,6 +19,8 @@ function harness(options: { authenticated?: boolean; permitted?: boolean; visibl
     async connect() {
       return {
         async query(sql: string) {
+          if (sql.includes('FROM public.users u JOIN public.access_profiles p')) return { rows: [{ id: userId, full_name: 'Synthetic user', status: 'ativo', profile_id: 'synthetic-profile', profile_name: 'Synthetic', is_master: false, profile_active: true, conversation_view: 'all', contact_view: 'all' }], rowCount: 1 };
+          if (sql.includes('FROM public.access_profile_permissions')) return { rows: [{ permission: 'contact.write' }], rowCount: 1 };
           if (sql.startsWith('SELECT id FROM public.contacts ct')) {
             contactChecks++;
             const missing = options.visible === false || (options.disappearsAfterPreparse === true && contactChecks > 1);
