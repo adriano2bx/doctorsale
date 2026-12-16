@@ -418,14 +418,18 @@ describe('A-01 · escopo de atribuições em canais e filas (API + PostgreSQL de
     assert.deepEqual(await owners('group_queues', 'queue_id', ids.qIn, 'group_id'), [ids.gVis]);
   });
 
-  it('PUT de fila do escopo: vínculo invisível preexistente não é removido em silêncio', async () => {
+  it('PUT de fila oculta UUIDs de vínculos invisíveis e os preserva sem reapresentação', async () => {
     await baseline();
     await admin.query('INSERT INTO public.user_queues(organization_id,user_id,queue_id) VALUES($1,$2,$3)', [ids.org, ids.inv, ids.qIn]);
+    await admin.query('INSERT INTO public.group_queues(organization_id,group_id,queue_id) VALUES($1,$2,$3)', [ids.org, ids.gInv, ids.qIn]);
+    const read = await app.inject({ method: 'GET', url: '/api/settings/channels', cookies: { ds_session: actorCookie } });
+    assert.equal(read.statusCode, 200);
+    assert.equal(read.body.includes(ids.inv), false);
+    assert.equal(read.body.includes(ids.gInv), false);
     const omit = await call(actorCookie, 'PUT', `/api/settings/queues/${ids.qIn}`, queueBody({ userIds: [ids.actor, ids.vis], groupIds: [ids.gVis] }));
-    assert.equal(omit.statusCode, 403);
+    assert.equal(omit.statusCode, 200, omit.body);
     assert.deepEqual(await owners('user_queues', 'queue_id', ids.qIn, 'user_id'), sorted([ids.actor, ids.vis, ids.inv]));
-    const keep = await call(actorCookie, 'PUT', `/api/settings/queues/${ids.qIn}`, queueBody({ userIds: [ids.actor, ids.vis, ids.inv], groupIds: [ids.gVis] }));
-    assert.equal(keep.statusCode, 200);
+    assert.deepEqual(await owners('group_queues', 'queue_id', ids.qIn, 'group_id'), sorted([ids.gVis, ids.gInv]));
   });
 
   it('PUT positivo dentro do escopo: ator, membro e grupo visíveis', async () => {
