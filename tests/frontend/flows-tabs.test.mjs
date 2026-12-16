@@ -14,11 +14,14 @@ const { createServer } = await import(pathToFileURL(req.resolve('vite')).href);
 const { createElement } = req('react');
 const { renderToStaticMarkup } = req('react-dom/server');
 let Flows;
+let canActOnTask;
 let server;
 
 before(async () => {
   server = await createServer({ root: ROOT, configFile: false, appType: 'custom', server: { middlewareMode: true }, logLevel: 'silent', optimizeDeps: { noDiscovery: true, include: [] } });
-  Flows = (await server.ssrLoadModule('/src/Flows.tsx')).Flows;
+  const flows = await server.ssrLoadModule('/src/Flows.tsx');
+  Flows = flows.Flows;
+  canActOnTask = flows.canActOnTask;
 });
 
 const me = (permissions, isMaster = false) => ({
@@ -68,6 +71,15 @@ test('FLW-01 · flow.view sem flow.task.manage: sem formulário de criação e c
   assert.ok(!html.includes('Criar tarefa'), 'botão Criar tarefa não deve existir');
   assert.ok(!/<label>Título<input/.test(html), 'formulário de criação não deve existir');
   assert.match(html, /modo de leitura/);
+});
+
+test('D-02 · checklist atribuído pode ser concluído sem flow.move ou flow.view; tarefa manual exige flow.task.manage', () => {
+  const assignedAgent = me([]);
+  assert.equal(canActOnTask(assignedAgent, { checklistItemId: 'item-sintetico' }), true,
+    'a API valida a atribuição atual antes de aceitar concluir/reabrir o item');
+  assert.equal(canActOnTask(assignedAgent, {}), false,
+    'tarefas manuais continuam condicionadas a flow.task.manage');
+  assert.equal(canActOnTask(me(['flow.task.manage']), {}), true);
 });
 
 test('FLW-01 · flow.task.manage: formulário de criação presente e sem aviso de somente leitura', () => {

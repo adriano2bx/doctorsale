@@ -801,6 +801,8 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(checklist.flowTitle, 'Flow atribuído');
     assert.equal(checklist.flowId, privateFlow.id);
     await denied(semFlow, 'GET', `/api/flows/${privateFlow.id}`, 403, 'forbidden');
+    await ok(semFlow, 'POST', `/api/flows/${privateFlow.id}/checklist/${itQualif}/complete`, {});
+    await ok(semFlow, 'POST', `/api/flows/${privateFlow.id}/checklist/${itQualif}/reopen`, {});
   });
 
   // ---------- Privacidade e logs ----------

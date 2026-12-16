@@ -1293,8 +1293,8 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
   const calendarRowCount = Math.ceil((firstWeekday + daysInMonth) / 7);
   const utcTime = (iso: string) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(iso));
   const actionButton = (task: Task) => {
-    const allowed = task.checklistItemId ? can(me, 'flow.move') : can(me, 'flow.task.manage');
-    return <button type="button" className="ghost" disabled={busy || !allowed} title={allowed ? undefined : task.checklistItemId ? 'Exige a permissão de movimentar flows' : 'Exige a permissão de gestão de tarefas'} onClick={() => void change(task, task.status === 'done' ? 'reopen' : 'complete')}>
+    const allowed = canActOnTask(me, task);
+    return <button type="button" className="ghost" disabled={busy || !allowed} title={allowed ? undefined : 'Exige a permissão de gestão de tarefas'} onClick={() => void change(task, task.status === 'done' ? 'reopen' : 'complete')}>
       {task.status === 'done' ? 'Reabrir' : 'Concluir'}
     </button>;
   };
@@ -1343,6 +1343,11 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
     {hasMore&&limit<100&&<button className="ghost fl-more" disabled={loading} onClick={()=>setLimit(v=>Math.min(100,v+25))}>Carregar mais tarefas</button>}{hasMore&&limit===100&&<p className="muted small">Há mais resultados; a API não oferece cursor além do limite 100.</p>}
     <p className="muted small">Atividades por canal, envio externo, reunião e tarefas personalizadas não estão disponíveis nesta fatia.</p>
   </section>;
+}
+
+/** Checklist actions require current assignment, enforced by the API under a flow row lock. */
+export function canActOnTask(me: Me, task: { checklistItemId?: string | null }): boolean {
+  return task.checklistItemId ? true : can(me, 'flow.task.manage');
 }
 
 function FlowConfigPanel({ config, reload, users, groups }: { config: FlowConfig | null; reload: () => Promise<void>; users: Option[]; groups: Option[] }) {
