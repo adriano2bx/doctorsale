@@ -365,7 +365,7 @@ Timeline de contato, tipos e atividades revalidam grants, `contact_view` e escop
 
 ### Flows · leituras com dados de Contatos/Empresas · 2026-12-16
 
-`GET /api/flows`, `/api/flows/:id`, `/api/flows/summary` e `/api/flows/:id/timeline` agora recarregam `flow.view` e escopos efetivos sob lock; dados CRM, `flow.value.view` e identificadores de conversa respeitam os grants atuais. Parecer `docs/qa/FLOW-CRM-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI de `981f958` passou 5/5 push/PR `49752636905`/`49752648058`, e `72cfb36` passou 5/5 `49753951251`/`49753963410`. Revisão não cobre as demais rotas de Flow nem prova a interleaving.
+Rotas GET de Flows, configuração, automações, execuções, notificações e tarefas agora recarregam grants/escopos atuais sob lock. Valores respeitam `flow.value.view`; IDs de conversa exigem `conv.view`; títulos são mascarados quando falta `flow.view`. Parecer `docs/qa/FLOW-CRM-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI de `981f958`, `72cfb36`, `fdf742d` e `06d169a` passou 5/5 em push/PR (`49752636905`/`49752648058`, `49753951251`/`49753963410`, `49755039184`/`49755051661`, `49755528281`/`49755538203`). Revisão não cobre mutações nem prova a interleaving.
 
 ### Canais, filas e distribuição · revogação concorrente · 2026-12-16
 

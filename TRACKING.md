@@ -2508,7 +2508,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [ ] Revisão semântica global, GATE-03/04 e gates externos do primeiro cliente permanecem abertos; produção intocada.
 
 ## Leituras de Flows · 2026-12-16
-- [x] Revalidar `flow.view`, `contact.read`, `contact_view` e escopos no GET da lista, detalhe, resumo e timeline; aplicar grants atuais `flow.value.view` e `conv.view`.
+- [x] Revalidar grants e escopos atuais em todas as rotas GET de Flows/configuração/automações/notificações/tarefas; aplicar `flow.value.view` e `conv.view` atuais e mascarar títulos sem `flow.view`.
 - [x] Registrar parecer e atualizar inventário/gap map mantendo CTT-19 com status atual.
-- [x] CI `981f958` passou 5/5 `49752636905`/`49752648058`; ajuste `72cfb36` passou 5/5 `49753951251`/`49753963410`. Nenhum teste local dedicado e CI não prova a interleaving.
+- [x] CI `981f958`, `72cfb36`, `fdf742d`, `06d169a` passou 5/5: `49752636905`/`49752648058`, `49753951251`/`49753963410`, `49755039184`/`49755051661`, `49755528281`/`49755538203`. Nenhum teste local dedicado e CI não prova a interleaving.
 - [ ] Revisão global permanece incompleta; primeiro cliente não liberado e servidor/EasyPanel/DNS/banco/volumes intocados.

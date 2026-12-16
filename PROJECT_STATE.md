@@ -1900,6 +1900,6 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 ## Leituras CRM de Flows · 2026-12-16
 
-- `GET /api/flows`, detalhe, resumo e timeline recarregam grants/escopos atuais sob lock. `flow.value.view` controla os valores agregados; `conv.view` atual controla identificadores de conversa.
-- Parecer focal `docs/qa/FLOW-CRM-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI `981f958` passou 5/5 (`49752636905`/`49752648058`) e `72cfb36` passou 5/5 (`49753951251`/`49753963410`). Nenhum teste local foi adicionado/executado e a suíte não prova a interleaving.
+- Todas as rotas GET de Flows/configuração/automações/notificações/tarefas recarregam o grant requerido e escopos atuais sob lock; `flow.value.view` e `conv.view` são verificados com acesso atual e títulos são mascarados sem `flow.view`.
+- Parecer focal `docs/qa/FLOW-CRM-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI `981f958`, `72cfb36`, `fdf742d` e `06d169a` passaram 5/5 nos runs `49752636905`/`49752648058`, `49753951251`/`49753963410`, `49755039184`/`49755051661` e `49755528281`/`49755538203`. Nenhum teste local foi adicionado/executado e a suíte não prova a interleaving.
 - CTT-19 mantém o status existente; `semantic_authorization_reviewed:false`, auditoria dos 262 handlers e gates GATE-03/04/cliente continuam abertos. Sem merge/deploy ou alterações em produção.
