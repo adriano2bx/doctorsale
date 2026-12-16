@@ -1717,3 +1717,4 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Parecer `docs/qa/CLOSE-TAG-FLOW-SEMANTIC-REVIEW-20261216.md`. Nenhum teste foi executado nesta revisão; os resultados dos QAs prévios permanecem evidências históricas.
 - REC/PROP preservam estados diferentes e escopos não implementados (associação de motivo por canal, resposta rápida e pesquisa). Não tratar este parecer como aceite da matriz nem como conclusão da auditoria global de 262 handlers.
 - Nenhum runtime ou infraestrutura alterado. Primeiro cliente NÃO LIBERADO; bloqueios semânticos, produto, host, privacidade e aceite permanecem.
+- CI do commit `80cc4d6a771303ca5b87e53706057a26becbc3ad`: push `49715814185` e PR `49715822161`, ambos 5/5 jobs; PR #1 permaneceu OPEN/DRAFT após read-back. Worktree, Orca e catálogo foram reconciliados; Jira N/A por decisão da direção.

@@ -2325,3 +2325,4 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Parecer `docs/qa/CLOSE-TAG-FLOW-SEMANTIC-REVIEW-20261216.md` registra divergências REC/PROP e limites da revisão.
 - [x] Nenhum teste local executado; nenhum runtime/servidor alterado.
 - [ ] Auditoria semântica de todos os handlers, aceite do primeiro cliente e gates de hosting/privacidade continuam abertos. Primeiro cliente NÃO LIBERADO.
+- [x] CI do commit `80cc4d6a771303ca5b87e53706057a26becbc3ad` passou 5/5 em push `49715814185` e PR `49715822161`; PR #1 continua OPEN/DRAFT, sem merge/deploy.
