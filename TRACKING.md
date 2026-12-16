@@ -2487,7 +2487,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revalidar grants e escopos atuais sob lock em leituras; mascarar valores/títulos/IDs de conversa conforme grants atuais.
 - [x] Revalidar grants, usuário ativo, vínculos de contato/conversa/valor e atribuições de checklist durante escrita.
 - [x] Atualizar parecer, inventário semântico e gap map sem mudar status de CTT-19 ou grants.
-- [x] Revisão estática e `git diff --check`; sem testes locais adicionados/executados. CI leitura `981f958`/`72cfb36`/`fdf742d`/`06d169a`, criação `f45cb4a` e mutações `2b0810c` verdes em push/PR (últimos runs `49757017905`/`49757027339`, 5/5). Suítes existentes não provam interleaving.
+- [x] Revisão estática e `git diff --check`; sem testes locais adicionados/executados. CI leitura `981f958`/`72cfb36`/`fdf742d`/`06d169a`, criação `f45cb4a`, mutações `2b0810c` e docs `339b85a` verdes em push/PR 5/5 (mutação `49757017905`/`49757027339`; docs `49757659994`/`49757667558`). Suítes existentes não provam interleaving.
 - [ ] `semantic_authorization_reviewed:false`; auditoria dos 262 handlers e gates de primeiro cliente seguem abertos. Servidor/EasyPanel/DNS/banco/volumes intocados.
 
 ## CTT-16 · revogação de acesso e configuração concorrente do scheduler · 2026-12-16
@@ -2513,9 +2513,3 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar parecer e atualizar gap map/inventário mantendo CTT-23 PARCIAL.
 - [x] CI `07b2ca3` passou 5/5 no PR `49750518167`; `3342960` passou 5/5 no push/PR `49751244622`/`49751252438`. Revisão estática, sem teste local dedicado, e suíte não prova a interleaving.
 - [ ] Revisão semântica global, GATE-03/04 e gates externos do primeiro cliente permanecem abertos; produção intocada.
-
-## Leituras de Flows · 2026-12-16
-- [x] Revalidar grants e escopos atuais em todas as rotas GET de Flows/configuração/automações/notificações/tarefas; aplicar `flow.value.view` e `conv.view` atuais e mascarar títulos sem `flow.view`.
-- [x] Registrar parecer e atualizar inventário/gap map mantendo CTT-19 com status atual.
-- [x] CI `981f958`, `72cfb36`, `fdf742d`, `06d169a` passou 5/5: `49752636905`/`49752648058`, `49753951251`/`49753963410`, `49755039184`/`49755051661`, `49755528281`/`49755538203`. Nenhum teste local dedicado e CI não prova a interleaving.
-- [ ] Revisão global permanece incompleta; primeiro cliente não liberado e servidor/EasyPanel/DNS/banco/volumes intocados.
