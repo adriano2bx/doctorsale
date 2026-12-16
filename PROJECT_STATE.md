@@ -1894,6 +1894,6 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 ## Leituras principais e histórico de Contatos · 2026-12-16
 
-- `GET /api/contacts/:id`, `POST /api/contacts/search` e históricos de status, alteração, primeiro contato e consentimento agora recarregam acesso efetivo e `contact_view` sob lock compartilhado dentro da transação. Cartão, busca sensível e campos de histórico usam grants atuais.
-- Parecer `docs/qa/CONTACT-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática, `git diff --check` limpo. Nenhum teste local adicionado/executado. CI do commit `07b2ca3` passou 5/5 no PR `49750518167`, sem prova específica da interleaving.
+- `GET /api/contacts/:id`, busca e históricos recarregam grants/`contact_view` sob lock. Histórico de conversas também exige `conv.view` efetivo e usa escopo atual; dados sensíveis usam grants atuais.
+- Parecer `docs/qa/CONTACT-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática, `git diff --check` limpo. Nenhum teste local adicionado/executado. CI do commit `07b2ca3` passou 5/5 no PR `49750518167` e `3342960` passou 5/5 no push/PR `49751244622`/`49751252438`, sem prova específica da interleaving.
 - CTT-23 permanece PARCIAL; `semantic_authorization_reviewed:false`, GATE-03/04 e primeiro cliente NÃO LIBERADO. PR #1 OPEN/DRAFT; sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.

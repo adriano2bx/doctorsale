@@ -361,7 +361,7 @@ Timeline de contato, tipos e atividades revalidam grants, `contact_view` e escop
 
 ### Contatos · leituras principais e histórico · 2026-12-16
 
-`GET /api/contacts/:id`, `POST /api/contacts/search` e históricos de status, alterações, primeiro contato e consentimento agora recarregam usuário/perfil/grants/`contact_view` sob lock compartilhado antes da leitura. Cartão e busca sensível respeitam o grant efetivo. Parecer `docs/qa/CONTACT-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI PR do commit `07b2ca3` passou 5/5 (`49750518167`). Revisão focal estática, não comprova a interleaving nem conclui `semantic_authorization_reviewed`.
+`GET /api/contacts/:id`, `POST /api/contacts/search` e históricos de status, alterações, primeiro contato, consentimento e conversas agora recarregam usuário/perfil/grants/`contact_view` sob lock compartilhado. Histórico de conversas também exige `conv.view` efetivo e usa `visibility()` do acesso atual. Parecer `docs/qa/CONTACT-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI de `07b2ca3` passou 5/5 no PR `49750518167`; CI de `3342960` passou 5/5 push/PR `49751244622`/`49751252438`. Revisão focal estática, não comprova a interleaving nem conclui `semantic_authorization_reviewed`.
 
 ### Canais, filas e distribuição · revogação concorrente · 2026-12-16
 

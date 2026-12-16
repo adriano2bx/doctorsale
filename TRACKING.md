@@ -2502,7 +2502,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [ ] Revisão semântica global e aceites externos do primeiro cliente continuam abertos; servidor/EasyPanel/DNS/banco/volumes intocados.
 
 ## Leituras principais e histórico de Contatos · 2026-12-16
-- [x] Revalidar grants e `contact_view` sob lock em cartão, busca e históricos de contato; os campos sensíveis usam acesso efetivo atual.
+- [x] Revalidar grants e `contact_view` sob lock em cartão, busca e históricos; histórico de conversas também exige `conv.view` e monta `visibility()` com escopo atual.
 - [x] Registrar parecer e atualizar gap map/inventário mantendo CTT-23 PARCIAL.
-- [x] CI `07b2ca3` passou 5/5 no PR `49750518167`; revisão estática, sem teste local dedicado, e suíte não prova a interleaving.
+- [x] CI `07b2ca3` passou 5/5 no PR `49750518167`; `3342960` passou 5/5 no push/PR `49751244622`/`49751252438`. Revisão estática, sem teste local dedicado, e suíte não prova a interleaving.
 - [ ] Revisão semântica global, GATE-03/04 e gates externos do primeiro cliente permanecem abertos; produção intocada.
