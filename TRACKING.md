@@ -2237,3 +2237,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] CI do código `97f0c99`: push `49685783156` e PR `49685792116`, ambos 5/5; log confirma o novo subteste na suíte completa.
 - [x] Contrato HTTP e parecer `docs/qa/CTT22-PRIVATE-DOCUMENT-CACHE-REVIEW-20261216.md` registrados; servidor/EasyPanel intocados.
 - [ ] CTT-22 permanece PARCIAL por storage/antimalware comercial, privacidade/retention, OCR/aceite e gates externos.
+
+## CTT-22 · concorrência de escopo no download · 2026-12-16
+
+- [x] Corrigida localmente a janela entre a autorização `contact_view` e a leitura de bytes: leitura protegida por bloqueio da linha do contato/empresa até validação do objeto.
+- [x] Parecer documenta limite da evidência; não foram executados testes localmente nesta revisão.
+- [ ] Typecheck e suíte backend no CI ainda precisam passar; CTT-22 e prontidão do primeiro cliente permanecem abertos.
+- [x] Nenhuma alteração em servidor, EasyPanel, DNS ou serviços publicados.

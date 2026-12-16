@@ -1647,3 +1647,7 @@ A instrução desta sessão identifica `/home/adriano/orca/workspaces/Doctorsale
 - Revistos token de uso único/hash, expiração, reserva limitada, transação de resgate e sessão no tenant. CI do commit `65decaadc` passou backend Node 22/PostgreSQL 16 com a integração de convites; push `49680026936` e PR `49680038071`, 5/5 jobs cada.
 - Runner local Node 20 terminou com SIGSEGV antes de completar a suíte focal; esse resultado não conta como aprovação. Relatório atualizado `docs/qa/INVITATIONS-SESSIONS-AUTHORIZATION-REVIEW-20261214.md`.
 - Nenhuma mudança de implementação. `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO permanecem.
+
+## CTT-22 · concorrência no download privado · 2026-12-16
+
+Revisão estática identificou que `GET /api/documents/:id/content` consultava a visibilidade do contato/empresa antes de obter os bytes e mantinha intervalo entre autorização e leitura do objeto. Candidato local passa a bloquear a linha do proprietário com a regra de visibilidade até concluir e validar a leitura, liberando antes do envio HTTP. Parecer `docs/qa/CTT22-DOCUMENT-DOWNLOAD-VISIBILITY-RACE-REVIEW-20261216.md`; nenhuma validação local executada, CI pendente. Não houve alteração em servidor/EasyPanel. Primeiro cliente segue NÃO LIBERADO.
