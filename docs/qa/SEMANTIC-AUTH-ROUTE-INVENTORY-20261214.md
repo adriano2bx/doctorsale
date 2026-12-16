@@ -424,3 +424,11 @@ Transferência, destinos elegíveis e leitura/marcação de notificações agora
 ### Administração de acesso · revogação concorrente · 2026-12-16
 
 Mutações de perfis, grupos, usuários, convites e revogação de sessões agora adquirem o lock administrativo exclusivo, recarregam o ator e revalidam `access.manage`/autoridade de grants e escopos dentro da transação. Leituras de perfis, convites, grupos, usuários, prévia de visibilidade e recursos usam o principal/escopos atuais sob lock compartilhado. A entrada simulada monta a visibilidade de conversa reutilizada com o principal atual. Parecer `docs/qa/ACCESS-ADMINISTRATION-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática; CI do código `30c6197` passou push/PR 5/5, sem teste dedicado que prove a interleaving; CI das leituras está pendente. O escopo global de 262 handlers segue incompleto.
+
+### Gravações de contatos · principal atualizado · 2026-12-16
+
+Criação/edição, atribuição de gerente, fila preferencial, contatos semelhantes, duplicidade e cartão após gravação usam grants/visões atuais sob lock; a verificação de ID no pre-handler e as opções de fila também usam escopos atuais. Dados profissionais recebem o principal atualizado. CPF em duplicidade só é consultado com `contact.sensitive.read`. Parecer `docs/qa/CONTACT-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática, sem teste local dedicado, CI de `8e1f7a9` passou 5/5 (push/PR), novo candidato aguardando CI e sem prova específica de interleaving. Auditoria global permanece incompleta.
+
+### Organização e tipos de atividade · revogação concorrente · 2026-12-16
+
+Leituras/escritas de organização, unidades, departamentos e catálogo de tipos de atividade revalidam seus grants `org.view`/`org.manage` ou `access.view`/`access.manage` sob lock compartilhado na transação. Parecer `docs/qa/ORG-ACTIVITY-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática, sem teste local dedicado, CI de `8e1f7a9` passou 5/5 (push/PR), novo candidato aguardando CI e sem prova específica da interleaving. `semantic_authorization_reviewed:false` permanece.

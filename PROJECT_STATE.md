@@ -1936,3 +1936,10 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Leituras de perfis, convites, grupos, usuários, prévia de visibilidade e recursos também usam `access.view` e escopos atuais sob lock compartilhado; CI deste follow-up ainda pendente.
 - Parecer focal `docs/qa/ACCESS-ADMINISTRATION-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática. CI de `30c6197` passou 5/5 nos runs push/PR `49768209667`/`49768218840`; nenhuma prova específica de interleaving foi adicionada.
 - `semantic_authorization_reviewed:false`, auditoria semântica dos 262 handlers, GATE-03/04 e aceites do primeiro cliente continuam abertos. PR #1 OPEN/DRAFT; sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.
+
+## Contatos e catálogos de organização · principal efetivo sob lock · 2026-12-16
+
+- Criação/edição de contatos, gerente de contas, fila preferencial, contatos semelhantes, duplicidade e cartão após gravação agora usam grants/visão/escope atual. Duplicidade só revela nome/ID no `contact_view` atual, e consulta CPF somente com grant sensível atual. O pre-handler de IDs também usa a visão atual.
+- Organização, unidades/departamentos e catálogo de tipos de atividade revalidam seus grants atuais sob lock dentro da transação.
+- Pareceres `docs/qa/CONTACT-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md` e `docs/qa/ORG-ACTIVITY-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática, sem testes locais. CI de `8e1f7a9` passou 5/5 em push/PR; o novo candidato aguarda CI, que não provará especificamente interleavings.
+- Auditoria dos 262 handlers, GATE-03/04 e aceites do primeiro cliente continuam abertos; servidor/EasyPanel/DNS/banco/volumes intocados.

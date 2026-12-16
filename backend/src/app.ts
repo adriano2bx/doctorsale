@@ -2136,13 +2136,16 @@ export function buildApp(
   app.get('/api/contact-preferred-queue-options', async (req) => {
     const p = await requireAuth(req);
     need(p, 'contact.write');
-    return withTenant(pool, p.orgId, async (c) => ({ items: (await c.query<{ id: string; name: string; channelId: string }>(
+    return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['contact.write']);
+      return { items: (await c.query<{ id: string; name: string; channelId: string }>(
       `SELECT q.id, q.name, q.channel_id AS "channelId"
          FROM public.queues q JOIN public.channels ch ON ch.id=q.channel_id AND ch.organization_id=q.organization_id
         WHERE q.organization_id=$1 AND q.active AND q.kind='entrada'
           AND ($2::boolean OR q.channel_id=ANY($3::uuid[])) AND ($4::boolean OR q.id=ANY($5::uuid[]))
-        ORDER BY lower(q.name), q.id`, [p.orgId, p.permissions.has('channels.view_all'), p.channelIds,
-        p.permissions.has('queues.view_all'), p.queueIds])).rows }));
+        ORDER BY lower(q.name), q.id`, [current.orgId, current.permissions.has('channels.view_all'), current.channelIds,
+        current.permissions.has('queues.view_all'), current.queueIds])).rows };
+    });
   });
 
   async function saveContactSocialProfiles(c: pg.PoolClient, p: Principal, contactId: string, profiles: ContactSocialProfiles): Promise<void> {
@@ -2564,7 +2567,7 @@ export function buildApp(
           `INSERT INTO public.contacts (organization_id, full_name, phone_digits, email_norm, email_type, birth_date, account_manager_id, preferred_queue_id, status, origin, relationship, category)
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
           [p.orgId, v.fullName, v.phone, v.email ?? null, v.emailType ?? 'Individual', v.birthDate ?? null, managerId, v.preferredQueueId ?? null, status, v.origin ?? null, relationship, category])).rows[0].id;
-        await saveProfessional(c,p,id,professional);
+        await saveProfessional(c,current,id,professional);
         await saveContactSocialProfiles(c,p,id,socialProfiles);
         await c.query(
           `INSERT INTO public.contact_status_history (organization_id, contact_id, previous_status, new_status, reason, actor_user_id)
@@ -2970,7 +2973,7 @@ export function buildApp(
               b.sex !== undefined ? v.sex ?? null : cur?.sex ?? null]);
           }
         }
-        await saveProfessional(c,p,id,professional);
+        await saveProfessional(c,currentAccess,id,professional);
         await saveContactSocialProfiles(c,p,id,socialProfiles);
         if (changedFields.size) {
           await c.query(

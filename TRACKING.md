@@ -2545,3 +2545,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revalidar `access.view` e escopos nas leituras de perfis, convites, grupos, usuários, prévia de visibilidade e recursos.
 - [x] Parecer e inventário semântico atualizados; CI das mutações `30c6197` passou 5/5 nos runs push/PR `49768209667`/`49768218840`. Nenhum teste local dedicado; CI não prova especificamente a interleaving.
 - [ ] CI do follow-up de leituras e escopo completo dos 262 handlers seguem abertos; GATE-03/04 e primeiro cliente permanecem NÃO LIBERADOS. Sem alterações de produção.
+
+## Contatos e catálogos de organização · autorização concorrente · 2026-12-16
+- [x] Atualizar gravações e pre-handler de contatos para usar o principal efetivo; duplicidade respeita `contact_view` e grant sensível atual.
+- [x] Revalidar `org.view`/`org.manage` e `access.view`/`access.manage` na organização, departamentos/unidades e tipos de atividade dentro da transação.
+- [x] Pareceres focal, inventário e estado atualizados; revisão estática e sem testes locais. CI de `8e1f7a9` passou 5/5 em push/PR; novo candidato aguardando CI.
+- [ ] Revisão semântica dos 262 handlers, GATE-03/04 e gates do primeiro cliente continuam abertos. Sem alteração em produção.
