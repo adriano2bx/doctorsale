@@ -1572,6 +1572,10 @@ Corrigi a divergência entre UI e API: checklist atribuído pode ser concluído/
 
 Consultas públicas somente de leitura às 00:34 UTC: HTTP/2 200/TLS válido; título de avaliação, `noindex`, CSP/nosniff/DENY/no-referrer, sem HSTS; readiness `0058` contra migrations locais até `0092`. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md`; plano de corte reconciliado para HEAD e CI atuais. Não houve sessão nem acesso/escrita no servidor/EasyPanel. Primeiro cliente NÃO LIBERADO; GATE-04 aberto.
 
+## CTT-22 · cache de documento privado · 2026-12-16
+
+O endpoint de bytes privados não definia política de cache. Corrigido para enviar `Cache-Control: no-store`; integração PostgreSQL+S3 sintético verifica status, bytes e cabeçalho. Typecheck passou; CI do código `97f0c99`: push `49685783156` e PR `49685792116`, ambos 5/5 jobs, com teste nomeado aprovado. Contrato `docs/contracts/LOCAL-CTT22-DOCUMENTS.md` atualizado; parecer `docs/qa/CTT22-PRIVATE-DOCUMENT-CACHE-REVIEW-20261216.md`. CTT-22 segue PARCIAL por provider/privacidade/retention/OCR e gates externos; sem dados reais ou alterações remotas.
+
 
 ## Leitura de autorização: consultas de conversas · 2026-12-15
 

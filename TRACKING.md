@@ -2190,3 +2190,11 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Plano `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md` atualizado do SHA obsoleto para o código candidato `689ea4e` e evidências CI do código/docs.
 - [x] Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md` e `PROJECT_STATE.md` atualizados. Nenhuma sessão, alteração no servidor/EasyPanel, DNS ou serviços.
 - [ ] GATE-04 e release de cliente permanecem abertos; não fazer deploy enquanto a restrição expressa de servidor vigente não for retirada.
+
+## Download de documento privado sem cache · 2026-12-16
+
+- [x] Identificada ausência de diretiva de cache em `GET /api/documents/:id/content`; adicionada resposta `Cache-Control: no-store`.
+- [x] Teste de integração PostgreSQL + S3 sintético comprova status/bytes/cabeçalho; backend typecheck passou.
+- [x] CI do código `97f0c99`: push `49685783156` e PR `49685792116`, ambos 5/5; log confirma o novo subteste na suíte completa.
+- [x] Contrato HTTP e parecer `docs/qa/CTT22-PRIVATE-DOCUMENT-CACHE-REVIEW-20261216.md` registrados; servidor/EasyPanel intocados.
+- [ ] CTT-22 permanece PARCIAL por storage/antimalware comercial, privacidade/retention, OCR/aceite e gates externos.

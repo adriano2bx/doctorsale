@@ -275,6 +275,10 @@ O teste de matriz sem `flow.view` antes cobria somente ausência de atribuiçõe
 
 A tela desabilitava conclusão/reabertura para os usuários atribuídos sem `flow.move`, embora D-02/FLW-08 determinasse a atribuição automática e o handler aplicasse ownership/etapa atual sob lock, sem essa permissão. Corrigida somente a UI; tarefa avulsa segue sob `flow.task.manage`. Teste frontend 12/12 e regressão backend: ator sem `flow.view`/`flow.move` conclui e reabre item atribuído, mas não acessa detalhe do Flow. CI `689ea4e` push/PR `49683454377`/`49683461107`, 5/5 cada. Detalhes em `docs/qa/FLOW-CHECKLIST-COMPLETION-UI-AUTH-QA-20261215.md`. `semantic_authorization_reviewed:false` permanece.
 
+### Cache do conteúdo de documentos CTT-22 · 2026-12-16
+
+`GET /api/documents/:id/content` já limitava bytes ao ator autenticado com grants de sensível, tenant e `contact_view`, mas faltava `Cache-Control`. Adicionado `no-store` e teste sintético PostgreSQL+S3 para status, bytes e cabeçalho; contrato atualizado. CI push `49685783156` passou, e o PR check aguarda conclusão. Parecer `docs/qa/CTT22-PRIVATE-DOCUMENT-CACHE-REVIEW-20261216.md`. Foco no cache não encerra revisão das demais rotas ou da camada externa.
+
 ## Atualização · CONV-32 criação automática de Flow no encerramento · 2026-12-15
 
 A leitura de `GET /api/conversations/:id/close-flow-preview` e `POST /api/conversations/:id/close` encontrou um bypass que não constava nas famílias examinadas: `conv.close` permitia escolher etapa e responsável do Flow sem as permissões `flow.move`/`flow.assign`, e a prévia enumerava todos os usuários ativos e etapas abertas do modelo. Corrigido em `33a357b`: a prévia não enumera escolhas; estágio e responsável são determinados pela regra e overrides divergentes retornam 403 `flow_assignment_unavailable`. API/PostgreSQL 2/2 e Chrome sintético 3/3; CI push/PR `49678295535`/`49678301917`, ambos 5/5. Relatório `docs/qa/CONV32-FLOW-ASSIGNMENT-AUTH-REVIEW-20261215.md`.

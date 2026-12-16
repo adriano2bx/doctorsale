@@ -14,7 +14,7 @@
 
 - `POST /api/contacts/:id/documents` e `POST /api/companies/:id/documents`: corpo binário `application/octet-stream`, cabeçalhos `X-File-Name` (nome codificado com `encodeURIComponent`), `X-Document-Type-Id` (UUID), opcional `X-Expires-On` (`YYYY-MM-DD`). Aceita PDF, PNG, JPEG e WebP até 20 MiB, confere assinatura do conteúdo e exige varredura antes de gravar.
 - Resposta `201` é o item de metadados acima. A gravação remota reserva uma linha `pending` antes do PUT e a torna `ready` só após o PUT e a transação de finalização. Falha mantém reserva até o sweeper a enfileirar após 10 min.
-- `GET /api/documents/:id`: metadados de um documento pronto; mesmo escopo de leitura. `GET /api/documents/:id/content`: bytes autenticados com `Content-Disposition: attachment` e `X-Content-Type-Options: nosniff`; nunca retorna URL de objeto.
+- `GET /api/documents/:id`: metadados de um documento pronto; mesmo escopo de leitura. `GET /api/documents/:id/content`: bytes autenticados com `Content-Disposition: attachment`, `Cache-Control: no-store` e `X-Content-Type-Options: nosniff`; nunca retorna URL de objeto e não pode ser armazenado por browser/proxy/cache intermediário.
 - `DELETE /api/documents/:id`: exige `contact.write` e `contact.sensitive.read`; apaga metadados e, para S3, persiste a chave opaca na outbox na mesma transação. O worker remove bytes em segundo plano.
 - `ocrStatus` é `not_configured`, `ocrProgress` é `null`. Nenhum conteúdo é submetido a OCR enquanto não houver decisão de privacidade, mecanismo e autorização.
 
