@@ -30,7 +30,7 @@ Nenhum servidor, EasyPanel ou serviço existente foi acessado ou alterado.
 
 Na revisão de concorrência, identifiquei uma condição TOCTOU: desativar um design de orçamento verificava referências ativas sem compartilhar o lock organizacional usado pela criação/associação de categorias. Um `POST` concorrente podia validar o design ainda ativo enquanto outra transação o inativava, deixando uma categoria ativa apontando para design inativo. A mesma serialização é necessária no `PATCH` de categoria, que altera a associação.
 
-Ambas as rotas `PATCH` agora adquirem o mesmo advisory transaction lock por organização antes de reler e validar estado/vínculos. Regressão PostgreSQL sintética em `backend/test/flows.test.ts` coordena o interleaving com lock auxiliar observável via `pg_stat_activity`; confirmou que a inativação conclui e a associação concorrente recebe 404. Typecheck local passou em Node 20.19.2. CI do commit `7ffa7e3` passou 5/5 jobs em push `49696645736` e PR `49696652846`, incluindo regressão backend Node 22/PostgreSQL 16.
+Ambas as rotas `PATCH` agora adquirem o mesmo advisory transaction lock por organização antes de reler e validar estado/vínculos. Regressão PostgreSQL sintética em `backend/test/flows.test.ts` coordena o interleaving com lock auxiliar observável via `pg_stat_activity`; confirmou que a inativação conclui e a associação concorrente recebe 404. Typecheck local passou em Node 20.19.2. CI do commit `7ffa7e3` passou 5/5 jobs em push `49696645736` e PR `49696652846`; o log do job confirma backend Node 22/PostgreSQL 16 em 995/995, zero falhas, e o subteste CPB-27/ORC-02 executado.
 
 ## Limites
 

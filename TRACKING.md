@@ -6,7 +6,7 @@
 ## CPB-27 / ORC-02 · corrida de inativação/associação · 2026-12-16
 - [x] Unificar o advisory transaction lock nas mutações de categorias de requisição e de designs de orçamento; o bloqueio conserva validações de tenant/estado e fecha a janela TOCTOU.
 - [x] Adicionar regressão de concorrência PostgreSQL sintética que pausa a transação no trigger e observa o pedido concorrente no lock organizacional; typecheck local passou em Node 20.19.2.
-- [x] CI do commit `7ffa7e3` passou 5/5 jobs no push `49696645736` e PR `49696652846`; backend Node 22/PostgreSQL 16 incluiu a regressão concorrente.
+- [x] CI do commit `7ffa7e3` passou 5/5 jobs no push `49696645736` e PR `49696652846`; log do backend Node 22/PostgreSQL 16 confirma 995/995, 0 falhas e subteste CPB-27/ORC-02 executado.
 - [ ] CPB-27/ORC-02 seguem PARCIAIS; fluxo de criação/consumo de orçamento e matriz de perfis cliente ausentes.
 
 ## PRD-05 · cache de anexos privados de produto · 2026-12-16

@@ -7,7 +7,7 @@
 ## CPB-27/ORC-02 · serialização de mutações de configuração · 2026-12-16
 
 - Revisão de `requisition-settings.ts` encontrou condição TOCTOU entre inativar design de orçamento e criar/reatribuir categoria de requisição. Os dois handlers PATCH agora compartilham o advisory transaction lock organizacional usado pelos POST/GET.
-- Adicionada regressão PostgreSQL sintética determinística em `backend/test/flows.test.ts`, coordenada por lock auxiliar e `pg_stat_activity`; typecheck local passou Node 20.19.2. CI do commit `7ffa7e3` passou 5/5 jobs em push `49696645736` e PR `49696652846`, incluindo a regressão no backend Node 22/PostgreSQL 16.
+- Adicionada regressão PostgreSQL sintética determinística em `backend/test/flows.test.ts`, coordenada por lock auxiliar e `pg_stat_activity`; typecheck local passou Node 20.19.2. CI do commit `7ffa7e3` passou 5/5 jobs em push `49696645736` e PR `49696652846`; log do PR confirma backend Node 22/PostgreSQL 16 com 995/995, 0 falhas, incluindo o subteste CPB-27/ORC-02.
 - Commit `7ffa7e3` publicado na branch `codex/prod-readiness-local`; PR #1 continua OPEN/DRAFT. O corte continua proibido/pendente; nenhuma alteração remota.
 - Parecer `docs/qa/REQUISITION-SETTINGS-AUTHORIZATION-REVIEW-20261214.md`; CPB-27/ORC-02 permanecem PARCIAIS por ausência do fluxo de requisição/orçamento e por decisão de perfis. Nenhum dado real, servidor ou EasyPanel usado.
 
