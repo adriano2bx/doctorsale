@@ -2401,5 +2401,6 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## CTT-14 / CTT-15 · corrida de autorização do histórico do contato · 2026-12-16
 - [x] Em consentimento promocional e remoção manual do selo de primeiro contato, adquirir o lock compartilhado de autorização dentro da transação, reler estado/grants/visão do ator e usar `contact_view` efetivo no `FOR UPDATE` do contato.
 - [x] Registrar o achado e alcance em `docs/qa/CONTACT-HISTORY-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md`; atualizar inventário semântico e CTT-14/15 no gap map sem alterar seus estados.
-- [ ] Nenhum teste local adicionado/executado nesta revisão. Aguardar CI Node 22/PostgreSQL para esta candidata antes de contar a correção como validada.
+- [x] Nenhum teste local adicionado/executado nesta revisão. CI Node 22/PostgreSQL e demais jobs passaram 5/5 no push `49728907359` e PR `49728913004` para o código `d524c18`.
+- [x] PR read-back #1 OPEN/DRAFT, head `d524c18e577f17356b29c8e1a07d1756c5a714b3`, base `main` `d5cd61570f767356c6ba91e914e8f789c7cc897e`; corpo atualizado. `main` inalterada.
 - [ ] `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO; sem merge/deploy/alterações em servidor, EasyPanel, DNS, banco ou volumes.
