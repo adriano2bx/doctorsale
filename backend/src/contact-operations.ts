@@ -73,7 +73,8 @@ export function registerContactOperations(app:FastifyInstance,{pool,requireAuth,
       const duplicate=await c.query<{phone_digits:string;email_norm:string|null}>(`SELECT phone_digits,email_norm FROM public.contacts WHERE organization_id=$1 AND (phone_digits=ANY($2::text[]) OR (email_type='Individual' AND email_norm=ANY($3::text[]))) LIMIT 1`,[p.orgId,phones,individualEmails]);
       if(duplicate.rowCount)throw new HttpError(409,'duplicate_contact_import','Um ou mais contatos já existem. Nenhuma linha foi importada.');
       if(!preview){for(const r of rows){const status=defaults.status,relationship=r.relationship??defaults.relationship,category=r.category??defaults.category;
-        const managerId=current.contactView==='mine'||current.contactView==='group'?current.userId:null;
+        // Import requires contact_view=all, so the imported records stay without a manager.
+        const managerId=null;
         const id=(await c.query<{id:string}>(`INSERT INTO public.contacts(organization_id,full_name,phone_digits,email_norm,email_type,status,origin,relationship,category,account_manager_id)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,[p.orgId,r.fullName,r.phone,r.email,r.emailType,status,r.origin,relationship,category,managerId])).rows[0].id;
         await c.query(`INSERT INTO public.contact_status_history(organization_id,contact_id,previous_status,new_status,reason,actor_user_id) VALUES($1,$2,NULL,$3,'Cadastro importado',$4)`,[p.orgId,id,status,current.userId]);

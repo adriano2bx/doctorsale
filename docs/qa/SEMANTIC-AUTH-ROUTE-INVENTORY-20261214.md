@@ -365,6 +365,10 @@ POST/PUT/DELETE de opções revalidam `access.manage` sob lock compartilhado ant
 
 POST/PUT de `/api/settings/tags` revalidam `access.manage` sob lock compartilhado. Parecer `docs/qa/TAG-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`. Revisão estática; regras por tipo preservadas.
 
+### CONV-24 · respostas rápidas compartilhadas · 2026-12-16
+
+Listagem e edição administrativa revalidam `access.manage`; leitura por conversa revalida `conv.message`; todos usam escopo atual de filas sob lock. Parecer `docs/qa/CONV24-COMPANY-QUICK-REPLIES-AUTHORIZATION-RACE-REVIEW-20261216.md`. Revisão estática; decisões de produto preservadas.
+
 ### CTT-27 · importação, exportação e ações em lote · 2026-12-16
 
 As rotas CSV e bulk revalidam grants de ação e `contact_view` sob lock antes de consultar ou gravar. Parecer `docs/qa/CTT27-CONTACT-OPERATIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; classificação e permissões permanecem sem mudança.

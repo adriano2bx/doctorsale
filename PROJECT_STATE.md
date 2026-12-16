@@ -1849,5 +1849,10 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 ## CTT-27 · revogação concorrente em operações de contatos · 2026-12-16
 
 - Importação CSV, exportação e ações em lote agora recarregam usuário/perfil/grants/`contact_view` sob lock compartilhado; exportação de convênio revalida `contact.sensitive.read`, e cada ação bulk revalida seus grants específicos.
-- Parecer estático `docs/qa/CTT27-CONTACT-OPERATIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; `git diff --check` passou; nenhum teste local adicionado/executado. CI deste diff pendente e não prova a interleaving.
+- Parecer estático `docs/qa/CTT27-CONTACT-OPERATIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; `git diff --check` passou; nenhum teste local adicionado/executado. CI de `a809e20` falhou no typecheck porque a exigência `contact_view=all` tornava impossível a verificação `mine/group`; corrigido mantendo gerente nulo na importação. CI do commit corretivo pendente e não prova a interleaving.
 - CTT-27 mantém classificação PRONTO local; gates do cliente e revisão semântica global continuam abertos. Sem alteração remota.
+## CONV-24 · revogação concorrente em respostas compartilhadas · 2026-12-16
+
+- Listagem, leitura por conversa, criação e edição agora recarregam grants e escopos efetivos de filas sob lock transacional antes da operação; estado `queues.view_all` e `visibility()` também atuais.
+- Parecer estático `docs/qa/CONV24-COMPANY-QUICK-REPLIES-AUTHORIZATION-RACE-REVIEW-20261216.md`; nenhum teste local dedicado; CI deste diff pendente e sem prova específica da corrida.
+- Rótulo PARCIAL e decisão de produto sobre `{protocolo}` preservados. Auditoria global e primeiro cliente seguem não liberados; produção intocada.

@@ -2458,5 +2458,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## CTT-27 · revogação concorrente em operações de contatos · 2026-12-16
 - [x] Revalidar grants de import/export/bulk, grants específicos de ação e `contact_view` sob lock na transação.
 - [x] Relatório estático, gap map e inventário semântico atualizados sem reclassificar requisito.
-- [ ] Nenhum teste local adicionado/executado; CI pendente e sem cobertura específica da interleaving.
+- [ ] Nenhum teste local adicionado/executado; CI de `a809e20` falhou no narrowing TypeScript da visão de importação e foi corrigido para gerente nulo; aguardar CI do corretivo. Nenhuma rodada prova especificamente a interleaving.
 - [ ] Revisão semântica global e primeiro cliente não liberados; servidor/EasyPanel/DNS/banco/volumes intocados.
+## CONV-24 · revogação concorrente em respostas compartilhadas · 2026-12-16
+- [x] Revalidar grants e escopos efetivos nas leituras/CRUD de respostas compartilhadas sob lock.
+- [x] Atualizar parecer, gap map e inventário mantendo decisão de produto pendente.
+- [ ] Nenhum teste local dedicado; CI pendente e sem demonstração específica da interleaving.
+- [ ] Revisão global e primeiro cliente não liberados; servidor/EasyPanel/DNS/banco/volumes sem mudança.
