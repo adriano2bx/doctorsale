@@ -300,3 +300,11 @@ Revisão focada da rota anônima `POST /api/auth/invitations/redeem` e migration
 ### Adendo 2026-12-16 · concorrência em conteúdo privado CTT-13/22
 
 Revisão estática identificou janela entre checagem de `contact_view` e leitura de bytes em downloads privados de documentos (`GET /api/documents/:id/content`) e fotos (`GET /api/contacts/:contactId/photo`). Ambos agora mantêm lock da linha do proprietário com o predicate de visibilidade durante a leitura/validação e o liberam antes do envio HTTP. Pareceres `CTT22-DOCUMENT-DOWNLOAD-VISIBILITY-RACE-REVIEW-20261216.md` e `CTT13-CONTACT-PHOTO-VISIBILITY-RACE-REVIEW-20261216.md`. CI dos códigos `beb360d` e `f01501b` passou 5/5 jobs nos eventos push/PR (`49698684358`/`49698692265` e `49699370537`/`49699379353`). São revisões focais; não alteram `semantic_authorization_reviewed:false`.
+
+### Recontagem AST e rotas sem `requireAuth` inline · 2026-12-16
+
+Nova varredura AST do TypeScript sobre os 47 arquivos atuais de `backend/src` encontrou 260 chamadas `app.get/post/put/patch/delete` e um registro genérico `app.route` com dois métodos (`GET` e `POST`): 261 chamadas de registro e 262 handlers HTTP. As referências históricas a “260 rotas” neste inventário contam somente as chamadas com verbo como método, não os dois handlers do registro genérico. Não houve instalação de dependências.
+
+A busca por `requireAuth` no corpo inline retornou 11 candidatos; inspeção manual classificou todos: health live/ready, login, resgate de convite e oferta pública LST são rotas anônimas intencionais já protegidas/minimizadas conforme descrito acima; `GET/POST /api/flows/:id/conversation-start` autentica e falha fechado com 403; e cinco rotas de configurações de requisição/orçamento chamam o helper `authorize`, que aplica `requireAuth`, `flow.config.manage` e tipo de organização Negócios. Nenhuma falha de autenticação foi identificada neste recorte. O filtro por texto não resolve chamadas indiretas e não constitui auditoria completa.
+
+`semantic_authorization_reviewed:false` permanece: a verificação não mapeia individualmente cada handler aos requisitos aprovados, campos, visões, estados, testes negativos e corridas concorrentes.

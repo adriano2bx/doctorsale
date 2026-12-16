@@ -1659,3 +1659,7 @@ Revisão estática encontrou intervalo entre validação `contact_view` e leitur
 ## Rechecagem pública somente leitura · 2026-12-16 02:16 UTC
 
 GETs sem autenticação à raiz e readiness: HTTP/2 200/TLS; título de avaliação, `noindex`, CSP/nosniff/DENY/no-referrer, HSTS ausente; readiness `0058_dsp_campaign_permanent_gate` vs candidato local `0092`. Ray IDs `a6aa33f799298933-GRU` e `a6aa33fb7d341927-GRU`. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md`; plano de corte atualizado. Nenhum login/SSH/EasyPanel/DNS/banco/escrita. Primeiro cliente NÃO LIBERADO.
+
+## Recontagem AST de handlers e revisão de autenticação inline · 2026-12-16
+
+Passagem AST sem instalação de dependências em 47 arquivos `backend/src`: 260 chamadas com método literal (`app.get/post/put/patch/delete`) e um `app.route` genérico com GET/POST, total de 261 chamadas de registro e 262 handlers HTTP. A busca textual por `requireAuth` inline sinalizou 11; inspeção manual confirma cinco rotas públicas intencionais (health, login, resgate por token e oferta LST), um endpoint de conversa que autentica e responde 403 fail-closed e cinco rotas que usam helper `authorize` com sessão/permissão/escopo. Nenhum bypass foi identificado nesse recorte. Parecer atualizado em `docs/qa/SEMANTIC-AUTH-ROUTE-INVENTORY-20261214.md`; não conclui a auditoria semântica global (`semantic_authorization_reviewed:false`).

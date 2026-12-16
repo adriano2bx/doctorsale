@@ -26,7 +26,7 @@ Validar um candidato em um projeto EasyPanel independente, sem compartilhar banc
 - Jornadas de aceite do cliente definidas e executadas com dados sintéticos; não usar dados reais de pacientes nos testes ou registros de QA.
 - Storage privado e antimalware precisam de fornecedor/configuração comercial, tratamento de falha, retenção, alertas e aceite; o adapter sintético não prova isso.
 - Provedores reais só entram no escopo após identificar quais canais o cliente usará, obter autorização/contratos/credenciais e homologar os fluxos de consentimento e entrega.
-- Revisão semântica de autorização dos 260 registros, requisitos de privacidade/base legal/retenção e gaps de produto aprovados continuam gates antes de declarar 100% pronto. O verificador local segue retornando `semantic_authorization_reviewed:false`.
+- Revisão semântica de autorização dos 262 handlers HTTP (260 chamadas com verbo + um `app.route` de dois métodos), requisitos de privacidade/base legal/retenção e gaps de produto aprovados continuam gates antes de declarar 100% pronto. O verificador local segue retornando `semantic_authorization_reviewed:false`; nova recontagem AST detectou 262 handlers HTTP, sem substituí-lo.
 
 ## Corte e reversão
 

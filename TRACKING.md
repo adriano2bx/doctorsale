@@ -2257,3 +2257,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] HSTS ausente; Ray IDs registrados no relatório e no estado do projeto.
 - [x] Plano de corte reconciliado com HEAD documental `ac1bd4c`, código `f01501b` e evidências CI recentes.
 - [ ] GATE-04, revisão semântica global e demais gates de cliente seguem abertos. Nenhuma alteração no servidor/EasyPanel.
+
+## Inventário AST de rotas e autenticação · 2026-12-16
+
+- [x] Recontagem atual: 261 registros, incluindo 260 chamadas com verbo e um `app.route` com GET/POST = 262 handlers HTTP.
+- [x] Triagem manual dos 11 resultados sem `requireAuth` inline; todos explicados por rota pública intencional, fail-closed ou helper de autorização.
+- [ ] Revisão semântica requisito/campo/escopo/estado/perfil/concorrência dos 262 handlers permanece incompleta.
