@@ -3,6 +3,7 @@
 **Estado:** plano local para revisão; nenhuma alteração remota autorizada ou executada.  
 **Candidato verificado:** PR #1, branch `codex/prod-readiness-local`; HEAD documental `3820bb8`, última mudança de código `c515c3d`. CI do código `c515c3d`: push `49695115861` e PR `49695123334`, ambos passaram 5/5 jobs: backend Node 22/PostgreSQL 16, frontend, secret scan, Compose guards e build/scan OCI/SBOM. O commit documental `3820bb8` registra essas evidências e não altera código/imagens. O PR continua OPEN/DRAFT.
 **Trabalho local subsequente:** o commit `7ffa7e3` corrige a corrida entre associação de categoria e inativação de design; CI push `49696645736` e PR `49696652846` passaram 5/5 jobs cada, incluindo backend PostgreSQL 16. Isso não muda os gates comerciais/operacionais, não atualiza o serviço público e não autoriza corte.
+**Última leitura pública:** às 01:57 UTC de 2026-12-16, raiz ainda servia página de avaliação `noindex` e readiness `0058`, HSTS ausente; candidato local segue `0092`. Ver `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md`. Nenhum acesso autenticado ou escrita.
 **Regra de proteção:** não modificar o projeto EasyPanel atual, seus containers, volumes, rotas, banco ou serviços de terceiros.
 
 ## Objetivo
