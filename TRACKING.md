@@ -1,8 +1,9 @@
 ## PRD-05 · cache de anexos privados de produto · 2026-12-16
 - [x] Tornar explícito `Cache-Control: no-store` no handler de listagem de arquivos e download privado; Nginx continua com sua própria política. Atualizar contrato e teste E2E via proxy.
-- [x] Teste direto Fastify de metadados/bytes 1/1 e typecheck passaram localmente; ambiente Node 20.19.2 não atende o mínimo declarado Node 22. E2E via proxy e typecheck aguardam prova oficial Node 22 na CI após push.
+- [x] Teste direto Fastify de metadados/bytes 1/1 passou; typecheck local passou em Node 20.19.2. CI Node 22/PostgreSQL 16 do commit `c515c3d` passou 5/5 jobs em push `49695115861` e PR `49695123334`, incluindo backend completo, frontend, secret scan, Compose guards e OCI/SBOM.
 - [x] `git diff --check` passou. Sem storage real, dados reais, servidor ou EasyPanel.
-- [ ] Aguardar CI Node 22; PRD-05 e primeiro cliente continuam NÃO LIBERADOS por storage/antimalware comercial, privacidade/retenção e demais gates.
+- [x] CI suportada confirmou o candidato; commit `c515c3d` publicado na branch `codex/prod-readiness-local`, PR #1 OPEN/DRAFT.
+- [ ] PRD-05 e primeiro cliente continuam NÃO LIBERADOS por storage/antimalware comercial, privacidade/retenção e demais gates.
 
 ## Inventário técnico de dados · reconciliação da candidata · 2026-12-16
 - [x] Atualizar `docs/privacy/TECHNICAL-DATA-INVENTORY-FIRST-CUSTOMER.md` do HEAD histórico `87c9186` para a candidata `4383e87`/migrations `0092`; registrar convites e revogação de sessão, observações/notificações, links públicos por bearer hash, fluxos CSV, orçamento e fila de exclusão privada.

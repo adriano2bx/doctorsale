@@ -11,8 +11,8 @@ Agora ambos os handlers enviam `Cache-Control: no-store`. A resposta de conteúd
 - Fastify `inject` direto, sem Nginx, checou metadados e bytes: **1/1** passou.
 - `npm run typecheck` passou localmente.
 - `git diff --check` passou.
-- A máquina local executa Node **20.19.2**, abaixo do mínimo do pacote (Node 22); esses resultados locais são smoke checks e não substituem validação na versão suportada. A regressão E2E via proxy foi adicionada e aguarda a CI Node 22.
+- A máquina local executa Node **20.19.2**, abaixo do mínimo do pacote (Node 22); resultados locais são smoke checks. CI Node 22/PostgreSQL 16 do commit `c515c3d` passou 5/5 jobs em push `49695115861` e PR `49695123334`, incluindo regressão backend completa, frontend, secret scan, Compose guards e build/scan OCI/SBOM. O E2E de stack local não foi executado; as verificações definidas no pipeline passaram.
 
 ## Limites
 
-Não foram usados dados reais nem storage/antimalware comercial. Esta correção reduz cache acidental da resposta; não homologa fornecedor, retenção, base legal ou ambiente público. Primeiro cliente continua **NÃO LIBERADO**; servidor/EasyPanel intocados.
+Não foram usados dados reais nem storage/antimalware comercial. Esta correção reduz cache acidental da resposta; não homologa fornecedor, retenção, base legal ou ambiente público. Primeiro cliente continua **NÃO LIBERADO**; servidor/EasyPanel intocados. Código publicado na branch candidata; PR #1 permanece OPEN/DRAFT.

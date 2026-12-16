@@ -1,8 +1,8 @@
 ## PRD-05 · cache de anexos privados de produto · 2026-12-16
 
 - `GET /api/products/:productId/files` e `GET /api/products/files/:fileId/content` agora definem `Cache-Control: no-store` no handler; o contrato HTTP e E2E via proxy foram atualizados. Parecer `docs/qa/PRODUCT-FILES-PRIVATE-CACHE-QA-20261216.md`.
-- Teste Fastify direto de metadados/bytes passou 1/1 e typecheck passou localmente em Node 20.19.2 (abaixo do requisito Node 22). A CI no Node 22 ainda é necessária para aceite suportado; nenhum teste E2E de stack foi executado nesta máquina.
-- `git diff --check` passou. Sem mudança no servidor/EasyPanel ou uso de dados reais. CTT-22/PRD-05 e primeiro cliente permanecem parciais por fornecedor, retenção, base legal e demais gates.
+- Teste Fastify direto de metadados/bytes passou 1/1 e typecheck passou localmente em Node 20.19.2. CI Node 22/PostgreSQL 16 do commit `c515c3d` passou 5/5 jobs em push `49695115861` e PR `49695123334`, incluindo regressão backend, frontend, secret scan, Compose guards e build/scan OCI/SBOM. O E2E de stack local não foi executado; verificações do pipeline suportado passaram.
+- `git diff --check` passou. Commit `c515c3d` está publicado em `codex/prod-readiness-local`; PR #1 segue OPEN/DRAFT. Sem mudança no servidor/EasyPanel ou uso de dados reais. CTT-22/PRD-05 e primeiro cliente permanecem parciais por fornecedor, retenção, base legal e demais gates.
 
 ## Inventário técnico de dados · 2026-12-16
 
