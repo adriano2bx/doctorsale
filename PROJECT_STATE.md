@@ -1834,6 +1834,12 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - GET/PUT da configuração revalidam grants atuais sob lock compartilhado. Atualização do prazo serializa com o sweep por tenant.
 - Parecer `docs/qa/CTT16-CONTACT-STATUS-AUTOMATION-AUTHORIZATION-RACE-REVIEW-20261216.md`; CTT-16 continua PRONTO conforme gap map, sem alterar o rótulo.
 - CI `d436203` passou 5/5 no push `49744913246` e PR `49744921516`; testes locais não foram executados/adicionados e CI não prova interleaving. Auditoria global e gates do primeiro cliente continuam abertos; servidor/EasyPanel/DNS/banco/volumes intocados.
+
+## LST/DSP · escopo atual em audiência e simulação · 2026-12-16
+
+- Prévia agregada LST, recipientes DSP e simulação/lançamento local revalidam grants atuais e `contact_view` sob lock compartilhado antes de consultar ou persistir o snapshot de candidatos. Nenhum envio real foi habilitado.
+- Parecer `docs/qa/DSP-AUDIENCE-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI do código `357cd23` passou 5/5 nos runs push `49746083555` e PR `49746091424`.
+- Revisão focal, sem teste local adicionado/executado; CI existente não prova a corrida e a família LST/DSP não foi inteiramente revista. Estados dos requisitos mantidos; auditoria semântica global e primeiro cliente seguem NÃO LIBERADOS. Nenhuma alteração de infraestrutura.
 ## CONV-12 / EML · revogação concorrente durante gravação · 2026-12-16
 
 - Cinco operações em Pendentes e Meus E-mails agora adquirem lock compartilhado de autorização, recarregam estado/grants/visão e só então executam a escrita; escopo/ownership/tenant permanecem validados. Parecer `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216.md` e revisões específicas atualizados.

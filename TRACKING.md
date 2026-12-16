@@ -2488,3 +2488,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Serializar atualização de prazo com lock do sweep do tenant; registrar parecer/inventário sem alterar status PRONTO de CTT-16.
 - [x] Nenhum teste local adicionado/executado. CI `d436203` passou 5/5 no push `49744913246` e PR `49744921516`; não cobre especificamente a corrida.
 - [ ] Scheduler/observabilidade e gates globais do primeiro cliente permanecem pendentes; servidor/EasyPanel/DNS/banco/volumes intocados.
+
+## LST/DSP · escopo atual em audiência e simulação · 2026-12-16
+- [x] Revalidar grants e `contact_view` em audiência LST, recipientes DSP e simulação/lançamento local sob lock compartilhado.
+- [x] Registrar parecer e atualizar inventário/gap map; simulação continua sem envio real.
+- [x] CI `357cd23` passou 5/5 no push `49746083555` e PR `49746091424`; nenhum teste local adicionado/executado, e suíte não prova interleaving específica.
+- [ ] Revisão focal não cobre a família inteira; envio real, auditoria semântica global e gates do primeiro cliente permanecem abertos. Servidor/EasyPanel/DNS/banco/volumes intocados.

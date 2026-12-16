@@ -222,6 +222,10 @@ Leitura estática das rotas de qualificação, contatos e status: catálogos sã
 
 GET/PUT da configuração agora revalidam `access.view`/`access.manage` sob o lock compartilhado; PUT também serializa com o lock do sweep para impedir conclusão concorrente usando prazo antigo. Parecer `docs/qa/CTT16-CONTACT-STATUS-AUTOMATION-AUTHORIZATION-RACE-REVIEW-20261216.md`. CI `d436203` passou 5/5 no push `49744913246` e PR `49744921516`; sem prova dedicada da interleaving. CTT-16 permanece PRONTO conforme classificação existente; scheduler operacional/observabilidade e revisão global continuam pendentes.
 
+### LST/DSP · escopo atual de audiência e simulação · 2026-12-16
+
+Prévia LST, consulta de recipientes DSP e simulação/lançamento local agora carregam grants atuais e `contact_view` sob lock compartilhado antes da consulta ou snapshot. Parecer focal `docs/qa/DSP-AUDIENCE-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI `357cd23` passou 5/5 push/PR `49746083555`/`49746091424`, sem teste específico da interleaving. Cobertura não representa toda a família LST/DSP; envio continua desabilitado/não homologado e auditoria global permanece `false`.
+
 ## Linha do tempo e foto privada · CTT-13/20 · 2026-12-14
 
 Leitura estática: a timeline checa `contact_view` primeiro; atividades e razões ficam atrás de `contact.sensitive.read`; conversas exigem `conv.view` e `visibility()`. Foto exige `contact.read`/`contact.write`, tenant e `contact_view`, valida conteúdo/tamanho/dimensões e usa storage privado; uploads só são promovidos após revalidação do contato, exclusões S3 usam fila durável. Sem bypass aparente. Cobertura mine/peer existe, mas esta revisão não executou teste nem validou storage/scanner comerciais ou corrida de foto. Relatório `docs/qa/CONTACT-TIMELINE-PHOTO-AUTHORIZATION-REVIEW-20261214.md`; global permanece `false`.
