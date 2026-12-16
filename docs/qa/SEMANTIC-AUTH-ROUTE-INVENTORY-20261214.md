@@ -364,3 +364,7 @@ POST/PUT/DELETE de opções revalidam `access.manage` sob lock compartilhado ant
 ### Catálogo geral de tags · 2026-12-16
 
 POST/PUT de `/api/settings/tags` revalidam `access.manage` sob lock compartilhado. Parecer `docs/qa/TAG-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`. Revisão estática; regras por tipo preservadas.
+
+### CTT-27 · importação, exportação e ações em lote · 2026-12-16
+
+As rotas CSV e bulk revalidam grants de ação e `contact_view` sob lock antes de consultar ou gravar. Parecer `docs/qa/CTT27-CONTACT-OPERATIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; classificação e permissões permanecem sem mudança.

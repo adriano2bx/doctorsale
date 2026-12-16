@@ -2455,3 +2455,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar parecer e inventário semântico sem alterar grants/regras.
 - [ ] Revisão estática, sem teste local dedicado; CI pendente e sem prova específica da interleaving.
 - [ ] Auditoria global e primeiro cliente não liberados; produção intocada.
+## CTT-27 · revogação concorrente em operações de contatos · 2026-12-16
+- [x] Revalidar grants de import/export/bulk, grants específicos de ação e `contact_view` sob lock na transação.
+- [x] Relatório estático, gap map e inventário semântico atualizados sem reclassificar requisito.
+- [ ] Nenhum teste local adicionado/executado; CI pendente e sem cobertura específica da interleaving.
+- [ ] Revisão semântica global e primeiro cliente não liberados; servidor/EasyPanel/DNS/banco/volumes intocados.

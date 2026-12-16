@@ -1846,3 +1846,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - POST/PUT de `/api/settings/tags` agora recarregam acesso e revalidam `access.manage` sob lock compartilhado dentro da transação. Regras de tipo/owner permanecem.
 - Parecer estático `docs/qa/TAG-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`; nenhum teste local dedicado; CI deste diff pendente e sem prova específica da interleaving.
 - Auditoria global e primeiro cliente seguem não liberados; sem alteração em produção.
+## CTT-27 · revogação concorrente em operações de contatos · 2026-12-16
+
+- Importação CSV, exportação e ações em lote agora recarregam usuário/perfil/grants/`contact_view` sob lock compartilhado; exportação de convênio revalida `contact.sensitive.read`, e cada ação bulk revalida seus grants específicos.
+- Parecer estático `docs/qa/CTT27-CONTACT-OPERATIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; `git diff --check` passou; nenhum teste local adicionado/executado. CI deste diff pendente e não prova a interleaving.
+- CTT-27 mantém classificação PRONTO local; gates do cliente e revisão semântica global continuam abertos. Sem alteração remota.
