@@ -26,7 +26,7 @@ describe('CTT-22 · compensação de documentos S3 com PostgreSQL', {skip:!READY
   let token:string;
   const putKeys:string[]=[];
   const deletedKeys:string[]=[];
-  let behavior:'partial_put_failure'|'deactivate_type'='partial_put_failure';
+let behavior:'partial_put_failure'|'deactivate_type'|'success'='partial_put_failure';
 
   before(async()=>{
     admin=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -64,9 +64,9 @@ describe('CTT-22 · compensação de documentos S3 com PostgreSQL', {skip:!READY
         async put(key){
           putKeys.push(key);
           if(behavior==='partial_put_failure')throw new Error('synthetic partial S3 write');
-          await admin.query('UPDATE public.document_types SET active=false WHERE id=$1',[documentTypeId]);
+          if(behavior==='deactivate_type')await admin.query('UPDATE public.document_types SET active=false WHERE id=$1',[documentTypeId]);
         },
-        async get(){return Buffer.alloc(0)},
+        async get(){return bytes},
         async delete(key){deletedKeys.push(key)},
       },
       malwareScanner:{async scan(){}},
@@ -144,5 +144,19 @@ describe('CTT-22 · compensação de documentos S3 com PostgreSQL', {skip:!READY
     assert.ok(deletedKeys.length>deletedBefore);
     assert.equal((await admin.query('SELECT 1 FROM public.crm_documents WHERE organization_id=$1',[orgId])).rowCount,0);
     assert.equal((await admin.query('SELECT 1 FROM public.private_object_deletion_queue WHERE organization_id=$1 AND object_key=$2',[orgId,objectKey])).rowCount,0);
+  });
+
+  it('download de documento privado envia Cache-Control no-store',async()=>{
+    behavior='success';
+    await admin.query('UPDATE public.document_types SET active=true WHERE id=$1',[documentTypeId]);
+    const uploaded=await upload();
+    assert.equal(uploaded.statusCode,201,uploaded.body);
+    const documentId=JSON.parse(uploaded.body).id as string;
+    const downloaded=await app.inject({
+      method:'GET',url:`/api/documents/${documentId}/content`,headers:{cookie:`ds_session=${token}`},
+    });
+    assert.equal(downloaded.statusCode,200,downloaded.body);
+    assert.equal(downloaded.headers['cache-control'],'no-store');
+    assert.deepEqual(downloaded.rawPayload,bytes);
   });
 });
