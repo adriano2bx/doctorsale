@@ -8,6 +8,7 @@ import { audit } from './audit.js';
 import type { Permission } from './permissions.js';
 import type { Principal } from './app.js';
 import { MalwareDetectedError, type MalwareScanner, type PrivateObjectStore } from './private-file-services.js';
+import { loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -500,12 +501,20 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     if (await realpath(privateDir) !== privateDir) throw new Error('Diretório de arquivos deve ser caminho real, sem symlink');
     await chmod(privateDir, 0o700);
   };
+  const lockAndReloadFileAccess = async (c: pg.PoolClient, principal: Principal): Promise<Principal> => {
+    await lockUserAccessForWrite(c, principal.orgId);
+    const access = await loadUserAccess(c, principal.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive || !access.permissions.has('products.files.manage')) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    return { ...principal, profile: { ...principal.profile, isMaster: access.isMaster }, permissions: access.permissions };
+  };
 
   app.get<{ Params: { productId: string } }>('/api/products/:productId/files', async (req, reply) => {
     const p = await requireAuth(req); need(p, 'products.files.manage');
     const productId = UUID.test(req.params.productId) ? req.params.productId : null;
     if (!productId) throw new HttpError(404, 'not_found', 'Produto não encontrado');
     const result = await withTenant(pool, p.orgId, async (c) => {
+      await lockAndReloadFileAccess(c, p);
       const product = (await c.query('SELECT id FROM public.products WHERE id = $1 AND organization_id = $2', [productId, p.orgId])).rows[0];
       if (!product) throw new HttpError(404, 'not_found', 'Produto não encontrado');
       const rows = (await c.query<any>(`SELECT id, original_name, mime_type, size_bytes, file_type, created_at
@@ -521,9 +530,9 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
       const p = await requireAuth(req); need(p, 'products.files.manage');
       const productId = UUID.test(req.params.productId) ? req.params.productId : null;
       if (!productId) throw new HttpError(404, 'not_found', 'Produto não encontrado');
-      const exists = await withTenant(pool, p.orgId, async (c) => Boolean((await c.query(
+      const exists = await withTenant(pool, p.orgId, async (c) => { await lockAndReloadFileAccess(c, p); return Boolean((await c.query(
         'SELECT 1 FROM public.products WHERE id = $1 AND organization_id = $2', [productId, p.orgId],
-      )).rowCount));
+      )).rowCount); });
       if (!exists) throw new HttpError(404, 'not_found', 'Produto não encontrado');
       return payload;
     },
@@ -542,9 +551,9 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     if (!objectStore && !allowLocalStorage) throw new HttpError(503, 'private_storage_unavailable', 'Armazenamento privado indisponível');
     if (!malwareScanner && !localSyntheticMode) throw new HttpError(503, 'malware_scanner_unavailable', 'Varredura antimalware indisponível');
     // Recheck after parsing and before using scanner resources; visibility can be revoked meanwhile.
-    const productExists = await withTenant(pool, p.orgId, async (c) => Boolean((await c.query(
+    const productExists = await withTenant(pool, p.orgId, async (c) => { await lockAndReloadFileAccess(c, p); return Boolean((await c.query(
       'SELECT 1 FROM public.products WHERE id = $1 AND organization_id = $2', [productId, p.orgId],
-    )).rowCount));
+    )).rowCount); });
     if (!productExists) throw new HttpError(404, 'not_found', 'Produto não encontrado');
     if (malwareScanner) {
       try { await malwareScanner.scan(bytes); }
@@ -555,6 +564,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     }
     if (objectStore) {
       const pending = await withTenant(pool, p.orgId, async (c) => {
+        await lockAndReloadFileAccess(c, p);
         const product = (await c.query('SELECT id FROM public.products WHERE id = $1 AND organization_id = $2', [productId, p.orgId])).rows[0];
         if (!product) throw new HttpError(404, 'not_found', 'Produto não encontrado');
         return (await c.query<any>(`INSERT INTO public.product_files
@@ -567,6 +577,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
       try {
         await objectStore.put(storedName, bytes, inspected.mime);
         completedItem = await withTenant(pool, p.orgId, async (c) => {
+          await lockAndReloadFileAccess(c, p);
           const row = (await c.query<any>(`UPDATE public.product_files SET storage_status = 'ready'
             WHERE id = $1 AND organization_id = $2 AND storage_status = 'pending'
             RETURNING id, original_name, mime_type, size_bytes, file_type, created_at`, [pending.id, p.orgId])).rows[0];
@@ -590,6 +601,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
       try { await handle.writeFile(bytes); } catch (err) { await unlink(localPath).catch(() => undefined); throw err; }
       finally { await handle.close(); }
       const item = await withTenant(pool, p.orgId, async (c) => {
+        await lockAndReloadFileAccess(c, p);
         const product = (await c.query('SELECT id FROM public.products WHERE id = $1 AND organization_id = $2', [productId, p.orgId])).rows[0];
         if (!product) throw new HttpError(404, 'not_found', 'Produto não encontrado');
         const row = (await c.query<any>(`INSERT INTO public.product_files
@@ -611,17 +623,24 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     if (!objectStore && !allowLocalStorage) throw new HttpError(503, 'private_storage_unavailable', 'Armazenamento privado indisponível');
     const fileId = UUID.test(req.params.fileId) ? req.params.fileId : null;
     if (!fileId) throw new HttpError(404, 'not_found', 'Arquivo não encontrado');
-    const row = await withTenant(pool, p.orgId, async (c) => (await c.query<any>(`SELECT id, original_name, stored_name, mime_type, size_bytes, storage_backend
-      FROM public.product_files WHERE id = $1 AND organization_id = $2 AND storage_status = 'ready'`, [fileId, p.orgId])).rows[0]);
-    if (!row) throw new HttpError(404, 'not_found', 'Arquivo não encontrado');
+    const result = await withTenant(pool, p.orgId, async (c) => {
+      await lockAndReloadFileAccess(c, p);
+      const current = (await c.query<any>(`SELECT id, original_name, stored_name, mime_type, size_bytes, storage_backend
+        FROM public.product_files WHERE id = $1 AND organization_id = $2 AND storage_status = 'ready'`, [fileId, p.orgId])).rows[0];
+      if (!current) throw new HttpError(404, 'not_found', 'Arquivo não encontrado');
+      if (current.storage_backend === 's3' && !objectStore) throw new HttpError(503, 'private_storage_unavailable', 'Armazenamento privado indisponível');
+      if (current.storage_backend === 'local' && !allowLocalStorage) throw new HttpError(503, 'private_storage_unavailable', 'Armazenamento privado indisponível');
+      let bytes: Buffer;
+      try {
+        bytes = current.storage_backend === 's3'
+          ? await objectStore!.get(current.stored_name, Number(current.size_bytes))
+          : await readFile(storedFilePath(privateDir, current.stored_name));
+      } catch { throw new HttpError(404, 'file_bytes_missing', 'Bytes do arquivo não encontrados'); }
+      return { row: current, bytes };
+    });
+    const { row, bytes } = result;
     if (row.storage_backend === 's3' && !objectStore) throw new HttpError(503, 'private_storage_unavailable', 'Armazenamento privado indisponível');
     if (row.storage_backend === 'local' && !allowLocalStorage) throw new HttpError(503, 'private_storage_unavailable', 'Armazenamento privado indisponível');
-    let bytes: Buffer;
-    try {
-      bytes = row.storage_backend === 's3'
-        ? await objectStore!.get(row.stored_name, Number(row.size_bytes))
-        : await readFile(storedFilePath(privateDir, row.stored_name));
-    } catch { throw new HttpError(404, 'file_bytes_missing', 'Bytes do arquivo não encontrados'); }
     if (bytes.length !== Number(row.size_bytes)) throw new HttpError(404, 'file_bytes_invalid', 'Bytes do arquivo não correspondem aos metadados');
     const asciiName = row.original_name.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 100) || 'arquivo';
     return reply.header('Cache-Control', 'no-store').type(row.mime_type).header('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(row.original_name)}`)
@@ -638,6 +657,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     let objectKey: string | undefined;
     try {
       await withTenant(pool, p.orgId, async (c) => {
+        await lockAndReloadFileAccess(c, p);
         const row = (await c.query<any>(`SELECT id, product_id, stored_name, storage_backend FROM public.product_files
           WHERE id = $1 AND organization_id = $2 AND storage_status = 'ready' FOR UPDATE`, [fileId, p.orgId])).rows[0];
         if (!row) throw new HttpError(404, 'not_found', 'Arquivo não encontrado');

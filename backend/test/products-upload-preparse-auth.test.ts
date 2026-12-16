@@ -21,6 +21,8 @@ function harness(options: { authenticated?: boolean; permitted?: boolean; produc
       return {
         async query(sql: string) {
           if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK' || sql.startsWith('SELECT set_config')) return { rows: [], rowCount: 0 };
+          if (sql.includes('FROM public.users u JOIN public.access_profiles p')) return { rows: [{ id: userId, full_name: 'Synthetic user', status: 'ativo', profile_id: 'synthetic-profile', profile_name: 'Synthetic', is_master: false, profile_active: true, conversation_view: 'all', contact_view: 'all' }], rowCount: 1 };
+          if (sql.includes('FROM public.access_profile_permissions')) return { rows: [{ permission: 'products.files.manage' }], rowCount: 1 };
           if (sql.startsWith('SELECT id FROM public.products')) return { rows: [{ id: productId }], rowCount: 1 };
           if (sql.startsWith('SELECT id, original_name, mime_type, size_bytes, file_type, created_at')) return { rows: [{
             id: '00000000-0000-4000-8000-000000000004', original_name: 'synthetic.png', mime_type: 'image/png',
