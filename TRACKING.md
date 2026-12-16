@@ -89,6 +89,11 @@
 
 # Tracking — DoctorSale
 
+## Read-back público somente leitura · 2026-12-16 03:27 UTC
+- [x] `GET /` e `/api/health/ready`: HTTP/2 200; Ray IDs `a6aa98511e0e8fcb-GRU` e `a6aa9854cc51566f-GRU`. O 502 anterior não foi reproduzido.
+- [x] O host serve ainda a UI de avaliação com `noindex`; readiness `0058_dsp_campaign_permanent_gate`; HSTS ausente e CSP divergente da configuração candidata. Evidência em `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0327Z.md`.
+- [ ] Não há identificação da imagem/SHA em execução; GATE-04 continua aberto. Sem SSH, credenciais ou escrita em servidor/EasyPanel/DNS/DB/volumes.
+
 ## Reconciliação do PR #1 e Orca · 2026-12-16
 - [x] GitHub read-back: PR #1 `OPEN/DRAFT`, branch `codex/prod-readiness-local`, HEAD `72a7ad7754491a5de3e5e5da9c340c8877edeba1`; workflow PR `49708413906` sucesso e PR metadata informa 10/10 checks verdes. `main` permanece `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
 - [x] Orca read-back do worktree correspondente: `in-progress`, PR #1 vinculado, nenhum agente/terminal ativo. Catálogo do portfólio atualizado para o mesmo HEAD e workflow.

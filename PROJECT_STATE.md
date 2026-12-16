@@ -1,3 +1,9 @@
+## Read-back público somente leitura · 2026-12-16 03:27 UTC
+
+- `GET /` e `/api/health/ready` responderam HTTP/2 200; Ray IDs Cloudflare `a6aa98511e0e8fcb-GRU` e `a6aa9854cc51566f-GRU`. O 502 anterior não se reproduziu.
+- A raiz continua avaliação/dados fictícios com `noindex`; readiness permanece schema `0058_dsp_campaign_permanent_gate`, sem prova de imagem/SHA. HSTS ausente e CSP pública divergente da candidata. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0327Z.md`.
+- Não houve sessão/credencial, SSH ou escrita. Candidata do PR não está comprovadamente publicada; GATE-04 e primeiro cliente continuam NÃO LIBERADOS.
+
 ## Reconciliação do HEAD documental · 2026-12-16
 
 - Read-back do GitHub: PR #1 continua OPEN/DRAFT, branch `codex/prod-readiness-local`, HEAD `72a7ad7754491a5de3e5e5da9c340c8877edeba1`; workflow de pull request `49708413906` concluído com sucesso. O PR registra 10/10 verificações verdes. `main` continua `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
