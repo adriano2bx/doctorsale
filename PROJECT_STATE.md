@@ -1782,3 +1782,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Commit `f7a64e5ecbc208feec123b378c9ce26a405acd6a` passou 5/5 jobs no push `49726474701` e PR `49726480253`, incluindo backend Node 22/PostgreSQL 16. O CI cobre a suíte backend existente; nenhum teste de corrida novo foi adicionado ou executado localmente.
 - PR permanece OPEN/DRAFT e primeiro cliente NÃO LIBERADO.
+
+## C-08 · revisão semântica focal do catálogo · 2026-12-16
+
+- Revisadas as quatro rotas do catálogo contra C-08/MK-127 e migrations 0024/0031. Sessão, `access.view`/`access.manage`, tenant/RLS, colisões sem sobrescrita e regra `ever_used` observados; nenhum bypass identificado no escopo focal.
+- Parecer `docs/qa/ACTIVITY-TYPES-AUTHORIZATION-REVIEW-20261216.md`. Nenhuma permissão ou comportamento alterado; permissão própria continua sem decisão, automação externa gated e revisão global incompleta. Nenhum teste local executado.

@@ -2392,3 +2392,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Inventário e gap map registram o limite; `git diff --check` limpo.
 - [x] CI do commit `f7a64e5` passou 5/5: push `49726474701`, PR `49726480253`, incluindo backend/PostgreSQL. Nenhuma suíte foi executada localmente.
 - [ ] CTT-21/C-08 seguem PARCIAIS; automação externa segue gated; revisão semântica global e primeiro cliente continuam não liberados. Sem mudança no servidor/EasyPanel.
+
+## C-08 · revisão de autorização do catálogo · 2026-12-16
+
+- [x] Revisão estática das quatro rotas: sessão, `access.view`/`access.manage`, tenant/RLS, validação/409 sem sobrescrita e exclusão com lock + `ever_used`. Sem bypass observado no recorte.
+- [x] Parecer `docs/qa/ACTIVITY-TYPES-AUTHORIZATION-REVIEW-20261216.md`; inventário semântico atualizado. Nenhuma permissão/requisito alterado; testes não executados.
+- [ ] Gate da permissão própria continua pendente; `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO.
