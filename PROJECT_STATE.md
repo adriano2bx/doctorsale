@@ -1821,3 +1821,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Cinco operações em Pendentes e Meus E-mails agora adquirem lock compartilhado de autorização, recarregam estado/grants/visão e só então executam a escrita; escopo/ownership/tenant permanecem validados. Parecer `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216.md` e revisões específicas atualizados.
 - Revisão estática, `git diff --check` passou; testes locais não foram adicionados/executados. CI Node 22/PostgreSQL e demais workflows passaram 5/5 no push `49737008353` e PR `49737013462`; não provam especificamente a interleaving.
 - CONV-12 permanece PARCIAL e EML GATED; `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO. Nenhum acesso de escrita ao servidor/EasyPanel/DNS/banco/volumes, sem merge/deploy.
+## CTT-17 / CTT-28 · revogação concorrente em gravações de tags · 2026-12-16
+
+- As rotas que atualizam tags de contato e tags profissionais agora recarregam grants efetivos e `contact_view` sob o lock compartilhado de autorização, antes de bloquear/escrever o contato. Parecer `docs/qa/CONTACT-TAGS-AUTHORIZATION-RACE-REVIEW-20261216.md`; rótulos, grants e classificação do gap map não mudaram.
+- Revisão estática; `git diff --check` passou. Nenhum teste foi adicionado/executado localmente; CI ainda pendente e não demonstra a interleaving específica.
+- CTT-17 permanece PRONTO e CTT-28 PARCIAL conforme o mapa; `semantic_authorization_reviewed:false`, primeiro cliente NÃO LIBERADO. Sem acesso de escrita ao servidor/EasyPanel/DNS/banco/volumes ou deploy.

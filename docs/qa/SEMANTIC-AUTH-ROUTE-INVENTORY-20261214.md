@@ -344,3 +344,7 @@ As seis mutações de configuração em `channels.ts` agora adquirem o lock comp
 As gravações `POST /api/conversations/:id/pending`, `POST /api/conversations/:id/resume`, baixa do lembrete Pendentes, `PATCH /api/email/items/:id/read` e `POST /api/email/items/:id/close` agora adquirem o lock compartilhado de acesso, recarregam usuário/perfil/grants e revalidam `conv.transfer`, `conv.view` ou `conv.close` dentro da transação. A visibilidade em criar/retomar Pendentes usa os escopos atuais de canal/fila. Pareceres `docs/qa/PENDING-CONVERSATIONS-AUTHORIZATION-REVIEW-20261214.md` e `docs/qa/EMAIL-QUEUE-AUTHORIZATION-REVIEW-20261214.md`. Revisão estática; nenhum teste específico adicionado/executado localmente. `semantic_authorization_reviewed:false` permanece.
 
 Relatório consolidado: `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216.md`.
+
+### CTT-17 / CTT-28 · mutações de tags de contato · 2026-12-16
+
+`PUT /api/contacts/:id/tags` e `PUT /api/contacts/:id/professional-tags` recarregam grants efetivos e `contact_view` sob o lock de acesso antes de bloquear/escrever o contato. Parecer `docs/qa/CONTACT-TAGS-AUTHORIZATION-RACE-REVIEW-20261216.md`; CTT-17/28 mantêm rótulos e classificação atuais, e `semantic_authorization_reviewed:false` permanece. Revisão estática; sem teste específico local.

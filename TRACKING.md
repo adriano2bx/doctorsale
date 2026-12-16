@@ -2430,3 +2430,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Parecer focal, dois pareceres de módulo, inventário semântico e gap map atualizados sem alterar rótulos/requisitos. `git diff --check` passou.
 - [x] Nenhum teste local executado/adicionado; CI Node 22/PostgreSQL e demais workflows passaram 5/5 no push `49737008353` e PR `49737013462`, sem provar especificamente a interleaving.
 - [ ] Revisão global de 262 handlers segue incompleta (`semantic_authorization_reviewed:false`); CONV-12 PARCIAL, EML GATED, primeiro cliente NÃO LIBERADO. Servidor/EasyPanel/DNS/banco/volumes intocados.
+## CTT-17 / CTT-28 · revogação concorrente em gravações de tags · 2026-12-16
+- [x] Revalidar `contact.write`, `contact.sensitive.read` e `contact_view` sob o lock compartilhado nas rotas de tags de contato e profissionais.
+- [x] Registrar parecer estático e atualizar gap map/inventário semântico; `git diff --check` passou.
+- [ ] Testes locais não adicionados/executados; CI pendente e não comprovará especificamente a interleaving.
+- [ ] CTT-17 PRONTO, CTT-28 PARCIAL mantidos; auditoria global incompleta e primeiro cliente NÃO LIBERADO. Servidor/EasyPanel/DNS/banco/volumes intocados.
