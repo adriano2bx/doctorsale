@@ -1667,3 +1667,7 @@ Passagem AST sem instalação de dependências em 47 arquivos `backend/src`: 260
 ## Revisão focal da política central de acesso · 2026-12-16
 
 Revisão estática de `access-policy.ts`, `access-scope.ts`, `need()`/`loadPrincipal()` e callsites de perfis/convites/grupos: grants indisponíveis seguem fail-closed, grants/visões comuns limitados pelo ator e novas atribuições de escopo fora da visão são recusadas. Não identifiquei bypass nesta fatia. Parecer `docs/qa/ACCESS-POLICY-CENTRAL-AUTH-REVIEW-20261216.md`; sem testes locais ou alteração de runtime. Revisão das 262 rotas continua incompleta; `semantic_authorization_reviewed:false`; primeiro cliente NÃO LIBERADO.
+
+## GATE-03 · saturação do limitador de login · 2026-12-16
+
+Revisão estática da rota e migration 0041 encontrou bloqueador de disponibilidade: max_keys=10.000, chaves por slug/e-mail criadas antes do lookup da conta; saturação produz 503 fail-closed a todos até o sweep. Quatro slots por processo limitam verificação de senha, não criação de chaves. Não há limiter confiável por origem no Nginx observado, e cabeçalhos não confiáveis não podem definir IP do ator. Parecer `docs/qa/LOGIN-THROTTLE-CAPACITY-REVIEW-20261216.md`; nenhum teste de carga foi executado. GATE-03 permanece aberto até rate limit no edge/proxy homologado, proteção contra bypass ao origin e monitoramento; servidor intocado.

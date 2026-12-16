@@ -355,3 +355,9 @@ A CI citada valida o commit de código `6acb497` (run `49400895097`) e o HEAD do
 ## Errata · decisão e implementação de Argon2id · 2026-12-15
 
 A seção histórica GATE-02 foi reconciliada: a decisão de usar Argon2id para novas credenciais e rehash transparente de scrypt no próximo login está registrada em `MVP-LOCAL-DECISIONS.md`; o candidato implementa isso em `security.ts` e `0059_master_password_reset.sql`. Testes de segurança e bootstrap cobrem a migração, e CI do código `495278e` passou em push/PR. A aplicação ativa não foi atualizada: o endpoint público ainda reportou schema `0058`, anterior à migration `0059`. Não inferir o estado do hash no servidor nem liberar login/uso de cliente com base na branch. GATE-02 local está resolvido no candidato; validação de runtime depende de release autorizada. Nenhum deploy ou acesso autenticado foi feito.
+
+## Atualização GATE-03 · capacidade e saturação global · 2026-12-16
+
+Revisão do login confirmou novo bloqueador de disponibilidade: migration `0041` limita o estado compartilhado a 10.000 combinações HMAC de slug/e-mail. O endpoint reserva uma chave antes de verificar se organização/conta existem; ao saturar, `login_throttle_reserve` responde `saturated` e o login fail-closed responde 503 a todos até a limpeza recuperar capacidade. O limite de quatro verificações por processo não mitiga a criação de chaves únicas; não há limite confiável por origem identificado no Nginx. A chave de identidade de origem não pode vir de cabeçalho não confiável.
+
+Parecer `docs/qa/LOGIN-THROTTLE-CAPACITY-REVIEW-20261216.md`. GATE-03 só pode fechar com regra de origem validada no edge/proxy, confirmação de que o origin não é contornável, monitoramento/alerta e calibração de capacidade. Nenhum teste de carga, alteração remota ou servidor foi executado/modificado. Este risco reforça (não substitui) a decisão pendente de mitigação para bloqueio direcionado por conta (DEF-04).

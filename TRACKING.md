@@ -2269,3 +2269,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revisão estática de grantability, hierarquia de visão, filtros de contato e validação de escopo/grupos; nenhum bypass identificado nesta fatia.
 - [x] Parecer focal registrado; testes existentes não foram executados localmente.
 - [ ] Condições de corrida e reconciliação dos 262 handlers contra todos os requisitos/perfis continuam pendentes.
+
+## GATE-03 · capacidade do limitador de login · 2026-12-16
+
+- [x] Confirmado caminho de saturação: 10.000 slugs/e-mails sintéticos únicos podem esgotar a tabela antes da existência da conta; `/login` então falha fechado com 503 geral até o sweep.
+- [x] Parecer QA, plano e relatório de segurança atualizados; sem teste de carga ou alteração de infraestrutura.
+- [ ] Homologar rate limit por origem no proxy confiável, proteção contra bypass do origin e alerta/monitoramento. GATE-03 e primeiro cliente bloqueados.

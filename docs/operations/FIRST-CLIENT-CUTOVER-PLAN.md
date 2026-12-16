@@ -46,3 +46,7 @@ GET sem autenticação às 02:16 UTC: HTTP/2 200, título de avaliação, `noind
 ## Mudança local feita para viabilizar isolamento
 
 O alias da rede overlay foi parametrizado com padrão compatível com o serviço atual; a variável `DOCTORSALE_EASYPANEL_WEB_ALIAS` aceita um alias exclusivo para um projeto paralelo. `sh deploy/easypanel/validate-compose.sh` e `git diff --check` passaram. A validação só renderiza a configuração e não cria recursos Docker.
+
+### Bloqueio adicional · GATE-03 de login · 2026-12-16
+
+`docs/qa/LOGIN-THROTTLE-CAPACITY-REVIEW-20261216.md` identifica que 10.000 chaves aleatórias podem saturar o limitador compartilhado; a resposta é 503 fail-closed para todos até varredura. Homologar limitação por origem no proxy confiável, impedir bypass direto ao origin e configurar observabilidade/alerta antes de aceitar login de cliente. Não confiar em IP de cabeçalho arbitrário e não mudar o proxy/servidor, dada a instrução vigente.
