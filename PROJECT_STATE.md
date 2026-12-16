@@ -1836,3 +1836,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Rotas autenticadas de participantes, leitura e envio agora recarregam usuário/perfil/grant sob lock transacional antes da operação. Parecer `docs/qa/CHT01-PERSONAL-CHAT-AUTHORIZATION-RACE-REVIEW-20261216.md`; `conv.chat` segue indisponível e CHT-01 GATED.
 - Alteração não habilita a função nem resolve proposta/retencão/tempo real; revisão estática, sem teste local dedicado. CI deste diff pendente e não provará a interleaving.
 - Primeiro cliente NÃO LIBERADO e auditoria global incompleta; servidor/EasyPanel/DNS/banco/volumes intocados.
+## CTT-09 · revogação concorrente nas listas de qualificação · 2026-12-16
+
+- POST/PUT/DELETE de opções agora recarregam acesso e revalidam `access.manage` sob lock compartilhado antes da gravação. Regras de opções e atualização transacional dos contatos foram preservadas.
+- Parecer `docs/qa/CTT09-QUALIFICATION-OPTIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`; testes locais não adicionados/executados. CI desta alteração pendente e não provará a interleaving.
+- CTT-09 mantém classificação PRONTO local; auditoria global incompleta, primeiro cliente NÃO LIBERADO. Sem mudança remota.

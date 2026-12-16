@@ -2445,3 +2445,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar limites sem habilitar a função nem converter proposta em requisito aprovado; CHT-01 continua GATED.
 - [ ] Revisão estática; nenhum teste local dedicado. CI deste diff pendente e não demonstra a interleaving.
 - [ ] Auditoria global e primeiro cliente continuam não liberados; sem mudança de servidor/EasyPanel/DNS/banco/volumes.
+## CTT-09 · revogação concorrente nas listas de qualificação · 2026-12-16
+- [x] Revalidar `access.manage` sob lock compartilhado nas mutações de lista.
+- [x] Parecer estático, gap map e inventário atualizados; status do item preservado.
+- [ ] Testes locais não adicionados/executados; CI pendente e sem cobertura específica da interleaving.
+- [ ] Auditoria global e gates de primeiro cliente seguem abertos; servidor/EasyPanel/DNS/banco/volumes intocados.

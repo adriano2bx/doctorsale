@@ -356,3 +356,7 @@ Relatório consolidado: `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216
 ### CHT-01 · chat interno legado · 2026-12-16
 
 Leituras autenticadas e envio revalidam `conv.chat` sob lock antes da consulta/gravação. Parecer `docs/qa/CHT01-PERSONAL-CHAT-AUTHORIZATION-RACE-REVIEW-20261216.md`. A chave continua indisponível; CHT-01 permanece GATED e nenhuma autorização de produto foi inferida.
+
+### CTT-09 · configuração das listas de qualificação · 2026-12-16
+
+POST/PUT/DELETE de opções revalidam `access.manage` sob lock compartilhado antes de modificar catálogo e dados relacionados. Parecer `docs/qa/CTT09-QUALIFICATION-OPTIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`. Revisão estática; classificação de CTT-09 preservada.
