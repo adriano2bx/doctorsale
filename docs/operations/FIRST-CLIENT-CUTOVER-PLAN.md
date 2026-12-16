@@ -1,12 +1,12 @@
 # Plano de validação isolada e corte do primeiro cliente
 
 **Estado:** plano local para revisão; nenhuma alteração remota autorizada ou executada.  
-**Base verificada:** PR #1, branch `codex/prod-readiness-local`, HEAD `5863299c1b34f4e543b3049376512be80a913c8b`; CI push `49672821404` e PR `49672829817` verdes (5/5 jobs).
+**Candidato verificado:** PR #1, branch `codex/prod-readiness-local`; última mudança de código `689ea4e`. CI de código `689ea4e`: push `49683454377` e PR `49683461107`; CI documental `9d1e071`: push `49684004740` e PR `49684015390`; ambos os pares passaram 5/5 jobs. Revisões posteriores do HEAD foram somente documentais e não alteraram código/imagens.
 **Regra de proteção:** não modificar o projeto EasyPanel atual, seus containers, volumes, rotas, banco ou serviços de terceiros.
 
 ## Objetivo
 
-Validar um candidato em um projeto EasyPanel independente, sem compartilhar banco ou arquivos com a instalação existente. Só considerar a rota pública do cliente após aceite dos gates funcionais, de segurança e privacidade. A URL pública observada em 2026-12-14 ainda servia a página de avaliação e schema `0058`; ela não é evidência do candidato.
+Validar um candidato em um projeto EasyPanel independente, sem compartilhar banco ou arquivos com a instalação existente. Só considerar a rota pública do cliente após aceite dos gates funcionais, de segurança e privacidade. A rechecagem de 2026-12-16 confirmou que a URL pública ainda serve a página de avaliação e schema `0058`; o candidato local tem migrations até `0092`. O domínio não é evidência do candidato.
 
 ## Estratégia isolada
 
@@ -37,6 +37,10 @@ O corte do domínio do cliente será uma mudança separada, restrita ao serviço
 - Não há domínio de validação, organização do primeiro cliente, tipo Saúde/Negócios, conta Master ou critérios de aceite identificados neste workspace.
 - A revisão semântica global, a base legal/retention, fornecedores/storage comercial, provedores reais e gaps aprovados permanecem incompletos.
 - PR #1 ainda está OPEN/DRAFT; sem merge, release ou deploy.
+
+## Rechecagem pública de 2026-12-16
+
+`docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md` registra HTTP/2 200, TLS validado, título de avaliação, `noindex`, ausência de HSTS e readiness `0058`. Não houve sessão nem escrita remota. A comprovação externa da imagem/commit ativo e a homologação do GATE-04 continuam pendentes.
 
 ## Mudança local feita para viabilizar isolamento
 

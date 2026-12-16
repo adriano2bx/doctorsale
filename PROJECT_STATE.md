@@ -1568,6 +1568,10 @@ Reforcei a cobertura de autorização de D-02/FLW-08/FLW-15: teste de integraç�
 
 Corrigi a divergência entre UI e API: checklist atribuído pode ser concluído/reaberto pela tela sem `flow.view`/`flow.move`, com ownership/etapa validados sob lock na API; tarefas manuais continuam exigindo `flow.task.manage`. Teste backend e frontend, TypeScript e CI green (commit `689ea4e`, push `49683454377`, PR `49683461107`, ambos 5/5). CI da revisão documental `9d1e071`: push `49684004740` e PR `49684015390`, também 5/5. Relatório `docs/qa/FLOW-CHECKLIST-COMPLETION-UI-AUTH-QA-20261215.md`. FLW-08 e prontidão do primeiro cliente permanecem parciais; sem acesso ou alteração de produção.
 
+## Rechecagem pública · 2026-12-16
+
+Consultas públicas somente de leitura às 00:34 UTC: HTTP/2 200/TLS válido; título de avaliação, `noindex`, CSP/nosniff/DENY/no-referrer, sem HSTS; readiness `0058` contra migrations locais até `0092`. Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md`; plano de corte reconciliado para HEAD e CI atuais. Não houve sessão nem acesso/escrita no servidor/EasyPanel. Primeiro cliente NÃO LIBERADO; GATE-04 aberto.
+
 
 ## Leitura de autorização: consultas de conversas · 2026-12-15
 

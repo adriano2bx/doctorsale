@@ -863,6 +863,10 @@ Correção de escopo no `PUT /api/access/users/:id`: associação ativa a Equipe
 
 HEAD/GET em 20:19 BRT confirmaram HTTP 200 via Cloudflare, TLS válido e os cabeçalhos CSP/nosniff/DENY/no-referrer; HSTS segue ausente. A página continua identificada como “DoctorSale · MVP local (dados fictícios)” e `noindex`; readiness segue schema `0058`, anterior ao candidato `0092`. Sem sessão, credenciais ou dados; nenhum servidor, EasyPanel, DNS, banco, volume ou serviço foi modificado. A resposta não identifica o SHA/digest em execução. O primeiro cliente permanece **NÃO LIBERADO** por revisão semântica global, gaps, privacidade/base legal, provedores, aceite e go-live. Evidência `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261215.md`.
 
+### Rechecagem pública somente de leitura · 2026-12-16
+
+Às 00:34 UTC, `/` respondeu HTTP/2 200 com TLS válido; título segue avaliação e `noindex`; CSP/nosniff/DENY/no-referrer presentes e HSTS ausente. Readiness público `0058`, candidato local até `0092`; SHA/digest ativo não identificado. Nenhuma sessão ou escrita remota. Evidência `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md`. Primeiro cliente NÃO LIBERADO.
+
 ## HSTS no candidato local · 2026-12-15
 
 A resposta pública observada em 2026-12-14 tinha TLS válido, mas não enviava `Strict-Transport-Security`. O Nginx web da branch agora inclui `max-age=31536000` em todas as respostas, inclusive rotas especiais da API; a regressão runtime foi ampliada e passou 3/3; CI push `49445049364` e PR `49445053797` passaram 5/5 jobs cada no commit `495278e`. Isso não altera produção: até publicar e conferir o domínio, GATE-04 (TLS/proxy/cookie Secure/HSTS efetivo) segue aberto. Evidência focal e limites: `docs/qa/HSTS-HEADER-QA-20261215.md`.

@@ -2183,3 +2183,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] CI `689ea4e`: push `49683454377` e PR `49683461107`, ambos 5/5, incluindo build de avaliação/cliente, backend, Compose, scans e proxy smoke.
 - [x] CI da reconciliação documental `9d1e071`: push `49684004740` e PR `49684015390`, ambos 5/5.
 - [x] Parecer `docs/qa/FLOW-CHECKLIST-COMPLETION-UI-AUTH-QA-20261215.md`; primeiro cliente continua NÃO LIBERADO e FLW-08 PARCIAL.
+
+## Estado público e corte · 2026-12-16
+
+- [x] Rechecagem pública somente de leitura: TLS/HTTP 200; avaliação/`noindex`, readiness 0058, HSTS ausente; candidato local até migration 0092.
+- [x] Plano `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md` atualizado do SHA obsoleto para o código candidato `689ea4e` e evidências CI do código/docs.
+- [x] Relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md` e `PROJECT_STATE.md` atualizados. Nenhuma sessão, alteração no servidor/EasyPanel, DNS ou serviços.
+- [ ] GATE-04 e release de cliente permanecem abertos; não fazer deploy enquanto a restrição expressa de servidor vigente não for retirada.
