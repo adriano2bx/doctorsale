@@ -17,7 +17,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { HttpError, withTenant } from './db.js';
-import { contactVisibilitySql } from './access-scope.js';
+import { contactVisibilitySql, loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 import { audit } from './audit.js';
 import { escapeLike, maskPhone } from './security.js';
 import type { ContactView, Permission } from './permissions.js';
@@ -562,6 +562,15 @@ async function audiencePreview(c: Client, scope: CandidateScope, list: any): Pro
 // ---------- Rotas ----------
 
 export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, need }: Deps): void {
+  const lockAndReloadAccess = async (c: Client, principal: Principal, permissions: Permission[]): Promise<Principal> => {
+    await lockUserAccessForWrite(c, principal.orgId);
+    const access = await loadUserAccess(c, principal.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive || permissions.some((permission) => !access.permissions.has(permission))) {
+      throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    }
+    return { ...principal, profile: { ...principal.profile, isMaster: access.isMaster }, permissions: access.permissions, contactView: access.contactView };
+  };
   // Listas: listar
   app.get<{ Querystring: Record<string, unknown> }>('/api/lst/lists', async (req) => {
     const p = await requireAuth(req);
@@ -673,9 +682,10 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
     need(p, 'contact.read');
     const id = uuidParam(req.params.id);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadAccess(c, p, ['lst.view', 'contact.read']);
       const list = await loadList(c, p.orgId, id);
       if (!list) throw new HttpError(404, 'not_found', 'Lista não encontrada');
-      return audiencePreview(c, p, list);
+      return audiencePreview(c, current, list);
     });
   });
 
@@ -1037,9 +1047,10 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
     const id = uuidParam(req.params.id);
     requireNotSentConfirmation(req.body);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadAccess(c, p, ['dsp.launch', 'lst.view']);
       const row = await loadCampaign(c, p.orgId, id, true);
       if (!row) throw new HttpError(404, 'not_found', 'Campanha não encontrada');
-      const result = await simulateCampaign(c, p, row);
+      const result = await simulateCampaign(c, current, row);
       return ({ ...campaignDetail(result.row), notSent: true, message: NOT_SENT_MESSAGE });
     });
   });
@@ -1063,6 +1074,7 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
     const lockKey = `dsp-launch:${p.orgId}:${p.userId}:${clientRequestId}`;
 
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadAccess(c, p, ['dsp.launch', 'lst.view']);
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [lockKey]);
       const prior = (await c.query<{ campaign_id: string; payload_hash: string }>(
         `SELECT campaign_id, payload_hash FROM public.dsp_launch_requests
@@ -1083,8 +1095,8 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
       if (!list) throw new HttpError(404, 'not_found', 'Lista não encontrada');
       if (list.status !== 'published') throw new HttpError(409, 'list_not_published', 'Somente lista publicada pode ser lançada');
       if (list.channel !== channel) throw new HttpError(409, 'channel_mismatch', 'Canal diferente do canal da lista');
-      const draft = await insertDraft(c, p, { listId: list.id, channel, name: nameOverride ?? list.name, sourceCampaignId: null, scheduleType: 'pontual', recurrenceFrequency: null });
-      const result = await simulateCampaign(c, p, draft);
+      const draft = await insertDraft(c, current, { listId: list.id, channel, name: nameOverride ?? list.name, sourceCampaignId: null, scheduleType: 'pontual', recurrenceFrequency: null });
+      const result = await simulateCampaign(c, current, draft);
       await c.query(
         `INSERT INTO public.dsp_launch_requests (organization_id, actor_user_id, client_request_id, payload_hash, campaign_id)
          VALUES ($1, $2, $3, $4, $5)`,
@@ -1139,16 +1151,17 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
     const state = optionalQuery(req.query, 'state', ['simulated_not_sent']);
     const { limit, offset } = parsePaging(req.query);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadAccess(c, p, ['dsp.recipients.view', 'contact.read']);
       const row = await loadCampaign(c, p.orgId, id);
       if (!row) throw new HttpError(404, 'not_found', 'Campanha não encontrada');
       // $4/$5 are LIMIT/OFFSET; keep visibility parameters after them.
-      const countVisible = contactVisibilitySql('ct',p.contactView,4,5);
-      const visible = contactVisibilitySql('ct',p.contactView,6,7);
+      const countVisible = contactVisibilitySql('ct',current.contactView,4,5);
+      const visible = contactVisibilitySql('ct',current.contactView,6,7);
       const count = (await c.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM public.dsp_campaign_candidates cand
           JOIN public.contacts ct ON ct.id=cand.contact_id AND ct.organization_id=cand.organization_id
           WHERE cand.organization_id = $1 AND cand.campaign_id = $2 AND ($3::text IS NULL OR cand.state = $3::text) AND ${countVisible}`,
-        [p.orgId, id, state,p.orgId,p.userId],
+        [current.orgId, id, state,current.orgId,current.userId],
       )).rows[0].n;
       const rows = (await c.query<any>(
         `SELECT ct.full_name, ct.phone_digits, ct.category, cand.channel, cand.state
@@ -1157,7 +1170,7 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
           WHERE cand.organization_id = $1 AND cand.campaign_id = $2 AND ($3::text IS NULL OR cand.state = $3::text) AND ${visible}
           ORDER BY ct.full_name, cand.id
           LIMIT $4 OFFSET $5`,
-        [p.orgId, id, state, limit, offset,p.orgId,p.userId],
+        [current.orgId, id, state, limit, offset,current.orgId,current.userId],
       )).rows;
       return {
         items: rows.map((r) => ({
