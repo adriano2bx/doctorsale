@@ -1,6 +1,6 @@
 # Guia de instalação do DoctorSale no EasyPanel
 
-> **Estado atual (2026-12-14).** Este é um guia técnico para avaliação isolada; não é aprovação para produção nem para o primeiro cliente. O primeiro cliente continua **NÃO LIBERADO**. Não use dados reais nem configure integrações externas antes dos gates em [`docs/readiness/2026-12-10-easypanel-package.md`](../../docs/readiness/2026-12-10-easypanel-package.md) e `docs/qa/PRODUCTION-READINESS-GAP-MAP.md` serem fechados e homologados.
+> **Estado atual (2026-12-16).** Este é um guia técnico para avaliação isolada; não é aprovação para produção nem para o primeiro cliente. O primeiro cliente continua **NÃO LIBERADO**. Não use dados reais nem configure integrações externas antes dos gates em [`docs/readiness/2026-12-10-easypanel-package.md`](../../docs/readiness/2026-12-10-easypanel-package.md) e `docs/qa/PRODUCTION-READINESS-GAP-MAP.md` serem fechados e homologados. O estado da origem pública também deve ser verificado; o candidato local não comprova qual imagem está servida.
 >
 > O bootstrap `customer` é apenas um mecanismo técnico para criar uma organização com os campos explicitamente fornecidos; não confirma identidade, classificação, contrato, base legal, perfis ou autorização de go-live. Integrações externas e canal simulado ficam desabilitados. Nunca reutilize segredos de outro ambiente.
 >
@@ -8,7 +8,7 @@
 
 ## 1. Pré-requisitos (bloqueantes)
 
-1. **Versionamento.** O repositório `adriano2bx/doctorsale` é público. Registre o SHA imutável que o painel buscará. Em 2026-12-14, `main` estava em `d5cd61570f767356c6ba91e914e8f789c7cc897e`; o candidato local de prontidão estava na branch `codex/prod-readiness-local`, commit `e84fba430fae600b2b7caf1538146a8127941af8`, dentro do PR #1 OPEN/DRAFT. Esse candidato não é uma versão aprovada para cliente. **Não há atualmente uma revisão/tag aprovada para go-live.** Os Dockerfiles e os guardas Compose foram validados localmente/na CI; isso não valida a integração do painel nem autoriza a instalação de cliente.
+1. **Versionamento.** O repositório `adriano2bx/doctorsale` é público. Registre o SHA imutável que o painel buscará. A branch `main` e o candidato `codex/prod-readiness-local` não são releases aprovadas para cliente. **Ainda não há revisão/tag/SHA de release aprovado para go-live.** Consulte PR #1 e o read-back atual do GitHub antes de selecionar código; não copie SHAs históricos deste guia. Os Dockerfiles e os guardas Compose foram validados localmente/na CI; isso não valida a integração do painel nem autoriza a instalação de cliente.
 2. **Git source.** Como o repositório é público, use a URL pública sem credencial de escrita. Se o EasyPanel exigir autenticação, configure apenas uma credencial de leitura no próprio painel. Não use `main` ou uma branch candidata para cliente até haver aprovação de go-live e SHA de release registrado.
 3. **Domínio e TLS no EasyPanel.** Um domínio HTTPS com certificado emitido pelo painel. A origem publicada deve bater exatamente com `PUBLIC_ORIGIN` (seção 4).
 4. **Geração de segredos fora do repositório.** Ver seção 5.
@@ -64,7 +64,7 @@ Variáveis que você preenche:
 | `DOCTORSALE_DB_MIGRATOR_PASSWORD` | Sim | Senha do papel `doctorsale_migrator` (dono do schema). |
 | `DOCTORSALE_DB_APP_PASSWORD` | Sim | Senha do papel `doctorsale_app` (usado pela API). |
 | `DOCTORSALE_LOGIN_THROTTLE_KEY` | Sim | Chave HMAC do limite de login: exatamente 64 caracteres hexadecimais. |
-| `DOCTORSALE_WEB_MODE` | Não | Valor compilado no frontend: `evaluation` por padrão; `customer` remove os avisos gerais de avaliação. O EasyPanel precisa receber essa variável durante a leitura/renderização do Compose. Sem ela, o build permanece em avaliação. |
+| `DOCTORSALE_WEB_MODE` | Não | Valor compilado no frontend: `evaluation` por padrão; `customer` remove somente os avisos gerais de avaliação. Isso não habilita integrações, não transforma módulos incompletos em funcionais e não autoriza dados reais nem go-live. O EasyPanel precisa receber essa variável durante a leitura/renderização do Compose. Sem ela, o build permanece em avaliação. |
 
 Variáveis **que não existem neste pacote**: `SEED_PASSWORD`, `DOCTORSALE_SEED`, `SEED_PASSWORD_FILE`. O seed é recusado com `NODE_ENV=production` (seção 9).
 
