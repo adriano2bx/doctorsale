@@ -1923,3 +1923,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Listagem/detalhe/timeline, aceite, mensagem simulada/resposta/entrega/retry e leitura/escrita de requisição agora revalidam grants/escopos sob lock transacional. Dados de saúde só são selecionados após revalidar `contact.sensitive.read`.
 - Parecer `docs/qa/CONVERSATION-READ-MESSAGE-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`, sem teste local dedicado. CI de `53f0e62` passou 5/5 nos runs push/PR `49764806494`/`49764818301`; não prova a interleaving específica.
 - Envio segue simulado; auditoria dos 262 handlers, GATE-03/04 e aceites externos permanecem abertos. Sem alteração em produção, merge ou deploy.
+
+## Transferências e notificações · revalidação contra revogação concorrente · 2026-12-16
+
+- Transferência, destinos elegíveis e leitura/marcação de notificações de transferência agora revalidam `conv.transfer`/`conv.view`, perfil ativo e escopos atuais sob lock compartilhado antes da consulta/mutação.
+- Parecer focal `docs/qa/CONVERSATION-TRANSFER-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática e `git diff --check`, sem teste local dedicado. CI pendente e sem prova específica da interleaving.
+- Auditoria dos 262 handlers e gates do primeiro cliente permanecem abertos; sem merge/deploy ou alterações em produção.

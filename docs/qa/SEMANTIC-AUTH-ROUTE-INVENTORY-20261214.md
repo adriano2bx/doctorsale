@@ -415,4 +415,8 @@ Catálogos de tags/motivos, mutações de tags e configuração de regras de Flo
 
 ### Conversas, mensagens e requisição · revogação concorrente · 2026-12-16
 
-Listagem/detalhe/timeline, aceite, mensagem simulada/resposta/entrega/retry e leitura/escrita da requisição revalidam grants e escopos sob lock transacional; campos de saúde são selecionados apenas após revalidar `contact.sensitive.read`. Parecer `docs/qa/CONVERSATION-READ-MESSAGE-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática, sem teste local dedicado e sem prova específica da interleaving. Envio permanece simulado; auditoria global continua incompleta.
+Listagem/detalhe/timeline, aceite, mensagens simuladas/resposta/inbound/entrega/retry e leitura/escrita da requisição revalidam grants e escopos sob lock transacional; campos de saúde são selecionados apenas após revalidar `contact.sensitive.read`. Parecer `docs/qa/CONVERSATION-READ-MESSAGE-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática, sem teste local dedicado e sem prova específica da interleaving. Envio permanece simulado; auditoria global continua incompleta.
+
+### Transferências e notificações · revogação concorrente · 2026-12-16
+
+Transferência, destinos elegíveis e leitura/marcação de notificações agora revalidam grants/visões/escopos sob lock dentro da transação. Parecer `docs/qa/CONVERSATION-TRANSFER-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática, sem teste local dedicado, CI pendente e sem prova específica da interleaving. Auditoria global continua incompleta.

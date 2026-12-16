@@ -2,11 +2,11 @@
 
 ## Escopo
 
-Rotas em `backend/src/app.ts`: listagem/detalhe/timeline de conversas; aceite; envio simulado de mensagem e resposta; atualização simulada de entrega e retry; leitura/escrita da requisição.
+Rotas em `backend/src/app.ts`: listagem/detalhe/timeline de conversas; aceite; envio simulado de mensagem, resposta e inbound; atualização simulada de entrega e retry; leitura/escrita da requisição.
 
 ## Alteração
 
-As rotas recarregam usuário ativo, perfil, grants, visão de conversa, permissões auxiliares e escopos de canais/filas sob lock compartilhado dentro da transação. Filtros `visibility()` passaram a usar essa autorização atual. O envio simulado recebe e revalida o grant específico (`conv.message` ou `conv.simulate`); leitura de requisição decide `contact.sensitive.read` depois da recarga e antes de selecionar dados de saúde; escrita exige grants atuais de requisição e dado sensível.
+As rotas recarregam usuário ativo, perfil, grants, visão de conversa, permissões auxiliares e escopos de canais/filas sob lock compartilhado dentro da transação. Filtros `visibility()` passaram a usar essa autorização atual. Envio/resposta/inbound/retry simulados recebem e revalidam os grants específicos; leitura de requisição decide `contact.sensitive.read` depois da recarga e antes de selecionar dados de saúde; escrita exige grants atuais de requisição e dado sensível.
 
 O modo de canal continua simulado e não envia mensagens externas. Nenhum grant, estado REC/PROP ou classificação funcional foi alterado.
 

@@ -1758,10 +1758,11 @@ export function buildApp(
     if (nc && !/^[0-9]{10,13}$/.test(newPhone)) bad('Telefone inválido');
 
     const attempt = async (): Promise<{ conversationId: string; reused: boolean; distributed: boolean }> => withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.simulate']);
       const q = (await c.query<{ channel_id: string }>(
         `SELECT q.channel_id FROM public.queues q
          WHERE q.id = $1 AND ($2::boolean OR q.channel_id = ANY($3::uuid[])) AND ($4::boolean OR q.id = ANY($5::uuid[]))`,
-        [queueId, p.permissions.has('channels.view_all'), p.channelIds, p.permissions.has('queues.view_all'), p.queueIds])).rows[0];
+        [queueId, current.permissions.has('channels.view_all'), current.channelIds, current.permissions.has('queues.view_all'), current.queueIds])).rows[0];
       if (!q) throw new HttpError(404, 'not_found', 'Fila não encontrada');
 
       let cid = contactId;
@@ -1770,26 +1771,26 @@ export function buildApp(
           throw new HttpError(404, 'not_found', 'Contato não encontrado');
         }
       } else {
-        await lockContactCreation(c,p.orgId);
+        await lockContactCreation(c,current.orgId);
         const existing = (await c.query<{ id: string }>('SELECT id FROM public.contacts WHERE phone_digits = $1', [newPhone])).rows[0];
         if (existing) cid = existing.id;
         else {
           if(nc&&!confirmNewContact) {
-            const matches=await findSimilarContacts(c,p,{fullName:newName,phone:newPhone});
-            if(matches.length) throw new HttpError(409,'similar_contact','Há contatos parecidos. Revise antes de criar outro cadastro.',{items:presentSimilarContacts(matches,p)});
+            const matches=await findSimilarContacts(c,current,{fullName:newName,phone:newPhone});
+            if(matches.length) throw new HttpError(409,'similar_contact','Há contatos parecidos. Revise antes de criar outro cadastro.',{items:presentSimilarContacts(matches,current)});
           }
-          const defaults = await contactQualificationDefaults(c,p.orgId);
-          const inboundRelationshipCode = p.orgType === 'saude' ? 'relationship.patient_prospect' : 'relationship.prospect';
+          const defaults = await contactQualificationDefaults(c,current.orgId);
+          const inboundRelationshipCode = current.orgType === 'saude' ? 'relationship.patient_prospect' : 'relationship.prospect';
           const inboundRelationship = (await c.query<{ name: string }>(
             `SELECT name FROM public.contact_qualification_options
              WHERE organization_id=$1 AND kind='relationship' AND system_code=$2 AND active`,
-            [p.orgId, inboundRelationshipCode])).rows[0];
+            [current.orgId, inboundRelationshipCode])).rows[0];
           if (!inboundRelationship) throw new HttpError(503, 'unavailable', 'Relacionamento potencial indisponível para novos contatos de entrada');
           cid = (await c.query<{ id: string }>(
             `INSERT INTO public.contacts (organization_id, full_name, phone_digits, status, relationship, category)
              VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-            [p.orgId, newName, newPhone, defaults.status, inboundRelationship.name, defaults.category])).rows[0].id;
-          await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'contact_created', objectType: 'contact', objectId: cid, detail: { by: 'inbound' } });
+            [current.orgId, newName, newPhone, defaults.status, inboundRelationship.name, defaults.category])).rows[0].id;
+          await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'contact_created', objectType: 'contact', objectId: cid, detail: { by: 'inbound' } });
         }
       }
 
@@ -1811,9 +1812,9 @@ export function buildApp(
         await c.query(
           `INSERT INTO public.contact_status_history (organization_id,contact_id,previous_status,new_status,reason,actor_user_id)
            VALUES ($1,$2,$3,$4,'Conversa iniciada pelo contato',NULL)`,
-          [p.orgId, cid, status.inactive_name, status.active_name],
+          [current.orgId, cid, status.inactive_name, status.active_name],
         );
-        await audit(c, { orgId: p.orgId, actorId: null, action: 'contact_status_auto_reactivated', objectType: 'contact', objectId: cid,
+        await audit(c, { orgId: current.orgId, actorId: null, action: 'contact_status_auto_reactivated', objectType: 'contact', objectId: cid,
           detail: { reason: 'Conversa iniciada pelo contato' } });
       }
 
@@ -1835,47 +1836,47 @@ export function buildApp(
                               AND ($4::boolean OR q.channel_id=ANY($5::uuid[]))
                               AND ($6::boolean OR q.id=ANY($7::uuid[])) THEN q.id END AS compatible_id
              FROM public.contacts ct LEFT JOIN public.queues q ON q.id=ct.preferred_queue_id AND q.organization_id=ct.organization_id
-            WHERE ct.id=$1 AND ct.organization_id=$2`, [cid, p.orgId, q.channel_id, p.permissions.has('channels.view_all'), p.channelIds,
-            p.permissions.has('queues.view_all'), p.queueIds])).rows[0];
+            WHERE ct.id=$1 AND ct.organization_id=$2`, [cid, current.orgId, q.channel_id, current.permissions.has('channels.view_all'), current.channelIds,
+            current.permissions.has('queues.view_all'), current.queueIds])).rows[0];
         if (preference?.compatible_id) effectiveQueueId = preference.compatible_id;
-        else if (preference?.preferred_queue_id) await audit(c, { orgId: p.orgId, actorId: null,
+        else if (preference?.preferred_queue_id) await audit(c, { orgId: current.orgId, actorId: null,
           action: 'contact_preferred_queue_not_applied', objectType: 'contact', objectId: cid,
           detail: { reason: 'incompatible_or_inactive' } });
         convId = (await c.query<{ id: string }>(
           `INSERT INTO public.conversations (organization_id, contact_id, channel_id, queue_id, status)
-           VALUES ($1, $2, $3, $4, 'fila') RETURNING id`, [p.orgId, cid, q.channel_id, effectiveQueueId])).rows[0].id;
+           VALUES ($1, $2, $3, $4, 'fila') RETURNING id`, [current.orgId, cid, q.channel_id, effectiveQueueId])).rows[0].id;
         await c.query(
           `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, label)
-           VALUES ($1, $2, 'aberta', 'Conversa aberta pelo canal simulado')`, [p.orgId, convId]);
+           VALUES ($1, $2, 'aberta', 'Conversa aberta pelo canal simulado')`, [current.orgId, convId]);
         const prior = Number((await c.query<{ n: string }>(
-          'SELECT count(*)::text AS n FROM public.contact_interactions WHERE organization_id=$1 AND contact_id=$2', [p.orgId,cid])).rows[0].n);
+          'SELECT count(*)::text AS n FROM public.contact_interactions WHERE organization_id=$1 AND contact_id=$2', [current.orgId,cid])).rows[0].n);
         const interactionNo = prior + 1;
         await c.query(
           `INSERT INTO public.contact_interactions (organization_id, contact_id, conversation_id, interaction_no)
-           VALUES ($1,$2,$3,$4)`, [p.orgId,cid,convId,interactionNo]);
+           VALUES ($1,$2,$3,$4)`, [current.orgId,cid,convId,interactionNo]);
         if (interactionNo === 1) {
           await c.query('UPDATE public.contacts SET first_contact_at=now(), first_contact_active=true WHERE id=$1', [cid]);
           await c.query(
             `INSERT INTO public.contact_first_contact_history (organization_id,contact_id,kind,conversation_id)
-             VALUES ($1,$2,'registered',$3)`, [p.orgId,cid,convId]);
+             VALUES ($1,$2,'registered',$3)`, [current.orgId,cid,convId]);
         } else if (interactionNo === 2) {
           const removed = await c.query(
             `UPDATE public.contacts SET first_contact_active=false, first_contact_removed_at=now()
              WHERE id=$1 AND first_contact_active=true RETURNING id`, [cid]);
           if (removed.rowCount) await c.query(
             `INSERT INTO public.contact_first_contact_history (organization_id,contact_id,kind,conversation_id)
-             VALUES ($1,$2,'second_interaction_removed',$3)`, [p.orgId,cid,convId]);
+             VALUES ($1,$2,'second_interaction_removed',$3)`, [current.orgId,cid,convId]);
         }
       }
       await c.query(
         `INSERT INTO public.messages (organization_id, conversation_id, direction, body) VALUES ($1, $2, 'entrada', $3)`,
-        [p.orgId, convId, body]);
+        [current.orgId, convId, body]);
       await c.query(
         `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, label)
-         VALUES ($1, $2, 'mensagem_entrada', 'Mensagem recebida')`, [p.orgId, convId]);
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'inbound_received', objectType: 'conversation', objectId: convId, detail: { count: 1 } });
+         VALUES ($1, $2, 'mensagem_entrada', 'Mensagem recebida')`, [current.orgId, convId]);
+      await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'inbound_received', objectType: 'conversation', objectId: convId, detail: { count: 1 } });
       const distributedTo = reused ? null : await distributeInbound(c, {
-        organizationId: p.orgId, conversationId: convId, channelId: q.channel_id, queueId: effectiveQueueId, defaultQueueId: queueId,
+        organizationId: current.orgId, conversationId: convId, channelId: q.channel_id, queueId: effectiveQueueId, defaultQueueId: queueId,
       });
       return { conversationId: convId, reused, distributed: distributedTo !== null };
     });
@@ -3054,18 +3055,19 @@ export function buildApp(
       observation = (b.observation as string).trim() || null;
       if (observation && [...observation].length > 500) bad('A observação deve ter até 500 caracteres');
     }
-    const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.transfer']);
+      const vis = visibility(current, 'c', 2);
       const conv = (await c.query<{ status: string; assigned_user_id: string | null; channel_id: string; queue_id: string }>(
         `SELECT c.status, c.assigned_user_id, c.channel_id, c.queue_id FROM public.conversations c
          WHERE c.id = $1 AND ${vis.sql} FOR UPDATE`, [id, ...vis.params])).rows[0];
       if (!conv) throw new HttpError(404, 'not_found', 'Recurso não encontrado');
-      if (conv.status !== 'em_atendimento' || conv.assigned_user_id !== p.userId) {
+      if (conv.status !== 'em_atendimento' || conv.assigned_user_id !== current.userId) {
         throw new HttpError(409, 'conversation_not_available', 'Só o agente atribuído pode transferir a conversa');
       }
       let upd: { status: string; version: number };
       if (targetUserId) {
-        if (targetUserId === p.userId) bad('Escolha outro agente de destino');
+        if (targetUserId === current.userId) bad('Escolha outro agente de destino');
         const t = await loadUserAccess(c, targetUserId);
         // O destino precisa enxergar a conversa depois de receber: ativo, perfil com visão e escopo de canal e fila.
         const eligible = !!t && t.userActive && t.profileActive && t.conversationView !== 'none' && t.permissions.has('conv.view')
@@ -3087,10 +3089,10 @@ export function buildApp(
       }
       await c.query(
         `INSERT INTO public.conversation_hidden (organization_id, conversation_id, user_id) VALUES ($1, $2, $3)
-         ON CONFLICT DO NOTHING`, [p.orgId, id, p.userId]);
+         ON CONFLICT DO NOTHING`, [p.orgId, id, current.userId]);
       const event = (await c.query<{ id: string }>(
         `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label, observation)
-         VALUES ($1, $2, 'transferida', $3, 'Conversa transferida', $4) RETURNING id`, [p.orgId, id, p.userId, observation])).rows[0];
+         VALUES ($1, $2, 'transferida', $3, 'Conversa transferida', $4) RETURNING id`, [p.orgId, id, current.userId, observation])).rows[0];
       if (targetUserId) {
         await c.query(
           `INSERT INTO public.conversation_transfer_notifications (organization_id, conversation_id, event_id, recipient_user_id)
@@ -3105,8 +3107,9 @@ export function buildApp(
   app.get('/api/conversation-transfer-notifications', async (req) => {
     const p = await requireAuth(req);
     need(p, 'conv.view');
-    const vis = visibility(p, 'c', 3);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.view']);
+      const vis = visibility(current, 'c', 3);
       const rows = (await c.query(
         `SELECT n.id, c.id AS conversation_id, ct.full_name AS contact_name, e.observation,
                 n.created_at, n.read_at
@@ -3116,7 +3119,7 @@ export function buildApp(
            JOIN public.conversation_events e ON e.id=n.event_id AND e.organization_id=n.organization_id
           WHERE n.organization_id=$1 AND n.recipient_user_id=$2 AND ${vis.sql}
           ORDER BY (n.read_at IS NULL) DESC,n.created_at DESC,n.id DESC LIMIT 50`,
-        [p.orgId, p.userId, ...vis.params])).rows;
+        [p.orgId, current.userId, ...vis.params])).rows;
       return { unreadCount: rows.filter((r) => !r.read_at).length, items: rows.map((r) => ({
         id: r.id, conversationId: r.conversation_id, contactName: r.contact_name,
         observation: r.observation ?? null, createdAt: r.created_at, readAt: r.read_at ?? null,
@@ -3128,13 +3131,14 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'conv.view');
     const id = uuidParam((req.params as Record<string, string>).id);
-    const vis = visibility(p, 'c', 4);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.view']);
+      const vis = visibility(current, 'c', 4);
       const row = (await c.query(
         `UPDATE public.conversation_transfer_notifications n SET read_at=COALESCE(read_at,now())
           WHERE n.id=$1 AND n.organization_id=$2 AND n.recipient_user_id=$3 AND EXISTS (
             SELECT 1 FROM public.conversations c WHERE c.id=n.conversation_id AND c.organization_id=n.organization_id AND ${vis.sql}
-          ) RETURNING n.id,n.read_at`, [id, p.orgId, p.userId, ...vis.params])).rows[0];
+          ) RETURNING n.id,n.read_at`, [id, p.orgId, current.userId, ...vis.params])).rows[0];
       if (!row) throw new HttpError(404, 'not_found', 'Notificação não encontrada');
       await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_transfer_notification_read', objectType: 'conversation_transfer_notification', objectId: row.id, detail: { count: 1 } });
       return { id: row.id, readAt: row.read_at };
@@ -3990,13 +3994,14 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'conv.transfer');
     const id = uuidParam((req.params as Record<string, string>).id);
-    const vis = visibility(p, 'c', 2);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.transfer']);
+      const vis = visibility(current, 'c', 2);
       const conv = (await c.query<{ channel_id: string; queue_id: string; status: string; assigned_user_id: string | null }>(
         `SELECT c.channel_id, c.queue_id, c.status, c.assigned_user_id FROM public.conversations c WHERE c.id = $1 AND ${vis.sql}`,
         [id, ...vis.params])).rows[0];
       if (!conv) throw new HttpError(404, 'not_found', 'Recurso não encontrado');
-      const others = (await c.query<{ id: string }>('SELECT id FROM public.users WHERE id <> $1 AND status = $2 ORDER BY full_name', [p.userId, 'ativo'])).rows;
+      const others = (await c.query<{ id: string }>('SELECT id FROM public.users WHERE id <> $1 AND status = $2 ORDER BY full_name', [current.userId, 'ativo'])).rows;
       const eligible: Array<{ id: string; name: string }> = [];
       for (const o of others) {
         const t = await loadUserAccess(c, o.id);

@@ -920,3 +920,7 @@ As oito leituras de Dashboard e as rotas de tags/motivos/regras Flow e encerrame
 ## Conversas e requisição · revogação concorrente · 2026-12-16
 
 Listagem/detalhe/timeline, aceite, mensagem simulada e leitura/escrita de requisição agora recarregam grants/escopos sob lock; `contact.sensitive.read` é revalidado antes de selecionar campos de saúde. Parecer `CONVERSATION-READ-MESSAGE-REVOCATION-RACE-REVIEW-20261216.md`. Revisão estática, CI pendente, sem teste local dedicado e sem prova específica da interleaving. Primeiro cliente segue NÃO LIBERADO.
+
+## Transferências · revogação concorrente · 2026-12-16
+
+Transferência de conversa, destinos elegíveis e notificações agora revalidam grants e escopos correntes sob lock transacional. Parecer `CONVERSATION-TRANSFER-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`. Revisão estática, CI pendente, sem teste local dedicado e sem prova específica da interleaving; não altera estado REC/PROP nem os gates do primeiro cliente.
