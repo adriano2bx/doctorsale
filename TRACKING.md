@@ -89,6 +89,12 @@
 
 # Tracking — DoctorSale
 
+## GitHub e CI da candidata · 2026-12-16
+
+- [x] Commit `487135b12215067a4d103a3ac6382a570362f472` enviado à branch `codex/prod-readiness-local`; PR #1 read-back OPEN/DRAFT, sem merge. Corpo reconciliado com o HEAD e gates atuais.
+- [x] CI push `49714061532` e PR `49714068997`: ambos 5/5 jobs, incluindo backend/PostgreSQL, frontend, guardas Compose, secret scan, scans OCI e proxy smoke.
+- [ ] A candidata segue NÃO LIBERADA ao primeiro cliente; checker semântico `false`, GATE-03/04 e gates de produto/privacidade/fornecedor/aceite continuam abertos. Não houve escrita no servidor.
+
 ## Recontagem do catálogo de permissões · 2026-12-16
 
 - [x] Checker atual: 71 chaves, 55 geralmente concedíveis, 15 indisponíveis, uma Master-only; zero referências inesperadas ausentes. Evidência e hashes em `docs/qa/PERMISSION-REFERENCE-CHECK-20261216.md`.

@@ -1,3 +1,9 @@
+## GitHub e CI da candidata · 2026-12-16
+
+- Commit documental `487135b12215067a4d103a3ac6382a570362f472` foi enviado para `codex/prod-readiness-local`. GitHub read-back: PR #1 OPEN/DRAFT, sem merge, base `main` em `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
+- CI do commit passou 5/5 jobs em push `49714061532` e pull request `49714068997`; backend/PostgreSQL, frontend, Compose guards, secret scan, builds/scans OCI e proxy smoke concluídos com sucesso.
+- O corpo do PR foi reconciliado com esse HEAD, recibos e evidências de dependências/permissões. Isso não altera o status de liberação: revisão semântica global, GATE-03/04 e demais gates de cliente continuam abertos. Servidor/EasyPanel/DNS/banco/volumes intocados.
+
 ## Recontagem do catálogo de permissões · 2026-12-16
 
 - Checker atual: 71 chaves declaradas, 55 geralmente concedíveis, 15 indisponíveis e uma Master-only; zero referências inesperadas ausentes. Relatório `docs/qa/PERMISSION-REFERENCE-CHECK-20261216.md` corrige fotografia anterior 70/54, preservada como histórica.
