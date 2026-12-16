@@ -15,7 +15,7 @@ import { HttpError, withTenant } from './db.js';
 import { PERMISSION_CATALOG, type Permission } from './permissions.js';
 import type { AppConfig } from './config.js';
 import type { Principal } from './app.js';
-import { contactVisibilitySql } from './access-scope.js';
+import { contactVisibilitySql, loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 
 interface Deps {
   pool: pg.Pool;
@@ -835,6 +835,23 @@ export async function moveOpenFlowByConversionTag(
 // ---------- Rotas ----------
 
 export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, need, visibility }: Deps): void {
+  async function lockAndLoadFlowRead(c: Client, p: Principal): Promise<Principal> {
+    await lockUserAccessForWrite(c, p.orgId);
+    const access = await loadUserAccess(c, p.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive || !access.permissions.has('flow.view')) forbidden();
+    return {
+      ...p,
+      profile: { ...p.profile, isMaster: access.isMaster },
+      permissions: access.permissions,
+      conversationView: access.conversationView,
+      contactView: access.contactView,
+      channelIds: access.channels.map((x) => x.id),
+      queueIds: access.queues.map((x) => x.id),
+      scope: { channels: access.channels, queues: access.queues },
+    };
+  }
+
   // ----- Configuração -----
 
   app.get('/api/flows/config', async (req) => {
@@ -1100,40 +1117,42 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const contactId = rawContactId ? uuidValue(rawContactId, 'contactId') : undefined;
     const companyId = rawCompanyId ? uuidValue(rawCompanyId, 'companyId') : undefined;
     if (contactId || companyId) need(p, 'contact.read');
-    const scope = requestedScope(p, single(qs, 'scope'));
     const limit = limitValue(single(qs, 'limit'));
-    const P = new Params();
-    const where: string[] = [`f.organization_id = ${P.add(p.orgId)}`];
-    if (kind) where.push(`f.kind = ${P.add(kind)}`);
-    if (definitionId) where.push(`f.definition_id = ${P.add(uuidValue(definitionId, 'definitionId'))}::uuid`);
-    if (stageId) where.push(`f.stage_id = ${P.add(uuidValue(stageId, 'stageId'))}::uuid`);
-    if (status) where.push(`f.status = ${P.add(status)}`);
-    if (contactId) where.push(`f.contact_id = ${P.add(uuidValue(contactId, 'contactId'))}::uuid`);
-    if (companyId) where.push(`f.company_id = ${P.add(uuidValue(companyId, 'companyId'))}::uuid`);
-    if (tagId) {
-      where.push(`EXISTS (SELECT 1 FROM public.flow_tags ft WHERE ft.organization_id = f.organization_id
-        AND ft.flow_id = f.id AND ft.tag_id = ${P.add(uuidValue(tagId, 'tagId'))}::uuid)`);
-    }
-    where.push(visibleSql(scope, 'f', p.userId, P));
-    const { sql } = cardSelect(p, false, P);
     return tx(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, p);
+      if ((contactId || companyId) && !current.permissions.has('contact.read')) forbidden();
+      const scope = requestedScope(current, single(qs, 'scope'));
+      const P = new Params();
+      const where: string[] = [`f.organization_id = ${P.add(current.orgId)}`];
+      if (kind) where.push(`f.kind = ${P.add(kind)}`);
+      if (definitionId) where.push(`f.definition_id = ${P.add(uuidValue(definitionId, 'definitionId'))}::uuid`);
+      if (stageId) where.push(`f.stage_id = ${P.add(uuidValue(stageId, 'stageId'))}::uuid`);
+      if (status) where.push(`f.status = ${P.add(status)}`);
+      if (contactId) where.push(`f.contact_id = ${P.add(uuidValue(contactId, 'contactId'))}::uuid`);
+      if (companyId) where.push(`f.company_id = ${P.add(uuidValue(companyId, 'companyId'))}::uuid`);
+      if (tagId) {
+        where.push(`EXISTS (SELECT 1 FROM public.flow_tags ft WHERE ft.organization_id = f.organization_id
+          AND ft.flow_id = f.id AND ft.tag_id = ${P.add(uuidValue(tagId, 'tagId'))}::uuid)`);
+      }
+      where.push(visibleSql(scope, 'f', current.userId, P));
+      const { sql } = cardSelect(current, false, P);
       // A caller must be allowed to see the linked record itself; otherwise companyId/contactId
       // would act as an existence oracle for Flows attached to hidden CRM records.
       if (contactId && !(await c.query(
         `SELECT 1 FROM public.contacts ct WHERE ct.organization_id=$1 AND ct.id=$2
-         AND ${contactVisibilitySql('ct',p.contactView,3,4)}`,[p.orgId,contactId,p.orgId,p.userId])).rowCount) notFound();
+         AND ${contactVisibilitySql('ct',current.contactView,3,4)}`,[current.orgId,contactId,current.orgId,current.userId])).rowCount) notFound();
       if (companyId && !(await c.query(
         `SELECT 1 FROM public.companies co WHERE co.organization_id=$1 AND co.id=$2
-         AND ${contactVisibilitySql('co',p.contactView,3,4)}`,[p.orgId,companyId,p.orgId,p.userId])).rowCount) notFound();
+         AND ${contactVisibilitySql('co',current.contactView,3,4)}`,[current.orgId,companyId,current.orgId,current.userId])).rowCount) notFound();
       const rows = (await c.query(
         `${sql} WHERE ${where.join(' AND ')} ORDER BY f.updated_at DESC, f.id DESC LIMIT ${limit + 1}`, P.values)).rows;
       const page = rows.slice(0, limit);
-      const tags = await loadTags(c, p.orgId, page.map((r) => r.id));
+      const tags = await loadTags(c, current.orgId, page.map((r) => r.id));
       return {
         scope,
         limit,
         hasMore: rows.length > limit,
-        items: page.map((r) => presentCard(r, p, false, tags.get(r.id) ?? [])),
+        items: page.map((r) => presentCard(r, current, false, tags.get(r.id) ?? [])),
       };
     });
   });
@@ -1337,7 +1356,10 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const p = await requireAuth(req);
     need(p, 'flow.view');
     const id = uuidParam((req.params as { id: string }).id);
-    return tx(pool, p.orgId, (c) => flowDetail(c, p, id));
+    return tx(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, p);
+      return flowDetail(c, current, id);
+    });
   });
 
   app.patch('/api/flows/:id', async (req) => {
