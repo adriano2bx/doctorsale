@@ -2168,3 +2168,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Reconciliar análise da rota pública e migration 0062 com execução da suíte backend completa em CI Node 22/PostgreSQL 16: push `49680026936`, PR `49680038071`, ambos 5/5.
 - [x] Registrar tentativa local Node 20 interrompida por SIGSEGV sem contabilizar como aprovação.
 - [ ] Revisão global e gates de primeiro cliente continuam abertos.
+
+## Checklist atribuído em Minhas Tarefas · 2026-12-15
+
+- [x] Adicionado teste PostgreSQL para usuário sem `flow.view` com checklist atribuído: mostra somente item atribuído, título do Flow mascarado e detalhe segue `403`.
+- [x] CI do commit `1312593`: push `49681638033` e PR `49681647375`, ambos 5/5 jobs; backend Node 22/PostgreSQL, frontend, guardas Compose, secret scan e builds/scans OCI verdes.
+- [x] Parecer `docs/qa/FLOW-TASK-ASSIGNED-CHECKLIST-AUTH-REVIEW-20261215.md`; branch e PR #1 atualizados.
+- [ ] Auditoria semântica global e gates externos de primeiro cliente continuam abertos; servidor/EasyPanel intocados.

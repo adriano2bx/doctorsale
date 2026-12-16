@@ -267,6 +267,10 @@ Na busca textual de `backend/src/email-queue.ts`, a correspondência pelo nome d
 
 No HEAD documental `fc325bfa7eba21a5b94c2a5a0557a30ce4449474`, revisei estaticamente as quatro rotas `GET/PUT /api/me/presence` e `GET/POST /api/conversation-transfer-notifications*`. Presença está limitada ao ator, tenant e `conv.message`; avisos filtram tenant, destinatário e visibilidade atual da conversa, e a marcação de leitura não aceita IDs de outro usuário. Migration 0088 reforça RLS/FKs tenant-scoped. Não identifiquei bypass neste recorte; não executei testes. O parecer `docs/qa/PRESENCE-TRANSFER-NOTIFICATIONS-AUTH-REVIEW-20261215.md` documenta limites, inclusive texto livre da observação. A contagem AST continua 260 registros sem alteração de rotas desde `efff846`; a revisão semântica global permanece incompleta.
 
+### Adendo 2026-12-15 · checklist atribuído e `flow.view`
+
+O teste de matriz sem `flow.view` antes cobria somente ausência de atribuições. Adicionado caso sintético em CI: o usuário vê em Minhas Tarefas somente o item explicitamente atribuído, com `flowTitle` mascarado; `GET /api/flows/:id` continua 403. Alinhado a D-02/FLW-08/FLW-15. Nenhuma mudança de runtime. CI commit `1312593`, push `49681638033` e PR `49681647375` verdes. Esse recorte não altera o marcador global `semantic_authorization_reviewed:false` nem encerra a revisão das 260 rotas.
+
 ## Atualização · CONV-32 criação automática de Flow no encerramento · 2026-12-15
 
 A leitura de `GET /api/conversations/:id/close-flow-preview` e `POST /api/conversations/:id/close` encontrou um bypass que não constava nas famílias examinadas: `conv.close` permitia escolher etapa e responsável do Flow sem as permissões `flow.move`/`flow.assign`, e a prévia enumerava todos os usuários ativos e etapas abertas do modelo. Corrigido em `33a357b`: a prévia não enumera escolhas; estágio e responsável são determinados pela regra e overrides divergentes retornam 403 `flow_assignment_unavailable`. API/PostgreSQL 2/2 e Chrome sintético 3/3; CI push/PR `49678295535`/`49678301917`, ambos 5/5. Relatório `docs/qa/CONV32-FLOW-ASSIGNMENT-AUTH-REVIEW-20261215.md`.
