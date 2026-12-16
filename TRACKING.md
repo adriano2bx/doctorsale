@@ -2275,3 +2275,11 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Confirmado caminho de saturação: 10.000 slugs/e-mails sintéticos únicos podem esgotar a tabela antes da existência da conta; `/login` então falha fechado com 503 geral até o sweep.
 - [x] Parecer QA, plano e relatório de segurança atualizados; sem teste de carga ou alteração de infraestrutura.
 - [ ] Homologar rate limit por origem no proxy confiável, proteção contra bypass do origin e alerta/monitoramento. GATE-03 e primeiro cliente bloqueados.
+
+## Runner local de QA · colisão de recursos · 2026-12-15
+
+- [x] Encontrado conflito real: defaults `doctorsale-verify*` já existiam no Docker local, incluindo projeto ativo e volume persistente.
+- [x] `scripts/verify-local.sh` recusa containers, volumes ou redes do projeto escolhido antes de criar evidência/segredos ou chamar Compose; teste fake Docker prova os três caminhos.
+- [x] `sh -n` e `scripts/test-release-guards.sh` passaram (21 casos); preflight real default recusou com código 2. Só consultas read-only ao daemon; nenhum recurso existente alterado.
+- [x] Parecer `docs/qa/QA-RUNNER-ISOLATION-GUARD-20261215.md`.
+- [ ] Suíte E2E ampla não executada: host local tem 205 containers existentes e 3.3 GiB disponíveis; CI recente do código já é verde. Primeiro cliente permanece NÃO LIBERADO pelos gates externos e de produto.

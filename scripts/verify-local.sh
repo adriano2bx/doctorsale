@@ -33,7 +33,7 @@ QA_BUILD="${DOCTORSALE_QA_BUILD:-1}"
 QA_BACKEND_SUBNET="${DOCTORSALE_QA_BACKEND_SUBNET:-10.254.182.0/24}"
 QA_EDGE_SUBNET="${DOCTORSALE_QA_EDGE_SUBNET:-10.254.183.0/24}"
 
-refuse() { echo "RECUSADO antes de qualquer comando Docker: $1" >&2; exit 2; }
+refuse() { echo "RECUSADO no preflight de isolamento: $1" >&2; exit 2; }
 case "$QA_PROJECT" in ''|*[!a-z0-9_-]*) refuse "projeto QA inválido ($QA_PROJECT); use minúsculas, dígitos, _ ou -";; esac
 case "$QA_VOLUME" in ''|*[!a-z0-9_-]*) refuse "volume QA inválido ($QA_VOLUME); use minúsculas, dígitos, _ ou -";; esac
 [ "$QA_PROJECT" != "$MAIN_PROJECT" ] || refuse "o projeto $MAIN_PROJECT é o stack principal"
@@ -47,6 +47,25 @@ case "$QA_PORT" in ''|*[!0-9]*) refuse "porta QA não numérica ($QA_PORT)";; es
 [ "$QA_PORT" != "$MAIN_PORT" ] || refuse "a porta $MAIN_PORT pertence ao stack principal"
 [ "$QA_BUILD" = "0" ] || [ "$QA_BUILD" = "1" ] || refuse "DOCTORSALE_QA_BUILD deve ser 0 ou 1"
 [ "$QA_BACKEND_SUBNET" != "$QA_EDGE_SUBNET" ] || refuse "sub-redes QA backend/edge precisam ser diferentes"
+
+# A configuração isolada ainda poderia reutilizar estado de uma execução anterior com o mesmo nome.
+# Recusar qualquer colisão antes de criar segredos/evidências ou executar Compose.
+docker info >/dev/null 2>&1 || refuse "não foi possível confirmar o daemon Docker"
+PROJECT_CONTAINERS=$(docker ps -aq --filter "label=com.docker.compose.project=$QA_PROJECT") \
+  || refuse "não foi possível verificar containers do projeto QA $QA_PROJECT"
+[ -z "$PROJECT_CONTAINERS" ] || refuse "o projeto QA $QA_PROJECT já possui containers; escolha um nome exclusivo"
+EXISTING_VOLUMES=$(docker volume ls --format '{{.Name}}') \
+  || refuse "não foi possível verificar volumes Docker"
+printf '%s\n' "$EXISTING_VOLUMES" | grep -Fxq -- "$QA_VOLUME" \
+  && refuse "o volume QA $QA_VOLUME já existe; escolha um nome exclusivo"
+printf '%s\n' "$EXISTING_VOLUMES" | grep -Fxq -- "$QA_PRODUCT_FILES_VOLUME" \
+  && refuse "o volume de arquivos QA $QA_PRODUCT_FILES_VOLUME já existe; escolha um nome exclusivo"
+EXISTING_NETWORKS=$(docker network ls --format '{{.Name}}') \
+  || refuse "não foi possível verificar redes Docker"
+printf '%s\n' "$EXISTING_NETWORKS" | grep -Fxq -- "${QA_PROJECT}_backend" \
+  && refuse "a rede ${QA_PROJECT}_backend já existe; escolha um nome de projeto exclusivo"
+printf '%s\n' "$EXISTING_NETWORKS" | grep -Fxq -- "${QA_PROJECT}_edge" \
+  && refuse "a rede ${QA_PROJECT}_edge já existe; escolha um nome de projeto exclusivo"
 
 RUN="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="$ROOT/artifacts/qa/$RUN"

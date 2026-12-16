@@ -1671,3 +1671,7 @@ Revisão estática de `access-policy.ts`, `access-scope.ts`, `need()`/`loadPrinc
 ## GATE-03 · saturação do limitador de login · 2026-12-16
 
 Revisão estática da rota e migration 0041 encontrou bloqueador de disponibilidade: max_keys=10.000, chaves por slug/e-mail criadas antes do lookup da conta; saturação produz 503 fail-closed a todos até o sweep. Quatro slots por processo limitam verificação de senha, não criação de chaves. Não há limiter confiável por origem no Nginx observado, e cabeçalhos não confiáveis não podem definir IP do ator. Parecer `docs/qa/LOGIN-THROTTLE-CAPACITY-REVIEW-20261216.md`; nenhum teste de carga foi executado. GATE-03 permanece aberto até rate limit no edge/proxy homologado, proteção contra bypass ao origin e monitoramento; servidor intocado.
+
+## Runner local de QA · colisão de projeto/recursos · 2026-12-15
+
+O Docker local já possuía containers ativos e volume para o projeto padrão `doctorsale-verify`. `scripts/verify-local.sh` poderia reutilizá-los no próximo `up`. O runner agora consulta o daemon em modo somente leitura e recusa projeto, volume ou redes Compose existentes antes de criar evidências/segredos ou executar Compose. Testes negativos do guard: 21/21; preflight real recusou o projeto padrão com código 2. Nenhum container, volume, rede ou serviço foi alterado. Evidência `docs/qa/QA-RUNNER-ISOLATION-GUARD-20261215.md`. Primeiro cliente segue NÃO LIBERADO pelos gates funcionais, semânticos, hosting, privacidade e aceite.
