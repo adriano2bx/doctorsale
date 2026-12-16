@@ -1856,3 +1856,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Listagem, leitura por conversa, criação e edição agora recarregam grants e escopos efetivos de filas sob lock transacional antes da operação; estado `queues.view_all` e `visibility()` também atuais.
 - Parecer estático `docs/qa/CONV24-COMPANY-QUICK-REPLIES-AUTHORIZATION-RACE-REVIEW-20261216.md`; nenhum teste local dedicado; CI deste diff pendente e sem prova específica da corrida.
 - Rótulo PARCIAL e decisão de produto sobre `{protocolo}` preservados. Auditoria global e primeiro cliente seguem não liberados; produção intocada.
+## CTT-22 · revogação concorrente em documentos privados · 2026-12-16
+
+- Tipos, listagens, metadados, bytes, exclusão e etapas de upload agora revalidam usuário/perfil/grants/`contact_view` sob lock; preParsing, preflight, pendência S3 e finalização após scanner/storage cobertos. Compensação de arquivo/objeto existente preservada.
+- Parecer estático `docs/qa/CTT22-DOCUMENT-ACCESS-REVOCATION-RACE-REVIEW-20261216.md`; `git diff --check` passou; testes locais não adicionados/executados. CI do diff pendente e sem prova específica da corrida.
+- CTT-22 continua PARCIAL pelos gates de S3/antimalware/OCR/retenção/privacidade. Auditoria global e primeiro cliente continuam NÃO LIBERADOS. Sem mudança remota.

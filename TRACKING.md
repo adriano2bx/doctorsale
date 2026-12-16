@@ -2465,3 +2465,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Atualizar parecer, gap map e inventário mantendo decisão de produto pendente.
 - [ ] Nenhum teste local dedicado; CI `cd822c1` passou 5/5 no push `49740433094` e PR `49740436236`, sem demonstração específica da interleaving.
 - [ ] Revisão global e primeiro cliente não liberados; servidor/EasyPanel/DNS/banco/volumes sem mudança.
+## CTT-22 · revogação concorrente em documentos privados · 2026-12-16
+- [x] Revalidar grants e `contact_view` sob lock em documentos/types, leitura e exclusão; revalidar preParsing, preflight, registro pendente e finalização do upload.
+- [x] Registrar parecer e atualizar gap map/inventário, preservando compensação local/S3 e gates atuais.
+- [ ] Revisão estática, sem testes locais; CI pendente e não prova a interleaving upload/download.
+- [ ] CTT-22 PARCIAL; primeiro cliente não liberado; nenhum servidor/EasyPanel/DNS/banco/volume foi alterado.
