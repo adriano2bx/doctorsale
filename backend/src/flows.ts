@@ -835,11 +835,11 @@ export async function moveOpenFlowByConversionTag(
 // ---------- Rotas ----------
 
 export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, need, visibility }: Deps): void {
-  async function lockAndLoadFlowRead(c: Client, p: Principal): Promise<Principal> {
+  async function lockAndLoadFlowRead(c: Client, p: Principal, required: Permission = 'flow.view'): Promise<Principal> {
     await lockUserAccessForWrite(c, p.orgId);
     const access = await loadUserAccess(c, p.userId);
     if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
-    if (!access.profileActive || !access.permissions.has('flow.view')) forbidden();
+    if (!access.profileActive || !access.permissions.has(required)) forbidden();
     return {
       ...p,
       profile: { ...p.profile, isMaster: access.isMaster },
@@ -857,7 +857,10 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
   app.get('/api/flows/config', async (req) => {
     const p = await requireAuth(req);
     need(p, 'flow.view');
-    return tx(pool, p.orgId, (c) => configSnapshot(c, p));
+    return tx(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, p);
+      return configSnapshot(c, current);
+    });
   });
 
   app.post('/api/flow-definitions', async (req, reply) => {
@@ -1204,12 +1207,13 @@ export function registerFlowRoutes(app: FastifyInstance, { pool, requireAuth, ne
     const p = await requireAuth(req);
     need(p, 'flow.create');
     return tx(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadFlowRead(c, p, 'flow.create');
       const definitions = (await c.query(
         `SELECT d.id, d.kind, d.name FROM public.flow_definitions d
-         WHERE d.organization_id = $1 AND d.active ORDER BY d.kind, lower(d.name), d.id`, [p.orgId])).rows;
+         WHERE d.organization_id = $1 AND d.active ORDER BY d.kind, lower(d.name), d.id`, [current.orgId])).rows;
       const stages = (await c.query(
         `SELECT id, definition_id, name, position FROM public.flow_stages
-         WHERE organization_id = $1 AND active AND role = 'open' ORDER BY position, id`, [p.orgId])).rows;
+         WHERE organization_id = $1 AND active AND role = 'open' ORDER BY position, id`, [current.orgId])).rows;
       return { definitions: definitions.map((d) => ({
         id: d.id, kind: d.kind, name: d.name,
         stages: stages.filter((s) => s.definition_id === d.id).map((s) => ({ id: s.id, name: s.name, position: s.position, active: true, role: 'open' })),
