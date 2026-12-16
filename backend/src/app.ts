@@ -8,7 +8,7 @@ import {
   CONTACT_VIEW_LABELS, CONTACT_VIEWS, CONVERSATION_VIEW_LABELS, CONVERSATION_VIEWS, PERMISSION_CATALOG, PERMISSIONS,
   type ContactView, type ConversationView, type Permission, isContactView, isConversationView, isPermission,
 } from './permissions.js';
-import { contactVisibilitySql, loadUserAccess } from './access-scope.js';
+import { contactVisibilitySql, loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 import {
   CONVERSATION_VIEW_ORDER, viewLevelAllowed, assertPermissionAvailable, validatePermissionGrant, validateGrantablePermissions, validateMasterOnlyPermissionGrants, validateViewGrant, validateContactViewGrant,
   validateScopeAssignment, validateNoInvisibleMembersExpansion,
@@ -2373,11 +2373,19 @@ export function buildApp(
 
   async function validatePreferredQueue(c: pg.PoolClient, p: Principal, id: string | null | undefined) {
     if (id === undefined || id === null) return;
+    // Principal was loaded before this write transaction. Lock and reload every
+    // authorization source so a direct or group scope revocation cannot race the
+    // preferred-queue check and contact write.
+    await lockUserAccessForWrite(c, p.orgId);
+    const access = await loadUserAccess(c, p.userId);
+    if (!access?.userActive || !access.profileActive || !access.permissions.has('contact.write')) {
+      throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    }
     const row = (await c.query<{ id: string }>(
       `SELECT q.id FROM public.queues q
         WHERE q.id=$1 AND q.organization_id=$2 AND q.active AND q.kind='entrada'
           AND ($3::boolean OR q.channel_id=ANY($4::uuid[])) AND ($5::boolean OR q.id=ANY($6::uuid[]))`,
-      [id, p.orgId, p.permissions.has('channels.view_all'), p.channelIds, p.permissions.has('queues.view_all'), p.queueIds])).rows[0];
+      [id, p.orgId, access.permissions.has('channels.view_all'), access.channels.map((x) => x.id), access.permissions.has('queues.view_all'), access.queues.map((x) => x.id)])).rows[0];
     if (!row) throw new HttpError(404, 'not_found', 'Fila preferencial não encontrada');
   }
 
@@ -3372,6 +3380,10 @@ export function buildApp(
     const g = groupInput((req.body ?? {}) as Record<string, unknown>);
     try {
       const card = await withTenant(pool, p.orgId, async (c) => {
+        await c.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || $1::text, 0))",
+          [p.orgId],
+        );
         await checkGroupRefs(c, g);
         // Equipe membership changes contact visibility for profiles with contact_view=group.
         // Only a principal with organization-wide contact visibility may administer it.
@@ -3405,6 +3417,10 @@ export function buildApp(
     const g = groupInput((req.body ?? {}) as Record<string, unknown>);
     try {
       return await withTenant(pool, p.orgId, async (c) => {
+        await c.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || $1::text, 0))",
+          [p.orgId],
+        );
         const currentGroup = (await c.query<{ is_equipe: boolean }>(
           'SELECT is_equipe FROM public.access_groups WHERE id = $1 FOR UPDATE', [id])).rows[0];
         if (!currentGroup) {

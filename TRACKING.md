@@ -1,7 +1,8 @@
 ## CTT-18 / CONV-09 · corrida de autorização da fila preferencial · 2026-12-16
-- [x] Revisar opções, criação e edição de contatos: escopo é carregado antes da transação de escrita; fila revogada durante a janela pode ser aceita com principal desatualizado. Parecer focal em `docs/qa/CONTACT-PREFERRED-QUEUE-AUTHORIZATION-RACE-REVIEW-20261216.md`.
-- [ ] Implementar serialização comum para uso de grants e mutações de grant direto/grupo/perfil; cobrir TOCTOU por PostgreSQL em regressões diretas e por grupo antes de fechar.
-- [ ] CTT-18/CONV-09 e primeiro cliente continuam NÃO LIBERADOS; sem mudança no servidor/EasyPanel.
+- [x] Revisar opções, criação e edição; o uso de grants carregados antes da transação permitia TOCTOU em revogação direta ou por grupo. Parecer focal `docs/qa/CONTACT-PREFERRED-QUEUE-AUTHORIZATION-RACE-REVIEW-20261216.md`.
+- [x] `validatePreferredQueue` toma lock advisory compartilhado `doctorsale:access-users:<org>` e relê o acesso efetivo; mutações de usuário/perfil/grupo tomam lock exclusivo até commit.
+- [x] Regressões PostgreSQL direta/por grupo passaram dentro do E2E 11/11; locks e retorno 404 observados, sem contato criado. Unitário 1/1, typecheck e E2E base 115/115 passaram. Stack QA e volumes próprios removidos; nenhum outro projeto afetado. Primeiro ensaio de row-lock foi substituído por advisory lock por falta de privilégio no runtime.
+- [ ] Aguardar CI Node 22. Suíte local `contact-search` Node 20 sofreu SIGSEGV de Argon2 e não foi aceita como evidência funcional. CTT-18/CONV-09 e primeiro cliente seguem parciais/não liberados pelos demais gates; servidor/EasyPanel intocados.
 
 ## Hosting público · read-back 2026-12-16 01:57 UTC
 - [x] Consultas sem sessão: `/` HTTP/2 200, página de avaliação com noindex; `/api/health/ready` HTTP/2 200, schema `0058_dsp_campaign_permanent_gate`, HSTS ausente, Cloudflare cf-ray registrados no parecer público.

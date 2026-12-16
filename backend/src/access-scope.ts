@@ -47,6 +47,18 @@ export function contactVisibilitySql(alias: string, view: ContactView, organizat
 
 type Client = Pick<pg.PoolClient, 'query'>;
 
+/**
+ * Serialize authorization-sensitive writes against profile/user/group scope
+ * administration. Access updates take the exclusive transaction lock with this
+ * exact key; business writes take its shared form and hold it through commit.
+ */
+export async function lockUserAccessForWrite(c: Client, organizationId: string): Promise<void> {
+  await c.query(
+    "SELECT pg_advisory_xact_lock_shared(hashtextextended('doctorsale:access-users:' || $1::text, 0))",
+    [organizationId],
+  );
+}
+
 /** Carrega o acesso efetivo. Retorna null se o usuário não existe na organização (RLS já limita ao tenant). */
 export async function loadUserAccess(c: Client, userId: string): Promise<UserAccess | null> {
   const u = (await c.query<{

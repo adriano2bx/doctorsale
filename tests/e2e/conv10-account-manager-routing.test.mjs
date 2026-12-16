@@ -22,7 +22,7 @@
 //     node --test --test-concurrency=1 tests/e2e/conv10-account-manager-routing.test.mjs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
@@ -70,6 +70,38 @@ verifyDisposableEnvironment();
 function psql(sql) {
   return execFileSync('docker', ['exec', '-i', testDbContainer, 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'doctorsale', '-tAc', sql],
     { encoding: 'utf8' }).trim();
+}
+function holdRevocation(sql) {
+  const child = spawn('docker', ['exec', '-i', testDbContainer, 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'doctorsale', '-At']);
+  let output = '';
+  let error = '';
+  const ready = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('revogação sintética não confirmou o lock')), 5000);
+    child.stdout.on('data', (chunk) => {
+      output += chunk.toString();
+      if (output.includes('REVOCATION_LOCK_HELD')) { clearTimeout(timer); resolve(); }
+    });
+    child.stderr.on('data', (chunk) => { error += chunk.toString(); });
+    child.on('error', reject);
+  });
+  const done = new Promise((resolve, reject) => child.on('close', (code) => {
+    if (code === 0) resolve();
+    else reject(new Error(`revogação sintética falhou (${code}): ${error.slice(0, 300)}`));
+  }));
+  child.stdin.write(`BEGIN; ${sql}; SELECT 'REVOCATION_LOCK_HELD';\n`);
+  let released = false;
+  return { ready, done, release: () => { if (!released) { released = true; child.stdin.end('COMMIT;\n'); } } };
+}
+async function waitForAuthorizationLockWait() {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    const waiting = psql(`SELECT count(*) FROM pg_stat_activity
+      WHERE wait_event_type='Lock' AND query ILIKE '%pg_advisory_xact_lock_shared%'
+        AND query ILIKE '%doctorsale:access-users:%'`);
+    if (Number(waiting) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error('requisição da API não aguardou o lock compartilhado de autorização');
 }
 const lit = (v) => `'${String(v).replace(/'/g, "''")}'`;
 
@@ -312,6 +344,46 @@ test('CONV-09 · fila fora do escopo não aparece no catálogo nem pode ser atri
   assert.equal(options.data.items.some((q) => q.id === ids.preferencial), false);
   const contact = await createContact(cookies.agenteA, `Contato sintético ${randomUUID().slice(0, 8)}`, null, ids.preferencial);
   assert.equal(contact.status, 404, `fila sem escopo deve parecer inexistente (${contact.raw.slice(0, 160)})`);
+});
+
+test('CONV-09 · revogação direta de fila serializa com cadastro de fila preferencial', async () => {
+  psql(`INSERT INTO public.user_queues (organization_id,user_id,queue_id)
+        VALUES (${lit(ids.orgA)},${lit(ids.agenteA)},${lit(ids.preferencial)}) ON CONFLICT DO NOTHING`);
+  const name = `Corrida direta sintética ${randomUUID()}`;
+  const revocation = holdRevocation(`SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || ${lit(ids.orgA)}::text, 0)); DELETE FROM public.user_queues WHERE user_id=${lit(ids.agenteA)} AND queue_id=${lit(ids.preferencial)}`);
+  try {
+    await revocation.ready;
+    const request = createContact(cookies.agenteA, name, null, ids.preferencial);
+    await waitForAuthorizationLockWait();
+    revocation.release();
+    const response = await request;
+    await revocation.done;
+    assert.equal(response.status, 404, `fila revogada durante a requisição deve ser recusada (${response.raw.slice(0, 160)})`);
+    assert.equal(psql(`SELECT count(*) FROM public.contacts WHERE organization_id=${lit(ids.orgA)} AND full_name=${lit(name)}`), '0');
+  } finally {
+    revocation.release();
+    await revocation.done.catch(() => undefined);
+  }
+});
+
+test('CONV-09 · revogação por grupo serializa com cadastro de fila preferencial', async () => {
+  psql(`INSERT INTO public.group_queues (organization_id,group_id,queue_id)
+        VALUES (${lit(ids.orgA)},${lit(ids.groupA)},${lit(ids.preferencial)}) ON CONFLICT DO NOTHING`);
+  const name = `Corrida grupo sintética ${randomUUID()}`;
+  const revocation = holdRevocation(`SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || ${lit(ids.orgA)}::text, 0)); SELECT id FROM public.access_groups WHERE id=${lit(ids.groupA)} FOR UPDATE; DELETE FROM public.group_queues WHERE group_id=${lit(ids.groupA)} AND queue_id=${lit(ids.preferencial)}`);
+  try {
+    await revocation.ready;
+    const request = createContact(cookies.agenteA, name, null, ids.preferencial);
+    await waitForAuthorizationLockWait();
+    revocation.release();
+    const response = await request;
+    await revocation.done;
+    assert.equal(response.status, 404, `fila removida do grupo durante a requisição deve ser recusada (${response.raw.slice(0, 160)})`);
+    assert.equal(psql(`SELECT count(*) FROM public.contacts WHERE organization_id=${lit(ids.orgA)} AND full_name=${lit(name)}`), '0');
+  } finally {
+    revocation.release();
+    await revocation.done.catch(() => undefined);
+  }
 });
 
 test('CONV-10 · gerente de conta offline deixa atendimento aguardando na fila padrão', async () => {

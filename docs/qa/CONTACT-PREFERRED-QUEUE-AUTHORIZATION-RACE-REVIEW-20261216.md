@@ -8,17 +8,17 @@ Revisão estática de `GET /api/contact-preferred-queue-options`, `POST /api/con
 
 Os handlers exigem `contact.write`, isolam consultas/escritas pelo tenant e restringem filas ativas de entrada com o `channelIds` e `queueIds` carregados no início da requisição. As opções de UI também aplicam esse escopo.
 
-**Falha concorrente a corrigir:** o principal e seus escopos são carregados numa transação anterior à transação do handler. Se um administrador revogar o vínculo direto ou de grupo após `requireAuth` e antes de `validatePreferredQueue`, a transação ainda usa os IDs antigos e aceita gravar a fila preferencial em `contacts`. O `withTenant` e o lock da linha do contato não sincronizam revogação de escopo com essa gravação. O risco é uma atribuição não autorizada de fila; a conversa subsequente revalida acesso ao roteamento, mas isso não torna válida a gravação indevida no contato.
+**Correção local:** antes de aceitar uma fila preferencial, a transação de criação/edição toma o advisory transaction lock compartilhado `doctorsale:access-users:<org>` e relê o acesso efetivo. As mutações de usuários/perfis já tomavam a forma exclusiva desse lock; criação/edição de grupos agora também a toma. Uma revogação anterior à leitura é aplicada; uma revogação concorrente aguarda o commit da gravação. O lock serializa apenas grants dentro da organização e só é tomado por escritas que atribuem uma fila preferencial.
 
-O check também consulta os IDs do principal já materializados, portanto repetir o mesmo check não fecha uma revogação concorrente ocorrida durante o handler. Uma correção completa precisa definir uma serialização comum entre leitura/uso dos grants e mutações de grants diretos, grupos, associação de membros, grupos ativos e permissões de perfil; manter o lock até commit; e cobrir revogações diretas e por grupo com regressões PostgreSQL determinísticas. Não foi feita uma alteração parcial que pudesse dar falsa garantia.
+Foi acrescentada regressão E2E PostgreSQL determinística para revogação de fila por vínculo direto e por grupo: cada caso mantém a transação administrativa e o lock exclusivo abertos, inicia a criação com sessão autenticada já ativa, confirma que a requisição aguarda o lock compartilhado, libera a revogação e espera 404 sem cadastro de contato. O teste usa organização e dados sintéticos isolados. O script QA agora inclui essa regressão.
 
 ## Evidência e limites
 
-- `requireAuth` chama `loadPrincipal`; este usa `withTenant` próprio e retorna arrays `channelIds`/`queueIds`.
-- `POST/PATCH /api/contacts` chamam `validatePreferredQueue` mais tarde, em transação separada, parametrizando esses arrays previamente carregados.
-- A administração altera vínculos em handlers próprios; não foi encontrado um lock compartilhado comum com essas gravações de contato.
-- Esta é uma revisão estática de uma família e uma falha a validar/corrigir; não conclui a auditoria semântica global, não demonstra exploração em sistema servido e não altera requisitos ou grants.
+- `POST/PATCH /api/contacts` mantém contrato aprovado: fila fora do tenant, inativa, incompatível ou fora do escopo continua respondendo 404.
+- O primeiro ensaio QA isolado expôs que o runtime não tem privilégio `UPDATE` para `SELECT ... FOR SHARE`; a abordagem foi descartada antes de commit. A implementação usa agora advisory locks já usados pelo código de administração. O primeiro stack próprio foi removido com seus próprios volumes e redes; nenhum recurso de outro projeto foi alterado.
+- Teste unitário do lock compartilhado 1/1, typecheck e `node --check` do E2E passaram. Bateria E2E base 115/115. Regressão `conv10-account-manager-routing.test.mjs` passou 11/11 em PostgreSQL descartável, incluindo os dois interleavings; dados sintéticos e volumes próprios foram removidos ao encerrar o stack. Node local 20 provocou SIGSEGV ao importar Argon2 em `contact-search.test.ts`; CI suportada usa Node 22.
+- Esta correção cobre a fila preferencial destas duas rotas; não conclui a auditoria semântica global, não demonstra comportamento em sistema servido e não altera requisitos ou grants.
 
 ## Estado
 
-CTT-18/CONV-09 permanecem **PARCIAIS** para primeiro cliente até fechamento e teste do TOCTOU. `semantic_authorization_reviewed:false`; primeiro cliente **NÃO LIBERADO**. PR permanece OPEN/DRAFT. Sem deploy, servidor, EasyPanel, permissões, migrações, dados reais ou serviços existentes alterados.
+CTT-18/CONV-09 têm correção local e regressão PostgreSQL verde; aguardam CI Node 22 no commit e continuam **PARCIAIS** para primeiro cliente pelo restante da auditoria global. `semantic_authorization_reviewed:false`; primeiro cliente **NÃO LIBERADO**. PR permanece OPEN/DRAFT. Sem deploy, servidor, EasyPanel, permissões, migrações, dados reais ou serviços existentes alterados.

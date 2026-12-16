@@ -1,8 +1,8 @@
 ## CTT-18 / CONV-09 · corrida de autorização da fila preferencial · 2026-12-16
 
-- Revisão estática encontrou TOCTOU: `requireAuth` carrega canais/filas numa transação separada e `POST/PATCH /api/contacts` usa esses IDs mais tarde para validar a fila preferencial. Revogação direta ou por grupo nesse intervalo pode deixar gravar uma fila que já saiu do escopo.
-- Nenhuma correção parcial foi aplicada. Fechamento exige serialização compartilhada entre gravação de contato e mutações de vínculo/perfil/grupo, locks até commit e regressões PostgreSQL de revogação direta e por grupo. Parecer `docs/qa/CONTACT-PREFERRED-QUEUE-AUTHORIZATION-RACE-REVIEW-20261216.md`.
-- Auditoria é focal/estática; `semantic_authorization_reviewed:false`, CTT-18/CONV-09 e primeiro cliente continuam PARCIAIS/NÃO LIBERADOS. Servidor/EasyPanel/serviços existentes intocados.
+- Revisão encontrou TOCTOU entre escopo carregado por `requireAuth` e escrita de fila preferencial. `validatePreferredQueue` toma o lock advisory compartilhado de autorização e relê o acesso efetivo na transação da gravação; mutações de usuários, perfis e grupos tomam o lock exclusivo até o commit.
+- Regressão E2E `conv10-account-manager-routing.test.mjs` passou 11/11 em PostgreSQL descartável, incluindo revogações direta e por grupo que esperam no lock e respondem 404 sem criar contato. Teste unitário do lock 1/1, typecheck e bateria E2E base 115/115 passaram. CI Node 22 ainda pendente. Primeiro ensaio apontou falta de privilégio do runtime para `SELECT FOR SHARE`; descartado e substituído por advisory lock. Stack QA próprio e volumes/redes removidos; nenhum outro projeto alterado. A suíte contact-search Node 20 SIGSEGV ao carregar Argon2 não foi aceita como teste funcional.
+- Parecer `docs/qa/CONTACT-PREFERRED-QUEUE-AUTHORIZATION-RACE-REVIEW-20261216.md`. Escopo focal; `semantic_authorization_reviewed:false`; CTT-18/CONV-09 e primeiro cliente PARCIAIS/NÃO LIBERADOS até CI/E2E verde. Servidor/EasyPanel/serviços existentes intocados.
 
 ## Hosting público · rechecagem somente leitura · 2026-12-16 01:57 UTC
 
