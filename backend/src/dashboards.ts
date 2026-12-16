@@ -2,7 +2,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { HttpError, withTenant } from './db.js';
-import { contactVisibilitySql } from './access-scope.js';
+import { contactVisibilitySql, loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 import { PERMISSION_CATALOG, type Permission } from './permissions.js';
 import type { Principal } from './app.js';
 import { visibility } from './app.js';
@@ -266,10 +266,34 @@ export function funnelBands(rows: FunnelStageRow[], withValue: boolean) {
 export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAuth, need, visibility: vis }: Deps): void {
   const needDashboardPage = (p: Principal, ...pages: Permission[]) => {
     need(p, 'dashboard.view');
-    if (!pages.some((page) => p.permissions.has(page))) {
+    if (!pages.some((page) => hasPermission(p, page))) {
       throw new HttpError(403, 'forbidden', 'Acesso negado');
     }
   };
+  const withDashboardAccess = <T>(
+    principal: Principal,
+    pages: Permission[],
+    required: Permission[],
+    fn: (c: pg.PoolClient, current: Principal) => Promise<T>,
+  ) => withTenant(pool, principal.orgId, async (c) => {
+    await lockUserAccessForWrite(c, principal.orgId);
+    const access = await loadUserAccess(c, principal.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    const current: Principal = {
+      ...principal,
+      profile: { ...principal.profile, isMaster: access.isMaster },
+      permissions: access.permissions,
+      conversationView: access.conversationView,
+      contactView: access.contactView,
+      channelIds: access.channels.map((x) => x.id),
+      queueIds: access.queues.map((x) => x.id),
+      scope: { channels: access.channels, queues: access.queues },
+    };
+    needDashboardPage(current, ...pages);
+    for (const permission of required) need(current, permission);
+    return fn(c, current);
+  });
   // DSB-01: Atendimento quick view (TME, TMA, Entradas, Encerrados, Pendentes)
   app.get('/api/dashboards/attendance', async (req) => {
     const p = await requireAuth(req);
@@ -293,7 +317,8 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
     }
     if (agentId && !UUID.test(agentId)) throw new HttpError(400, 'validation_error', 'UUID inválido');
 
-    return withTenant(pool, p.orgId, async (c) => {
+    return withDashboardAccess(p, ['dashboard.quick.view', 'dashboard.attendance.view'], ['conv.view'], async (c, p) => {
+      if (p.conversationView === 'none') throw new HttpError(403, 'forbidden', 'Acesso negado');
       const v = vis(p, 'c', 2);
       const baseWhere = `c.organization_id=$1 AND ${v.sql}`;
       const baseParams = [p.orgId, ...v.params];
@@ -518,7 +543,8 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
     }
     if (agentId && !UUID.test(agentId)) throw new HttpError(400, 'validation_error', 'UUID inválido');
 
-    return withTenant(pool, p.orgId, async (c) => {
+    return withDashboardAccess(p, ['dashboard.quick.view', 'dashboard.attendance.view'], ['conv.view'], async (c, p) => {
+      if (p.conversationView === 'none') throw new HttpError(403, 'forbidden', 'Acesso negado');
       const v = vis(p, 'c', 2);
       const baseWhere = `c.organization_id=$1 AND ${v.sql}`;
       const baseParams = [p.orgId, ...v.params];
@@ -623,7 +649,8 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
     }
     if (agentId && !UUID.test(agentId)) throw new HttpError(400, 'validation_error', 'UUID inválido');
 
-    return withTenant(pool, p.orgId, async (c) => {
+    return withDashboardAccess(p, ['dashboard.quick.view', 'dashboard.attendance.view'], ['conv.view'], async (c, p) => {
+      if (p.conversationView === 'none') throw new HttpError(403, 'forbidden', 'Acesso negado');
       const v = vis(p, 'c', 2);
       const baseWhere = `c.organization_id=$1 AND ${v.sql}`;
       const baseParams = [p.orgId, ...v.params];
@@ -741,7 +768,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
     const to = parseIsoDate((params.to ?? '') as string);
     if (from >= to) throw new HttpError(400, 'validation_error', 'from deve ser menor que to');
 
-    return withTenant(pool, p.orgId, async (c) => {
+    return withDashboardAccess(p, ['dashboard.quick.view'], ['contact.read'], async (c, p) => {
       const newLeadsRow = (
         await c.query<{ count: number }>(
           `SELECT COUNT(DISTINCT con.id)::integer AS count
@@ -775,9 +802,8 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
     const to = parseIsoDate((params.to ?? '') as string);
     if (from >= to) throw new HttpError(400, 'validation_error', 'from deve ser menor que to');
 
-    const canValue = hasPermission(p, 'flow.value.view');
-
-    return withTenant(pool, p.orgId, async (c) => {
+    return withDashboardAccess(p, ['dashboard.quick.view', 'dashboard.sales.view'], ['flow.view'], async (c, p) => {
+      const canValue = hasPermission(p, 'flow.value.view');
       const b = salesBase(p, from, to);
       const created = b.inPeriod('created_at');
       const closed = b.inPeriod('closed_at');
@@ -870,7 +896,7 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
       throw new HttpError(400, 'validation_error', 'Intervalo grande demais para o bucket escolhido: reduza o período ou use dia ou mês');
     }
 
-    return withTenant(pool, p.orgId, async (c) => {
+    return withDashboardAccess(p, ['dashboard.quick.view'], ['flow.view'], async (c, p) => {
       const buckets = await opportunitySeriesRows(c, p, from, to, size);
       const prior = await opportunitySeriesRows(c, p, priorFrom, priorTo, size);
       return {
@@ -903,9 +929,8 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
     const to = parseIsoDate((params.to ?? '') as string);
     if (from >= to) throw new HttpError(400, 'validation_error', 'from deve ser menor que to');
 
-    const canValue = hasPermission(p, 'flow.value.view');
-
-    return withTenant(pool, p.orgId, async (c) => {
+    return withDashboardAccess(p, ['dashboard.sales.view'], ['flow.view'], async (c, p) => {
+      const canValue = hasPermission(p, 'flow.value.view');
       const b = salesBase(p, from, to);
       const limitRef = b.add(limit + 1);
       const offsetRef = b.add(offset);
@@ -973,7 +998,8 @@ export function registerDashboardRoutes(app: FastifyInstance, { pool, requireAut
       throw new HttpError(400, 'validation_error', 'definitionId deve ser UUID');
     }
 
-    return withTenant(pool, p.orgId, async (c) => {
+    return withDashboardAccess(p, ['dashboard.sales.view'], ['flow.view'], async (c, p) => {
+      if (withValue && !hasPermission(p, 'flow.value.view')) throw new HttpError(403, 'forbidden', 'Acesso negado');
       const b = salesBase(p, from, to);
       const defFilter = definitionId ? `AND f.definition_id = ${b.add(definitionId)}::uuid` : '';
       const valueCols = withValue

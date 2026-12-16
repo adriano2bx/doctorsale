@@ -404,3 +404,7 @@ Listagem e edição administrativa revalidam `access.manage`; leitura por conver
 ### CTT-27 · importação, exportação e ações em lote · 2026-12-16
 
 As rotas CSV e bulk revalidam grants de ação e `contact_view` sob lock antes de consultar ou gravar. Parecer `docs/qa/CTT27-CONTACT-OPERATIONS-AUTHORIZATION-RACE-REVIEW-20261216.md`; classificação e permissões permanecem sem mudança.
+
+### Dashboards · revogação concorrente · 2026-12-16
+
+As oito rotas atuais de `backend/src/dashboards.ts` recarregam usuário/perfil/grants/visões/escopos sob lock compartilhado dentro da transação e revalidam gates de página e domínio antes de consultar. Exposição monetária é determinada pelo grant atual. Parecer focal `docs/qa/DASHBOARD-AUTHORIZATION-REVIEW-20261214.md`; revisão estática, sem teste local dedicado e sem prova específica da interleaving. `semantic_authorization_reviewed:false` permanece até revisão integral e independente dos 262 handlers.

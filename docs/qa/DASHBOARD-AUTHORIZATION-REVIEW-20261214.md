@@ -17,3 +17,9 @@ Não identifiquei bypass de autorização nas rotas revisadas. Não executei tes
 ## Limites e status
 
 O vínculo LST→Flow ainda não existe, então a parcela correspondente do bloco de Vendas permanece indisponível e não deve ser interpretada como zero. Esta revisão não avalia semântica de indicadores, exportação, UI, páginas futuras, privilégio mínimo do banco ou o restante dos handlers. `semantic_authorization_reviewed` permanece `false`; este resultado focal não libera o primeiro cliente. Sem alteração funcional, deploy ou acesso a servidor.
+
+## Adendo · revogação concorrente · 2026-12-16
+
+As oito rotas foram atualizadas para recarregar usuário ativo, perfil, permissões grantable, visão e escopos dentro da transação, sob o lock compartilhado usado pelas alterações administrativas de acesso. Os grants de página e domínio são revalidados antes da consulta. Atendimento/rankings/séries também revalidam `conversationView`; Conversão usa `contactView` atual; Vendas calcula a exposição monetária com os grants recarregados e o funil revalida `flow.value.view` dentro da transação. A intenção é serializar essas leituras com revogações concorrentes.
+
+Revisão estática do diff e `git diff --check`; nenhum teste local foi adicionado ou executado. As suites existentes e o CI não provam por si só uma interleaving específica de revogação. A auditoria global de 262 handlers, validação independente, gates GATE-03/04 e aceites do cliente continuam abertos; o primeiro cliente segue NÃO LIBERADO. Sem deploy ou alteração remota.

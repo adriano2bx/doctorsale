@@ -1905,3 +1905,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Parecer focal `docs/qa/FLOW-CRM-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; nenhum teste local foi adicionado/executado e a suíte não prova a interleaving.
 - Reconciliação atual: PR #1 OPEN/DRAFT, base `d5cd615`; CI do código `2b0810c`, do parecer `339b85a`, do TRACKING `b256b24` e do estado deste registro passou 5/5 em push/PR. Orca e catálogo do portfólio são reconciliados ao final desta rodada; sem merge/deploy/alterações remotas.
 - CTT-19 mantém o status existente; `semantic_authorization_reviewed:false`, auditoria dos 262 handlers e gates GATE-03/04/cliente continuam abertos. Sem merge/deploy ou alterações em produção.
+
+## Dashboards · revalidação durante revogação concorrente · 2026-12-16
+
+- As oito leituras de dashboard recarregam acesso efetivo sob lock compartilhado dentro da transação e revalidam grants de página/domínio antes das consultas. Visão de conversas/contatos e acesso a valores monetários vêm do estado atual.
+- Parecer focal atualizado em `docs/qa/DASHBOARD-AUTHORIZATION-REVIEW-20261214.md`; inventário semântico reconciliado. Revisão estática e `git diff --check`; nenhum teste local adicionado/executado e a suíte existente não prova a interleaving.
+- `semantic_authorization_reviewed:false`, gates GATE-03/04 e aceites do primeiro cliente continuam abertos. Sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.

@@ -2513,3 +2513,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar parecer e atualizar gap map/inventário mantendo CTT-23 PARCIAL.
 - [x] CI `07b2ca3` passou 5/5 no PR `49750518167`; `3342960` passou 5/5 no push/PR `49751244622`/`49751252438`. Revisão estática, sem teste local dedicado, e suíte não prova a interleaving.
 - [ ] Revisão semântica global, GATE-03/04 e gates externos do primeiro cliente permanecem abertos; produção intocada.
+
+## Dashboards · revalidação durante revogação concorrente · 2026-12-16
+- [x] Recarregar grants, perfil, visões e escopos sob lock compartilhado nas oito leituras; revalidar acesso de página/domínio e grant monetário atual.
+- [x] Atualizar parecer e inventário semântico preservando estados do produto e `semantic_authorization_reviewed:false`.
+- [x] Revisão estática e `git diff --check`; sem teste local dedicado. CI ainda pendente e não provará por si só a interleaving.
+- [ ] Auditoria dos 262 handlers, GATE-03/04 e gates de cliente continuam abertos; sem alterações de produção.
