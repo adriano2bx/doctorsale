@@ -1963,6 +1963,7 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - O CI de `b31441a` identificou duas falhas: teste de startup sem a migration 0093, e pins Alpine `r32` indisponíveis no build web (índice atual `r34`).
 - A verificação do tenant reservado agora roda apenas em modo `customer`; teste de runtime declara explicitamente modo `evaluation`, compatível com seu fixture sem a migration 0093. Atualizados pins do frontend para `r34`.
-- Correção no commit `a198505`; CI de push `49930342809` passou 5/5 jobs (backend/PostgreSQL, frontend, Compose, containers/SBOM e secret scan). CI de PR `49930351779` estava em execução no momento do registro.
+- Correção no commit `a198505`; CI push/PR `49930342809`/`49930351779` passou 5/5 jobs cada (backend/PostgreSQL, frontend, Compose, containers/SBOM e secret scan).
+- Reconciliação atual `bbfc0cf`: CI push/PR `49930881854`/`49930889365` também passou 5/5 jobs cada.
 - `git diff --check` limpo. Testes/build locais não executados; validação foi feita pelo CI GitHub.
 - PR #1 permanece OPEN/DRAFT; nenhum deploy, merge ou alteração no servidor.
