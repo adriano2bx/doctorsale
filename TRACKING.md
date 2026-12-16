@@ -2500,3 +2500,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar parecer focal e reconciliar inventário/gap map sem mudar status dos requisitos.
 - [x] CI `01ecf65` passou 5/5 no push `49747825943` e PR `49747834241`; nenhum teste local adicionado/executado e CI não prova interleaving específica.
 - [ ] Revisão semântica global e aceites externos do primeiro cliente continuam abertos; servidor/EasyPanel/DNS/banco/volumes intocados.
+
+## Leituras principais e histórico de Contatos · 2026-12-16
+- [x] Revalidar grants e `contact_view` sob lock em cartão, busca e históricos de contato; os campos sensíveis usam acesso efetivo atual.
+- [x] Registrar parecer e atualizar gap map/inventário mantendo CTT-23 PARCIAL.
+- [x] CI `07b2ca3` passou 5/5 no PR `49750518167`; revisão estática, sem teste local dedicado, e suíte não prova a interleaving.
+- [ ] Revisão semântica global, GATE-03/04 e gates externos do primeiro cliente permanecem abertos; produção intocada.

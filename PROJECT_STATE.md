@@ -1891,3 +1891,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Tipos, listagens, metadados, bytes, exclusão e etapas de upload agora revalidam usuário/perfil/grants/`contact_view` sob lock; preParsing, preflight, pendência S3 e finalização após scanner/storage cobertos. Compensação de arquivo/objeto existente preservada.
 - Parecer estático `docs/qa/CTT22-DOCUMENT-ACCESS-REVOCATION-RACE-REVIEW-20261216.md`; `git diff --check` passou; testes locais não adicionados/executados. CI do diff pendente e sem prova específica da corrida.
 - CTT-22 continua PARCIAL pelos gates de S3/antimalware/OCR/retenção/privacidade. Auditoria global e primeiro cliente continuam NÃO LIBERADOS. Sem mudança remota.
+
+## Leituras principais e histórico de Contatos · 2026-12-16
+
+- `GET /api/contacts/:id`, `POST /api/contacts/search` e históricos de status, alteração, primeiro contato e consentimento agora recarregam acesso efetivo e `contact_view` sob lock compartilhado dentro da transação. Cartão, busca sensível e campos de histórico usam grants atuais.
+- Parecer `docs/qa/CONTACT-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática, `git diff --check` limpo. Nenhum teste local adicionado/executado. CI do commit `07b2ca3` passou 5/5 no PR `49750518167`, sem prova específica da interleaving.
+- CTT-23 permanece PARCIAL; `semantic_authorization_reviewed:false`, GATE-03/04 e primeiro cliente NÃO LIBERADO. PR #1 OPEN/DRAFT; sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.

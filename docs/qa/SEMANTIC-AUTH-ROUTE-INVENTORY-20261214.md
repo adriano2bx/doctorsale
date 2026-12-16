@@ -359,6 +359,10 @@ As quatro rotas administrativas em `activity-types.ts` foram comparadas a C-08/M
 
 Timeline de contato, tipos e atividades revalidam grants, `contact_view` e escopo de conversas sob lock antes de ler fontes pessoais/sensíveis. Parecer `docs/qa/CTT20-21-PRIVATE-TIMELINE-ACTIVITY-READ-REVALIDATION-20261216.md`; CI do código `01ecf65` passou 5/5 em push/PR `49747825943`/`49747834241`. A suíte não prova a interleaving; CTT-20/21 mantêm PARCIAL e revisão semântica global permanece `false`.
 
+### Contatos · leituras principais e histórico · 2026-12-16
+
+`GET /api/contacts/:id`, `POST /api/contacts/search` e históricos de status, alterações, primeiro contato e consentimento agora recarregam usuário/perfil/grants/`contact_view` sob lock compartilhado antes da leitura. Cartão e busca sensível respeitam o grant efetivo. Parecer `docs/qa/CONTACT-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI PR do commit `07b2ca3` passou 5/5 (`49750518167`). Revisão focal estática, não comprova a interleaving nem conclui `semantic_authorization_reviewed`.
+
 ### Canais, filas e distribuição · revogação concorrente · 2026-12-16
 
 As seis mutações de configuração em `channels.ts` agora adquirem o lock compartilhado de autorização, recarregam usuário/perfil/grants e escopos atuais de canais/filas dentro da transação e só então verificam permissão e escopo, preservando lock até commit. Abrange distribuição de grupo, horário geral, capacidade, edição de canal, criação de fila e edição de fila. Parecer atualizado `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`. Revisão estática; nenhum teste adicionado ou executado localmente. `semantic_authorization_reviewed:false` permanece.
