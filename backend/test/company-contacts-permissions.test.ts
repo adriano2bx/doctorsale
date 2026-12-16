@@ -93,6 +93,8 @@ test('card da empresa mascara telefone dos contatos vinculados', async () => {
   const fullPhone = '11987654321';
   const client = {
     query: async (sql: string) => {
+      if (sql.includes('FROM public.users u JOIN public.access_profiles p')) return { rows: [{ id: USER_ID, full_name: 'Usuário sintético', status: 'ativo', profile_id: 'perfil-sintetico', profile_name: 'Perfil sintético', is_master: false, profile_active: true, conversation_view: 'none', contact_view: 'all' }], rowCount: 1 };
+      if (sql.includes('FROM public.access_profile_permissions')) return { rows: [{ permission: 'contact.read' }], rowCount: 1 };
       if (sql.startsWith('SELECT co.*,u.full_name AS manager_name')) return { rows: [{
         id: COMPANY_ID, name: 'Empresa sintética', legal_name: 'Empresa sintética LTDA', cnpj_digits: '87654321000195',
         state_registration: null, municipal_registration: null, company_size: null, phone_digits: null,
