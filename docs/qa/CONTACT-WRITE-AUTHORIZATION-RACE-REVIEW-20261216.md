@@ -12,6 +12,6 @@ A resposta de duplicidade só inclui nome/ID se o acesso atual tem `contact.read
 
 ## Evidência e limites
 
-Revisão estática e `git diff --check`; nenhum teste local foi adicionado ou executado. O CI do commit anterior `8e1f7a9` passou (push/PR 5/5); o CI do novo candidato, que inclui a lista de filas e a gravação profissional com o principal atualizado, ainda precisa rodar. A suíte existente não demonstra especificamente corrida entre revogação e leitura/gravação. Este recorte não cobre busca, importação/exportação, demais históricos nem os 262 handlers integralmente.
+Revisão estática e `git diff --check`; nenhum teste local foi adicionado ou executado. O CI do commit anterior `8e1f7a9` passou (push/PR 5/5); o commit `5aa77e0` passou CI push/PR 5/5 (runs `49771634118`/`49771647948`). A suíte existente não demonstra especificamente corrida entre revogação e leitura/gravação. Este recorte não cobre busca, importação/exportação, demais históricos nem os 262 handlers integralmente.
 
 Dados de saúde continuam protegidos pelo grant e organização existentes; não houve alteração de permissões ou requisitos. Sem merge, deploy ou mudança remota. `semantic_authorization_reviewed:false` permanece.

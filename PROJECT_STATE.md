@@ -1941,5 +1941,5 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Criação/edição de contatos, gerente de contas, fila preferencial, contatos semelhantes, duplicidade e cartão após gravação agora usam grants/visão/escope atual. Duplicidade só revela nome/ID no `contact_view` atual, e consulta CPF somente com grant sensível atual. O pre-handler de IDs também usa a visão atual.
 - Organização, unidades/departamentos e catálogo de tipos de atividade revalidam seus grants atuais sob lock dentro da transação.
-- Pareceres `docs/qa/CONTACT-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md` e `docs/qa/ORG-ACTIVITY-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática, sem testes locais. CI de `8e1f7a9` passou 5/5 em push/PR; o novo candidato aguarda CI, que não provará especificamente interleavings.
+- Pareceres `docs/qa/CONTACT-WRITE-AUTHORIZATION-RACE-REVIEW-20261216.md` e `docs/qa/ORG-ACTIVITY-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática, sem testes locais. CI de `8e1f7a9` passou 5/5 em push/PR; o commit integrado `5aa77e0` passou CI push/PR 5/5 (`49771634118`/`49771647948`), sem provar especificamente interleavings.
 - Auditoria dos 262 handlers, GATE-03/04 e aceites do primeiro cliente continuam abertos; servidor/EasyPanel/DNS/banco/volumes intocados.

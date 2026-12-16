@@ -2549,5 +2549,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## Contatos e catálogos de organização · autorização concorrente · 2026-12-16
 - [x] Atualizar gravações e pre-handler de contatos para usar o principal efetivo; duplicidade respeita `contact_view` e grant sensível atual.
 - [x] Revalidar `org.view`/`org.manage` e `access.view`/`access.manage` na organização, departamentos/unidades e tipos de atividade dentro da transação.
-- [x] Pareceres focal, inventário e estado atualizados; revisão estática e sem testes locais. CI de `8e1f7a9` passou 5/5 em push/PR; novo candidato aguardando CI.
+- [x] Pareceres focal, inventário e estado atualizados; revisão estática e sem testes locais. CI de `8e1f7a9` passou 5/5 em push/PR; commit integrado `5aa77e0` passou CI push/PR 5/5 (`49771634118`/`49771647948`).
 - [ ] Revisão semântica dos 262 handlers, GATE-03/04 e gates do primeiro cliente continuam abertos. Sem alteração em produção.
