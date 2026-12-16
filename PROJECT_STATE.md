@@ -1754,3 +1754,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - GET HTTPS anônimo diretamente a `2.25.146.62` com Host/SNI `doctorsale.com.br` retornou readiness `0058`; porta 80 redirecionou para HTTPS. Evidência `docs/qa/ORIGIN-DIRECT-READONLY-CHECK-20261216-0457UTC.md`.
 - O origin é alcançável fora da Cloudflare, então limiter somente no edge seria contornável. É necessária proteção no origin e homologação do limiter/alerta. Nenhuma ACL, firewall, Nginx, painel ou outro serviço foi alterado; GATE-03 segue aberto.
+
+## Reconciliação do plano de corte · 2026-12-16
+
+- `docs/operations/FIRST-CLIENT-CUTOVER-PLAN.md` agora aponta para o HEAD correto `b4f5bd1750a3dd2214fd4da9a9293c1106a9f55b` e CI 5/5 em push `49722663045` e PR `49722668843`; main permanece `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
+- O plano incorpora a evidência de acesso direto ao origin e explicita os gates externos ainda necessários. `git diff --check` passou. PR segue OPEN/DRAFT; nenhum servidor, EasyPanel, DNS, banco ou volume foi alterado; sem merge/deploy. Primeiro cliente NÃO LIBERADO.

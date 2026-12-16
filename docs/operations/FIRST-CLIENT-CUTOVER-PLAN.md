@@ -1,7 +1,7 @@
 # Plano de validação isolada e corte do primeiro cliente
 
 **Estado:** plano local para revisão; nenhuma alteração remota autorizada ou executada.  
-**Candidato verificado:** PR #1 OPEN/DRAFT, branch `codex/prod-readiness-local`; HEAD documental é a revisão atual vinculada ao PR #1, código atual `f01501b`. O código `f01501b` fecha a corrida de visibilidade no download de fotos privadas; CI push `49699370537` e PR `49699379353` passaram 5/5 jobs cada. O código anterior `beb360d` fecha a mesma classe no download de documentos; CI push `49698684358` e PR `49698692265` passaram 5/5 jobs cada. Ambos incluíram backend Node 22/PostgreSQL, frontend, guardas Compose, secret scan, builds/scans OCI/SBOM e proxy smoke. Nenhum teste local foi executado para essas revisões. Isso não libera PR, não muda gates comerciais/operacionais, não atualiza o serviço público e não autoriza corte.
+**Candidato verificado:** PR #1 OPEN/DRAFT, branch `codex/prod-readiness-local`; HEAD `b4f5bd1750a3dd2214fd4da9a9293c1106a9f55b`. CI push `49722663045` e PR `49722668843` passaram 5/5 jobs cada: backend/PostgreSQL, frontend, guardas Compose, secret scan, builds/scans OCI/SBOM e proxy smoke. `main` segue em `d5cd61570f767356c6ba91e914e8f789c7cc897e`. Isso não libera o PR, não muda gates comerciais/operacionais, não atualiza o serviço público e não autoriza corte.
 **Última leitura pública:** 2026-12-16 02:16 UTC, somente GET sem autenticação: raiz HTTP/2 200/TLS, título `DoctorSale · MVP local (dados fictícios)`, `noindex`, CSP/nosniff/DENY/no-referrer e sem HSTS; readiness HTTP/2 200 `0058_dsp_campaign_permanent_gate`. Cloudflare Ray IDs: `a6aa33f799298933-GRU` (raiz) e `a6aa33fb7d341927-GRU` (readiness). O candidato local está em migration `0092`; digest/commit público não identificado. Ver relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md` para histórico. Nenhum login ou escrita remota.
 **Regra de proteção:** não modificar o projeto EasyPanel atual, seus containers, volumes, rotas, banco ou serviços de terceiros.
 
@@ -52,3 +52,11 @@ O alias da rede overlay foi parametrizado com padrão compatível com o serviço
 `docs/qa/LOGIN-THROTTLE-CAPACITY-REVIEW-20261216.md` identifica que 10.000 chaves aleatórias podem saturar o limitador compartilhado; a resposta é 503 fail-closed para todos até varredura. Homologar limitação por origem no proxy confiável, impedir bypass direto ao origin e configurar observabilidade/alerta antes de aceitar login de cliente. Não confiar em IP de cabeçalho arbitrário e não mudar o proxy/servidor, dada a instrução vigente.
 
 Read-back direto em 2026-12-16 04:57 UTC confirmou que o IP do servidor fornecido pelo usuário responde ao Host/SNI `doctorsale.com.br` com readiness `0058`; porta 80 redireciona para HTTPS. Portanto, um rate limit só na Cloudflare é contornável. Evidência `docs/qa/ORIGIN-DIRECT-READONLY-CHECK-20261216-0457UTC.md`. GATE-03 exige uma proteção no origin; nenhuma ACL, Nginx, firewall, painel, DNS ou serviço foi modificado.
+
+
+## Reconciliação atual · 2026-12-16
+
+- GitHub: PR #1 segue OPEN/DRAFT no HEAD `b4f5bd1750a3dd2214fd4da9a9293c1106a9f55b`; CI push `49722663045` e PR `49722668843` concluídos 5/5. `main` segue em `d5cd61570f767356c6ba91e914e8f789c7cc897e`.
+- Evidência somente leitura direta ao IP `2.25.146.62`: o domínio responde fora da Cloudflare e readiness informa schema 0058; limiter só no edge pode ser contornado. Relatório `docs/qa/ORIGIN-DIRECT-READONLY-CHECK-20261216-0457UTC.md`.
+- Permanecem gates: proteção no origin e limite/alerta homologados, imagem/commit servidos identificados, candidata validada em ambiente isolado autorizado, auditoria semântica dos 262 handlers, requisitos e escopo do cliente aprovados, base legal/transparência/retenção/fornecedor resolvidos, critérios de aceite e operação confirmados.
+- Sem SSH, painel ou escrita no servidor/EasyPanel/DNS/banco/volumes, sem merge e sem deploy. Portanto primeiro cliente continua **NÃO LIBERADO**.
