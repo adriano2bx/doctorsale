@@ -2577,5 +2577,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Remover “dados sintéticos” do formulário usado para cadastro de contato real.
 - [x] Distinguir no chat interno a avaliação sintética do uso customer, com texto de minimização de dados; distinguir no disparos a avaliação do aviso de provedor não conectado.
 - [x] Confirmar pelo código que API rejeita canal simulado com `NODE_ENV=production`; nenhum dado de seed pode ser criado por `seed.ts` em produção.
-- [x] `git diff --check`; sem teste/build local dedicado. CI GitHub será executado após o push.
+- [x] `git diff --check`; sem teste/build local dedicado. CI push/PR `49932441583`/`49932448125` passou 5/5 jobs cada.
 - [ ] Auditoria ampla e gates de primeiro cliente permanecem abertos; sem deploy/alterações no servidor.

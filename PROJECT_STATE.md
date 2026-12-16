@@ -1973,4 +1973,4 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Removido o rótulo “dados sintéticos” do cadastro real de contato; o aviso do chat interno agora diferencia avaliação de customer e recomenda minimização de dados pessoais/de saúde.
 - O aviso do módulo de disparos diferencia avaliação de customer e continua informando com clareza que não há provedor conectado nem envio/publicação externa.
 - Canal simulado continua indisponível em produção: a API exige `SIMULATED_CHANNEL=0`, e a configuração rejeita explicitamente sua ativação com `NODE_ENV=production`.
-- `git diff --check` limpo; CI do novo commit pendente. Sem deploy/merge/alteração no servidor.
+- `git diff --check` limpo; CI de push/PR `49932441583`/`49932448125` passou 5/5 jobs cada. Sem deploy/merge/alteração no servidor.
