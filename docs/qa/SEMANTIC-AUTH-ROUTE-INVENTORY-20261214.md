@@ -271,6 +271,10 @@ No HEAD documental `fc325bfa7eba21a5b94c2a5a0557a30ce4449474`, revisei estaticam
 
 O teste de matriz sem `flow.view` antes cobria somente ausência de atribuições. Adicionado caso sintético em CI: o usuário vê em Minhas Tarefas somente o item explicitamente atribuído, com `flowTitle` mascarado; `GET /api/flows/:id` continua 403. Alinhado a D-02/FLW-08/FLW-15. Nenhuma mudança de runtime. CI commit `1312593`, push `49681638033` e PR `49681647375` verdes. Esse recorte não altera o marcador global `semantic_authorization_reviewed:false` nem encerra a revisão das 260 rotas.
 
+### Adendo · ação de checklist e `flow.move` indisponível · 2026-12-15
+
+A tela desabilitava conclusão/reabertura para os usuários atribuídos sem `flow.move`, embora D-02/FLW-08 determinasse a atribuição automática e o handler aplicasse ownership/etapa atual sob lock, sem essa permissão. Corrigida somente a UI; tarefa avulsa segue sob `flow.task.manage`. Teste frontend 12/12 e regressão backend: ator sem `flow.view`/`flow.move` conclui e reabre item atribuído, mas não acessa detalhe do Flow. CI `689ea4e` push/PR `49683454377`/`49683461107`, 5/5 cada. Detalhes em `docs/qa/FLOW-CHECKLIST-COMPLETION-UI-AUTH-QA-20261215.md`. `semantic_authorization_reviewed:false` permanece.
+
 ## Atualização · CONV-32 criação automática de Flow no encerramento · 2026-12-15
 
 A leitura de `GET /api/conversations/:id/close-flow-preview` e `POST /api/conversations/:id/close` encontrou um bypass que não constava nas famílias examinadas: `conv.close` permitia escolher etapa e responsável do Flow sem as permissões `flow.move`/`flow.assign`, e a prévia enumerava todos os usuários ativos e etapas abertas do modelo. Corrigido em `33a357b`: a prévia não enumera escolhas; estágio e responsável são determinados pela regra e overrides divergentes retornam 403 `flow_assignment_unavailable`. API/PostgreSQL 2/2 e Chrome sintético 3/3; CI push/PR `49678295535`/`49678301917`, ambos 5/5. Relatório `docs/qa/CONV32-FLOW-ASSIGNMENT-AUTH-REVIEW-20261215.md`.

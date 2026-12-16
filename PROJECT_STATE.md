@@ -1564,6 +1564,10 @@ CI agora está configurada para escanear os artefatos OCI de API e web, incluind
 
 Reforcei a cobertura de autorização de D-02/FLW-08/FLW-15: teste de integração comprova que usuário sem `flow.view` vê o item de checklist explicitamente atribuído em Minhas Tarefas, recebe título do Flow mascarado e continua sem acesso ao detalhe. Runtime não precisou de mudança. Commit `1312593`; CI push `49681638033` e PR `49681647375`, ambos 5/5 jobs verdes, incluindo regressão backend PostgreSQL, builds OCI, SBOM e scans. Parecer `docs/qa/FLOW-TASK-ASSIGNED-CHECKLIST-AUTH-REVIEW-20261215.md`. PR #1 permanece OPEN/DRAFT; revisão global e gates externos seguem abertos. Primeiro cliente NÃO LIBERADO. Nenhuma ação em servidor/EasyPanel ou produção.
 
+### Ação de checklist na interface · 2026-12-15
+
+Corrigi a divergência entre UI e API: checklist atribuído pode ser concluído/reaberto pela tela sem `flow.view`/`flow.move`, com ownership/etapa validados sob lock na API; tarefas manuais continuam exigindo `flow.task.manage`. Teste backend e frontend, TypeScript e CI green (commit `689ea4e`, push `49683454377`, PR `49683461107`, ambos 5/5). Relatório `docs/qa/FLOW-CHECKLIST-COMPLETION-UI-AUTH-QA-20261215.md`. FLW-08 e prontidão do primeiro cliente permanecem parciais; sem acesso ou alteração de produção.
+
 
 ## Leitura de autorização: consultas de conversas · 2026-12-15
 
