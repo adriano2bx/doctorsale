@@ -146,12 +146,22 @@ let behavior:'partial_put_failure'|'deactivate_type'|'success'='partial_put_fail
     assert.equal((await admin.query('SELECT 1 FROM public.private_object_deletion_queue WHERE organization_id=$1 AND object_key=$2',[orgId,objectKey])).rowCount,0);
   });
 
-  it('download de documento privado envia Cache-Control no-store',async()=>{
+  it('metadados e download de documento privado enviam Cache-Control no-store',async()=>{
     behavior='success';
     await admin.query('UPDATE public.document_types SET active=true WHERE id=$1',[documentTypeId]);
     const uploaded=await upload();
     assert.equal(uploaded.statusCode,201,uploaded.body);
     const documentId=JSON.parse(uploaded.body).id as string;
+    const metadata=await app.inject({
+      method:'GET',url:`/api/documents/${documentId}`,headers:{cookie:`ds_session=${token}`},
+    });
+    assert.equal(metadata.statusCode,200,metadata.body);
+    assert.equal(metadata.headers['cache-control'],'no-store');
+    const listing=await app.inject({
+      method:'GET',url:`/api/contacts/${contactId}/documents`,headers:{cookie:`ds_session=${token}`},
+    });
+    assert.equal(listing.statusCode,200,listing.body);
+    assert.equal(listing.headers['cache-control'],'no-store');
     const downloaded=await app.inject({
       method:'GET',url:`/api/documents/${documentId}/content`,headers:{cookie:`ds_session=${token}`},
     });

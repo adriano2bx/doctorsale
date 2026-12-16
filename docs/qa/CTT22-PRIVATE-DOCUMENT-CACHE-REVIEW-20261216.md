@@ -2,11 +2,11 @@
 
 ## Achado e correção
 
-`GET /api/documents/:id/content` autentica, aplica `contact.read` + `contact.sensitive.read`, restringe tenant/visibilidade e devolve os bytes em `attachment`, mas não definia diretiva de cache. Diferentemente da rota de foto privada, um browser ou intermediário podia conservar a resposta conforme suas regras de cache. A resposta agora envia `Cache-Control: no-store`, alinhado ao contrato HTTP local; não altera grants, visibilidade ou armazenamento.
+As rotas autenticadas de conteúdo, detalhe e listas de documentos CTT-22 aplicam `contact.read` + `contact.sensitive.read` e restringem tenant/visibilidade. O conteúdo já enviava `Cache-Control: no-store`; detalhe e listas de metadados, que incluem nomes, tipo e validade, não o faziam. Agora todas as três respostas enviam `Cache-Control: no-store`, alinhadas ao contrato HTTP local; grants, visibilidade e armazenamento não mudaram.
 
 ## Evidência
 
-- Adicionado teste à integração com PostgreSQL + S3 sintético: upload privado de fixture PDF, download autenticado, status `200`, bytes idênticos e `cache-control: no-store`.
+- Teste de integração com PostgreSQL + S3 sintético cobre upload privado de fixture PDF e leituras autenticadas de detalhe, lista do contato e conteúdo; as três retornam `cache-control: no-store`, e o conteúdo preserva os bytes.
 - Teste executado pelo CI `97f0c99`: push `49685783156` e PR `49685792116` passaram 5/5 jobs cada. O log registra `download de documento privado envia Cache-Control no-store` como aprovado dentro da suíte backend completa.
 - `npm run typecheck` do backend e `git diff --check` passaram localmente. CI executa ainda builds de frontend/OCI, secret scan, Compose, scans HIGH/CRITICAL e smoke do proxy.
 - Contrato atualizado em `docs/contracts/LOCAL-CTT22-DOCUMENTS.md`.
