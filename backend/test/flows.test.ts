@@ -345,7 +345,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     // Perfil sem permissão: 403 em todas as rotas de leitura e escrita de Flows.
     await denied(semFlow, 'GET', '/api/flows', 403, 'forbidden');
     const personalTasks = await ok(semFlow, 'GET', '/api/flow-tasks');
-    assert.deepEqual(personalTasks.items, [], 'sem flow.view só aparecem tarefas próprias já autorizadas, sem checklist de Flows');
+    assert.deepEqual(personalTasks.items, [], 'sem tarefas atribuídas nem flow.view, a lista pessoal fica vazia');
     await denied(semFlow, 'POST', '/api/flows', 403, 'forbidden', { kind: 'process', definitionId: defProc, title: 'Sem permissão' });
   });
 
@@ -781,6 +781,26 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(JSON.stringify(tlF1).includes(SENTINEL), false);
     // Não há tarefa de contato: a tarefa não carrega contato próprio.
     assert.equal('contactId' in forUs, false);
+  });
+
+  it('checklist atribuído: usuário sem flow.view vê apenas o item atribuído e título do flow mascarado', async () => {
+    // D-02/FLW-08/FLW-15: atribuição explícita dá acesso ao item em Minhas Tarefas,
+    // sem ampliar a visibilidade geral do Flow nem revelar seu título.
+    const privateFlow = await ok(master, 'POST', '/api/flows', {
+      kind: 'opportunity', definitionId: defOpp, title: 'Flow confidencial sintético',
+    }, 201);
+    await admin.query(
+      `INSERT INTO public.flow_checklist_assignments (organization_id, flow_id, stage_id, item_id, user_id)
+       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (flow_id, item_id, user_id) DO NOTHING`,
+      [orgA, privateFlow.id, stNovo, itQualif, semFlow.userId],
+    );
+    const assigned = await ok(semFlow, 'GET', '/api/flow-tasks');
+    const checklist = assigned.items.find((item: any) => item.id === `checklist:${privateFlow.id}:${itQualif}`);
+    assert.ok(checklist, 'o item explicitamente atribuído aparece na lista pessoal');
+    assert.equal(checklist.title, 'Qualificar contato');
+    assert.equal(checklist.flowTitle, 'Flow atribuído');
+    assert.equal(checklist.flowId, privateFlow.id);
+    await denied(semFlow, 'GET', `/api/flows/${privateFlow.id}`, 403, 'forbidden');
   });
 
   // ---------- Privacidade e logs ----------
