@@ -363,6 +363,10 @@ Timeline de contato, tipos e atividades revalidam grants, `contact_view` e escop
 
 `GET /api/contacts/:id`, `POST /api/contacts/search` e históricos de status, alterações, primeiro contato, consentimento e conversas agora recarregam usuário/perfil/grants/`contact_view` sob lock compartilhado. Histórico de conversas também exige `conv.view` efetivo e usa `visibility()` do acesso atual. Parecer `docs/qa/CONTACT-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI de `07b2ca3` passou 5/5 no PR `49750518167`; CI de `3342960` passou 5/5 push/PR `49751244622`/`49751252438`. Revisão focal estática, não comprova a interleaving nem conclui `semantic_authorization_reviewed`.
 
+### Flows · leituras com dados de Contatos/Empresas · 2026-12-16
+
+`GET /api/flows` e `GET /api/flows/:id` agora recarregam `flow.view`, `contact.read`, `contact_view` e os escopos efetivos sob lock antes de selecionar e apresentar dados de CRM. Parecer `docs/qa/FLOW-CRM-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI do código `981f958` passou 5/5 push/PR `49752636905`/`49752648058`. Revisão não cobre as demais rotas de Flow nem prova a interleaving.
+
 ### Canais, filas e distribuição · revogação concorrente · 2026-12-16
 
 As seis mutações de configuração em `channels.ts` agora adquirem o lock compartilhado de autorização, recarregam usuário/perfil/grants e escopos atuais de canais/filas dentro da transação e só então verificam permissão e escopo, preservando lock até commit. Abrange distribuição de grupo, horário geral, capacidade, edição de canal, criação de fila e edição de fila. Parecer atualizado `docs/qa/CHANNEL-SETTINGS-AUTHORIZATION-REVIEW-20261216.md`. Revisão estática; nenhum teste adicionado ou executado localmente. `semantic_authorization_reviewed:false` permanece.

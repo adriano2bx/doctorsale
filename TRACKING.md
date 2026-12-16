@@ -2506,3 +2506,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar parecer e atualizar gap map/inventário mantendo CTT-23 PARCIAL.
 - [x] CI `07b2ca3` passou 5/5 no PR `49750518167`; `3342960` passou 5/5 no push/PR `49751244622`/`49751252438`. Revisão estática, sem teste local dedicado, e suíte não prova a interleaving.
 - [ ] Revisão semântica global, GATE-03/04 e gates externos do primeiro cliente permanecem abertos; produção intocada.
+
+## Leituras CRM de Flows · 2026-12-16
+- [x] Revalidar `flow.view`, `contact.read`, `contact_view` e escopos no GET da lista e do detalhe do Flow.
+- [x] Registrar parecer e atualizar inventário/gap map mantendo CTT-19 com status atual.
+- [x] CI `981f958` passou 5/5 push/PR `49752636905`/`49752648058`; nenhum teste local dedicado e CI não prova a interleaving.
+- [ ] Revisão global permanece incompleta; primeiro cliente não liberado e servidor/EasyPanel/DNS/banco/volumes intocados.

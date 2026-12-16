@@ -1897,3 +1897,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - `GET /api/contacts/:id`, busca e históricos recarregam grants/`contact_view` sob lock. Histórico de conversas também exige `conv.view` efetivo e usa escopo atual; dados sensíveis usam grants atuais.
 - Parecer `docs/qa/CONTACT-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; revisão estática, `git diff --check` limpo. Nenhum teste local adicionado/executado. CI do commit `07b2ca3` passou 5/5 no PR `49750518167` e `3342960` passou 5/5 no push/PR `49751244622`/`49751252438`, sem prova específica da interleaving.
 - CTT-23 permanece PARCIAL; `semantic_authorization_reviewed:false`, GATE-03/04 e primeiro cliente NÃO LIBERADO. PR #1 OPEN/DRAFT; sem merge/deploy ou alteração no servidor/EasyPanel/DNS/banco/volumes.
+
+## Leituras CRM de Flows · 2026-12-16
+
+- `GET /api/flows` e `GET /api/flows/:id` recarregam `flow.view`, `contact.read`, `contact_view` e escopos efetivos sob lock antes de montar cartões ou filtrar contatos/empresas.
+- Parecer focal `docs/qa/FLOW-CRM-READ-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; CI do commit `981f958` passou 5/5 nos runs `49752636905`/`49752648058`. Nenhum teste local foi adicionado/executado e a suíte não prova a interleaving.
+- CTT-19 mantém o status existente; `semantic_authorization_reviewed:false`, auditoria dos 262 handlers e gates GATE-03/04/cliente continuam abertos. Sem merge/deploy ou alterações em produção.
