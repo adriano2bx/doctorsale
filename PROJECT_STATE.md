@@ -1566,7 +1566,7 @@ Reforcei a cobertura de autorização de D-02/FLW-08/FLW-15: teste de integraç�
 
 ### Ação de checklist na interface · 2026-12-15
 
-Corrigi a divergência entre UI e API: checklist atribuído pode ser concluído/reaberto pela tela sem `flow.view`/`flow.move`, com ownership/etapa validados sob lock na API; tarefas manuais continuam exigindo `flow.task.manage`. Teste backend e frontend, TypeScript e CI green (commit `689ea4e`, push `49683454377`, PR `49683461107`, ambos 5/5). Relatório `docs/qa/FLOW-CHECKLIST-COMPLETION-UI-AUTH-QA-20261215.md`. FLW-08 e prontidão do primeiro cliente permanecem parciais; sem acesso ou alteração de produção.
+Corrigi a divergência entre UI e API: checklist atribuído pode ser concluído/reaberto pela tela sem `flow.view`/`flow.move`, com ownership/etapa validados sob lock na API; tarefas manuais continuam exigindo `flow.task.manage`. Teste backend e frontend, TypeScript e CI green (commit `689ea4e`, push `49683454377`, PR `49683461107`, ambos 5/5). CI da revisão documental `9d1e071`: push `49684004740` e PR `49684015390`, também 5/5. Relatório `docs/qa/FLOW-CHECKLIST-COMPLETION-UI-AUTH-QA-20261215.md`. FLW-08 e prontidão do primeiro cliente permanecem parciais; sem acesso ou alteração de produção.
 
 
 ## Leitura de autorização: consultas de conversas · 2026-12-15

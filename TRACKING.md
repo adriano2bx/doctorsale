@@ -2181,4 +2181,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Corrigida a UI que exigia `flow.move` (não grantable) apesar de a API autorizar assignment atual; tarefas pessoais mantêm `flow.task.manage`.
 - [x] Regressão frontend 12/12, TypeScript passou; teste PostgreSQL cobre complete/reopen sem `flow.view` e sem `flow.move`.
 - [x] CI `689ea4e`: push `49683454377` e PR `49683461107`, ambos 5/5, incluindo build de avaliação/cliente, backend, Compose, scans e proxy smoke.
+- [x] CI da reconciliação documental `9d1e071`: push `49684004740` e PR `49684015390`, ambos 5/5.
 - [x] Parecer `docs/qa/FLOW-CHECKLIST-COMPLETION-UI-AUTH-QA-20261215.md`; primeiro cliente continua NÃO LIBERADO e FLW-08 PARCIAL.
