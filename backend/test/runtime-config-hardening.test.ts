@@ -186,6 +186,8 @@ describe('papel de banco do runtime (PostgreSQL descartável)', { skip: !DB_ENAB
     const env: Record<string, string> = {
       PATH: process.env.PATH ?? '',
       NODE_ENV: 'production',
+      // Este fixture não aplica a migration 0093; o teste cobre papel e login throttle.
+      DOCTORSALE_DEPLOYMENT_MODE: 'evaluation',
       PUBLIC_ORIGIN: 'https://doctorsale.example.test',
       PORT: '39123',
       DB_HOST: u.hostname.replace(/^\[|\]$/g, ''),

@@ -2564,3 +2564,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Falhar fechado em customer se banco contém o slug reservado de avaliação; proteger o slug no bootstrap customer; criar novo projeto/volume conforme guia, preservando avaliação para rollback.
 - [x] `git diff --check` passou. Nenhum teste/build local executado; push solicitado pelo usuário acionará CI GitHub.
 - [ ] CI e read-back GitHub pendentes; deploy fica a cargo do usuário. PR continua sem merge/go-live até gates abertos serem fechados.
+
+## Correções pós-CI · modo customer e imagem web · 2026-12-16
+- [x] Executar a consulta ao marcador de avaliação somente em modo `customer`; configurar o teste de startup no modo `evaluation`, que corresponde ao fixture sem migration 0093.
+- [x] Atualizar pins Alpine da imagem web de `r32` para `r34`, conforme falha observada no CI.
+- [x] `git diff --check` limpo; nenhum teste/build local executado.
+- [ ] Commit/push e CI do follow-up pendentes; sem deploy/alterações em produção.

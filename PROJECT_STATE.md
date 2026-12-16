@@ -1958,3 +1958,10 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - O menu lateral começa compacto em viewports abaixo de 1600 px, aproximando o shell ao trilho de ícones da referência; expansão manual permanece disponível. Responsividade móvel existente foi preservada.
 - Typecheck e build Vite em `/tmp/doctorsale-visual-build` passaram; build padrão bloqueado por diretórios locais `node_modules`/`dist` pertencentes a root. Sem testes locais, merge, deploy ou alterações de produção. CI `49914597342`/`49914615645`: web build falha por pin de pacote Alpine `r32` indisponível (índice atual oferece `r34`); jobs frontend, backend, Compose e secret scan passaram. Pin de container não alterado nesta tarefa visual.
 - GATE-03/04, auditoria semântica dos 262 handlers e gates do primeiro cliente continuam abertos.
+
+## Correções pós-CI · modo customer e imagem web · 2026-12-16
+
+- O CI de `b31441a` identificou duas falhas: teste de startup sem a migration 0093, e pins Alpine `r32` indisponíveis no build web (índice atual `r34`).
+- A verificação do tenant reservado agora roda apenas em modo `customer`; teste de runtime declara explicitamente modo `evaluation`, compatível com seu fixture sem a migration 0093. Atualizados pins do frontend para `r34`.
+- `git diff --check` limpo. Testes/build locais não executados. Correção aguardando push e CI.
+- PR #1 permanece OPEN/DRAFT; nenhum deploy, merge ou alteração no servidor.

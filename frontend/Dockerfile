@@ -14,9 +14,9 @@ COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 # Diretório de cache do nginx pertence ao usuário 101 (execução sem root).
 RUN apk add --no-cache --upgrade \
-      busybox=1.37.0-r32 \
-      busybox-binsh=1.37.0-r32 \
-      ssl_client=1.37.0-r32 \
+      busybox=1.37.0-r34 \
+      busybox-binsh=1.37.0-r34 \
+      ssl_client=1.37.0-r34 \
     && chown -R 101:101 /var/cache/nginx
 USER 101
 EXPOSE 8080
