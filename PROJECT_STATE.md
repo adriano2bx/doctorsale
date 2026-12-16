@@ -1816,6 +1816,12 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - GET de readiness pelo domínio via Cloudflare e pelo IP de origem `2.25.146.62` responderam 200 e `schema=0058_dsp_campaign_permanent_gate`. Resposta direta veio de `nginx`, confirmando contorno da edge; HSTS ausente nas duas respostas.
 - Relatório `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261216-0630UTC.md`. Read-only, sem sessão ou escrita. GATE-03 e GATE-04 permanecem abertos; nenhum acesso de escrita ao servidor.
+
+## CTT-22/CTT-13 · revalidação de acesso a documentos e fotos privadas · 2026-12-16
+
+- Documentos privados e fotos de contatos revalidam usuário/perfil/grants sob lock compartilhado nas rotas de leitura, gravação, exclusão e nas etapas relevantes dos uploads. Fixtures existentes receberam apenas dados sintéticos para modelar usuário/perfil/grants efetivos; não foram adicionados nem executados testes localmente.
+- Pareceres `docs/qa/CTT22-DOCUMENT-ACCESS-REVOCATION-RACE-REVIEW-20261216.md` e `docs/qa/CTT13-CONTACT-PHOTO-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`; inventário e gap map atualizados sem alterar estados de produto.
+- CI do código `3c2cc6a` passou 5/5 no push `49742199710` e PR `49742206532`. Suíte existente passa; não demonstra a interleaving específica. `semantic_authorization_reviewed:false` e primeiro cliente NÃO LIBERADO permanecem. Sem merge/deploy e servidor/EasyPanel/DNS/banco/volumes intocados.
 ## CONV-12 / EML · revogação concorrente durante gravação · 2026-12-16
 
 - Cinco operações em Pendentes e Meus E-mails agora adquirem lock compartilhado de autorização, recarregam estado/grants/visão e só então executam a escrita; escopo/ownership/tenant permanecem validados. Parecer `docs/qa/CONV12-EMAIL-AUTHORIZATION-RACE-REVIEW-20261216.md` e revisões específicas atualizados.

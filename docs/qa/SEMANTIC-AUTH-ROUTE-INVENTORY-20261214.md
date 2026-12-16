@@ -243,6 +243,10 @@ Em `contact-documents.ts`, a sessão/grants e o alvo/type eram verificados depoi
 ### CTT-22 · revogação concorrente no acesso privado · 2026-12-16
 
 As rotas privadas e o ciclo de upload agora recarregam grant/visão sob lock, inclusive no preflight, registro pendente, finalização e leitura de bytes. Parecer estático `docs/qa/CTT22-DOCUMENT-ACCESS-REVOCATION-RACE-REVIEW-20261216.md`; status PARCIAL e limites comerciais/privacidade permanecem.
+
+### CTT-13 · revogação concorrente no acesso a foto · 2026-12-16
+
+As rotas de leitura, upload e exclusão em `contact-photos.ts` agora recarregam usuário/perfil/grants/`contact_view` sob lock antes da leitura ou alteração e repetem a validação do upload antes do parse, scanner, reserva e finalização. Parecer `docs/qa/CTT13-CONTACT-PHOTO-AUTHORIZATION-REVOCATION-RACE-REVIEW-20261216.md`. CI do código `3c2cc6a` passou push `49742199710` e PR `49742206532`, 5/5 cada; testes existentes não demonstram especificamente a corrida. Status de CTT-13 mantido; revisão global continua `false`.
 ## PRD-05 · upload de arquivo de produto antes de parse/scanner · 2026-12-14
 
 `POST /api/products/:productId/files` agora faz autenticação, grant `products.files.manage` e lookup do produto tenant-scoped em `preParsing`, antes de Fastify parsear o corpo. Após o parse, handler reautentica e revalida produto antes do scanner; persistência segue tenant-scoped. Regressão focal Node 22 cobre 401/403/404 sem parse/scanner/storage e remoção concorrente antes do scanner: 4/4; validação total focal 9/9; typecheck passou. CI push `49369977562` e PR `49369992760` passaram cinco jobs cada, incluindo regressão completa Node22/PostgreSQL16. Evidência `docs/qa/PRODUCT-UPLOAD-AUTH-BEFORE-PARSE-QA-20261214.md`. Homologação comercial pendente; revisão semântica global continua `false`.

@@ -2470,3 +2470,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrar parecer e atualizar gap map/inventário, preservando compensação local/S3 e gates atuais.
 - [ ] Revisão estática, sem testes locais; CI pendente e não prova a interleaving upload/download.
 - [ ] CTT-22 PARCIAL; primeiro cliente não liberado; nenhum servidor/EasyPanel/DNS/banco/volume foi alterado.
+
+## CTT-13 · autorização e revogação concorrente em fotos privadas · 2026-12-16
+- [x] Revalidar `contact.read`/`contact.write` e `contact_view` sob lock em leitura, preParsing, pré-scanner, reserva, finalização e exclusão de fotos.
+- [x] Atualizar parecer, inventário semântico e BL-07 sem mudar a classificação do requisito.
+- [x] Fixtures existentes usam usuário/perfil/grants sintéticos; nenhum teste foi adicionado ou executado localmente. CI `3c2cc6a` passou 5/5 no push `49742199710` e PR `49742206532`; a suíte não demonstra especificamente a interleaving.
+- [ ] CTT-13 mantém status atual; revisão semântica global e gates do primeiro cliente permanecem abertos. Servidor/EasyPanel/DNS/banco/volumes intocados.
