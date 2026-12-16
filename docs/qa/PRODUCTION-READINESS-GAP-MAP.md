@@ -2,6 +2,8 @@
 
 > Rechecagem GATE-04 2026-12-16 04:36 UTC: domínio permanece na avaliação/noindex, readiness schema `0058`, HSTS ausente e digest publicado não identificado. Evidência `PUBLIC-ORIGIN-READONLY-CHECK-20261216-0436UTC.md`; sem acesso autenticado ou escrita remota.
 
+> Gate de privacidade 2026-12-16: checklist por operação atualizado com referências oficiais da LGPD compilada e orientações da ANPD; L-01–L-11 continuam ABERTOS porque não há cliente/fluxos/fornecedores reais definidos nem aprovações de controlador. Ver `docs/privacy/LEGAL-READINESS-CHECKLIST-FIRST-CUSTOMER-20261216.md`; nenhum parecer jurídico ou dado real usado.
+
 > Rechecagem GATE-04 2026-12-16 04:16 UTC: GETs anônimos seguem retornando página de avaliação/noindex e readiness schema `0058`, HSTS ausente; digest servido não identificado. Parecer `PUBLIC-ORIGIN-READONLY-CHECK-20261216-0416UTC.md`; servidor intocado.
 
 > Atualização CTT-22 (2026-12-14): concorrência entre upload de documento privado e troca de gerente coberta por E2E real com duas conexões PostgreSQL; lock do proprietário mantido até a finalização, tipo documental revalidado e falha S3 encaminhada à fila de remoção. DB 102/102; E2E 115 pass, 0 fail, 2 skips. Integração PostgreSQL + S3 compatível falso passou no CI, incluindo falha parcial e tipo desativado; o fornecedor S3 comercial continua sem validação, e o interleaving de concorrência é determinístico. CTT-22 permanece PARCIAL; primeiro cliente NÃO LIBERADO. Relatório `docs/qa/CONTACT-DOCUMENT-OWNER-LOCK-QA-20261214.md`.

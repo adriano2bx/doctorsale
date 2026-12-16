@@ -1739,3 +1739,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - GET HTTPS anônimo confirmou HTTP 200 para raiz e readiness; a raiz continua `MVP local (dados fictícios)`/`noindex`, readiness `0058_dsp_campaign_permanent_gate`, HSTS ausente e demais headers observados CSP/nosniff/DENY/no-referrer. Evidência e Ray IDs em `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0436UTC.md`.
 - Digest publicado continua desconhecido. GATE-04 e primeiro cliente NÃO LIBERADOS; nenhuma alteração em host, EasyPanel, DNS, banco ou volumes.
+
+## Privacidade · checklist por operação · 2026-12-16
+
+- Criado `docs/privacy/LEGAL-READINESS-CHECKLIST-FIRST-CUSTOMER-20261216.md`, com fontes oficiais vigentes consultadas para LGPD, direitos/transparência, agentes, retenção e incidentes. Mantém L-01–L-11 abertos e não escolhe base legal ou papel sem fatos do cliente.
+- O inventário técnico aponta para o checklist. Sem parecer jurídico, dados reais, alteração de requisito/proposta ou autorização de produção; gate de privacidade continua aberto.

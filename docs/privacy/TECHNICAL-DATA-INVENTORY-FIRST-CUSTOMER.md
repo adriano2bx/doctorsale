@@ -4,6 +4,8 @@
 **Referência inspecionada:** worktree local `codex/prod-readiness-local`, HEAD `4383e87abfb15da192e22dc33d23cbe56f65b7d8` (2026-12-16), com migrations até `0092`.
 **Limite operacional:** nenhuma consulta ou alteração ao servidor EasyPanel/produção foi feita para este inventário.
 
+**Checklist de gate regulatório/operacional:** ver `LEGAL-READINESS-CHECKLIST-FIRST-CUSTOMER-20261216.md` (fontes oficiais consultadas em 2026-12-16; nenhum parecer, base legal ou decisão do cliente presumidos).
+
 ## 1. Categorias de dados observadas no esquema e runtime
 
 | Categoria | Dados que o código permite armazenar | Superfícies principais | Observação de proteção |

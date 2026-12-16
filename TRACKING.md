@@ -2349,3 +2349,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] `/` e `/api/health/ready`: HTTP 200; página MVP local/dados fictícios/noindex e readiness schema 0058.
 - [x] HSTS ausente; CSP/nosniff/DENY/no-referrer presentes. Ray IDs registrados em `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216-0436UTC.md`.
 - [ ] GATE-04 permanece aberto: digest servido não identificado e origem não corresponde a release comprovada. Nenhum acesso autenticado ou alteração remota.
+
+## PRIVACIDADE · checklist legal/operacional por operação · 2026-12-16
+
+- [x] Criado checklist L-01–L-11 com links para LGPD compilada, orientação ANPD sobre incidentes e guia de agentes; inventário técnico faz referência ao checklist.
+- [ ] Pendentes dados do primeiro cliente/fluxos, análise de base legal, papéis, transparência, retenção, fornecedores, direitos e resposta a incidentes. Não é parecer jurídico; não habilitar dados reais.
