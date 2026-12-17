@@ -17,7 +17,7 @@ import { enableImplementationPermissions } from './implementation-permission-gat
 
 const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
 const cfg: AppConfig = {
-  env: 'development', port: 3000, publicOrigin: 'http://127.0.0.1:18090',
+  env: 'development', deploymentMode: 'evaluation', port: 3000, publicOrigin: 'http://127.0.0.1:18090',
   cookieSecure: false, sessionTtlHours: 8, simulatedChannel: false,
   loginThrottleKey: Buffer.alloc(32, 7),
   db: { host: 'db', port: 5432, database: 'doctorsale', user: 'postgres', password: 'qa-only' },
@@ -900,6 +900,58 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       assert.equal((await api(masterB, 'GET', `/api/dsp/campaigns/${campaignId}`)).statusCode, 404);
       assert.equal((await api(masterB, 'POST', `/api/dsp/campaigns/${simulatedId}/end`)).statusCode, 404);
       assert.equal((await api(masterB, 'GET', `/api/dsp/campaigns/${campaignId}/metrics`)).statusCode, 404);
+    });
+
+    it('modo customer bloqueia gravação e leitura de simulações locais', async () => {
+      const customerApp = await buildApp(
+        { ...cfg, deploymentMode: 'customer' }, pool, latestMigrationVersion(), await hashPassword('dummy-login-password'),
+      );
+      const customerApi = (method: string, url: string, payload?: unknown) => customerApp.inject({
+        method: method as any,
+        url,
+        cookies: { ds_session: masterA.cookie },
+        payload: payload as any,
+      });
+      try {
+        const listId = (await admin.query('SELECT list_id FROM dsp_campaigns WHERE id = $1', [launchedCampaignId])).rows[0].list_id as string;
+        const campaignsBefore = await countRows('SELECT count(*)::int AS n FROM dsp_campaigns WHERE organization_id = $1', [orgA]);
+        const candidatesBefore = await countRows('SELECT count(*)::int AS n FROM dsp_campaign_candidates WHERE organization_id = $1', [orgA]);
+        const eventsBefore = await countRows('SELECT count(*)::int AS n FROM dsp_campaign_events WHERE organization_id = $1', [orgA]);
+
+        const blockedLaunch = await customerApi('POST', '/api/dsp/launch', {
+          listId, channel: 'whatsapp', confirmNotSent: true, clientRequestId: crypto.randomUUID(),
+        });
+        assert.equal(blockedLaunch.statusCode, 409);
+        assert.equal(blockedLaunch.json().error.code, 'simulation_unavailable');
+        const blockedSimulation = await customerApi('POST', `/api/dsp/campaigns/${launchedCampaignId}/simulate`, { confirmNotSent: true });
+        assert.equal(blockedSimulation.statusCode, 409);
+        assert.equal(blockedSimulation.json().error.code, 'simulation_unavailable');
+
+        const audience = await customerApi('GET', `/api/lst/lists/${listId}/audience`);
+        assert.equal(audience.statusCode, 200);
+        assert.equal(audience.json().localCandidates, null);
+        assert.equal(audience.json().simulationBlockedBy, null);
+        assert.ok(!Object.hasOwn(audience.json().excluded, 'localCooldown7d'));
+        assert.ok(!audience.json().note.includes('simulação'));
+
+        const channelMetrics = await customerApi('GET', '/api/dsp/metrics/by-channel');
+        assert.equal(channelMetrics.statusCode, 409);
+        assert.equal(channelMetrics.json().error.code, 'provider_metrics_unavailable');
+        const campaignMetrics = await customerApi('GET', `/api/dsp/campaigns/${campaignId}/metrics`);
+        assert.equal(campaignMetrics.statusCode, 409);
+        assert.equal(campaignMetrics.json().error.code, 'provider_metrics_unavailable');
+
+        const list = await customerApi('GET', '/api/dsp/campaigns?bucket=active');
+        assert.equal(list.statusCode, 200);
+        assert.ok(list.json().items.every((campaign: { status: string }) => campaign.status !== 'simulated'));
+        const detail = await customerApi('GET', `/api/dsp/campaigns/${launchedCampaignId}`);
+        assert.equal(detail.statusCode, 404);
+        assert.equal(await countRows('SELECT count(*)::int AS n FROM dsp_campaigns WHERE organization_id = $1', [orgA]), campaignsBefore);
+        assert.equal(await countRows('SELECT count(*)::int AS n FROM dsp_campaign_candidates WHERE organization_id = $1', [orgA]), candidatesBefore);
+        assert.equal(await countRows('SELECT count(*)::int AS n FROM dsp_campaign_events WHERE organization_id = $1', [orgA]), eventsBefore);
+      } finally {
+        await customerApp.close();
+      }
     });
   });
 

@@ -62,7 +62,7 @@ const UNAVAILABLE_METRICS: Array<[keyof Metrics, string]> = [
   ['failures', 'Falhas'],
   ['costCents', 'Custo'],
 ];
-const AGENDA_NOTE = 'Agendamento é metadado local: não dispara automaticamente. A única execução local é o botão "Simular disparo — não enviado".';
+const AGENDA_NOTE = 'Agendamento é metadado local: não dispara automaticamente. Esta instalação ainda não tem provedor de envio conectado.';
 
 interface Flash { kind: 'ok' | 'error' | 'info'; text: string }
 
@@ -277,27 +277,29 @@ function ErrorWithRetry({ message, onRetry }: { message: string; onRetry: () => 
 }
 
 /** Prévia de público: contagens agregadas, sem nomes, telefones ou e-mails. */
-function AudienceBlock({ a }: { a: AudiencePreview }) {
+function AudienceBlock({ a, showSimulation }: { a: AudiencePreview; showSimulation: boolean }) {
   return (
     <section className="dsp-section" aria-labelledby="aud-title">
       <h3 id="aud-title">Prévia de público (agregada)</h3>
-      <p className="small muted">Contagem agregada: somente números, sem nomes, telefones ou e-mails. Candidatos locais são a fotografia de uma simulação, não destinatários de envio. Apenas contato Ativo vira candidato; os demais status aparecem como excluídos.</p>
+      <p className="small muted">Contagem agregada: somente números, sem nomes, telefones ou e-mails.{showSimulation ? ' Candidatos locais são a fotografia de uma simulação, não destinatários de envio. Apenas contato Ativo vira candidato; os demais status aparecem como excluídos.' : ' A contagem não representa destinatários de envio; nenhum provedor está conectado.'}</p>
       {a.companyFilterActive && (
         <Notice kind="info">Filtro por empresa ativo: a contagem considera só contatos vinculados às empresas selecionadas. Campanhas alcançam apenas esses contatos; contatos sem empresa ficam de fora.</Notice>
       )}
       <dl className="ctx-kv">
         <dt>Contatos que atendem ao filtro</dt><dd>{a.matched}</dd>
-        <dt>Candidatos locais</dt><dd>{a.localCandidates ?? 'Não se aplica a este canal'}</dd>
-        <dt>Simulação local</dt>
-        <dd>
-          {a.simulationBlockedBy
-            ? <Badge tone="bad">Bloqueada: {BLOCK_LABEL[a.simulationBlockedBy] ?? a.simulationBlockedBy}</Badge>
-            : <Badge tone="ok">Possível · registra "não enviado"</Badge>}
-        </dd>
+        {showSimulation && <>
+          <dt>Candidatos locais</dt><dd>{a.localCandidates ?? 'Não se aplica a este canal'}</dd>
+          <dt>Simulação local</dt>
+          <dd>
+            {a.simulationBlockedBy
+              ? <Badge tone="bad">Bloqueada: {BLOCK_LABEL[a.simulationBlockedBy] ?? a.simulationBlockedBy}</Badge>
+              : <Badge tone="ok">Possível · registra "não enviado"</Badge>}
+          </dd>
+        </>}
       </dl>
       <h4 className="dsp-h4">Excluídos</h4>
       <ul className="plain small">
-        {Object.entries(a.excluded).map(([k, v]) => <li key={k}>{EXCLUDED_LABEL[k] ?? k}: {v}</li>)}
+        {Object.entries(a.excluded).filter(([k]) => showSimulation || k !== 'localCooldown7d').map(([k, v]) => <li key={k}>{EXCLUDED_LABEL[k] ?? k}: {v}</li>)}
       </ul>
       <h4 className="dsp-h4">Envio real</h4>
       <p><Badge tone="bad">Bloqueado</Badge></p>
@@ -306,7 +308,7 @@ function AudienceBlock({ a }: { a: AudiencePreview }) {
       </ul>
       <h4 className="dsp-h4">Provas</h4>
       <ul className="plain small">
-        {Object.entries(a.proofs).map(([k, v]) => <li key={k}>{PROOF_LABEL[k] ?? k}: {PROOF_VALUE[v] ?? v}</li>)}
+        {Object.entries(a.proofs).filter(([k]) => showSimulation || k !== 'localCandidateRule').map(([k, v]) => <li key={k}>{PROOF_LABEL[k] ?? k}: {PROOF_VALUE[v] ?? v}</li>)}
       </ul>
     </section>
   );
@@ -785,7 +787,9 @@ export function ListasInteligentes({ me }: { me: Me }) {
                 </label>
               </div>
               {form.channel && form.channel !== 'whatsapp' && (
-                <Notice kind="info">{CHANNEL_LABEL[form.channel]} não pode ser simulado: {BLOCK_LABEL[form.channel === 'email' ? 'email_em_massa_fase_2' : 'telegram_conversa_com_bot_nao_comprovavel']}.</Notice>
+                <Notice kind="info">{isEvaluationBuild
+                  ? `${CHANNEL_LABEL[form.channel]} não pode ser simulado: ${BLOCK_LABEL[form.channel === 'email' ? 'email_em_massa_fase_2' : 'telegram_conversa_com_bot_nao_comprovavel']}.`
+                  : `Provedor de ${CHANNEL_LABEL[form.channel]} não conectado nesta instalação.`}</Notice>
               )}
               <fieldset>
                 <legend>Público: status de contato (padrão Ativo; ajuste para diagnóstico)</legend>
@@ -915,7 +919,9 @@ export function ListasInteligentes({ me }: { me: Me }) {
               )}
               {confirmAction === 'end' && (
                 <div className="dsp-confirm" role="group" aria-label="Confirmar encerramento">
-                  <p className="small">Encerrar a oferta impede novas simulações com esta lista. Esta ação não envia mensagens.</p>
+                  <p className="small">{isEvaluationBuild
+                    ? 'Encerrar a oferta impede novas simulações com esta lista. Esta ação não envia mensagens.'
+                    : 'Encerrar a oferta registra seu encerramento; a lista continuará disponível para consulta. Esta ação não envia mensagens.'}</p>
                   <div className="row end">
                     <button className="ghost" onClick={() => setConfirmAction(null)} disabled={busy}>Cancelar</button>
                     <button className="danger" onClick={() => void endOffer()} disabled={busy}>Confirmar encerramento</button>
@@ -948,7 +954,7 @@ export function ListasInteligentes({ me }: { me: Me }) {
                 )}
               <p className="small"><strong>Total da oferta:</strong> {money(detail.totalOfferCents)}</p>
 
-              {canAudience && audience && <AudienceBlock a={audience} />}
+              {canAudience && audience && <AudienceBlock a={audience} showSimulation={isEvaluationBuild} />}
               {canAudience && !audience && !audienceError && <p className="muted small" role="status">Carregando prévia de público…</p>}
               {canAudience && audienceError && (
                 <ErrorWithRetry message={`Prévia de público indisponível: ${audienceError}`} onRetry={() => { if (selectedId) void loadDetail(selectedId); }} />
@@ -970,11 +976,11 @@ export function ListasInteligentes({ me }: { me: Me }) {
 export function CentralDisparos({ me }: { me: Me }) {
   const canView = can(me, 'dsp.view');
   const canManage = can(me, 'dsp.manage');
-  const canLaunch = can(me, 'dsp.launch');
+  const canLaunch = isEvaluationBuild && can(me, 'dsp.launch');
   const canPause = can(me, 'dsp.pause');
   const canEnd = can(me, 'dsp.end');
-  const canReport = can(me, 'dsp.report');
-  const canRecipients = can(me, 'dsp.recipients.view') && can(me, 'contact.read');
+  const canReport = isEvaluationBuild && can(me, 'dsp.report');
+  const canRecipients = isEvaluationBuild && can(me, 'dsp.recipients.view') && can(me, 'contact.read');
   const canLists = can(me, 'lst.view');
   const canAudience = canLists && can(me, 'contact.read');
   /** Simulação lê a lista vinculada: exige dsp.launch junto de lst.view. A API também confere. */
@@ -1309,7 +1315,9 @@ export function CentralDisparos({ me }: { me: Me }) {
   return (
     <div className="dsp">
       <ModuleHead icon="mega" title="Central de Disparos">
-        Campanhas locais. Nenhuma campanha envia mensagens nesta versão: agendar é só metadado e a simulação registra "não enviado".
+        {isEvaluationBuild
+          ? 'Campanhas locais. Nenhuma campanha envia mensagens nesta versão: agendar é só metadado e a simulação registra "não enviado".'
+          : 'Campanhas e ofertas. Esta instalação não tem provedor de envio conectado; agendamento não dispara mensagens.'}
       </ModuleHead>
       <Notice kind="info">Não há botão de envio real. Envio externo, e-mail em massa e Telegram permanecem bloqueados.</Notice>
       {flash && <Notice kind={flash.kind}>{flash.text}</Notice>}
@@ -1358,7 +1366,7 @@ export function CentralDisparos({ me }: { me: Me }) {
                 {filters.bucket === 'active' ? (<>
                   <option value="draft">Rascunho</option>
                   <option value="scheduled">Agendada</option>
-                  <option value="simulated">Simulada · não enviada</option>
+                  {isEvaluationBuild && <option value="simulated">Simulada · não enviada</option>}
                   <option value="paused">Pausada</option>
                 </>) : (<>
                   <option value="ended">Encerrada</option>
@@ -1466,10 +1474,11 @@ export function CentralDisparos({ me }: { me: Me }) {
                 <dt>Canal</dt><dd>{CHANNEL_LABEL[detail.channel] ?? detail.channel}</dd>
                 <dt>Tipo</dt><dd>{scheduleText(detail)}</dd>
                 <dt>Lista vinculada</dt><dd>{listById(detail.listId)?.name ?? (detail.listId ? 'Lista vinculada (nome indisponível sem lst.view)' : 'Sem lista')}</dd>
-                <dt>Candidatos locais</dt>
-                <dd>{detail.status === 'draft' ? 'Calculados na simulação' : `${detail.audienceSize} (fotografia da simulação; não são destinatários)`}</dd>
+                {isEvaluationBuild
+                  ? <><dt>Candidatos locais</dt><dd>{detail.status === 'draft' ? 'Calculados na simulação' : `${detail.audienceSize} (fotografia da simulação; não são destinatários)`}</dd></>
+                  : <><dt>Público estimado</dt><dd>Não calculado; provedor de envio não conectado</dd></>}
                 <dt>Agendamento</dt><dd>{detail.scheduledAt ? dateTime(detail.scheduledAt) : 'Não agendada'}</dd>
-                <dt>Simulada em</dt><dd>{dateTime(detail.simulatedAt)}</dd>
+                {isEvaluationBuild && <><dt>Simulada em</dt><dd>{dateTime(detail.simulatedAt)}</dd></>}
                 <dt>Encerrada em</dt><dd>{dateTime(detail.endedAt)}</dd>
               </dl>
 
@@ -1548,20 +1557,24 @@ export function CentralDisparos({ me }: { me: Me }) {
 
               {(detail.status === 'draft' || detail.status === 'scheduled') && (
                 <section className="dsp-section" aria-labelledby="sim-title">
-                  <h3 id="sim-title" className="dsp-h4">Simulação local</h3>
-                  <p className="small muted">Simulação exige dsp.launch e lst.view: calcula candidatos locais e registra "não enviado". Nenhuma mensagem é enviada.</p>
-                  {!canLaunch && <Notice kind="info">Sem permissão para simular (dsp.launch). A simulação fica indisponível para você.</Notice>}
-                  {canLaunch && !canLists && <Notice kind="info">Falta permissão lst.view. A simulação lê a lista vinculada e não pode ser iniciada sem ela.</Notice>}
-                  {/* Canais bloqueados também passam pela API: a resposta de bloqueio (com a razão) é a que a tela mostra. */}
-                  <div className="dsp-confirm">
-                    <label className="dsp-check">
-                      <input type="checkbox" checked={simConfirm} disabled={!canSimulate} onChange={(e) => setSimConfirm(e.target.checked)} />
-                      Entendo que é simulação local e que nenhuma mensagem será enviada (não enviado).
-                    </label>
-                    <div className="row end">
-                      <button className="primary" onClick={() => void simulate()} disabled={busy || !canSimulate || !simConfirm}>Simular disparo — não enviado</button>
-                    </div>
-                  </div>
+                  <h3 id="sim-title" className="dsp-h4">Execução da campanha</h3>
+                  {!isEvaluationBuild
+                    ? <Notice kind="info">Execução e simulação local estão desativadas no modo cliente para não gravar dados fictícios. Conecte e homologue um provedor antes de enviar.</Notice>
+                    : <>
+                      <p className="small muted">Simulação exige dsp.launch e lst.view: calcula candidatos locais e registra "não enviado". Nenhuma mensagem é enviada.</p>
+                      {!canLaunch && <Notice kind="info">Sem permissão para simular (dsp.launch). A simulação fica indisponível para você.</Notice>}
+                      {canLaunch && !canLists && <Notice kind="info">Falta permissão lst.view. A simulação lê a lista vinculada e não pode ser iniciada sem ela.</Notice>}
+                      {/* Canais bloqueados também passam pela API: a resposta de bloqueio (com a razão) é a que a tela mostra. */}
+                      <div className="dsp-confirm">
+                        <label className="dsp-check">
+                          <input type="checkbox" checked={simConfirm} disabled={!canSimulate} onChange={(e) => setSimConfirm(e.target.checked)} />
+                          Entendo que é simulação local e que nenhuma mensagem será enviada (não enviado).
+                        </label>
+                        <div className="row end">
+                          <button className="primary" onClick={() => void simulate()} disabled={busy || !canSimulate || !simConfirm}>Simular disparo — não enviado</button>
+                        </div>
+                      </div>
+                    </>}
                 </section>
               )}
 
@@ -1627,7 +1640,7 @@ export function CentralDisparos({ me }: { me: Me }) {
                 </section>
               )}
 
-              {audience && <AudienceBlock a={audience} />}
+              {audience && <AudienceBlock a={audience} showSimulation={isEvaluationBuild} />}
             </div>
           )}
           {!editing && detailBusy && detail && <p className="muted small" role="status">Atualizando…</p>}

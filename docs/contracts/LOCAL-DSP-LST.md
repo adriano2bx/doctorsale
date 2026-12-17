@@ -85,7 +85,7 @@ Todas exigem sessão (`ds_session`) e, nas mutações, o mesmo `Origin` de `PUBL
 | POST | `/api/lst/lists` | `lst.manage` | `201` detalhe (rascunho) |
 | GET | `/api/lst/lists/:id` | `lst.view` | `200` detalhe com itens e total |
 | PUT | `/api/lst/lists/:id` | `lst.manage` | `200`; exige `expectedRevision`; incrementa `revision` |
-| GET | `/api/lst/lists/:id/audience` | `lst.view` + `contact.read` | `200` prévia agregada (§5) |
+| GET | `/api/lst/lists/:id/audience` | `lst.view` + `contact.read` | `200` prévia agregada (§5); em `customer`, omite contagem/bloqueio de simulação e cooldown de registros simulados |
 | POST | `/api/lst/lists/:id/duplicate` | `lst.manage` | `201` novo rascunho `"<nome> (cópia)"` |
 | POST | `/api/lst/lists/:id/publish` | `lst.publish` | `201 {list, publication:{snapshotId, revision, note}}`; grava snapshot privado sem link |
 | POST | `/api/lst/lists/:id/public-link` | `lst.publish` | Emite ou reemite link somente para oferta publicada e ainda válida; token bruto retornado uma vez |
@@ -113,20 +113,22 @@ A publicação continua gravando um snapshot imutável sem torná-lo público. U
 
 | Método | Rota | Permissão | Resposta |
 |---|---|---|---|
-| GET | `/api/dsp/campaigns?bucket=&status=&channel=&q=&limit=&offset=` | `dsp.view` | `200 {items,limit,offset,hasMore}` |
+| GET | `/api/dsp/campaigns?bucket=&status=&channel=&q=&limit=&offset=` | `dsp.view` | `200 {items,limit,offset,hasMore}`; em `customer`, omite campanhas `simulated` |
 | POST | `/api/dsp/campaigns` | `dsp.manage` + `lst.view` | `201` rascunho `{listId, channel, name?, scheduleType?, recurrenceFrequency?}`; `channel` deve igualar o canal da lista (`409 channel_mismatch`); `listId` inexistente ou de outro tenant: `404`; tipo e frequência: §3.2.1 |
-| GET | `/api/dsp/campaigns/:id` | `dsp.view` | `200` detalhe (`notSent`, `automaticDispatch:false`) |
+| GET | `/api/dsp/campaigns/:id` | `dsp.view` | `200` detalhe (`notSent`, `automaticDispatch:false`); campanha `simulated` retorna `404` em `customer` |
 | PUT | `/api/dsp/campaigns/:id` | `dsp.manage` (+ `lst.view` se trocar lista ou canal) | `200` `{expectedRevision, name?, channel?, listId?, scheduleType?, recurrenceFrequency?}`; só `draft`; `409 campaign_not_draft` / `version_conflict`; lista inexistente: `404` |
 | POST | `/api/dsp/campaigns/:id/duplicate` | `dsp.manage` | `201` novo rascunho com `sourceCampaignId`, com o mesmo tipo e frequência; original e candidatos não são copiados |
 | POST | `/api/dsp/campaigns/:id/schedule` | `dsp.manage` | `200` `{scheduledAt, expectedRevision?}`; de `draft` ou `scheduled` (reagendar) → `scheduled` |
-| POST | `/api/dsp/campaigns/:id/simulate` | `dsp.launch` + `lst.view` | `200` `{confirmNotSent:true}`; de `draft` ou `scheduled` → `simulated`; repetição é idempotente |
-| POST | `/api/dsp/launch` | `dsp.launch` + `lst.view` | `201` (novo) ou `200` (repetição) · atalho idempotente, ver §3.3 |
-| GET | `/api/dsp/metrics/by-channel` | `dsp.report` | Agregados all-time da organização para WhatsApp, Telegram e e-mail: campanhas, campanhas simuladas, execuções simuladas e público simulado não enviado; demais indicadores permanecem `null` sem eventos reais do provedor |
+| POST | `/api/dsp/campaigns/:id/simulate` | `dsp.launch` + `lst.view` | `200` `{confirmNotSent:true}`; de `draft` ou `scheduled` → `simulated`; repetição é idempotente; em `customer`, `409 simulation_unavailable` antes de qualquer escrita |
+| POST | `/api/dsp/launch` | `dsp.launch` + `lst.view` | `201` (novo) ou `200` (repetição) · atalho idempotente, ver §3.3; em `customer`, `409 simulation_unavailable` antes de qualquer escrita |
+| GET | `/api/dsp/metrics/by-channel` | `dsp.report` | Agregados locais no modo `evaluation`; em `customer`, usuário autorizado recebe `409 provider_metrics_unavailable` até haver eventos reais de provedor (sem permissão continua `403`) |
 | POST | `/api/dsp/campaigns/:id/pause` | `dsp.pause` | `200` `paused` |
 | POST | `/api/dsp/campaigns/:id/resume` | `dsp.pause` | `200` `scheduled` |
 | POST | `/api/dsp/campaigns/:id/end` | `dsp.end` | `200` `ended` (com `endedAt`) |
-| GET | `/api/dsp/campaigns/:id/metrics` | `dsp.report` | `200` (§4) |
-| GET | `/api/dsp/campaigns/:id/recipients?state=&limit=&offset=` | `dsp.recipients.view` + `contact.read` | `200 {items,count,limit,offset,notSent:true}` (§6) |
+| GET | `/api/dsp/campaigns/:id/metrics` | `dsp.report` | `200` (§4); em `customer`, usuário autorizado recebe `409 provider_metrics_unavailable` (sem permissão continua `403`) |
+| GET | `/api/dsp/campaigns/:id/recipients?state=&limit=&offset=` | `dsp.recipients.view` + `contact.read` | `200 {items,count,limit,offset,notSent:true}` (§6); campanhas `simulated` ficam ocultas em `customer` |
+
+**Modo de implantação e dados simulados.** As gravações de simulação e leitura de campanhas `simulated` só existem no modo `evaluation`. No modo `customer`, os endpoints de lançamento/simulação retornam `409 simulation_unavailable`; listagem, detalhe e transições ocultam campanhas simuladas (404 no acesso direto). Endpoints de métricas retornam `409 provider_metrics_unavailable`, e a prévia não retorna contagem/bloqueio de simulação nem cooldown de registros simulados. A UI customer não oferece controles nem indicadores de simulação e informa que nenhum provedor de envio está conectado. Nenhum registro pré-existente é apagado por essa regra; a inicialização customer já recusa o tenant reservado de avaliação.
 
 Campos de campanha: `id, name, channel, kind ("Promoção"), source ("Lista inteligente"), status, audienceSize, listId, sourceCampaignId, scheduleType, recurrenceFrequency, scheduledAt, revision, createdAt, simulatedAt, endedAt, automaticDispatch:false`. Não há campo de contato (telefone, e-mail, nome de pessoa ou CPF) em campanha nem em auditoria.
 

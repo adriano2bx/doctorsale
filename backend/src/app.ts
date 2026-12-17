@@ -595,7 +595,7 @@ export function buildApp(
     objectStore: privateFiles.objectStore, malwareScanner: privateFiles.malwareScanner,
     allowLocalStorage: cfg.env === 'development',
   });
-  registerDspLstRoutes(app, { pool, requireAuth, need });
+  registerDspLstRoutes(app, { pool, requireAuth, need, allowLocalSimulation: cfg.deploymentMode === 'evaluation' });
   registerInternalChatRoutes(app, { pool, requireAuth, need });
   registerConvPendingRoutes(app, { pool, requireAuth, need });
   registerEmailQueueRoutes(app, { pool, requireAuth, need });

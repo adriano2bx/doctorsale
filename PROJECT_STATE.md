@@ -1,3 +1,10 @@
+## DSP customer sem dados de simulação · 2026-12-17 13:35 UTC
+
+- Em andamento na branch `codex/prod-readiness-local` (base local `c7a65fc`): modo `customer` agora rejeita gravações de simulação, oculta campanhas/eventos simulados nos endpoints pertinentes e remove indicadores/linguagem de simulação da interface customer. `evaluation` mantém o fluxo de QA. Nenhum registro pré-existente é apagado.
+- Corrigido o índice do parâmetro SQL da fotografia de candidatos após incluir a flag de modo; atualizados contrato e regressão PostgreSQL. Revisão focal `docs/qa/CUSTOMER-DSP-NO-SIMULATION-REVIEW-20261217.md`.
+- Evidência local: `git diff --check` e typecheck backend/frontend passaram. Build frontend foi impedido por `EACCES` no diretório preexistente `node_modules/.vite-temp` pertencente a root; não alterei permissões/dependências. E2E focal precisa de `DATABASE_URL` e `DATABASE_APP_URL`, ausentes neste ambiente; CI ainda precisa validar.
+- Branch ainda sem commit/push nesta rodada. Não houve deploy/merge nem acesso ou alteração no servidor. PR #1 continua sujeito a CI/revisão; liberação do primeiro cliente segue bloqueada pelos gates globais.
+
 ## Rechecagem GATE-03/04 somente leitura · 2026-12-17 13:10 UTC
 
 - GET anônimo de `/api/health/ready` via Cloudflare e com TLS/Host fixados na origem `2.25.146.62`: ambos HTTP 200 e schema `0058_dsp_campaign_permanent_gate`; a resposta direta veio de nginx. Origem diretamente alcançável e `Strict-Transport-Security` ausente. CSP e `Cache-Control: no-store` observados.

@@ -1,3 +1,9 @@
+## DSP customer sem dados de simulação · 2026-12-17 13:35 UTC
+- [x] Bloquear escrita de campanha/evento/candidato por simulação em `customer`; ocultar campanhas simuladas e indicadores relacionados. `evaluation` preserva simulação.
+- [x] Remover mensagens e controles de simulação/customer nas telas LST/DSP; atualizar contrato e adicionar regressão PostgreSQL sintética.
+- [x] `git diff --check`; typecheck backend/frontend passaram. Build frontend bloqueado por permissão preexistente em `node_modules/.vite-temp` (`root:root`); teste PostgreSQL local não executado por ausência de `DATABASE_URL` e `DATABASE_APP_URL`.
+- [ ] Aguardar CI Node 22/PostgreSQL antes de aceitar/enviar. Revisão é focal e não cobre todo o produto; primeiro cliente não liberado. Nenhum deploy/merge/acesso ou alteração no servidor.
+
 ## Rechecagem GATE-03/04 somente leitura · 2026-12-17 13:10 UTC
 
 - GET anônimo de `/api/health/ready` via Cloudflare e com TLS/Host fixados na origem `2.25.146.62`: ambos HTTP 200 e schema `0058_dsp_campaign_permanent_gate`; a resposta direta veio de nginx. Origem diretamente alcançável e `Strict-Transport-Security` ausente. CSP e `Cache-Control: no-store` observados.
