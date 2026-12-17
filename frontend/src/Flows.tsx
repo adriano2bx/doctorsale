@@ -1341,7 +1341,7 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
       </section>
     )}
     {hasMore&&limit<100&&<button className="ghost fl-more" disabled={loading} onClick={()=>setLimit(v=>Math.min(100,v+25))}>Carregar mais tarefas</button>}{hasMore&&limit===100&&<p className="muted small">Há mais resultados; a API não oferece cursor além do limite 100.</p>}
-    <p className="muted small">Atividades por canal, envio externo, reunião e tarefas personalizadas não estão disponíveis nesta fatia.</p>
+    <p className="muted small">Atividades por canal, envio externo, reunião e tarefas personalizadas ainda não estão disponíveis nesta versão.</p>
   </section>;
 }
 

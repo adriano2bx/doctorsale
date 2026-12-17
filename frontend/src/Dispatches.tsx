@@ -1559,7 +1559,7 @@ export function CentralDisparos({ me }: { me: Me }) {
                 <section className="dsp-section" aria-labelledby="sim-title">
                   <h3 id="sim-title" className="dsp-h4">Execução da campanha</h3>
                   {!isEvaluationBuild
-                    ? <Notice kind="info">Execução e simulação local estão desativadas no modo cliente para não gravar dados fictícios. Conecte e homologue um provedor antes de enviar.</Notice>
+                    ? <Notice kind="info">Para executar campanhas, conecte e homologue um provedor de envio. Nenhuma mensagem será enviada enquanto essa integração não estiver disponível.</Notice>
                     : <>
                       <p className="small muted">Simulação exige dsp.launch e lst.view: calcula candidatos locais e registra "não enviado". Nenhuma mensagem é enviada.</p>
                       {!canLaunch && <Notice kind="info">Sem permissão para simular (dsp.launch). A simulação fica indisponível para você.</Notice>}
