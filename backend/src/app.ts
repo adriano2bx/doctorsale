@@ -651,6 +651,9 @@ export function buildApp(
       });
 
       candidate = (await pool.query<LoginAccount>('SELECT * FROM public.auth_find_user($1, $2)', [orgSlug, email])).rows[0];
+      if (candidate && !await guardLoginStorage(() => throttle.markKnownAccount(digest, attemptId))) {
+        throw loginStorageUnavailable();
+      }
       const ok = candidate
         ? await verifyPassword(password, candidate.password_hash)
         : (await verifyPassword(password, dummyHash), false);

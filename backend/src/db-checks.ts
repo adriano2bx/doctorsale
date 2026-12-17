@@ -296,7 +296,7 @@ export async function runDbChecks(): Promise<void> {
     results['login_throttle_rls_enabled_on_all_tables'] = throttleRls.rows[0]?.n === throttleTables.length;
     const fnExec = async (signature: string) => (await scalar<{ ok: boolean }>(
       'SELECT has_function_privilege($1, $2) AS ok', [`public.${signature}`, 'EXECUTE'])).ok;
-    for (const sig of ['login_throttle_settings()', 'login_throttle_reserve(bytea,uuid)', 'login_throttle_renew(bytea,uuid)',
+    for (const sig of ['login_throttle_settings()', 'login_throttle_reserve(bytea,uuid)', 'login_throttle_mark_known(bytea,uuid)', 'login_throttle_renew(bytea,uuid)',
       'login_throttle_fail(bytea,uuid)', 'login_throttle_clear(bytea,uuid,timestamptz)', 'login_throttle_sweep(integer)']) {
       results[`login_throttle_execute_${sig.split('(')[0]}`] = await fnExec(sig);
     }
@@ -320,6 +320,8 @@ export async function runDbChecks(): Promise<void> {
       pool.query('UPDATE public.login_throttle_config SET max_failures = 20'));
     results['login_throttle_short_key_rejected'] = await expectCode('22023', () =>
       pool.query('SELECT * FROM public.login_throttle_reserve($1, $2)', [Buffer.alloc(31), randomUUID()]));
+    results['login_throttle_mark_known_short_key_rejected'] = await expectCode('22023', () =>
+      pool.query('SELECT public.login_throttle_mark_known($1, $2)', [Buffer.alloc(31), randomUUID()]));
     results['login_throttle_bad_sweep_batch_rejected'] = await expectCode('22023', () =>
       pool.query('SELECT public.login_throttle_sweep($1)', [0]));
     results['login_throttle_future_start_rejected'] = await expectCode('22023', () =>

@@ -135,6 +135,14 @@ export class LoginThrottleStore {
     throw new Error('resultado de reserva desconhecido');
   }
 
+  /** Marca que a chave corresponde a uma conta existente, enquanto o lease desta tentativa está ativo. */
+  async markKnownAccount(digest: Buffer, attemptId: string): Promise<boolean> {
+    const r = await this.pool.query<{ known: boolean }>(
+      'SELECT public.login_throttle_mark_known($1, $2) AS known', [digest, attemptId],
+    );
+    return r.rows[0]?.known === true;
+  }
+
   async renew(digest: Buffer, attemptId: string): Promise<boolean> {
     const r = await this.pool.query<{ ok: boolean }>('SELECT public.login_throttle_renew($1, $2) AS ok', [digest, attemptId]);
     return r.rows[0]?.ok === true;

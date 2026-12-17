@@ -88,6 +88,7 @@ function fakePool(handler: Handler) {
         return { rows: [], rowCount: 1 };
       }
       if (sql.includes('login_throttle_renew')) return { rows: [{ ok: true }], rowCount: 1 };
+      if (sql.includes('login_throttle_mark_known')) return { rows: [{ known: true }], rowCount: 1 };
       const rows = await handler(sql, values);
       return { rows, rowCount: rows.length };
     },
@@ -187,6 +188,7 @@ test('DEF-02 regressão: senha errada de conta conhecida continua auditada, com 
       payload: loginBody(SLUG, 'conta.sintetica@qa.example.test', SENHA_AUTH_2),
     });
     assert.equal(res.statusCode, 401);
+    assert.ok(calls.some((c) => c.sql.includes('login_throttle_mark_known')), 'identidade existente deve ser protegida do descarte de chaves não confirmadas');
     const audits = auditInserts(calls);
     assert.equal(audits.length, 1);
     assert.equal(audits[0].values[0], '11111111-1111-4111-8111-111111111111', 'organização registrada');
@@ -216,10 +218,10 @@ test('DEF-02: resposta pública é igual para slug inexistente e senha errada', 
 // ---------- DEF-01: limite de tentativas na rota ----------
 
 test('DEF-01 regressão na rota: após cinco falhas, a sexta tentativa é recusada sem consultar o banco', async () => {
-  const { pool, calls } = fakePool(unknownHandler);
+  const { pool, calls } = fakePool(knownAccountHandler());
   const app = buildApp(CFG, pool, 'x', dummyHash, quiet());
   try {
-    const payload = loginBody(SLUG, 'limite.sintetico@qa.example.test', SENHA_AUTH_5);
+    const payload = loginBody(SLUG, 'conta.sintetica@qa.example.test', SENHA_AUTH_5);
     for (let i = 0; i < 5; i++) {
       const r = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin: ORIGIN }, payload });
       assert.equal(r.statusCode, 401);
