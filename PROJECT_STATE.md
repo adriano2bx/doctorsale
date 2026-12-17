@@ -2212,5 +2212,11 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Builds locais do candidato `d8f7d98` (deps instaladas; nenhum teste ou instalação): Customer não contém o banner (hash `f84cb476d43fab5e61af6ce8b57df65266eeb53667deb1c9cf1b4393f710daa2`), Evaluation contém (hash `e7b8a9df8228a27cd2d0573443e6e26df4dfbbb20c9fd30348744e6fe730aa9e`). Bundle público é Evaluation/antigo/diferente; não corresponde aos builds atuais.
 - A resposta pública não incluiu `Strict-Transport-Security`. Detalhes e ação de rebuild Customer em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`. Só o operador pode corrigir via deploy; nenhum servidor foi alterado.
 
+## Guarda Customer no Compose EasyPanel · 2026-12-17
+
+- Ajustei `deploy/easypanel/compose.yaml` para definir `customer` na API, bootstrap e build web sem interpolar `DOCTORSALE_DEPLOYMENT_MODE`; tags das imagens locais agora dizem `:customer`. Isso protege contra a variável Environment isolada, mas um override Compose explícito do EasyPanel pode sobrescrever a configuração e deve ser lido de volta antes do deploy.
+- Retirei `DOCTORSALE_DEPLOYMENT_MODE` do `.env.example` EasyPanel e atualizei o guia de instalação. Fluxo de Evaluation da raiz/CI permanece separado; não alterei stack de QA.
+- O validador verifica que uma variável Environment Evaluation não altera modo nem imagens no Compose base; ele não valida overrides gerados pelo EasyPanel. A mudança ainda não está implantada; precisa integrar/deployar branch e conferir bundle servindo Customer. GATE-03/04 e outros gates continuam abertos.
+
 - O título público `DoctorSale · MVP local (dados fictícios)` coincide exatamente com `frontend/index.html` do `main` base `d5cd615`; o candidato Customer muda o título para `DoctorSale`. Indício forte de que o domínio serve `main`/artefato anterior, mas não prova o commit publicado.
 - CI do commit de comparação `f33454e` passou push `50134997690` e PR `50135006750`, 5/5 jobs cada; nenhum deploy foi realizado.

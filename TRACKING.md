@@ -2807,3 +2807,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 
 - [x] Correlação adicional: título servido coincide com o `frontend/index.html` da base `main` `d5cd615`, não com o título do candidato Customer. Indica provável deploy da base/artefato anterior, sem provar digest ou commit.
 - [x] CI do commit comparativo `f33454e`: push `50134997690` e PR `50135006750`, 5/5 jobs cada.
+
+## Configuração EasyPanel Customer-only · 2026-12-17
+- [x] Compose EasyPanel define `customer` para API, bootstrap e build web sem interpolar a variável Environment; tags locais dizem `:customer`. Um override Compose explícito do painel ainda pode sobrescrever os valores.
+- [x] `.env.example` e guia não pedem mais `DOCTORSALE_DEPLOYMENT_MODE`; avaliação segue somente nos fluxos locais/CI isolados.
+- [x] Validador verifica que `DOCTORSALE_DEPLOYMENT_MODE=evaluation` no ambiente não muda o Compose base; override gerado pelo EasyPanel ainda precisa de conferência manual.
+- [ ] Integrar/deployar branch e confirmar bundle e API Customer publicados; nenhum servidor foi alterado. GATE-03/04, revisão global e aceite seguem abertos.

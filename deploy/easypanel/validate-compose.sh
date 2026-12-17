@@ -139,23 +139,28 @@ if [ "$st" -eq 0 ]; then
   if printf '%s\n' "$rendered" | grep -Eq 'NODE_ENV: development'; then check "nenhum NODE_ENV=development renderizado" 1; else check "nenhum NODE_ENV=development renderizado" 0; fi
   if printf '%s\n' "$rendered" | grep -Eq 'pg_isready -h 127\.0\.0\.1 -p 5432'; then check "healthcheck do db renderizado com TCP local" 0; else check "healthcheck do db renderizado com TCP local" 1; fi
   if printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_DEPLOYMENT_MODE: customer$' \
-    && printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_WEB_MODE: customer$'; then
-    check "modo customer padrão controla API e interface" 0
+    && printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_WEB_MODE: customer$' \
+    && printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_BOOTSTRAP_MODE: customer$'; then
+    check "modo Customer fixo controla API, bootstrap e interface" 0
   else
-    check "modo customer padrão controla API e interface" 1
+    check "modo Customer fixo controla API, bootstrap e interface" 1
   fi
 else
   check "renderizado: checagens pulada porque o caso feliz falhou" 1
 fi
 
-# 4b. O modo evaluation precisa ser escolhido explicitamente e controla API e interface em conjunto.
+# 4b. Um override acidental para evaluation não deve mudar o Compose de produção EasyPanel.
 run $good_env DOCTORSALE_DEPLOYMENT_MODE=evaluation
 if [ "$st" -eq 0 ] \
-  && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_DEPLOYMENT_MODE: evaluation$' \
-  && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_WEB_MODE: evaluation$'; then
-  check "modo evaluation explícito controla API e interface em conjunto" 0
+  && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_DEPLOYMENT_MODE: customer$' \
+  && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_WEB_MODE: customer$' \
+  && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_BOOTSTRAP_MODE: customer$' \
+  && [ "$(printf '%s\n' "$out" | grep -c 'image: doctorsale-easypanel-api:customer$')" -eq 4 ] \
+  && printf '%s\n' "$out" | grep -Eq 'image: doctorsale-easypanel-web:customer$' \
+  && ! printf '%s\n' "$out" | grep -Eq 'image: doctorsale-easypanel-(api|web):avaliacao$'; then
+  check "modo Customer fixo em API/bootstrap/web e imagens, mesmo com override evaluation" 0
 else
-  check "modo evaluation explícito controla API e interface em conjunto" 1
+  check "modo Customer fixo em API/bootstrap/web e imagens, mesmo com override evaluation" 1
   detail "$out"
 fi
 

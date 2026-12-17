@@ -30,7 +30,7 @@ No server, EasyPanel, DNS, database, volume, other service, or deployment was mo
 
 ## Required operator action
 
-For the next deployment, set `DOCTORSALE_DEPLOYMENT_MODE=customer` for API/bootstrap **and** web build, rebuild the web image from the selected commit, and read the served HTML/bundle back. Changing only the API variable does not replace a static web bundle compiled in Evaluation. Also verify deployed digest, commit, and schema. No server changes were made in this audit.
+The current branch has hardened `deploy/easypanel/compose.yaml` to pin API, bootstrap, and web build to Customer and renamed the local images `:customer`; an Environment-only `DOCTORSALE_DEPLOYMENT_MODE=evaluation` value no longer changes the versioned Compose. An explicit panel-generated Compose override can still replace service values, so inspect the merged configuration before deployment. After the candidate is integrated and the operator deploys it, verify the web image was rebuilt from that commit and read the served HTML/bundle back. Also verify deployed digest, commit, and schema. This source change has not been deployed; no server changes were made in this audit.
 
 ## Correlação com a base do PR · 2026-12-17
 

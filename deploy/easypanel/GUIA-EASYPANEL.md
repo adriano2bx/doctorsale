@@ -1,6 +1,6 @@
 # Guia de instalação do DoctorSale no EasyPanel
 
-> **Estado atual (2026-12-16).** O pacote usa `customer` por padrão; `evaluation` exige escolha explícita para uma avaliação isolada. O código ainda não está aprovado para go-live nem para dados reais; o primeiro cliente continua **NÃO LIBERADO** até os gates em [`docs/readiness/2026-12-10-easypanel-package.md`](../../docs/readiness/2026-12-10-easypanel-package.md) e `docs/qa/PRODUCTION-READINESS-GAP-MAP.md` serem fechados e homologados. O estado da origem pública deve ser verificado; o candidato local não comprova qual imagem está servida.
+> **Estado atual (2026-12-17).** O Compose versionado do EasyPanel define API, bootstrap e build web como `customer`, sem interpolar o modo a partir do Environment. Um override Compose gerado pelo painel ainda pode sobrescrever esses valores e precisa ser conferido antes do deploy. Avaliação sintética permanece nos fluxos locais/CI isolados. O código ainda não está aprovado para go-live nem para dados reais; o primeiro cliente continua **NÃO LIBERADO** até os gates em [`docs/readiness/2026-12-10-easypanel-package.md`](../../docs/readiness/2026-12-10-easypanel-package.md) e `docs/qa/PRODUCTION-READINESS-GAP-MAP.md` serem fechados e homologados. O operador deve reconstruir e ler de volta a imagem Customer publicada.
 >
 > O bootstrap `customer` é apenas um mecanismo técnico para criar uma organização com os campos explicitamente fornecidos; não confirma identidade, classificação, contrato, base legal, perfis ou autorização de go-live. Integrações externas e canal simulado ficam desabilitados. Nunca reutilize segredos de outro ambiente.
 >
@@ -49,7 +49,7 @@ Valores fixados no `compose.yaml` (não precisam ser preenchidos e não devem se
 | `NODE_ENV` (api, migrate, bootstrap-admin) | `production` | Cookies `Secure`, validação de origem HTTPS e recusa de seed. |
 | `SIMULATED_CHANNEL` (api) | `0` | Canal simulado desabilitado. O código recusa canal simulado em produção. |
 
-`DOCTORSALE_DEPLOYMENT_MODE=customer` é o padrão e controla em conjunto API, bootstrap e interface. A API falha fechada se o banco contiver a organização sintética reservada `doctorsale-avaliacao`; a interface só remove os avisos gerais de avaliação quando a API também está nesse modo. `evaluation` deve ser escolhido explicitamente e usado apenas em banco/projeto isolado. O modo não comprova prontidão nem libera dados reais ou integrações.
+O Compose EasyPanel fixa `DOCTORSALE_DEPLOYMENT_MODE=customer` na API, `DOCTORSALE_BOOTSTRAP_MODE=customer` no bootstrap e `DOCTORSALE_WEB_MODE=customer` no build estático web. Um valor `DOCTORSALE_DEPLOYMENT_MODE=evaluation` adicionado apenas ao Environment não muda o Compose base. Confira o Compose mesclado e qualquer `docker-compose.override.yml` gerado pelo painel: os modos da API/bootstrap/web e as imagens devem permanecer `customer`. A API falha fechada se o banco contiver a organização sintética reservada `doctorsale-avaliacao`. O CI continua construindo Evaluation separadamente para QA; esse bundle não deve ser publicado pelo Compose EasyPanel. Customer não comprova prontidão, dados corretos ou integrações.
 
 **Como preencher.** O `deploy/easypanel/.env.example` não é lido pelo Compose nem importado pelo EasyPanel neste pacote: ele serve apenas como lista de nomes. O Compose precisa receber as variáveis de interpolação no processo que executa `docker compose`; uma variável guardada em um cofre interno do painel não necessariamente chega a esse processo. As chaves declaradas em `secrets.*.environment` também dependem de a variável existir no ambiente do Compose. Portanto, não considere o valor salvo na UI como prova: valide a configuração renderizada e os logs de startup em projeto isolado antes de qualquer uso com cliente. Nunca copie os valores para logs, tickets ou chat.
 
@@ -64,7 +64,7 @@ Variáveis que você preenche:
 | `DOCTORSALE_DB_MIGRATOR_PASSWORD` | Sim | Senha do papel `doctorsale_migrator` (dono do schema). |
 | `DOCTORSALE_DB_APP_PASSWORD` | Sim | Senha do papel `doctorsale_app` (usado pela API). |
 | `DOCTORSALE_LOGIN_THROTTLE_KEY` | Sim | Chave HMAC do limite de login: exatamente 64 caracteres hexadecimais. |
-| `DOCTORSALE_DEPLOYMENT_MODE` | Não | `customer` por padrão; controla API, bootstrap e build do frontend. `evaluation` somente em projeto e banco isolados. Em `customer`, startup é recusado quando existe o tenant sintético reservado de avaliação. |
+| `DOCTORSALE_DEPLOYMENT_MODE` | Não preencher | O Compose base define `customer` para API e bootstrap, sem interpolar essa variável. Confira o Compose mesclado/override do painel para garantir que continua `customer`. |
 
 Variáveis **que não existem neste pacote**: `SEED_PASSWORD`, `DOCTORSALE_SEED`, `SEED_PASSWORD_FILE`. O seed é recusado com `NODE_ENV=production` (seção 9).
 
@@ -155,13 +155,13 @@ Verificação pelo domínio público, depois do deploy:
 
 1. `https://<domínio>/healthz` deve responder `ok`.
 2. `https://<domínio>/api/health/ready` deve responder `{"status":"ready","schema":"<última migração>"}`. Se responder `503` com `{"error":{"code":"unavailable","message":"Serviço indisponível"}}`, há uma de duas causas: o banco está indisponível (não conecta ou não responde em 3 s; verifique o serviço `db` e o log do `migrate`) ou o schema do banco não corresponde ao código (verifique se o `migrate` terminou com `migrate_ok`). A resposta é genérica por desenho e não informa qual das duas causas ocorreu.
-3. Login de avaliação: depois do bootstrap (seção 9.1), a conta Master inicial entra com o código de organização `doctorsale-avaliacao`, o e-mail e a senha definidos na aba secreta. Antes do bootstrap, não há usuário e o login é recusado.
+3. Login Customer: depois do bootstrap (seção 9.1), a conta Master inicial entra com o slug da organização informada pelo operador, e-mail e senha cadastrados. Antes do bootstrap, não há usuário e o login é recusado.
 
-## 9. Limites que afetam a avaliação
+## 9. Limites operacionais e de produção
 
 - **Sem seed de dados.** O seed existente (`backend/src/seed.ts`) continua recusando `NODE_ENV=production` e exige `DOCTORSALE_SEED=1`; este pacote não o executa e não carrega clientes, contatos, canais nem conversas de demonstração.
 - **Primeira conta por bootstrap, com risco de credencial Master.** O job da seção 9.1 cria **uma** conta `Master` em **uma** organização, somente em banco vazio. A senha inicial fica na aba secreta do EasyPanel e quem tiver acesso ao painel pode lê-la. A conta `Master` tem controle integral do tenant. O procedimento exige confirmação, falha fechado e remoção das variáveis depois. A seção 9.2 descreve recuperação break-glass local para uma conta existente; não há troca de senha pela interface/API nesta entrega.
-- **Limite do modo evaluation.** O tenant e a conta são sintéticos e servem só para avaliação técnica. Não cadastre dados reais de pacientes ou clientes nesse modo. A conta criada pelo bootstrap não tem canal nem fila vinculados.
+- **Evaluation não é implantável por este Compose.** O Compose EasyPanel fixa Customer em API, bootstrap e web. A organização/conta sintética pertence aos fluxos locais/CI isolados; não cadastre dados de clientes ou pacientes nesses ambientes de avaliação. A conta Customer criada aqui não tem canal nem fila vinculados.
 - **Sem integração externa.** Canais, IA, ERP, calendário, pagamentos e envio de e-mail não estão configurados e não são chamados.
 - **Sem prontidão de produção.** Hosting, TLS real, identidade, política de senha, backups validados, observabilidade e gates pendentes estão listados em `docs/readiness/2026-12-10-easypanel-package.md`.
 
@@ -169,12 +169,12 @@ Verificação pelo domínio público, depois do deploy:
 
 Este procedimento cria a primeira conta. Em `customer`, use o nome real da pessoa autorizada; o pacote não inventa um nome de usuário. Não há seed e não há outra forma de criar usuário neste pacote.
 
-**O que o job cria, e só isso:** em `evaluation`, a organização sintética `DoctorSale Avaliação Sintética` (tipo Saúde, código `doctorsale-avaliacao`); em `customer`, a organização informada explicitamente pelo operador. Em ambos os modos cria os nove perfis padrão e um evento de auditoria `bootstrap_initial_master` sem e-mail, nome ou senha. O usuário de avaliação recebe o nome sintético `Master`; em `customer`, recebe exatamente o nome real informado pelo operador e ligado ao perfil Master canônico. Não cria contatos, pacientes, canais, filas ou conversas, não altera perfis existentes e não altera a matriz de permissões.
+**O que o job Customer cria, e só isso:** a organização informada explicitamente pelo operador e a primeira conta Customer. Cria também os nove perfis padrão e um evento de auditoria `bootstrap_initial_master` sem e-mail, nome ou senha. O usuário recebe exatamente o nome real informado pelo operador e ligado ao perfil Master canônico. O fluxo de criação do tenant sintético Evaluation não é usado por este Compose. Não cria contatos, pacientes, canais, filas ou conversas, não altera perfis existentes e não altera a matriz de permissões.
 
 **Regras do job (`backend/dist/bootstrap-admin.js`, serviço `bootstrap-admin`):**
 
 - Roda só com `COMPOSE_PROFILES=bootstrap`. Não é rota HTTP, não publica porta e a API não depende dele.
-- Recebe o modo de `DOCTORSALE_DEPLOYMENT_MODE`, que controla também API e frontend. `evaluation` recusa qualquer campo de organização adicional. `customer` exige slug, nome e tipo válidos; nenhum valor padrão de cliente é presumido.
+- O Compose base fixa `DOCTORSALE_BOOTSTRAP_MODE=customer`; confira o Compose mesclado/override do painel antes do deploy. O job usa os dados da organização informados pelo operador; slug, nome e tipo válidos são obrigatórios, sem valores de cliente presumidos. O modo Evaluation permanece disponível no código para fluxos locais/CI isolados, fora deste pacote EasyPanel.
 - Exige `DOCTORSALE_BOOTSTRAP_CONFIRM=CREATE_INITIAL_MASTER`. Sem essa confirmação exata, não lê a senha e não conecta ao banco.
 - Lê e valida o e-mail e a senha **somente** no ramo de banco vazio, depois da confirmação, da conexão, do bloqueio, da verificação de schema e da contagem de usuários e organizações. Senha mínima de 24 caracteres, máxima de 200 (o mesmo limite do endpoint de login). Com usuário presente, nem o e-mail nem o arquivo da senha são lidos, e nenhum hash é calculado. A mensagem de erro nunca mostra o valor recebido.
 - Em um banco vazio `customer`, também lê `DOCTORSALE_BOOTSTRAP_ADMIN_NAME` somente após as verificações do banco. Exige de 2 a 120 caracteres e recusa nomes genéricos; com usuário existente, não lê esse campo. A avaliação mantém `Master` sintético.
@@ -188,11 +188,11 @@ Este procedimento cria a primeira conta. Em `customer`, use o nome real da pesso
 
 1. Confirme que o serviço `migrate` terminou com código `0` (seção 8) e que o `db` está saudável.
 2. Na **aba secreta** do serviço, defina `DOCTORSALE_BOOTSTRAP_PASSWORD` com uma senha exclusiva de 24 a 200 caracteres, gerada fora do repositório (por exemplo, `openssl rand -base64 36`). Não cole a senha em chat nem em arquivo versionado.
-3. Na aba **Environment**, defina `DOCTORSALE_DEPLOYMENT_MODE=customer`, `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL`, `DOCTORSALE_BOOTSTRAP_ADMIN_NAME` com o nome real do administrador autorizado, `DOCTORSALE_BOOTSTRAP_CONFIRM=CREATE_INITIAL_MASTER` e os campos `DOCTORSALE_BOOTSTRAP_ORG_*` conferidos com o cadastro/contrato aprovado. O modo `evaluation` deve ser reservado a um projeto e banco isolados. Ative `COMPOSE_PROFILES=bootstrap` somente para essa execução.
+3. Na aba **Environment**, defina `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL`, `DOCTORSALE_BOOTSTRAP_ADMIN_NAME` com o nome real do administrador autorizado, `DOCTORSALE_BOOTSTRAP_CONFIRM=CREATE_INITIAL_MASTER` e os campos `DOCTORSALE_BOOTSTRAP_ORG_*` conferidos com o cadastro/contrato aprovado. O Compose base define Customer para API/bootstrap/web; não defina um modo Evaluation neste projeto. Antes do deploy, confira o Compose mesclado do EasyPanel e seu override para assegurar que API, bootstrap, web e tags das imagens continuam Customer. Ative `COMPOSE_PROFILES=bootstrap` somente para essa execução.
 4. Faça o deploy. `db`, `migrate`, `api` e `web` sobem normalmente, e o job `bootstrap-admin` roda uma vez depois de `db` e `migrate`.
 5. **Verifique o job.** O log deve conter `{"event":"bootstrap_ok","state":"created"}` e o **código de saída deve ser `0`**. Se for `1`, leia a mensagem (ela não contém valores), corrija a causa e só então repita o deploy com o perfil ativo.
 6. **Desative o perfil:** remova `COMPOSE_PROFILES` da aba Environment (ou deixe-o vazio).
-7. **Remova as variáveis do bootstrap:** `DOCTORSALE_BOOTSTRAP_PASSWORD` (aba secreta), `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL`, `DOCTORSALE_BOOTSTRAP_ADMIN_NAME`, `DOCTORSALE_BOOTSTRAP_CONFIRM` e todos os `DOCTORSALE_BOOTSTRAP_ORG_*` (Environment). Mantenha `DOCTORSALE_DEPLOYMENT_MODE=customer`.
+7. **Remova as variáveis do bootstrap:** `DOCTORSALE_BOOTSTRAP_PASSWORD` (aba secreta), `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL`, `DOCTORSALE_BOOTSTRAP_ADMIN_NAME`, `DOCTORSALE_BOOTSTRAP_CONFIRM` e todos os `DOCTORSALE_BOOTSTRAP_ORG_*` (Environment). O Compose permanece fixado em Customer.
 8. **Container one-shot:** em Compose local, desligar `COMPOSE_PROFILES` e redeployar manteve o container `bootstrap-admin` parado com saída `0`; o Compose não o removeu automaticamente. Se o EasyPanel o mantiver listado, remova somente o container parado desse serviço pelo painel. Não remova o projeto nem os volumes. Se a interface não permitir remover um container isolado, deixá-lo parado não impede a operação normal.
 
 **Verificação local do fluxo publicado.** No clone limpo do commit `5f05a84`, a execução Compose com override temporário limitado a `127.0.0.1` confirmou `db`, `migrate`, `bootstrap-admin`, `api` e `web`: migrations concluídas, bootstrap saída `0`, health/readiness `200` e login sintético `200`. O perfil foi desativado e login/readiness continuaram `200`. Os containers, redes e volumes temporários foram removidos depois. Isso prova o Compose no Docker local, não a configuração do EasyPanel real.

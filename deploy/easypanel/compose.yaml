@@ -69,7 +69,7 @@ services:
     # Bootstrap de papéis e migrações versionadas. Não executa seed. Sai com código 0 ou 1.
     build:
       context: ../../backend
-    image: doctorsale-easypanel-api:avaliacao
+    image: doctorsale-easypanel-api:customer
     <<: *hardening
     restart: "no"
     environment:
@@ -97,7 +97,7 @@ services:
         condition: service_healthy
 
   bootstrap-admin:
-    # Job one-shot explícito: cria a conta Master em modo evaluation (sintético) ou customer (dados do cliente).
+    # Job one-shot explicitamente customer; avaliação sintética não é permitida neste Compose.
     # Fica fora do deploy normal: só existe quando COMPOSE_PROFILES=bootstrap. Não é rota HTTP, não tem
     # domínio nem porta, e a API não depende dele. Sai com código 0 em sucesso ou em "já existe usuário".
     # Usa somente o papel doctorsale_migrator (sem superusuário e sem segredo do app).
@@ -106,7 +106,7 @@ services:
       - bootstrap
     build:
       context: ../../backend
-    image: doctorsale-easypanel-api:avaliacao
+    image: doctorsale-easypanel-api:customer
     <<: *hardening
     restart: "no"
     environment:
@@ -121,7 +121,7 @@ services:
       DOCTORSALE_BOOTSTRAP_CONFIRM: ${DOCTORSALE_BOOTSTRAP_CONFIRM:-}
       DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL: ${DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL:-}
       DOCTORSALE_BOOTSTRAP_ADMIN_NAME: ${DOCTORSALE_BOOTSTRAP_ADMIN_NAME:-}
-      DOCTORSALE_BOOTSTRAP_MODE: ${DOCTORSALE_DEPLOYMENT_MODE:-customer}
+      DOCTORSALE_BOOTSTRAP_MODE: customer
       DOCTORSALE_BOOTSTRAP_ORG_SLUG: ${DOCTORSALE_BOOTSTRAP_ORG_SLUG:-}
       DOCTORSALE_BOOTSTRAP_ORG_NAME: ${DOCTORSALE_BOOTSTRAP_ORG_NAME:-}
       DOCTORSALE_BOOTSTRAP_ORG_TYPE: ${DOCTORSALE_BOOTSTRAP_ORG_TYPE:-}
@@ -145,7 +145,7 @@ services:
     # Não entra no deploy normal, não recebe domínio/porta e só alcança o DB na rede backend.
     build:
       context: ../../backend
-    image: doctorsale-easypanel-api:avaliacao
+    image: doctorsale-easypanel-api:customer
     <<: *hardening
     profiles:
       - account-recovery
@@ -176,12 +176,12 @@ services:
     # API interna. Não recebe domínio do painel: o tráfego público passa pelo web.
     build:
       context: ../../backend
-    image: doctorsale-easypanel-api:avaliacao
+    image: doctorsale-easypanel-api:customer
     <<: *hardening
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      DOCTORSALE_DEPLOYMENT_MODE: ${DOCTORSALE_DEPLOYMENT_MODE:-customer}
+      DOCTORSALE_DEPLOYMENT_MODE: customer
       PORT: "3000"
       # Obrigatório: deve ser exatamente a origem HTTPS publicada no EasyPanel, sem barra final.
       PUBLIC_ORIGIN: '${PUBLIC_ORIGIN:?Defina PUBLIC_ORIGIN com a origem HTTPS publicada, por exemplo https://host.exemplo, sem barra final}'
@@ -217,8 +217,8 @@ services:
     build:
       context: ../../frontend
       args:
-        DOCTORSALE_WEB_MODE: ${DOCTORSALE_DEPLOYMENT_MODE:-customer}
-    image: doctorsale-easypanel-web:avaliacao
+        DOCTORSALE_WEB_MODE: customer
+    image: doctorsale-easypanel-web:customer
     # read_only: rootfs imutável. As únicas áreas graváveis são tmpfs explícitos com limite de tamanho:
     # /tmp (pid, corpos temporários do proxy) e /var/cache/nginx (dono 101, usuário sem root do nginx).
     # Não há volume persistente neste serviço. Ver artifacts/qa/easypanel-rootfs-hardening-20261211/REPORT.md.
