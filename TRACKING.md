@@ -13,7 +13,7 @@
 
 ## Customer · nome real na criação da conta inicial · 2026-12-17
 - [x] Bootstrap customer exige `DOCTORSALE_BOOTSTRAP_ADMIN_NAME` real e recusa nomes genéricos; evaluation preserva o nome sintético em isolamento. Rerun com usuário presente não lê o campo.
-- [ ] Aguardar CI push/PR. Guia EasyPanel, Compose, `.env.example` e testes de bootstrap atualizados; nenhuma conta existente ou servidor foi alterado. Parecer `docs/qa/CUSTOMER-BOOTSTRAP-REAL-ADMIN-NAME-20261217.md`.
+- [x] CI push `50083456644` e PR `50083479379` passaram 5/5 jobs cada: backend/PostgreSQL, frontend, Compose, secret scan e builds/scans OCI com smoke do proxy. Guia EasyPanel, Compose, `.env.example` e testes de bootstrap atualizados; nenhuma conta existente ou servidor foi alterado. Parecer `docs/qa/CUSTOMER-BOOTSTRAP-REAL-ADMIN-NAME-20261217.md`.
 
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 

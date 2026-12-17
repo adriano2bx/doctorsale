@@ -1,7 +1,7 @@
 # Nome real no bootstrap de customer
 
 Data: 2026-12-17  
-Status: alteração na branch; CI pendente. Sem deploy ou alteração em contas existentes.
+Status: alteração na branch; CI aprovado. Sem deploy ou alteração em contas existentes.
 
 ## Achado
 
@@ -14,6 +14,8 @@ O bootstrap criava a conta inicial com `full_name = 'Master'` também em modo `c
 - Em `evaluation`, permanece o nome sintético `Master` no tenant isolado de avaliação.
 - Compose, `.env.example` e guia EasyPanel documentam o novo campo e sua remoção após o bootstrap.
 - Testes de bootstrap cobrem nome persistido, recusa do valor genérico e não leitura em rerun.
+
+CI push `50083456644` e PR `50083479379` passaram 5/5 jobs cada: backend/PostgreSQL, frontend, Compose, secret scan e builds/scans OCI com smoke do proxy.
 
 ## Limite
 

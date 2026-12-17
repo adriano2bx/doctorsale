@@ -17,7 +17,7 @@
 ## Customer · nome real na criação da conta inicial · 2026-12-17
 
 - O bootstrap customer não usa mais `full_name='Master'`: exige nome real da pessoa via `DOCTORSALE_BOOTSTRAP_ADMIN_NAME`, com recusa de rótulos genéricos. O tenant de avaliação mantém o nome sintético isolado. Reruns com usuário existente não leem o campo.
-- Guia EasyPanel, Compose e testes de bootstrap atualizados. Parecer `docs/qa/CUSTOMER-BOOTSTRAP-REAL-ADMIN-NAME-20261217.md`. CI push/PR pendentes; contas já criadas e produção não foram alteradas.
+- Guia EasyPanel, Compose e testes de bootstrap atualizados. Parecer `docs/qa/CUSTOMER-BOOTSTRAP-REAL-ADMIN-NAME-20261217.md`. CI push `50083456644` e PR `50083479379` passaram 5/5 jobs cada: backend/PostgreSQL, frontend, Compose, secret scan e builds/scans OCI com smoke do proxy. Contas já criadas e produção não foram alteradas.
 
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 
