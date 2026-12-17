@@ -16,6 +16,7 @@
 - `GET /api/contact-tags` e `GET /api/professional-tags` agora revalidam `contact.sensitive.read` sob lock compartilhado dentro da transação antes de consultar tags. A revalidação de escrita existente foi preservada sem exigir `contact.write` para leitura.
 - Teste Fastify focal modela revogação após autenticação e garante 403 sem SELECT de tags nos dois endpoints. Commit `c1d761b1cfaaba19ed9f94b49f4484e0cdd4a6aa`; CI push `50113500656` e PR `50113516172` passaram 5/5 jobs cada.
 - Relatório `docs/readiness/2026-12-17-contact-tag-catalog-auth/`. O teste mockado não prova interleaving PostgreSQL real. Sem mudanças em grants, REC/PROP, produção ou deploy; revisão semântica global continua aberta.
+- Reconciliação documental `e8c3cc7` passou CI push/PR `50114159626`/`50114168708`, 5/5 jobs cada. PR #1 OPEN/DRAFT; Orca e catálogo apontam para o HEAD lido de volta.
 
 ## CTT-21 · revalidação da caixa de notificações · 2026-12-17
 

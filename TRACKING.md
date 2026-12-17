@@ -2730,4 +2730,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] `GET /api/contact-tags` e `/api/professional-tags` recarregam `contact.sensitive.read` sob lock na transação antes de ler o catálogo; escrita continua exigindo `contact.write` e grant sensível.
 - [x] Teste Fastify modela retirada do grant depois da autenticação e verifica 403 sem SELECT em `public.tags` para ambos os endpoints. CI push/PR `50113500656`/`50113516172` passou 5/5 jobs cada.
 - [x] Parecer `docs/readiness/2026-12-17-contact-tag-catalog-auth/`; pool mockado não demonstra interleaving PostgreSQL real. Nenhum teste executado localmente.
-- [ ] Read-back documental, PR, Orca e catálogo a reconciliar. Revisão dos 262 handlers e gates de primeiro cliente permanecem abertos; produção intocada.
+- [x] Read-back documental `e8c3cc7` passou CI push/PR `50114159626`/`50114168708`, 5/5 jobs cada; PR #1 OPEN/DRAFT, Orca e catálogo lidos de volta para o HEAD.
+- [ ] Revisão semântica dos 262 handlers e gates do primeiro cliente permanecem abertos; produção/deploy intocados.
