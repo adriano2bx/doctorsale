@@ -2178,6 +2178,6 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 ## Read-back do HEAD · 2026-12-17
 
-- Branch `codex/prod-readiness-local`, HEAD `df8b7335f74ae2774daae356929f6d26e5bfa62b`; PR #1 continua OPEN/DRAFT contra `main` em `d5cd615`. CI HEAD push/PR `50122505306`/`50122519549` passou 5/5 jobs cada.
-- PR, Orca e catálogo reconciliados para esse HEAD; suíte local não foi executada. `git diff --check` passou antes das alterações commitadas.
+- Branch `codex/prod-readiness-local`, HEAD `514e7e8a88a98616747fa35deb7d117e5c0caa46`; PR #1 continua OPEN/DRAFT contra `main` em `d5cd615`. Código de autorização `df8b733` passou CI push/PR `50122505306`/`50122519549`; reconciliação documental `514e7e8` passou CI push/PR `50124115988`/`50124132436`, 5/5 jobs cada.
+- PR body, Orca e catálogo foram reconciliados para o HEAD `514e7e8`; a atualização deste registro está sendo publicada agora. Suite local não foi executada. `git diff --check` passou antes dos commits.
 - Auditoria semântica dos 262 handlers, PRD-09–12, GATE-03/04, privacidade/retenção, integrações e aceite do primeiro cliente permanecem abertos. Sem merge, deploy ou alteração no servidor.
