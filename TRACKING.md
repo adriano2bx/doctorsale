@@ -2707,5 +2707,6 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## CTT-21 · leitura da caixa de notificações · 2026-12-17
 - [x] Revalidar grants e `contact_view` atuais em `/api/notifications` sob lock compartilhado dentro da transação; dados continuam limitados a tenant/destinatário, sem concessão ou mudança REC/PROP.
 - [x] CI push/PR `50103792083`/`50103806033` passou 5/5 jobs cada, incluindo typecheck/build e regressão completa backend/PostgreSQL; `git diff --check` limpo.
-- [x] Parecer canônico `docs/readiness/2026-12-17-notification-read-authorization/`. Sem teste dedicado de corrida; o teste existente cobre só o comportamento normal.
+- [x] Teste focal Fastify modela revogação do grant sensível no scheduler e verifica lock/reload e ausência de SELECT de notificações após a revogação. Não é uma prova de interleaving PostgreSQL real; CI pendente.
+- [x] Parecer canônico `docs/readiness/2026-12-17-notification-read-authorization/`.
 - [ ] CTT-21, PRM-R5, revisão semântica global e primeiro cliente continuam abertos. Sem alteração em produção/deploy.

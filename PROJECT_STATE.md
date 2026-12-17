@@ -2,7 +2,7 @@
 
 - Corrigi a leitura sensível de `GET /api/notifications`: agora revalida usuário, perfil, `contact.read`, `contact.sensitive.read` e `contact_view` sob lock compartilhado dentro da transação, após o scheduler. Mantém filtro por organização/destinatário e a resposta vazia sem acesso sensível.
 - Commit `2d653a2eff7a7820cc3fcfcdc4cfcebb2e5a93e1`; CI push/PR `50103792083`/`50103806033` passou 5/5 jobs cada, incluindo regressão backend/PostgreSQL. Não há teste dedicado de interleaving.
-- Parecer `docs/readiness/2026-12-17-notification-read-authorization/`. CTT-21, PRM-R5 e revisão global continuam parciais/abertos. Sem acesso ou alteração em produção, servidor, EasyPanel, banco, volumes ou deploy.
+- Parecer `docs/readiness/2026-12-17-notification-read-authorization/`. Acrescentei teste focal Fastify que simula revogação de `contact.sensitive.read` depois do `requireAuth`, verifica reload sob lock e ausência de consulta às notificações; a regressão real de interleaving entre transações PostgreSQL segue sem prova. CI do novo teste pendente. CTT-21, PRM-R5 e revisão global continuam parciais/abertos. Sem acesso ou alteração em produção, servidor, EasyPanel, banco, volumes ou deploy.
 
 ## Read-back final · autorização em Produtos · 2026-12-17
 
