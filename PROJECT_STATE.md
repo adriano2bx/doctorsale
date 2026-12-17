@@ -1,3 +1,10 @@
+## Canais customer sem rótulo de simulação · 2026-12-17 13:56 UTC
+
+- `GET /api/settings/channels` agora devolve `simulatedChannel: null` em `customer`; o descritor de simulação só aparece em `evaluation` com a flag ativa. Interface também diferencia a avaliação de um cliente sem provedor conectado. Regressão PostgreSQL sintética cobre ambos os modos.
+- Commit `d9f8780646c8ecb4d4afb41c22e9d3fdc240f67a` enviado para `codex/prod-readiness-local`. CI push `50068511711` e PR `50068518877` passaram 5/5 jobs cada; backend Node 22/PostgreSQL 16: 997/997, 0 falhas/cancelamentos/skips. Typechecks backend/frontend e `git diff --check` locais passaram.
+- PR #1 segue OPEN/DRAFT e `main` não mudou. Nenhum deploy ou alteração no servidor. A CI valida o candidato na branch, não a instalação pública nem as integrações externas.
+- Primeiro cliente continua NÃO LIBERADO: GATE-03/04, revisão semântica de autorização, privacidade/retention/aceite e integrações contratadas permanecem em aberto. Credenciais, backup externo, responsável humano e Jira dispensados conforme decisão registrada.
+
 ## DSP customer sem dados de simulação · 2026-12-17 13:40 UTC
 
 - Em andamento na branch `codex/prod-readiness-local` (base local `c7a65fc`): modo `customer` agora rejeita gravações de simulação, oculta campanhas/eventos simulados nos endpoints pertinentes e remove indicadores/linguagem de simulação da interface customer. `evaluation` mantém o fluxo de QA. Nenhum registro pré-existente é apagado.

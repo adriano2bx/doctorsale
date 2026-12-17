@@ -1,3 +1,8 @@
+## Canais customer sem rótulo de simulação · 2026-12-17 13:56 UTC
+- [x] Ocultar na resposta da API o descritor de canal simulado em customer; manter apenas em evaluation com simulação habilitada. UI informa ausência de provedor em customer.
+- [x] Regressão PostgreSQL sintética e typechecks locais; `git diff --check` limpo. CI commit `d9f8780` passou 5/5 nos runs push `50068511711` e PR `50068518877`; backend 997/997.
+- [ ] PR #1 permanece OPEN/DRAFT. Nenhum deploy/servidor. GATE-03/04, revisão de autorização de todos os handlers e gates de cliente seguem abertos.
+
 ## DSP customer sem dados de simulação · 2026-12-17 13:40 UTC
 - [x] Bloquear escrita de campanha/evento/candidato por simulação em `customer`; ocultar campanhas simuladas e indicadores relacionados. `evaluation` preserva simulação.
 - [x] Remover mensagens e controles de simulação/customer nas telas LST/DSP; atualizar contrato e adicionar regressão PostgreSQL sintética.
