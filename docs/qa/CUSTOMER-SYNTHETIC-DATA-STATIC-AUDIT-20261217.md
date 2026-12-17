@@ -20,7 +20,8 @@ Não encontrei registros comerciais de demonstração embutidos nas telas Custom
 ## Limites e próximos passos
 
 - Esta revisão não lê banco, volume, logs, sessão autenticada nem conteúdo de clientes. Não comprova que o banco no servidor está limpo ou que o artefato publicado corresponde ao candidato.
-- Não foi feita execução dinâmica nem teste nesta rodada. Os workflows CI existentes validam build Customer/Evaluation e regressões, mas não inspecionam um banco implantado.
+- Não foi feita execução dinâmica contra a aplicação/banco publicado nem teste manual/local nesta rodada. A CI do commit validou build Customer/Evaluation e regressões, mas não inspeciona um banco implantado.
+- O commit documental `d1d6123` passou CI push `50095362767` e PR `50095375896`, 5/5 jobs cada; regressão backend/PostgreSQL, builds Customer/Evaluation, guards Compose, secret scan e scan OCI/SBOM passaram. Isso valida o candidato e o pipeline, não o banco/artefato publicado.
 - A confirmação de implantação continua no GATE-04 e cabe ao deploy/read-back do operador. Nenhum servidor, EasyPanel, DNS, banco, volume ou serviço foi tocado.
 - A auditoria estática deste escopo não substitui a revisão semântica de autorização, auditoria de privacidade/retention, homologação de integrações e aceite do cliente. Primeiro cliente continua **NÃO LIBERADO**.
 
