@@ -51,3 +51,10 @@ The current branch has hardened `deploy/easypanel/compose.yaml` to pin API, boot
 - No Orca, a única aba pública do DoctorSale permanece na tela anônima de avaliação; a segunda aba é o mockup local preservado. Não há sessão autenticada da aplicação disponível no navegador atual.
 - O snapshot da página confirma o aviso Evaluation/dados fictícios. Não submeti credenciais de produção a essa tela. As tentativas do Orca de capturar pixels do mockup e da página pública falharam porque o navegador não desenhou um frame; não há captura visual anexada.
 - Portanto, esta rodada não conclui a auditoria visual autenticada. Para retomá-la com segurança, a origem precisa servir o candidato Customer e uma sessão autenticada deve estar aberta no Orca. O mockup segue intacto; nenhuma alteração foi feita no servidor.
+
+## Releitura edge/origin e comparação de cabeçalhos · 2026-12-17 20:08 UTC
+
+- GET anônimo `/` via Cloudflare e HTTPS direto ao IP `2.25.146.62` retornaram HTTP 200 e o mesmo título `DoctorSale · MVP local (dados fictícios)`. Não havia `Strict-Transport-Security` em nenhuma resposta; a origem continua publicamente alcançável sem passar pelo Cloudflare.
+- A CSP servida nos dois caminhos é `img-src 'self' data:`; o `frontend/nginx.conf` deste candidato usa `img-src 'self' data: blob:` e define HSTS com `max-age=31536000` no bloco principal e nas rotas de API/upload. O código candidato também configura `customer` no Compose EasyPanel. Isso comprova diferença entre os cabeçalhos versionados e os observados; não identifica a imagem, commit, regra Traefik/Cloudflare ou serviço que produziu a resposta. Causa precisa ser localizada no read-back pós-deploy/override.
+- Relatório estático `CUSTOMER-SYNTHETIC-DATA-STATIC-REVIEW-20261217.md` descreve os guardas no candidate `5cc6346`; isso não muda a conclusão sobre o runtime público.
+- Somente GET e leitura de arquivos versionados; sem login, formulário, banco/volume, controle do host ou alteração de serviço.

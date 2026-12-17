@@ -2846,3 +2846,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Registrei em `docs/qa/CUSTOMER-SYNTHETIC-DATA-STATIC-REVIEW-20261217.md` as guardas do build/runtime Customer, do seed e da organização reservada Evaluation. Avisos de avaliação na UI são condicionados ao modo Evaluation.
 - [x] Limite preservado: é evidência de código, não confirmação do bundle/banco remoto. A leitura pública ainda encontrou Evaluation/artefato antigo.
 - [ ] Operador publica Customer e confere Compose mesclado, HTML/bundle, commit/digest/schema; depois retomar auditoria visual autenticada. Sem servidor alterado.
+
+
+## Releitura GATE-03/04 · divergência entre nginx candidato e resposta pública · 2026-12-17 20:08 UTC
+- [x] Edge Cloudflare e origem HTTPS direta servem o título Evaluation, respondem 200, omitem HSTS e mostram CSP sem `blob:`; `frontend/nginx.conf` no candidato configura HSTS e `img-src ... data: blob:`.
+- [x] Divergência registrada em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`; sem atribuir causa a uma camada específica porque digest/configuração efetiva não estão identificados.
+- [ ] Após deploy, conferir override Compose mesclado, resposta do web container/Traefik/Cloudflare, digest e commit; manter origem direta fechada e HSTS presente. Nenhuma alteração remota nesta checagem.

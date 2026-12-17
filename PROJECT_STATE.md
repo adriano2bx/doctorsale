@@ -2250,3 +2250,10 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Relatório `docs/qa/CUSTOMER-SYNTHETIC-DATA-STATIC-REVIEW-20261217.md`: o candidato fixa Customer no Compose EasyPanel, condiciona os avisos Evaluation ao build Evaluation, recusa seed sintético em production/customer e a API recusa iniciar quando a organização reservada de avaliação existe.
 - A revisão é estática e limitada: não prova o conteúdo remoto ou a configuração implantada. A leitura pública ainda encontrou bundle Evaluation/antigo; é necessário deploy pelo operador e read-back do Compose mesclado, HTML/bundle, commit/digest/schema. Mockup preservado e não publicado; sem alteração no servidor.
+
+
+## Releitura pública edge/origin · HSTS e CSP · 2026-12-17 20:08 UTC
+
+- GET anônimo pelo Cloudflare e HTTPS direto à origem `2.25.146.62` responderam 200 e ainda serviram a página Evaluation; HSTS ausente em ambos e origem acessível diretamente.
+- O `frontend/nginx.conf` no candidato `5cc6346` define HSTS e CSP com `blob:`, enquanto ambos os caminhos públicos serviram CSP sem `blob:` e sem HSTS. Confirma divergência entre configuração candidata e resposta pública; não identifica commit/digest nem qual camada removeu/alterou cabeçalhos.
+- Evidência atualizada em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`; só GET e leitura local, sem alteração no servidor. O override EasyPanel e o caminho efetivo precisam de read-back após deploy Customer.
