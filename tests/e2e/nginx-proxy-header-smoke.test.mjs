@@ -19,8 +19,20 @@ function assertSecurityHeaders(response, label) {
     assert.equal(response.headers.get(name), value, `${label}: ${name}`);
   }
   const csp = response.headers.get('content-security-policy') ?? '';
-  assert.match(csp, /default-src 'self'/, `${label}: CSP default-src`);
-  assert.match(csp, /frame-ancestors 'none'/, `${label}: CSP frame-ancestors`);
+  const expectedDirectives = [
+    /(?:^|;\s*)default-src 'self'(?:;|$)/,
+    /(?:^|;\s*)img-src 'self' data: blob:(?:;|$)/,
+    /(?:^|;\s*)media-src 'self' blob:(?:;|$)/,
+    /(?:^|;\s*)style-src 'self' 'unsafe-inline'(?:;|$)/,
+    /(?:^|;\s*)script-src 'self'(?:;|$)/,
+    /(?:^|;\s*)connect-src 'self'(?:;|$)/,
+    /(?:^|;\s*)frame-ancestors 'none'(?:;|$)/,
+    /(?:^|;\s*)base-uri 'none'(?:;|$)/,
+    /(?:^|;\s*)form-action 'self'(?:;|$)/,
+  ];
+  for (const directive of expectedDirectives) {
+    assert.match(csp, directive, `${label}: required CSP directive ${directive}`);
+  }
 }
 
 test('web root returns security headers including HSTS', async () => {

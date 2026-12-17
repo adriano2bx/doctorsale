@@ -64,3 +64,9 @@ The current branch has hardened `deploy/easypanel/compose.yaml` to pin API, boot
 - Repeti GET anônimo `/` via edge e `/api/health/ready` via edge e origem `2.25.146.62`. Root retornou HTTP 200, título `DoctorSale · MVP local (dados fictícios)`, CSP `img-src 'self' data:` e sem HSTS. Readiness retornou `{"status":"ready","schema":"0058_dsp_campaign_permanent_gate"}` nos dois caminhos.
 - A aba pública antiga do Orca carregou o login com os avisos Evaluation; os campos de organização, e-mail e senha estavam vazios. Não há sessão autenticada e nenhuma credencial/formulário foi usada. A auditoria visual autenticada segue sem pré-condição; mockup e host não alterados.
 - Evidência somente leitura, commit candidato local `521fe94`; não identifica a imagem nem os dados do banco servidos.
+
+## Guard de CSP no CI · 2026-12-17
+
+- A leitura pública encontrou CSP sem `blob:` enquanto a aplicação usa `URL.createObjectURL` para prévias/downloads e a política candidata permite `blob:`.
+- O smoke runtime existente em `tests/e2e/nginx-proxy-header-smoke.test.mjs` verificava HSTS e apenas duas diretivas CSP. Agora exige todas as diretivas versionadas, incluindo `img-src ... blob:` e `media-src ... blob:`, em root, `/api/` e rotas especiais de upload.
+- Nenhum teste foi executado localmente nesta alteração; a CI automática do commit validará o guard. Isso verifica o container candidato, não substitui leitura da resposta após o deploy no edge/origin.

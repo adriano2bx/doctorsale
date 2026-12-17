@@ -2864,3 +2864,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Edge e origin ainda servem Evaluation, HSTS ausente, CSP antiga e readiness schema `0058`; leitura registrada no relatório público.
 - [x] Aba Orca pública permanece sem sessão autenticada; campos vazios e nenhuma credencial submetida. Comparação visual autenticada aguarda deploy Customer e sessão.
 - [ ] Primeiro cliente continua NÃO LIBERADO; sem alteração em produção/servidor.
+
+
+## Guard CSP · proxy web · 2026-12-17
+- [x] Smoke existente reforçado para exigir diretivas completas de CSP, inclusive `img-src` e `media-src` com `blob:`, em rotas root/API/upload. Uso de `URL.createObjectURL` confirmado no frontend.
+- [ ] Aguardar CI do commit; validação do container não substitui read-back edge/origin pós-deploy. Nenhum teste local nem alteração no servidor.

@@ -2269,3 +2269,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Root público segue HTTP 200 com título Evaluation, CSP sem `blob:` e HSTS ausente; readiness via Cloudflare e IP direto `2.25.146.62` retorna schema `0058_dsp_campaign_permanent_gate`, abaixo das migrations do candidato.
 - Aba pública do Orca continua em login Evaluation, campos vazios, sem sessão. Nenhuma credencial submetida. Evidência `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`; sem alteração remota.
+
+
+## Guard CSP do proxy web · 2026-12-17
+
+- Reforcei o smoke runtime de `tests/e2e/nginx-proxy-header-smoke.test.mjs`: agora verifica todas as diretivas CSP configuradas, incluindo `blob:` usado por previews/downloads, em root, API e rotas especiais. Evidência motivadora: resposta pública antiga ainda serve CSP diferente da candidata.
+- Nenhum teste foi executado localmente; CI disparada após push verifica a alteração. Isso não prova cabeçalhos do deploy remoto. Nenhuma mudança de servidor.
