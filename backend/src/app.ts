@@ -2268,14 +2268,18 @@ export function buildApp(
     const p=await requireAuth(req);need(p,'contact.write');need(p,'contact.read');
     const b=(req.body??{}) as Record<string,unknown>;
     const v=validateContactBody(b,true);
-    if(SENSITIVE_KEYS.some((k) => b[k] !== undefined && b[k] !== null && b[k] !== '')) need(p,'contact.sensitive.read');
-    const rows=await withTenant(pool,p.orgId,async(c)=>{
-      const matches=await findSimilarContacts(c,p,v);
-      const fields=['name','phone',...(v.email&&v.emailType!=='Coletivo'?['email']:[]),...(p.permissions.has('contact.sensitive.read')&&v.cpf?['cpf']:[])].join(',');
-      await audit(c,{orgId:p.orgId,actorId:p.userId,action:'contact_similarity_checked',objectType:'contact',detail:{count:matches.length,fields}});
-      return matches;
+    const needsSensitive = SENSITIVE_KEYS.some((k) => b[k] !== undefined && b[k] !== null && b[k] !== '');
+    if(needsSensitive) need(p,'contact.sensitive.read');
+    const result=await withTenant(pool,p.orgId,async(c)=>{
+      const required: Permission[] = ['contact.write','contact.read'];
+      if(needsSensitive) required.push('contact.sensitive.read');
+      const current = await lockAndVerifyContactWrite(c,p,required);
+      const matches=await findSimilarContacts(c,current,v);
+      const fields=['name','phone',...(v.email&&v.emailType!=='Coletivo'?['email']:[]),...(current.permissions.has('contact.sensitive.read')&&v.cpf?['cpf']:[])].join(',');
+      await audit(c,{orgId:p.orgId,actorId:current.userId,action:'contact_similarity_checked',objectType:'contact',detail:{count:matches.length,fields}});
+      return { matches, current };
     });
-    return {items:presentSimilarContacts(rows,p)};
+    return {items:presentSimilarContacts(result.matches,result.current)};
   });
 
   // CTT-01: ordenação e paginação (keyset) no servidor. A ordenação usa allowlist fixa: cada chave vira uma

@@ -55,7 +55,10 @@ type Row = Record<string, unknown>;
 type Call = { sql: string; values: unknown[] };
 
 /** Pool falso com sessão válida. Cada consulta fica registrada; nenhuma conexão real é aberta. */
-function authPool(opts: { orgType: 'saude' | 'negocios'; permissions: string[]; contactExists?: boolean; duplicateOnCreate?: boolean }) {
+function authPool(opts: {
+  orgType: 'saude' | 'negocios'; permissions: string[]; permissionsAfterAccessLock?: string[];
+  contactExists?: boolean; duplicateOnCreate?: boolean;
+}) {
   const calls: Call[] = [];
   const respond = (sql: string): Row[] => {
     if (opts.duplicateOnCreate && sql.startsWith('INSERT INTO public.contacts')) {
@@ -75,7 +78,11 @@ function authPool(opts: { orgType: 'saude' | 'negocios'; permissions: string[]; 
       return [{ kind: 'status', name: 'Ativo' }, { kind: 'relationship', name: 'Paciente' }, { kind: 'category', name: 'Lead' }];
     }
     if (sql.includes('SELECT active FROM public.contact_qualification_options')) return [{ active: true }];
-    if (sql.includes('access_profile_permissions')) return opts.permissions.map((permission) => ({ permission }));
+    if (sql.includes('access_profile_permissions')) {
+      const afterAccessLock = calls.some((call) => call.sql.includes('pg_advisory_xact_lock_shared'));
+      const permissions = afterAccessLock ? opts.permissionsAfterAccessLock ?? opts.permissions : opts.permissions;
+      return permissions.map((permission) => ({ permission }));
+    }
     if (sql.includes('FROM public.organizations')) return [{ name: 'Organização Sintética', slug: 'org-sintetica', org_type: opts.orgType }];
     if (opts.contactExists && sql.includes('FROM public.contacts')) return [{ '?column?': 1 }];
     return [];
@@ -274,6 +281,30 @@ test('verificação de similaridade com CPF mantém a consulta protegida por gra
     assert.ok(query.sql.includes('contact_sensitive'));
     assert.ok(query.sql.includes('cpf_digits'));
     assert.ok(query.values.includes(CANARY.cpf));
+  } finally {
+    await app.close();
+  }
+});
+
+test('similaridade com CPF revalida contact.sensitive.read após o lock de acesso', async () => {
+  const { pool, calls } = authPool({
+    orgType: 'saude',
+    permissions: ['contact.write', 'contact.read', 'contact.sensitive.read'],
+    permissionsAfterAccessLock: ['contact.write', 'contact.read'],
+  });
+  const app = buildApp(CFG, pool, 'x', DUMMY_HASH, captureStream().stream);
+  try {
+    const res = await app.inject({
+      method: 'POST', url: '/api/contacts/similar', headers: AUTH_HEADERS,
+      payload: { fullName: `Contato ${CANARY.term}`, phone: CANARY.phone, cpf: CANARY.cpf },
+    });
+    assert.equal(res.statusCode, 403, res.body);
+    assert.ok(calls.some((call) => call.sql.includes('pg_advisory_xact_lock_shared')),
+      'a rota deve serializar a leitura contra alterações concorrentes de grants');
+    assert.ok(!searchCalls(calls).some((call) => call.sql.includes('contact_similarity_normalize')),
+      'a busca de candidatos não pode executar depois da revogação');
+    assert.ok(!calls.some((call) => call.sql.includes('contact_sensitive') || call.sql.includes('cpf_digits')),
+      'o CPF não pode ser consultado depois da revogação do grant sensível');
   } finally {
     await app.close();
   }
