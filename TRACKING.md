@@ -7,6 +7,10 @@
 - [x] Corrigido default `DOCTORSALE_WEB_MODE` do Dockerfile de `evaluation` para `customer`. Compose já enviava customer; agora builds diretos também escolhem avaliação somente explicitamente.
 - [x] CI push `50079548030` e PR `50079558961`: 5/5 jobs cada, incluindo builds de evaluation/customer, Compose, regressão backend/PostgreSQL, secret scan e imagens/SBOM com smoke do proxy. Aditivo em `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`; sem alteração no servidor.
 
+## Customer · fixtures de e-mail recusadas por modo · 2026-12-17
+- [x] Helper e script agora recusam customer mesmo em development, evitando executar fixture contra banco de cliente por erro de ambiente. Sem conexão externa ou gravação.
+- [ ] Aguardar CI push/PR. Parecer `docs/qa/CUSTOMER-EMAIL-FIXTURE-GUARD-20261217.md`; auditoria global permanece aberta.
+
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 
 - Confirmei `trustProxy:false`, login `POST /api/auth/login`/401, limitador interno por organização/e-mail, topologia `web`→`api` e origem diretamente alcançável; Fastify não pode inferir IP real atrás desse proxy sem configuração confiável.

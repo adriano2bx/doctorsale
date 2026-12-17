@@ -9,6 +9,11 @@
 - Auditoria de conteúdo encontrou `frontend/Dockerfile` com `DOCTORSALE_WEB_MODE=evaluation` como padrão. Embora o Compose EasyPanel já enviasse `customer`, um build Docker direto sem argumento criava bundle de avaliação. O padrão agora é `customer`; evaluation requer seleção explícita.
 - Aditivo registrado em `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`. CI push `50079548030` e PR `50079558961` passaram 5/5 jobs cada, incluindo builds de evaluation/customer, Compose, regressão backend/PostgreSQL, secret scan e imagens/SBOM com smoke do proxy. Nenhum servidor foi alterado. Auditoria global de dados fictícios e primeiro cliente permanecem NÃO LIBERADOS.
 
+## Customer · fixtures de e-mail recusadas por modo · 2026-12-17
+
+- `insertEmailFixture` e `email-queue-fixture.ts` agora recusam `DOCTORSALE_DEPLOYMENT_MODE=customer`, mesmo com `NODE_ENV=development`; o helper não grava e o script falha antes de abrir a conexão. Parecer `docs/qa/CUSTOMER-EMAIL-FIXTURE-GUARD-20261217.md`.
+- CI push/PR ainda pendentes. Não houve conexão com banco customer nem alteração de servidor. Auditoria global de conteúdo sintético continua aberta.
+
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 
 - Confirmei `trustProxy:false`, login `POST /api/auth/login`/401, limitador interno por organização/e-mail, topologia `web`→`api` e origem diretamente alcançável; Fastify não pode inferir IP real atrás desse proxy sem configuração confiável.

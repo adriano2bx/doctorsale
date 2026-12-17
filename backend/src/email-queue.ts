@@ -360,11 +360,12 @@ export interface EmailFixtureInput {
 }
 
 /**
- * Entrada sintética para teste local. Recusa produção. Só deve ser chamada por scripts de teste com papel de migração.
+ * Entrada sintética para teste local. Recusa produção e modo customer. Só deve ser chamada por scripts de teste com papel de migração.
  * Não há rota HTTP que chame esta função.
  */
 export async function insertEmailFixture(db: pg.ClientBase | pg.Pool, input: EmailFixtureInput, env: NodeJS.ProcessEnv = process.env): Promise<string> {
   if (env.NODE_ENV === 'production') throw new Error('Fixture de e-mail não pode executar em produção');
+  if (env.DOCTORSALE_DEPLOYMENT_MODE === 'customer') throw new Error('Fixture de e-mail não pode executar no modo customer');
   const account = await db.query<{ id: string }>(
     `INSERT INTO public.email_accounts (organization_id, owner_user_id, address)
      VALUES ($1, $2, $3)
