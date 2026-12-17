@@ -2732,3 +2732,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Parecer `docs/readiness/2026-12-17-contact-tag-catalog-auth/`; pool mockado não demonstra interleaving PostgreSQL real. Nenhum teste executado localmente.
 - [x] Read-back documental `e8c3cc7` passou CI push/PR `50114159626`/`50114168708`, 5/5 jobs cada; PR #1 OPEN/DRAFT, Orca e catálogo lidos de volta para o HEAD.
 - [ ] Revisão semântica dos 262 handlers e gates do primeiro cliente permanecem abertos; produção/deploy intocados.
+
+## Catálogos de configuração e qualificação · 2026-12-17
+- [x] Revalidar `access.view` em `/api/settings/tags` e `/api/settings/contact-qualification-options`, e `contact.read` em `/api/contact-qualification-options`, sob lock na transação antes da leitura.
+- [x] Teste Fastify cobre revogação pós-auth nos três GETs e ausência de SELECT ao catálogo; CI push/PR `50115382922`/`50115398077` passou 5/5 jobs cada.
+- [x] Relatório `docs/readiness/2026-12-17-configuration-catalog-auth/`; pool mockado não prova corrida PostgreSQL real. Sem mudança de permissões REC/PROP.
+- [ ] Read-back documental, PR, Orca e catálogo pendentes. Revisão dos 262 handlers e primeiro cliente não encerrados; produção intocada.

@@ -8,6 +8,10 @@
 
 `GET /api/contact-tags` e `GET /api/professional-tags` agora recarregam `contact.sensitive.read` sob lock compartilhado dentro da transação antes de ler `public.tags`. O teste focal de `backend/test/access-routes.test.ts` simula revogação pós-auth para ambos; nega com 403 e não consulta o catálogo. Ver `docs/readiness/2026-12-17-contact-tag-catalog-auth/`. A evidência mockada não prova corrida PostgreSQL real nem encerra a revisão semântica global.
 
+## Aditivo · catálogos de configuração e qualificação · 2026-12-17
+
+`GET /api/settings/tags` recarrega `access.view`; `GET /api/contact-qualification-options` recarrega `contact.read`; e `GET /api/settings/contact-qualification-options` recarrega `access.view`, todos sob lock na transação antes de consultar dados. Teste focal simula revogação e ausência de SELECT após 403. Ver `docs/readiness/2026-12-17-configuration-catalog-auth/`. O caso mockado não comprova concorrência PostgreSQL real e não fecha a revisão global.
+
 ## Método e resultado
 
 Foi feita uma leitura estática da AST TypeScript dos 45 arquivos em `backend/src`, usando o compilador TypeScript já presente em `frontend/node_modules`; nenhuma dependência foi instalada. O inventário encontrou 247 chamadas de registro `app.get/post/put/patch/delete`.

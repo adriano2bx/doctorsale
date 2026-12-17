@@ -18,6 +18,12 @@
 - Relatório `docs/readiness/2026-12-17-contact-tag-catalog-auth/`. O teste mockado não prova interleaving PostgreSQL real. Sem mudanças em grants, REC/PROP, produção ou deploy; revisão semântica global continua aberta.
 - Reconciliação documental `e8c3cc7` passou CI push/PR `50114159626`/`50114168708`, 5/5 jobs cada. PR #1 OPEN/DRAFT; Orca e catálogo apontam para o HEAD lido de volta.
 
+## Catálogos de configuração e qualificação · grants atuais · 2026-12-17
+
+- `GET /api/settings/tags` revalida `access.view`; `GET /api/contact-qualification-options` revalida `contact.read`; `GET /api/settings/contact-qualification-options` revalida `access.view`, sempre sob lock compartilhado na transação antes da leitura.
+- Teste Fastify simula revogação pós-auth e espera 403 sem consulta ao catálogo. Commit `16e55b0be88fb18ad54deddad8294d017cfef972`; CI push `50115382922` e PR `50115398077` passaram 5/5 jobs cada.
+- Parecer `docs/readiness/2026-12-17-configuration-catalog-auth/`. Teste usa pool mockado e não prova interleaving PostgreSQL real. REC/PROP inalterados; revisão global continua aberta e nenhum deploy/produção foi tocado.
+
 ## CTT-21 · revalidação da caixa de notificações · 2026-12-17
 
 - Corrigi a leitura sensível de `GET /api/notifications`: agora revalida usuário, perfil, `contact.read`, `contact.sensitive.read` e `contact_view` sob lock compartilhado dentro da transação, após o scheduler. Mantém filtro por organização/destinatário e a resposta vazia sem acesso sensível.
