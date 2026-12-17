@@ -476,3 +476,11 @@ Revisão do `POST /api/contacts/similar` encontrou principal obsoleta entre `req
 ### Conversas Pendentes · leitura e escopo atuais · 2026-12-17
 
 `GET /api/conversations/pendentes` agora revalida usuário, perfil, `conv.view`, canais/filas e visão de conversa sob lock compartilhado dentro da transação antes de montar a visibilidade e selecionar a fila/contato. Teste focal de revogação pós-auth em `backend/test/access-routes.test.ts`; usa pool mockado, sem prova de interleaving PostgreSQL real. Relatório `docs/readiness/2026-12-17-pending-inbox-auth/`. A auditoria semântica global permanece incompleta.
+
+### Lembretes Pendentes · leitura · 2026-12-17
+
+`GET /api/conversations/pending-reminders` agora recarrega sessão/perfil e revalida `conv.view` sob lock compartilhado dentro da transação antes de consultar os metadados do ator. Regressão Fastify simula revogação e impede qualquer leitura de pendências. Parecer `docs/readiness/2026-12-17-pending-reminders-auth/`; pool mockado, sem prova de interleaving PostgreSQL real.
+
+### Configuração de Requisição/Orçamento · revogação concorrente · 2026-12-17
+
+As cinco rotas GET/POST/PATCH de `requisition-settings.ts` agora revalidam usuário ativo, perfil ativo e `flow.config.manage` sob lock compartilhado dentro da transação antes de ler/criar defaults ou mutar categorias. Regressão Fastify modela retirada do grant e garante 403 sem SELECT/INSERT. Parecer `docs/readiness/2026-12-17-requisition-settings-auth/`; pool mockado, sem prova de interleaving PostgreSQL real. Status REC/PROP não foi alterado.

@@ -12,7 +12,7 @@ Teste sintético focal simula a retirada do grant após autenticação e exige 4
 
 ## Evidência e limites
 
-- Alteração focal em preparação para commit, no worktree do PR #1; a evidência final será atualizada após CI.
+- Commit `5624c76`; CI push `50121807547` e PR `50121823819` passaram 5/5 jobs cada.
 - `git diff --check` passou antes dos commits.
 - O teste não foi executado localmente; o CI verifica typecheck/build e regressão backend/PostgreSQL. A simulação usa pool mockado e não prova a interleaving concorrente real para estas rotas.
 - A auditoria cobre apenas estas cinco rotas e não encerra o inventário semântico global.

@@ -2156,18 +2156,28 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 ## Caixa de e-mail · autorização das leituras · 2026-12-17
 
-- `GET /api/email/close-reasons`, `/api/email/tags`, `/api/email/queue` e `/api/email/items/:id` revalidam `conv.view`/perfil atual sob lock compartilhado na transação antes de consultar; busca e visibilidade de contatos usam permissões atuais.
-- Teste Fastify modela revogação pós-auth e exige 403 sem consultar dados; teste não executado localmente e pool mockado não prova interleaving PostgreSQL real. Commit `aca49dcd`; CI push/PR `50118250188`/`50118261394` passou 5/5 jobs cada. Parecer em `docs/readiness/2026-12-17-email-queue-read-auth/`.
-- Correção focal. Auditoria semântica dos 262 handlers, GATE-03/04 e primeiro cliente permanecem abertos. Nenhuma alteração em produção/deploy.
+- `GET /api/email/close-reasons`, `/api/email/tags`, `/api/email/queue` e `/api/email/items/:id` revalidam `conv.view` e perfil atual sob lock transacional antes da consulta; busca e visibilidade de contatos usam permissões atuais.
+- Commit `aca49dc`; CI push/PR `50118250188`/`50118261394` passou 5/5 jobs cada. Parecer `docs/readiness/2026-12-17-email-queue-read-auth/`. O pool mockado não prova interleaving PostgreSQL real.
 
-## Caixa Pendentes · revalidação de leitura · 2026-12-17
+## Caixa Pendentes · autorização de leitura · 2026-12-17
 
-- `GET /api/conversations/pendentes` agora revalida `conv.view`, perfil e escopos atuais sob lock compartilhado dentro da transação antes de consultar fila e dados de contato.
-- Teste Fastify simula revogação pós-auth e exige 403 sem consulta a conversas; pool mockado não prova interleaving PostgreSQL real. Commit `85978cc`; CI em andamento. Parecer `docs/readiness/2026-12-17-pending-inbox-auth/`.
-- Correção focal. Auditoria dos 262 handlers e gates de primeiro cliente continuam abertos; nenhuma alteração em produção/deploy.
+- `GET /api/conversations/pendentes` revalida `conv.view`, perfil e escopos atuais sob lock dentro da transação antes de consultar fila e contatos. `GET /api/conversations/pending-reminders` também revalida antes da consulta de metadados.
+- Código em `85978cc` e `df8b733`; CI integrado do HEAD `df8b733` push/PR `50122505306`/`50122519549` passou 5/5 jobs cada. Pareceres `docs/readiness/2026-12-17-pending-inbox-auth/` e `docs/readiness/2026-12-17-pending-reminders-auth/`.
+- Testes sintéticos usam pool mockado e não provam interleaving PostgreSQL real. Sem deploy/alterações em produção.
 
-## Caixa Pendentes · revalidação de leitura · 2026-12-17
+## Configuração de requisição e orçamento · autorização vigente · 2026-12-17
 
-- `GET /api/conversations/pendentes` revalida `conv.view`, perfil e escopos atuais sob lock compartilhado dentro da transação antes de consultar a fila/contatos.
-- Teste Fastify simula revogação pós-auth e exige 403 sem consulta. Pool mockado não prova interleaving PostgreSQL real. Commit `85978cc`; CI push passou 5/5 no run `50119981832`; PR CI do commit foi substituído pela verificação do HEAD seguinte. Parecer `docs/readiness/2026-12-17-pending-inbox-auth/`.
-- Correção focal; auditoria dos 262 handlers e gates de primeiro cliente continuam abertos. Sem alterações em produção/deploy.
+- As cinco rotas de leitura/escrita em `requisition-settings.ts` revalidam usuário, perfil e `flow.config.manage` sob lock compartilhado dentro da transação antes do lock de configuração e da operação.
+- Commit `5624c76`; CI push/PR `50121807547`/`50121823819` passou 5/5 jobs cada. Parecer `docs/readiness/2026-12-17-requisition-settings-auth/`. A regressão mockada não prova interleaving PostgreSQL real.
+- Não alterei o status da permissão proposta `flow.config.manage` para Requisição e Orçamento nem os rótulos REC/PROP.
+
+## Registro de CI · permissão proposta `dsp.report` · 2026-12-17
+
+- A tentativa `6b7a4d8` incluiu uma regressão que esperava alcançar o lock com `dsp.report`; CI push/PR `50120467819`/`50120477479` falhou no backend porque a permissão continua `grantable: false` e a API a rejeita antes da transação.
+- Removida a tentativa em `5624c76`; nenhuma permissão, decisão REC/PROP ou comportamento disponível foi alterado. Não habilitar `dsp.report` sem aprovação do requisito e da matriz.
+
+## Read-back do HEAD · 2026-12-17
+
+- Branch `codex/prod-readiness-local`, HEAD `df8b7335f74ae2774daae356929f6d26e5bfa62b`; PR #1 continua OPEN/DRAFT contra `main` em `d5cd615`. CI HEAD push/PR `50122505306`/`50122519549` passou 5/5 jobs cada.
+- PR, Orca e catálogo reconciliados para esse HEAD; suíte local não foi executada. `git diff --check` passou antes das alterações commitadas.
+- Auditoria semântica dos 262 handlers, PRD-09–12, GATE-03/04, privacidade/retenção, integrações e aceite do primeiro cliente permanecem abertos. Sem merge, deploy ou alteração no servidor.
