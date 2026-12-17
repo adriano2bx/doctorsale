@@ -1,3 +1,9 @@
+## Ajuste do build web Alpine · 2026-12-17
+
+- A execução documental intermediária CI `50100127565`/`50100151034` falhou no build web porque `frontend/Dockerfile` exigia pacotes `r34` que já não estavam disponíveis no repositório Alpine, enquanto a base atualizada requeria `r35`. O erro não era de autorização.
+- Commit `0ba0a5803735bae3dd5d420ddaeb113963f08457` removeu a pinagem transitória de patch e mantém `apk --upgrade` para instalar pacotes atuais. CI push/PR `50100906018`/`50100927527` passou 5/5 jobs cada, incluindo backend/PostgreSQL, frontend e build/scan OCI/SBOM.
+- HEAD remoto `0ba0a58`; PR #1 OPEN/DRAFT. A revisão semântica global e gates de primeiro cliente seguem abertos; nenhum deploy ou servidor foi alterado.
+
 ## Revalidação de autorização · Produtos e Serviços · 2026-12-17
 
 - Corrigi a corrida de revogação em rotas transacionais do catálogo: agora o principal e os grants são recarregados e revalidados sob lock compartilhado, dentro da transação; a operação mantém o lock até o commit. As rotas de arquivos preservam seu helper específico.

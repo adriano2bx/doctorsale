@@ -2689,3 +2689,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] CI push `50099152879` passou 5/5 jobs: backend/PostgreSQL (typecheck, build e regressão completa), frontend, guards Compose/permissões, secret scan e OCI/SBOM/vulnerability scans/proxy smoke. `git diff --check` passou.
 - [x] Relatório em `docs/readiness/2026-12-17-product-auth-revalidation/`; nenhum grant ou status REC/PROP alterado. Rotas de arquivos mantêm revalidação especializada.
 - [ ] Não há teste dedicado de corrida revogação/escrita; revisão semântica global ainda `false`. PRD-09–12, GATE-03/04, privacidade/retention, provedores e aceite do primeiro cliente continuam abertos. Nenhuma alteração em produção/deploy.
+
+
+## CI · atualização do Alpine no build web · 2026-12-17
+- [x] Diagnosticar falha em CI `50100127565`/`50100151034`: a versão `r34` dos pacotes Alpine deixou de ser elegível para a base/repositório atualizados. Não era erro do código de autorização.
+- [x] Commit `0ba0a5803735bae3dd5d420ddaeb113963f08457` removeu a pinagem fixa de patch e preserva atualização de pacotes. CI push/PR `50100906018`/`50100927527` passou 5/5 jobs cada; build web, scanners de imagem e smoke do proxy passaram.
+- [x] PR #1 OPEN/DRAFT; HEAD remoto atualizado. Sem alteração no servidor, deploy, DNS, banco ou volumes. Revisão global e primeiro cliente permanecem abertos.

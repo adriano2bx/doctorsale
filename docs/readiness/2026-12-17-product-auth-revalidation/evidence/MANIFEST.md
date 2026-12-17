@@ -7,3 +7,5 @@
 - Artefato SHA-256: `../reports/PRODUCT-AUTH-REVALIDATION.md` — `4875496b859ba4c04a9a4a15b5003d4203cfe9628a177140604baf22142c8151`.
 - CI push `50099152879`: sucesso, 5/5 jobs.
 - Limites: sem testes locais/dedicados de concorrência, sem dados de produção, sem acesso ou alteração no servidor e sem deploy. PR #1 OPEN/DRAFT.
+
+- Follow-up de build da branch HEAD `0ba0a5803735bae3dd5d420ddaeb113963f08457`: CI push `50100906018` e PR `50100927527`, ambos sucesso 5/5 jobs. A falha intermediária dos runs `50100127565`/`50100151034` foi corrigida no Dockerfile após o repositório Alpine remover `r34`; a imagem web e seus scans passaram no follow-up.
