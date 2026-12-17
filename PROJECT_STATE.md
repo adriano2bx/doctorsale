@@ -9,7 +9,7 @@
 - Corrigi `GET/PUT /api/me/presence`: ambas revalidam `conv.message` e o perfil atual sob lock compartilhado antes da leitura/gravação; a leitura e a auditoria usam organização/usuário atuais.
 - Teste focal Fastify simula a revogação do grant depois da autenticação e verifica que nenhuma consulta/mutação de presença ocorre. Commit `847b6c334daf26283f76e9cbde7d63813872fc48`; enviado ao branch do PR #1.
 - CI push/PR `50111094479`/`50111108567` passou 5/5 jobs em cada workflow, incluindo backend/PostgreSQL, frontend, Compose, secret scan, builds/scan OCI/SBOM e smoke do proxy. O mock não comprova interleaving PostgreSQL real; parecer `docs/readiness/2026-12-17-presence-auth-revalidation/`.
-- A leitura focal de 2026-12-15 não cobria essa corrida; errata e aditivo do inventário agora apontam para a correção. Read-back de código reconciliado; documentos/read-back final ainda em andamento. Auditoria semântica global, gates do primeiro cliente e aceite continuam abertos; sem alteração em produção/deploy.
+- A leitura focal de 2026-12-15 não cobria essa corrida; errata e aditivo do inventário agora apontam para a correção. Reconciliação documental `d9e9cf2` passou CI push `50111802672`, 5/5 jobs, incluindo regressão backend/PostgreSQL e scans/smoke OCI. PR #1, Orca e catálogo foram lidos de volta; branch em sincronização. Auditoria semântica global, gates do primeiro cliente e aceite continuam abertos; sem alteração em produção/deploy.
 
 ## CTT-21 · revalidação da caixa de notificações · 2026-12-17
 
