@@ -2199,3 +2199,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Commit documental `82e3dee` passou CI push `50131065537` e PR `50131078133`, ambos 5/5 jobs; backend/PostgreSQL, frontend, Compose, secret scan, builds/scans OCI/SBOM e smoke do proxy concluídos.
 - Código focal `f8d55a2` e regressão corrigida `1517a19` passaram anteriormente CI push/PR `50130346339`/`50130357691`, 5/5 cada; backend 1012/1012.
 - PR #1 permanece OPEN/DRAFT. Auditoria global de 262 handlers, gates GATE-03/04, privacidade/retenção, integração e aceite do primeiro cliente seguem abertos. Nenhuma alteração no servidor ou deploy.
+
+## Read-only: modo público Customer · 2026-12-17
+
+- Em `https://doctorsale.com.br/`, sem login e sem enviar formulários, o navegador retornou título `DoctorSale · MVP local (dados fictícios)` e a tela exibia `AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS` / `Use somente dados fictícios nesta avaliação.`
+- O candidato HEAD `2336ffd` define `customer` como padrão do EasyPanel API/bootstrap/frontend; a observação pública indica bundle configurado como evaluation ou artefato antigo/diferente. Sem digest/commit/runtime identificável, não é possível distinguir causa nem inferir conteúdo do banco.
+- Evidência `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`. Read-only; servidor/EasyPanel/DNS/banco/volumes intocados. Após deploy pelo operador, confirmar variável customer, rebuild no commit escolhido, ausência do aviso de avaliação, digest e schema. GATE-03/04 e liberação do primeiro cliente permanecem abertos.

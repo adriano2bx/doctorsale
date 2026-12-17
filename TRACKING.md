@@ -2793,3 +2793,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] CI documental do commit `82e3dee`: push `50131065537` e PR `50131078133`, ambos sucesso 5/5 jobs.
 - [x] CI do código focal `f8d55a2`/correção de teste `1517a19`: push/PR `50130346339`/`50130357691`, 5/5 cada; backend/PostgreSQL 1012/1012.
 - [ ] Permanecem: auditoria semântica global dos 262 handlers, GATE-03/04, PRD-09–12, decisões de privacidade/retenção, integração contratada e aceite do primeiro cliente. Sem merge/deploy ou alteração no servidor.
+
+## GATE-04 · verificação pública do modo Customer · 2026-12-17
+- [x] Read-only em `https://doctorsale.com.br/`: tela pública de login se identifica como `MVP local (dados fictícios)` e exibe aviso de `AMBIENTE DE AVALIAÇÃO`; nenhum formulário foi enviado.
+- [x] Candidato `2336ffd` tem default Customer em EasyPanel, API e build web; a página servida não corresponde ao default do candidato. Causa ainda indeterminada entre configuração `evaluation` explícita e artefato antigo/diferente; digest/commit do servidor não identificado.
+- [ ] Após deploy do operador: read-back de `DOCTORSALE_DEPLOYMENT_MODE=customer`, rebuild do commit pretendido, remoção do aviso/controles evaluation, digest/schema e tenant evaluation ausente.
+- Evidência: `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`. Sem alterações em servidor/EasyPanel/DNS/banco/volumes. Primeiro cliente NÃO LIBERADO.
