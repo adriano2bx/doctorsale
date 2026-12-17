@@ -1,3 +1,10 @@
+## Auditoria estática Customer · dados sintéticos · 2026-12-17
+
+- Revisei superfícies runtime em `frontend/src`, `backend/src`, `backend/migrations` e `deploy/easypanel/compose.yaml`. Não encontrei registros comerciais de demonstração embutidos na UI Customer nem seed de contatos/conversas no caminho normal de produção.
+- Fixtures de contatos e conversas estão em `backend/src/seed.ts`, guardadas contra NODE_ENV production/customer e dependentes de opt-in; bootstrap evaluation é isolado, customer requer identidade e organização explícitas; simulação Customer é desabilitada por configuração e guardas da API.
+- Migrations criam perfis e catálogos organizacionais padrão, não registros de pacientes/clientes ou transações fictícias. Parecer `docs/qa/CUSTOMER-SYNTHETIC-DATA-STATIC-AUDIT-20261217.md`.
+- Limite: análise estática não verifica banco/volume existente nem artefato publicado. Não houve deploy, acesso/escrita no servidor ou teste nesta rodada. GATE-04, revisão semântica global, privacidade/retention, provedores e aceite seguem abertos; primeiro cliente NÃO LIBERADO.
+
 ## Cópia Customer e asserção de exportação · CI reconciliada · 2026-12-17
 
 - `95125bf` esclarece a disponibilidade de atividades em Flows e que campanhas aguardam provedor de envio conectado e homologado. Push CI `50092371425` passou 5/5; PR `50092394472` falhou 1/1000 no teste de exportação de produtos porque o SKU dinâmico continha a sequência `4321` que o teste procurava para garantir ausência do custo.

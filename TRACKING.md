@@ -1,3 +1,9 @@
+## Auditoria estática Customer · dados sintéticos · 2026-12-17
+- [x] Inventariar busca por registros fictícios, fixtures, fallback de amostra, simulação, bootstrap, migrations e configuração Compose nos arquivos runtime versionados.
+- [x] Não encontrados registros comerciais sintéticos embutidos na UI Customer ou seed no caminho Compose customer. Fixtures identificáveis permanecem em `backend/src/seed.ts`, com NODE_ENV production/customer guard e opt-in; bootstrap evaluation é separado e Customer requer informações explícitas.
+- [x] Registrar escopo e limites em `docs/qa/CUSTOMER-SYNTHETIC-DATA-STATIC-AUDIT-20261217.md`; migrations de perfis/catálogos são configuração padrão, não cadastros ou transações fictícias.
+- [ ] Auditoria dinâmica de banco/volume e verificação do artefato publicado dependem do destino de deploy sob controle do usuário; GATE-04 e primeiro cliente permanecem abertos. Nenhum servidor foi tocado.
+
 ## Cópia Customer + correção do teste CSV · 2026-12-17
 - [x] Clarificar disponibilidade em Flows/campanhas: commit `95125bf`; push CI `50092371425` passou, PR `50092394472` revelou colisão não determinística no teste CSV (999/1000 testes).
 - [x] Restringir a asserção ao campo CSV completo `"4321"`; commit `8e39c0f`, CI push/PR `50093174992`/`50093191741` passou 5/5 jobs cada.
