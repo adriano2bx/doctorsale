@@ -1,3 +1,4 @@
+> Rechecagem pública anônima 2026-12-17 19:37 UTC: `/`, `/healthz` e `/api/health/ready` responderam 200; schema servido `0058_dsp_campaign_permanent_gate`. Página/bundle continuam Evaluation com dados fictícios; HSTS ausente no edge e HTTPS direto ao origin, que permanece acessível fora do Cloudflare. Evidência atualizada em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`. Nenhum login ou alteração no servidor/banco/volumes.
 > Rechecagem somente leitura 2026-12-17 13:10 UTC: GET de readiness via Cloudflare e IP direto `2.25.146.62` retornaram HTTP 200/schema `0058`; origem continua alcançável e HSTS ausente. Candidata local em `0093`. GATE-03/04 permanecem abertos; nenhum login/escrita/alteração no host.
 
 # Mapa de lacunas de prontidão · DoctorSale

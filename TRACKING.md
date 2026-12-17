@@ -2825,3 +2825,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] HTML/bundle público ainda mostram avaliação/dados fictícios; SHA-256 do JS permaneceu `4f534d806583a2d192295697f873142256c2ec081a68cc5ad7b2ac2489e7bf16`.
 - [x] HSTS ausente no edge e em HTTPS ao origin direto; origin publicamente alcançável sem Cloudflare.
 - [ ] Operador deve integrar/deployar candidata Customer; depois verificar configuração Compose mesclada, digest/commit/schema, HSTS, Cloudflare/origin, tenant/dados permitidos. Esta checagem não leu banco/volume e não alterou produção.
+
+
+## CI · rechecagem pública GATE-03/04 · 2026-12-17
+- [x] CI push `50140461013` e PR `50140469909` do commit de evidência `dab8d71` concluíram 5/5 jobs cada. Os checks validam pacote do repositório, não corrigem nem verificam a configuração remota.
+- [ ] Página pública ainda Evaluation, HSTS ausente e origin acessível. Deploy e configuração do origin/Cloudflare continuam a cargo do operador; nenhum host foi alterado.
