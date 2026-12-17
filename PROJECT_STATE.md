@@ -2,7 +2,7 @@
 
 - Revisei superfícies runtime em `frontend/src`, `backend/src`, `backend/migrations` e `deploy/easypanel/compose.yaml`. Não encontrei registros comerciais de demonstração embutidos na UI Customer nem seed de contatos/conversas no caminho normal de produção.
 - Fixtures de contatos e conversas estão em `backend/src/seed.ts`, guardadas contra NODE_ENV production/customer e dependentes de opt-in; bootstrap evaluation é isolado, customer requer identidade e organização explícitas; simulação Customer é desabilitada por configuração e guardas da API.
-- Migrations criam perfis e catálogos organizacionais padrão, não registros de pacientes/clientes ou transações fictícias. Parecer `docs/qa/CUSTOMER-SYNTHETIC-DATA-STATIC-AUDIT-20261217.md`.
+- Migrations criam perfis e catálogos organizacionais padrão, não registros de pacientes/clientes ou transações fictícias. Pacote canônico `docs/readiness/2026-12-17-customer-synthetic-data/`.
 - Commit `d1d6123` passou CI push/PR `50095362767`/`50095375896`, 5/5 jobs cada; frontend evaluation/customer, backend/PostgreSQL, Compose, secret scan e imagens/SBOM passaram.
 - Limite: análise estática não verifica banco/volume existente nem artefato publicado. Não houve deploy ou acesso/escrita no servidor; CI da branch passou, sem teste manual/local nesta rodada. GATE-04, revisão semântica global, privacidade/retention, provedores e aceite seguem abertos; primeiro cliente NÃO LIBERADO.
 
