@@ -139,6 +139,9 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (runtime === 'production' && simulatedChannel) {
     throw new Error('Canal simulado não pode ser habilitado em produção');
   }
+  if (deploymentModeValue === 'customer' && simulatedChannel) {
+    throw new Error('Canal simulado não pode ser habilitado no modo customer');
+  }
   const publicOrigin = assertPublicOrigin(requireEnv(env, 'PUBLIC_ORIGIN'), runtime);
   const fileServices = loadPrivateFileServices(env, runtime);
   const dbAppUser = requireEnv(env, 'DB_APP_USER');

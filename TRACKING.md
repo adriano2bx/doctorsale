@@ -1,3 +1,8 @@
+## Customer · guarda de startup para canal simulado · 2026-12-17
+- [x] Configuração customer rejeita `SIMULATED_CHANNEL=1` também em NODE_ENV development; evaluation permanece liberada em development.
+- [x] Node 22.23.4 config suite 27/27; typecheck e diff-check passaram. Node 20 exploratório SIGSEGV é ignorado por runtime não suportado.
+- [ ] CI do commit e leitura do deploy ainda pendentes; relatório `docs/qa/CUSTOMER-SIMULATION-STARTUP-GUARD-20261217.md`. Sem alteração de servidor.
+
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 
 - Confirmei `trustProxy:false`, login `POST /api/auth/login`/401, limitador interno por organização/e-mail, topologia `web`→`api` e origem diretamente alcançável; Fastify não pode inferir IP real atrás desse proxy sem configuração confiável.

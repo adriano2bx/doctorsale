@@ -123,6 +123,27 @@ test('produção: PUBLIC_ORIGIN vazia ou ausente continua recusada', () => {
   assert.throws(() => loadAppConfig(env('production', undefined)), /PUBLIC_ORIGIN/);
 });
 
+test('modo customer recusa canal simulado mesmo em NODE_ENV=development', () => {
+  const candidate = {
+    ...env('development', 'http://127.0.0.1:18080'),
+    DOCTORSALE_DEPLOYMENT_MODE: 'customer',
+    SIMULATED_CHANNEL: '1',
+  };
+  assert.throws(
+    () => loadAppConfig(candidate),
+    (err: Error) => err.message === 'Canal simulado não pode ser habilitado no modo customer',
+  );
+});
+
+test('evaluation em desenvolvimento continua permitindo canal simulado', () => {
+  const candidate = {
+    ...env('development', 'http://127.0.0.1:18080'),
+    DOCTORSALE_DEPLOYMENT_MODE: 'evaluation',
+    SIMULATED_CHANNEL: '1',
+  };
+  assert.equal(loadAppConfig(candidate).simulatedChannel, true);
+});
+
 test('desenvolvimento: preserva HTTP de loopback e HTTPS', () => {
   for (const origin of [
     'http://localhost:3000',

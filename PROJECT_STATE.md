@@ -1,3 +1,9 @@
+## Customer · simulação rejeitada no startup · 2026-12-17
+
+- Corrigi uma combinação inválida que permitia `DOCTORSALE_DEPLOYMENT_MODE=customer`, `NODE_ENV=development` e `SIMULATED_CHANNEL=1`. O modo customer agora falha fechado antes do startup; evaluation continua aceitando o canal simulado de QA em development.
+- Node 22.23.4 `backend/test/config.test.ts`: 27/27; typecheck e `git diff --check` passaram. Execução exploratória do Node 20 local terminou em SIGSEGV antes dos testes; runtime não suportado (`engines >=22`), não conta como evidência.
+- Parecer `docs/qa/CUSTOMER-SIMULATION-STARTUP-GUARD-20261217.md`. CI ainda pendente; nenhuma alteração no servidor. Auditoria integral de dados sintéticos e GATE-03/04 permanecem abertos.
+
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 
 - Confirmei `trustProxy:false`, login `POST /api/auth/login`/401, limitador interno por organização/e-mail, topologia `web`→`api` e origem diretamente alcançável; Fastify não pode inferir IP real atrás desse proxy sem configuração confiável.
