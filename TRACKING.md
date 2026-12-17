@@ -2579,3 +2579,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Confirmar pelo código que API rejeita canal simulado com `NODE_ENV=production`; nenhum dado de seed pode ser criado por `seed.ts` em produção.
 - [x] `git diff --check`; sem teste/build local dedicado. CI push/PR `49932441583`/`49932448125` passou 5/5 jobs cada.
 - [ ] Auditoria ampla e gates de primeiro cliente permanecem abertos; sem deploy/alterações no servidor.
+
+## Seed protegido no modo customer · 2026-12-17
+- [x] Recusar o seed quando `DOCTORSALE_DEPLOYMENT_MODE=customer`, antes de segredo, conexão ou escrita, mesmo que `NODE_ENV=development`.
+- [x] Registrar o achado e limite em `docs/qa/SEED-CUSTOMER-MODE-GUARD-20261217.md`; `git diff --check` limpo.
+- [ ] CI do commit pendente. Sem deploy ou alteração no servidor.

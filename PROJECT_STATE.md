@@ -1974,3 +1974,10 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - O aviso do módulo de disparos diferencia avaliação de customer e continua informando com clareza que não há provedor conectado nem envio/publicação externa.
 - Canal simulado continua indisponível em produção: a API exige `SIMULATED_CHANNEL=0`, e a configuração rejeita explicitamente sua ativação com `NODE_ENV=production`.
 - `git diff --check` limpo; CI de push/PR `49932441583`/`49932448125` passou 5/5 jobs cada. Sem deploy/merge/alteração no servidor.
+
+## Bloqueio do seed em modo customer · 2026-12-17
+
+- Leitura do caminho `seed.ts` encontrou que ele bloqueava `NODE_ENV=production`, mas não `DOCTORSALE_DEPLOYMENT_MODE=customer` com runtime development.
+- O seed agora falha antes de ler segredos/conectar ao DB nesse modo, evitando povoar um banco customer com tenants sintéticos em execução manual equivocada.
+- Parecer `docs/qa/SEED-CUSTOMER-MODE-GUARD-20261217.md`; revisão estática e `git diff --check`; sem teste local. CI do novo commit pendente.
+- Não prova DB limpo nem substitui volume isolado. Sem deploy/alterações no servidor.

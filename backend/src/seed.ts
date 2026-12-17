@@ -211,6 +211,9 @@ async function ensureFixtureContactViews(db: Db): Promise<void> {
 
 export async function seed(): Promise<'applied' | 'already_present'> {
   if (process.env.NODE_ENV === 'production') throw new Error('Seed recusado: NODE_ENV=production');
+  if (process.env.DOCTORSALE_DEPLOYMENT_MODE === 'customer') {
+    throw new Error('Seed recusado: DOCTORSALE_DEPLOYMENT_MODE=customer');
+  }
   if (process.env.DOCTORSALE_SEED !== '1') throw new Error('Seed recusado: defina DOCTORSALE_SEED=1 (somente ambiente local)');
 
   const password = readSecretFile(process.env.SEED_PASSWORD_FILE ?? '');
