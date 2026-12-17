@@ -1,3 +1,9 @@
+## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
+
+- Confirmei `trustProxy:false`, login `POST /api/auth/login`/401, limitador interno por organização/e-mail, topologia `web`→`api` e origem diretamente alcançável; Fastify não pode inferir IP real atrás desse proxy sem configuração confiável.
+- Criei `docs/operations/GATE-03-CLOUDFLARE-EASYPANEL-RUNBOOK.md` com expressão por hostname/rota, limites de campos por plano, contagem de 401 quando suportada, resposta API 429, mitigação de bypass por Tunnel/AOP/allowlist com cautelas do host compartilhado, e critérios de aceite/alerta. Fonte técnica Cloudflare citada no documento.
+- Não configurei rate limit, Cloudflare, EasyPanel, firewall, servidor, DNS ou tráfego de teste. GATE-03 segue aberto até homologação externa; PR/CI valida somente os documentos/candidato.
+
 ## Revisão focal CTT-12 · autorização de links sociais · 2026-12-17
 
 - Revi criação/edição, leitura do cartão, escopo tenant/`contact_view`, persistência e histórico; nenhum bypass identificado. Links hoje são dados do cartão protegidos por `contact.read`, não por grant próprio; alinhar classificação/acesso no inventário final sem inferir nova permissão. Testes E2E e RLS existentes cobrem validação, isolamento entre organizações e minimização do histórico; sem prova de corrida específica. Parecer `docs/qa/CTT12-SOCIAL-PROFILES-AUTHORIZATION-REVIEW-20261217.md`. Commit `d6af0ed`; CI push `50074541313` e PR `50074543377` passaram 5/5 jobs cada. Auditoria global e primeiro cliente seguem NÃO LIBERADOS.
