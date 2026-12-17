@@ -1,3 +1,8 @@
+## Remoção de exemplo fictício do CSV de Produtos · 2026-12-17
+
+- A interface oferecia no modo customer um modelo CSV com uma linha de produto inventada. O arquivo agora contém somente o cabeçalho; o fluxo de importação não foi alterado. Parecer `docs/qa/CUSTOMER-UI-FICTITIOUS-SAMPLE-DATA-REVIEW-20261217.md`.
+- Revisão estática; sem teste/browser local. CI será executada após o push. Isso remove o exemplo de interface, mas não comprova publicação; versão pública segue desatualizada conforme GATE-04. Sem alteração no servidor.
+
 ## Confirmação pública GATE-03/04 · 2026-12-17 12:55 UTC
 
 - Repetidos somente GETs anônimos de readiness via Cloudflare e diretamente ao origin `2.25.146.62`: ambos HTTP 200/schema `0058_dsp_campaign_permanent_gate`; origem acessível e HSTS ausente. Ray ID edge `a6b6153a98011cf9-GRU`.

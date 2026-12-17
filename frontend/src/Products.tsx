@@ -304,7 +304,7 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
   }
 
   function downloadImportTemplate() {
-    const csv = '\uFEFFTipo,SKU,Nome,Descrição,Categoria,Família,Valor padrão (centavos)\r\nproduct,SKU-001,Exemplo,Descrição,Minha categoria,Minha família,10000\r\n';
+    const csv = '\uFEFFTipo,SKU,Nome,Descrição,Categoria,Família,Valor padrão (centavos)\r\n';
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
