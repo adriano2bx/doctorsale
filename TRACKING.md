@@ -2784,5 +2784,7 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## Auditoria de acesso · catálogo de permissões · 2026-12-17
 - [x] Revalidar `access.view` sob lock no `GET /api/access/catalog` antes de responder; manter payload e classificação REC/PROP sem alteração.
 - [x] Adicionar regressão Fastify sintética para revogação de grant entre autenticação e consulta. `git diff --check` passou antes do commit; nenhum teste local foi executado.
-- [ ] CI push/PR do código `f8d55a2` em andamento; registrar o resultado e reconciliar PR, Orca e catálogo após read-back.
+- [x] CI do read-back `f1a3385` falhou apenas na asserção nova (objeto `error` comparado com string; o log confirmou 403). Commit `1517a19` corrige a asserção para `error.code`.
+- [x] CI push/PR do HEAD `1517a19` (`50130346339`/`50130357691`) passou 5/5 jobs cada; regressão backend/PostgreSQL 1012/1012, incluindo o teste de revogação do catálogo (`ok 53`).
+- [ ] CI desta reconciliação documental e read-back final pendentes.
 - [ ] Revisão global de 262 handlers, gates GATE-03/04 e aceite do primeiro cliente seguem pendentes. Nenhum servidor/deploy foi alterado.
