@@ -2205,3 +2205,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Em `https://doctorsale.com.br/`, sem login e sem enviar formulários, o navegador retornou título `DoctorSale · MVP local (dados fictícios)` e a tela exibia `AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS` / `Use somente dados fictícios nesta avaliação.`
 - O candidato HEAD `2336ffd` define `customer` como padrão do EasyPanel API/bootstrap/frontend; a observação pública indica bundle configurado como evaluation ou artefato antigo/diferente. Sem digest/commit/runtime identificável, não é possível distinguir causa nem inferir conteúdo do banco.
 - Evidência `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`. Read-only; servidor/EasyPanel/DNS/banco/volumes intocados. Após deploy pelo operador, confirmar variável customer, rebuild no commit escolhido, ausência do aviso de avaliação, digest e schema. GATE-03/04 e liberação do primeiro cliente permanecem abertos.
+
+## Comparação de bundle público · 2026-12-17
+
+- O HTML público ainda tem título `DoctorSale · MVP local (dados fictícios)` e referencia JS `index-C_yuRTFh.js` com banner/instruções Evaluation. SHA-256 remoto `4f534d806583a2d192295697f873142256c2ec081a68cc5ad7b2ac2489e7bf16`.
+- Builds locais do candidato `d8f7d98` (deps instaladas; nenhum teste ou instalação): Customer não contém o banner (hash `f84cb476d43fab5e61af6ce8b57df65266eeb53667deb1c9cf1b4393f710daa2`), Evaluation contém (hash `e7b8a9df8228a27cd2d0573443e6e26df4dfbbb20c9fd30348744e6fe730aa9e`). Bundle público é Evaluation/antigo/diferente; não corresponde aos builds atuais.
+- A resposta pública não incluiu `Strict-Transport-Security`. Detalhes e ação de rebuild Customer em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`. Só o operador pode corrigir via deploy; nenhum servidor foi alterado.

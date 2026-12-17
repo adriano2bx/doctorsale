@@ -2799,3 +2799,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Candidato `2336ffd` tem default Customer em EasyPanel, API e build web; a página servida não corresponde ao default do candidato. Causa ainda indeterminada entre configuração `evaluation` explícita e artefato antigo/diferente; digest/commit do servidor não identificado.
 - [ ] Após deploy do operador: read-back de `DOCTORSALE_DEPLOYMENT_MODE=customer`, rebuild do commit pretendido, remoção do aviso/controles evaluation, digest/schema e tenant evaluation ausente.
 - Evidência: `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`. Sem alterações em servidor/EasyPanel/DNS/banco/volumes. Primeiro cliente NÃO LIBERADO.
+
+## Evidência do bundle Evaluation servido · 2026-12-17
+- [x] Comparei o JS público com builds locais Customer/Evaluation do HEAD `d8f7d98`: Customer omite banner e Evaluation o contém; o bundle público contém aviso/instrução de dados fictícios, mas não corresponde aos hashes dos builds atuais.
+- [x] HTML publicado ainda tem título `MVP local (dados fictícios)`; resposta não apresenta HSTS. Evidência e hashes em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`.
+- [ ] Operador deve definir Customer para API/web, rebuildar o bundle web do commit escolhido e validar HTML, bundle, digest e schema. Confirmar proteção da origem e HSTS. Sem alteração no servidor neste trabalho.

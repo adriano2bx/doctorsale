@@ -19,3 +19,15 @@ The repository candidate checked at HEAD `2336ffd` configures the EasyPanel API/
 4. Identify the deployed image digest/commit and compare its migrations/readiness with the repository candidate.
 
 No server, EasyPanel, DNS, database, volume, other service, or deployment was modified. First-client release remains **NOT APPROVED** pending GATE-03/04 and the remaining product/privacy/integration acceptance work.
+
+## Bundle comparison · 2026-12-17 19:07 UTC
+
+- The public `index.html` still has title `DoctorSale · MVP local (dados fictícios)` and references `/assets/index-C_yuRTFh.js` and `/assets/index-O742RKLi.css`; its `Last-Modified` was `2026-12-17 12:34:14 GMT`.
+- SHA-256 of the public JavaScript: `4f534d806583a2d192295697f873142256c2ec081a68cc5ad7b2ac2489e7bf16`. It contains `AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS` and `Use somente dados fictícios nesta avaliação.`
+- I built the current candidate `d8f7d98` locally with already installed dependencies, without tests or installation: Customer build has title `DoctorSale` and omits the warning; Evaluation build includes it. Entry bundle SHA-256: Customer `f84cb476d43fab5e61af6ce8b57df65266eeb53667deb1c9cf1b4393f710daa2`; Evaluation `e7b8a9df8228a27cd2d0573443e6e26df4dfbbb20c9fd30348744e6fe730aa9e`.
+- The public bundle includes Evaluation UI and differs from both current candidate bundles. This confirms an Evaluation/old/different artifact; it does not identify source commit or image digest.
+- The public response also omitted `Strict-Transport-Security`. HSTS and origin protection remain external gates.
+
+## Required operator action
+
+For the next deployment, set `DOCTORSALE_DEPLOYMENT_MODE=customer` for API/bootstrap **and** web build, rebuild the web image from the selected commit, and read the served HTML/bundle back. Changing only the API variable does not replace a static web bundle compiled in Evaluation. Also verify deployed digest, commit, and schema. No server changes were made in this audit.
