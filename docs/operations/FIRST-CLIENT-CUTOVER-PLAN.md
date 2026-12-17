@@ -1,13 +1,13 @@
 # Plano de validação isolada e corte do primeiro cliente
 
 **Estado:** plano local para revisão; nenhuma alteração remota autorizada ou executada.  
-**Candidato de código:** `f7a64e5ecbc208feec123b378c9ce26a405acd6a` em `codex/prod-readiness-local`; CI push `49726474701` e PR `49726480253` passaram 5/5 jobs cada: backend/PostgreSQL, frontend, guardas Compose, secret scan, builds/scans OCI/SBOM e proxy smoke. PR #1 segue OPEN/DRAFT; `main` permanece `d5cd61570f767356c6ba91e914e8f789c7cc897e`. `main` segue em `d5cd61570f767356c6ba91e914e8f789c7cc897e`. Isso não libera o PR, não muda gates comerciais/operacionais, não atualiza o serviço público e não autoriza corte.
-**Última leitura pública:** 2026-12-16 02:16 UTC, somente GET sem autenticação: raiz HTTP/2 200/TLS, título `DoctorSale · MVP local (dados fictícios)`, `noindex`, CSP/nosniff/DENY/no-referrer e sem HSTS; readiness HTTP/2 200 `0058_dsp_campaign_permanent_gate`. Cloudflare Ray IDs: `a6aa33f799298933-GRU` (raiz) e `a6aa33fb7d341927-GRU` (readiness). O candidato local está em migration `0092`; digest/commit público não identificado. Ver relatório `docs/qa/PUBLIC-ORIGIN-READONLY-CHECK-20261216.md` para histórico. Nenhum login ou escrita remota.
+**Candidato de código:** HEAD `273d0c5331323baefc822e9d0e7379d8cbde6bcc` em `codex/prod-readiness-local`; CI push `50055894974` e PR `50055903688` passaram 5/5 jobs cada. PR #1 segue OPEN/DRAFT; `main` permanece `d5cd61570f767356c6ba91e914e8f789c7cc897e`. A CI não altera os gates comerciais/operacionais, não atualiza o serviço público nem autoriza corte.
+**Última leitura pública:** 2026-12-17 12:44 UTC, dois GETs anônimos de `/api/health/ready`: pelo Cloudflare e diretamente ao IP `2.25.146.62`. Ambos HTTP 200, schema `0058_dsp_campaign_permanent_gate`; a candidata local está na migration `0093`, HSTS ausente e a origem diretamente acessível. Digest/commit servido não identificado. Evidência `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`. Nenhum login ou escrita remota.
 **Regra de proteção:** não modificar o projeto EasyPanel atual, seus containers, volumes, rotas, banco ou serviços de terceiros.
 
 ## Objetivo
 
-Validar um candidato em um projeto EasyPanel independente, sem compartilhar banco ou arquivos com a instalação existente. Só considerar a rota pública do cliente após aceite dos gates funcionais, de segurança e privacidade. A rechecagem de 2026-12-16 02:16 UTC confirmou que a URL pública ainda serve página de avaliação `noindex` e schema `0058`; o candidato local tem migrations até `0092`. O domínio não é evidência do candidato.
+Validar um candidato em um projeto EasyPanel independente, sem compartilhar banco ou arquivos com a instalação existente. Só considerar a rota pública do cliente após aceite dos gates funcionais, de segurança e privacidade. A rechecagem de 2026-12-17 12:44 UTC confirmou schema público `0058` contra migrations locais até `0093`, origem acessível diretamente e HSTS ausente. O domínio não é evidência do candidato.
 
 ## Estratégia isolada
 
@@ -39,9 +39,9 @@ O corte do domínio do cliente será uma mudança separada, restrita ao serviço
 - A revisão semântica global, a base legal/retention, fornecedores/storage comercial, provedores reais e gaps aprovados permanecem incompletos.
 - PR #1 ainda está OPEN/DRAFT; sem merge, release ou deploy.
 
-## Rechecagem pública de 2026-12-16
+## Rechecagem pública de 2026-12-17
 
-GET sem autenticação às 02:16 UTC: HTTP/2 200, título de avaliação, `noindex`, ausência de HSTS e readiness `0058`. Ver headers, Ray IDs e schema acima. Não houve sessão nem escrita remota. A comprovação externa da imagem/commit ativo e a homologação do GATE-04 continuam pendentes.
+GETs sem autenticação em 2026-12-17 12:44 UTC: edge e origem responderam HTTP/2 200 com schema `0058`, HSTS ausente; conexão direta confirmou que o origin permanece alcançável. A raiz não foi consultada nesta rechecagem. Não houve sessão nem escrita remota. A comprovação externa da imagem/commit ativo e a homologação do GATE-04 continuam pendentes.
 
 ## Mudança local feita para viabilizar isolamento
 

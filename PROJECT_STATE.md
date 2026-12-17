@@ -1,3 +1,9 @@
+## CI e publicação · 2026-12-17 12:50 UTC
+
+- Read-back do GitHub para HEAD `273d0c5331323baefc822e9d0e7379d8cbde6bcc`: os runs push `50055894974` e PR `50055903688` concluíram com sucesso, cinco jobs cada (backend/PostgreSQL, frontend, secret scan, Compose guards e imagens/SBOM).
+- PR #1 permanece OPEN/DRAFT, sem merge; `main` não foi alterada. Isso atesta apenas o código da branch. GATE-03/04, revisão semântica dos 262 handlers e gates de cliente continuam abertos.
+- O read-back público e direto da origem de 12:44 UTC segue registrado em `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`: público ainda reporta schema 0058, candidata local chega a 0093, HSTS ausente e origem diretamente acessível. Nenhuma alteração no servidor.
+
 ## Modo customer sem tenant sintético · 2026-12-16
 
 - Candidate altera `DOCTORSALE_DEPLOYMENT_MODE` para controlar API, bootstrap e frontend com um único valor; `customer` é o padrão no Compose e `evaluation` exige escolha explícita.

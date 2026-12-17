@@ -1,3 +1,7 @@
+## CI HEAD 273d0c5 · 2026-12-17 12:50 UTC
+- [x] Push `50055894974` e PR `50055903688` concluídos com sucesso, 5/5 jobs em cada (backend/PostgreSQL, frontend, secret scan, Compose guards e imagens/SBOM).
+- [ ] PR #1 permanece OPEN/DRAFT; `main` inalterada. GATE-03/04, auditoria semântica dos 262 handlers e gates de cliente seguem abertos. Readiness público `0058` vs candidata `0093`, HSTS ausente e origin diretamente acessível; relatório `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`. Nenhuma alteração no servidor.
+
 ## CTT-18 / CONV-09 · corrida de autorização da fila preferencial · 2026-12-16
 - [x] Revisar opções, criação e edição; o uso de grants carregados antes da transação permitia TOCTOU em revogação direta ou por grupo. Parecer focal `docs/qa/CONTACT-PREFERRED-QUEUE-AUTHORIZATION-RACE-REVIEW-20261216.md`.
 - [x] `validatePreferredQueue` toma lock advisory compartilhado `doctorsale:access-users:<org>` e relê o acesso efetivo; mutações de usuário/perfil/grupo tomam lock exclusivo até commit.
