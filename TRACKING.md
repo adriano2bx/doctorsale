@@ -1,8 +1,9 @@
-## DSP customer sem dados de simulação · 2026-12-17 13:35 UTC
+## DSP customer sem dados de simulação · 2026-12-17 13:40 UTC
 - [x] Bloquear escrita de campanha/evento/candidato por simulação em `customer`; ocultar campanhas simuladas e indicadores relacionados. `evaluation` preserva simulação.
 - [x] Remover mensagens e controles de simulação/customer nas telas LST/DSP; atualizar contrato e adicionar regressão PostgreSQL sintética.
 - [x] `git diff --check`; typecheck backend/frontend passaram. Build frontend bloqueado por permissão preexistente em `node_modules/.vite-temp` (`root:root`); teste PostgreSQL local não executado por ausência de `DATABASE_URL` e `DATABASE_APP_URL`.
-- [ ] Aguardar CI Node 22/PostgreSQL antes de aceitar/enviar. Revisão é focal e não cobre todo o produto; primeiro cliente não liberado. Nenhum deploy/merge/acesso ou alteração no servidor.
+- [x] Commit `ecaaa821da261dbba046c75704bcbffeb482219a` enviado à branch `codex/prod-readiness-local`; CI push `50065692156` e PR `50065702139` passaram 5/5 jobs cada. Backend Node 22/PostgreSQL 16: 997/997, 0 falhas/cancelamentos/skips; builds evaluation/customer, wiring, Compose, secret scan, OCI/SBOM e proxy smoke verdes.
+- [ ] Revisão focal não cobre todo o produto; primeiro cliente não liberado. PR permanece draft; nenhum deploy/merge/acesso ou alteração no servidor.
 
 ## Rechecagem GATE-03/04 somente leitura · 2026-12-17 13:10 UTC
 

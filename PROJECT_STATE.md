@@ -1,9 +1,10 @@
-## DSP customer sem dados de simulação · 2026-12-17 13:35 UTC
+## DSP customer sem dados de simulação · 2026-12-17 13:40 UTC
 
 - Em andamento na branch `codex/prod-readiness-local` (base local `c7a65fc`): modo `customer` agora rejeita gravações de simulação, oculta campanhas/eventos simulados nos endpoints pertinentes e remove indicadores/linguagem de simulação da interface customer. `evaluation` mantém o fluxo de QA. Nenhum registro pré-existente é apagado.
 - Corrigido o índice do parâmetro SQL da fotografia de candidatos após incluir a flag de modo; atualizados contrato e regressão PostgreSQL. Revisão focal `docs/qa/CUSTOMER-DSP-NO-SIMULATION-REVIEW-20261217.md`.
-- Evidência local: `git diff --check` e typecheck backend/frontend passaram. Build frontend foi impedido por `EACCES` no diretório preexistente `node_modules/.vite-temp` pertencente a root; não alterei permissões/dependências. E2E focal precisa de `DATABASE_URL` e `DATABASE_APP_URL`, ausentes neste ambiente; CI ainda precisa validar.
-- Branch ainda sem commit/push nesta rodada. Não houve deploy/merge nem acesso ou alteração no servidor. PR #1 continua sujeito a CI/revisão; liberação do primeiro cliente segue bloqueada pelos gates globais.
+- Commit `ecaaa821da261dbba046c75704bcbffeb482219a` publicado em `codex/prod-readiness-local`. CI push `50065692156` e PR `50065702139` passaram 5/5 jobs cada; backend Node 22/PostgreSQL 16: 997/997, sem falha/cancelamento/skip; frontend evaluation/customer, wiring, Compose, secret scan, OCI/SBOM e proxy smoke passaram. Relatório `docs/qa/CUSTOMER-DSP-NO-SIMULATION-REVIEW-20261217.md`.
+- Evidência local: `git diff --check` e typecheck backend/frontend passaram. Build frontend e `backend npm run build` locais foram impedidos por permissões preexistentes em `node_modules/.vite-temp` e `backend/dist` pertencentes a root; não alterei permissões/dependências. CI executou build completo. Teste focal PostgreSQL também coberto pela regressão CI, sem execução local por ausência das URLs de DB.
+- PR #1 permanece OPEN/DRAFT, sem merge. Não houve deploy nem acesso/alteração no servidor. Revisão semântica global, gates de produto/privacidade/provedores/aceite e GATE-03/04 continuam bloqueando o primeiro cliente.
 
 ## Rechecagem GATE-03/04 somente leitura · 2026-12-17 13:10 UTC
 
