@@ -2835,3 +2835,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Orca confirma página pública anônima em Evaluation e mockup local; nenhuma sessão autenticada disponível. Tentativas de screenshot não renderizaram frame.
 - [x] Não submeti credenciais de produção à tela Evaluation; servidor e mockup permanecem inalterados.
 - [ ] Retomar comparação visual autenticada depois do deploy Customer e com sessão disponível no Orca.
+
+
+## CI da auditoria visual · 2026-12-17
+- [x] CI push `50143513938` e PR `50143522846` do HEAD `ff46f56b129f1c0a1a90e025a7e52463cd02c250` concluíram 5/5 jobs cada: backend/PostgreSQL, frontend, EasyPanel Compose guards, secret scan e container builds/SBOM.
+- [ ] Customer publicado e verificado, GATE-03/04, revisão semântica global de autorização, privacidade/retenção, storage/antimalware, provedores e aceite do primeiro cliente permanecem abertos. PR OPEN/DRAFT; sem merge/deploy/alteração no servidor.

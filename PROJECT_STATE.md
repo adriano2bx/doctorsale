@@ -2238,3 +2238,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Read-back do Orca: somente a tela pública anônima de Evaluation e o mockup local estão abertos; não há sessão autenticada disponível. A captura de pixels falhou porque as páginas não desenharam frame.
 - Não enviei credenciais de produção para a tela Evaluation que pede dados fictícios. Auditoria visual autenticada permanece pendente até o candidato Customer ser servido e haver sessão autenticada no navegador. Mockup e servidor inalterados; detalhes em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`.
+
+
+## CI da auditoria visual · 2026-12-17
+
+- HEAD `ff46f56b129f1c0a1a90e025a7e52463cd02c250`: CI push `50143513938` e PR `50143522846` concluíram com sucesso, 5/5 jobs cada (backend/PostgreSQL, frontend, guards EasyPanel, secret scan e builds OCI/SBOM).
+- O resultado valida o commit e o pacote do repositório; não demonstra Customer publicado nem fecha os gates externos e funcionais listados acima. PR #1 continua OPEN/DRAFT; sem merge, deploy ou alteração no servidor.
