@@ -2804,3 +2804,6 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Comparei o JS público com builds locais Customer/Evaluation do HEAD `d8f7d98`: Customer omite banner e Evaluation o contém; o bundle público contém aviso/instrução de dados fictícios, mas não corresponde aos hashes dos builds atuais.
 - [x] HTML publicado ainda tem título `MVP local (dados fictícios)`; resposta não apresenta HSTS. Evidência e hashes em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`.
 - [ ] Operador deve definir Customer para API/web, rebuildar o bundle web do commit escolhido e validar HTML, bundle, digest e schema. Confirmar proteção da origem e HSTS. Sem alteração no servidor neste trabalho.
+
+- [x] Correlação adicional: título servido coincide com o `frontend/index.html` da base `main` `d5cd615`, não com o título do candidato Customer. Indica provável deploy da base/artefato anterior, sem provar digest ou commit.
+- [x] CI do commit comparativo `f33454e`: push `50134997690` e PR `50135006750`, 5/5 jobs cada.

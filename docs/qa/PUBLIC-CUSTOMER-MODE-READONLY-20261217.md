@@ -31,3 +31,9 @@ No server, EasyPanel, DNS, database, volume, other service, or deployment was mo
 ## Required operator action
 
 For the next deployment, set `DOCTORSALE_DEPLOYMENT_MODE=customer` for API/bootstrap **and** web build, rebuild the web image from the selected commit, and read the served HTML/bundle back. Changing only the API variable does not replace a static web bundle compiled in Evaluation. Also verify deployed digest, commit, and schema. No server changes were made in this audit.
+
+## Correlação com a base do PR · 2026-12-17
+
+- O `frontend/index.html` público traz exatamente o título que existe no `main` base do PR (`d5cd615`): `DoctorSale · MVP local (dados fictícios)`. O candidato Customer atual troca o título para `DoctorSale`.
+- Essa coincidência reforça que o domínio provavelmente serve a base `main` anterior ao candidato Customer, ou um artefato derivado dela. Ainda não prova o commit implantado; o digest/metadata servidos não expõem essa identidade.
+- O commit documental de comparação `f33454e` passou os workflows GitHub push `50134997690` e PR `50135006750`, ambos com 5/5 jobs. Isso comprova checks do commit, não uma publicação.

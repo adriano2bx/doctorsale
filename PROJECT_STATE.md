@@ -2211,3 +2211,6 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - O HTML público ainda tem título `DoctorSale · MVP local (dados fictícios)` e referencia JS `index-C_yuRTFh.js` com banner/instruções Evaluation. SHA-256 remoto `4f534d806583a2d192295697f873142256c2ec081a68cc5ad7b2ac2489e7bf16`.
 - Builds locais do candidato `d8f7d98` (deps instaladas; nenhum teste ou instalação): Customer não contém o banner (hash `f84cb476d43fab5e61af6ce8b57df65266eeb53667deb1c9cf1b4393f710daa2`), Evaluation contém (hash `e7b8a9df8228a27cd2d0573443e6e26df4dfbbb20c9fd30348744e6fe730aa9e`). Bundle público é Evaluation/antigo/diferente; não corresponde aos builds atuais.
 - A resposta pública não incluiu `Strict-Transport-Security`. Detalhes e ação de rebuild Customer em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`. Só o operador pode corrigir via deploy; nenhum servidor foi alterado.
+
+- O título público `DoctorSale · MVP local (dados fictícios)` coincide exatamente com `frontend/index.html` do `main` base `d5cd615`; o candidato Customer muda o título para `DoctorSale`. Indício forte de que o domínio serve `main`/artefato anterior, mas não prova o commit publicado.
+- CI do commit de comparação `f33454e` passou push `50134997690` e PR `50135006750`, 5/5 jobs cada; nenhum deploy foi realizado.
