@@ -766,3 +766,28 @@ test('respostas rápidas pessoais revalidam conv.personal_quick_replies.manage a
   assert.ok(!result.calls.some((call) => call.sql.includes('FROM public.personal_quick_replies')),
     'as respostas pessoais não devem ser consultadas após revogação');
 });
+
+test('leituras da caixa de e-mail revalidam conv.view antes de consultar conteúdo', async () => {
+  const mailboxReader: Profile = {
+    ...AGENT, id: P_NEW, name: 'Leitor de caixa própria', permissions: ['conv.view'],
+  };
+  const w = world(mailboxReader, {
+    profiles: [MASTER, MANAGER, AGENT, OPS, CLOSE_ONLY, BULK_CLOSE_ONLY, QUEUE_CLOSE_ONLY, WIDE_CONTACT, mailboxReader],
+    actorPermissionsAfterAccessLock: [],
+  });
+  const cases = [
+    { path: '/api/email/close-reasons', sensitiveQuery: 'FROM public.email_close_reasons' },
+    { path: '/api/email/tags', sensitiveQuery: 'FROM public.tags' },
+    { path: '/api/email/queue', sensitiveQuery: 'FROM public.email_items' },
+    { path: '/api/email/items/99999999-9999-4999-8999-999999999999', sensitiveQuery: 'FROM public.email_items' },
+  ];
+
+  for (const item of cases) {
+    const result = await send(w, 'GET', item.path);
+    assert.equal(result.status, 403, `${item.path} deve negar após revogação concorrente`);
+    assert.ok(result.calls.some((call) => call.sql.includes("pg_advisory_xact_lock_shared(hashtextextended('doctorsale:access-users:'")),
+      `${item.path} deve serializar com a revogação de grants`);
+    assert.ok(!result.calls.some((call) => call.sql.includes(item.sensitiveQuery)),
+      `${item.path} não deve consultar dados da caixa após revogação`);
+  }
+});

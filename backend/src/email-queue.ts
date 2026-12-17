@@ -149,9 +149,12 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
   app.get('/api/email/close-reasons', async (req) => {
     const p = await requireAuth(req);
     needMailbox(p, 'conv.view', need);
-    const rows = await withTenant(pool, p.orgId, async (c) => (await c.query<{ id: string; name: string }>(
-      'SELECT id, name FROM public.email_close_reasons WHERE active AND organization_id = $1 ORDER BY name',
-      [p.orgId])).rows);
+    const rows = await withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadMailboxAccess(c, p, 'conv.view', need);
+      return (await c.query<{ id: string; name: string }>(
+        'SELECT id, name FROM public.email_close_reasons WHERE active AND organization_id = $1 ORDER BY name',
+        [current.orgId])).rows;
+    });
     return { items: rows };
   });
 
@@ -159,9 +162,12 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
   app.get('/api/email/tags', async (req) => {
     const p = await requireAuth(req);
     needMailbox(p, 'conv.view', need);
-    const rows = await withTenant(pool, p.orgId, async (c) => (await c.query<{ id: string; name: string }>(
-      `SELECT id, name FROM public.tags
-       WHERE organization_id = $1 AND tag_type = 'email' AND active ORDER BY name`, [p.orgId])).rows);
+    const rows = await withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadMailboxAccess(c, p, 'conv.view', need);
+      return (await c.query<{ id: string; name: string }>(
+        `SELECT id, name FROM public.tags
+         WHERE organization_id = $1 AND tag_type = 'email' AND active ORDER BY name`, [current.orgId])).rows;
+    });
     return { items: rows };
   });
 
@@ -186,18 +192,19 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
     const readSql = view === 'recebidos' && read === 'nao_lidos' ? ' AND i.read_at IS NULL'
       : view === 'recebidos' && read === 'lidos' ? ' AND i.read_at IS NOT NULL' : '';
     const tagSql = tagId ? ' AND EXISTS (SELECT 1 FROM public.email_item_tags it WHERE it.item_id = i.id AND it.tag_id = $3::uuid)' : '';
-    const params: unknown[] = [p.orgId, p.userId];
-    if (tagId) params.push(tagId);
     // Busca (EML-15 / MK-83): aplicada antes de LIMIT e das contagens. O padrão vai como parâmetro, nunca concatenado.
     const q = parseSearchQuery(queryScalar(query, 'q'));
-    const canReadContacts = p.permissions.has('contact.read');
-    if (q !== null) params.push(searchLikePattern(q));
-    const searchWhere = q !== null ? ` AND ${searchClause(`$${params.length}`, canReadContacts, p.contactView)}` : '';
-    // Contagens usam o mesmo filtro de busca (parâmetro $3); tag e visão não entram nas contagens, como antes.
-    const countSearchWhere = q !== null ? ` AND ${searchClause('$3', canReadContacts, p.contactView)}` : '';
-    const countParams = q !== null ? [p.orgId, p.userId, searchLikePattern(q)] : [p.orgId, p.userId];
 
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadMailboxAccess(c, p, 'conv.view', need);
+      const params: unknown[] = [current.orgId, current.userId];
+      if (tagId) params.push(tagId);
+      const canReadContacts = current.permissions.has('contact.read');
+      if (q !== null) params.push(searchLikePattern(q));
+      const searchWhere = q !== null ? ` AND ${searchClause(`$${params.length}`, canReadContacts, current.contactView)}` : '';
+      // Contagens usam o mesmo filtro de busca (parâmetro $3); tag e visão não entram nas contagens, como antes.
+      const countSearchWhere = q !== null ? ` AND ${searchClause('$3', canReadContacts, current.contactView)}` : '';
+      const countParams = q !== null ? [current.orgId, current.userId, searchLikePattern(q)] : [current.orgId, current.userId];
       const rows = (await c.query(
         `SELECT i.id, i.direction, i.subject, i.counterpart_address, i.occurred_at, i.read_at, i.state, i.closed_at, i.version,
                 r.id AS reason_id, r.name AS reason_name,
@@ -236,6 +243,7 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
     needMailbox(p, 'conv.view', need);
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadMailboxAccess(c, p, 'conv.view', need);
       const row = (await c.query(
         `SELECT i.id, i.direction, i.subject, i.counterpart_address, i.body_text, i.occurred_at, i.read_at, i.state,
                 i.closed_at, i.version, r.id AS reason_id, r.name AS reason_name,
@@ -246,7 +254,7 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
          JOIN public.email_accounts a ON a.id = i.account_id AND a.organization_id = i.organization_id
          LEFT JOIN public.email_close_reasons r ON r.id = i.close_reason_id AND r.organization_id = i.organization_id
          WHERE i.id = $1 AND i.organization_id = $2 AND ${ownerSql('$3::uuid', '$2::uuid')}`,
-        [id, p.orgId, p.userId])).rows[0];
+        [id, current.orgId, current.userId])).rows[0];
       if (!row) notFound();
       return { ...listItem(row), body: row.body_text };
     });
