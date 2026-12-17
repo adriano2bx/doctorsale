@@ -7,7 +7,7 @@ import type { Principal } from './app.js';
 import type { Permission } from './permissions.js';
 import { loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 
-interface Deps { pool: pg.Pool; requireAuth: (r: FastifyRequest) => Promise<Principal>; need: (p: Principal, perm: Permission) => void }
+interface Deps { pool: pg.Pool; requireAuth: (r: FastifyRequest) => Promise<Principal>; need: (p: Principal, perm: Permission) => void; simulationEnabled: boolean }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const providers = [
   { key: 'meta_cloud', label: 'WhatsApp · Meta Cloud' }, { key: 'gupshup', label: 'WhatsApp · Gupshup' },
@@ -179,7 +179,7 @@ async function preserveOutOfScopeLinks(c: pg.PoolClient, p: Principal, kind: key
 }
 
 export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
-  const { pool, requireAuth, need } = deps;
+  const { pool, requireAuth, need, simulationEnabled } = deps;
   app.get('/api/settings/channels', async (req) => {
     const p = await requireAuth(req);
     if (!p.permissions.has('channels.manage') && !p.permissions.has('queues.manage')) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
@@ -238,7 +238,7 @@ export function registerChannelRoutes(app: FastifyInstance, deps: Deps): void {
           })),
         };
       });
-      return { simulatedChannel: { label: 'Canal simulado local', noExternalConnection: true }, channels: resolvedChannels, users, groups,
+      return { simulatedChannel: simulationEnabled ? { label: 'Canal simulado local', noExternalConnection: true } : null, channels: resolvedChannels, users, groups,
         providers: providers.map((x) => ({ ...x, ...providerStatus })), generalHours: managesQueues ? general : null,
         distributionCapacity: managesQueues ? org?.distribution_capacity ?? null : null, userCapacities };
     });

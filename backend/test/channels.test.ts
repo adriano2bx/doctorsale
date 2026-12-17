@@ -68,6 +68,7 @@ describe('A-01 · escopo de atribuições em canais e filas (API + PostgreSQL de
   let noManageCookie = '';
   let channelManageCookie = '';
   let queueManageCookie = '';
+  let cfg: AppConfig;
 
   const call = (cookie: string, method: 'PATCH' | 'PUT' | 'POST', url: string, payload: Record<string, unknown>) =>
     app.inject({ method, url, headers: { origin: ORIGIN }, cookies: { ds_session: cookie }, payload });
@@ -113,8 +114,8 @@ describe('A-01 · escopo de atribuições em canais e filas (API + PostgreSQL de
   before(async () => {
     admin = new pg.Pool({ connectionString: process.env.DATABASE_URL });
     appPool = new pg.Pool({ connectionString: process.env.DATABASE_APP_URL });
-    const cfg = {
-      env: 'development', port: 3000, publicOrigin: ORIGIN, cookieSecure: false, sessionTtlHours: 8, simulatedChannel: false,
+    cfg = {
+      env: 'development', deploymentMode: 'evaluation', port: 3000, publicOrigin: ORIGIN, cookieSecure: false, sessionTtlHours: 8, simulatedChannel: true,
       loginThrottleKey: Buffer.alloc(32, 9),
       db: { host: 'db', port: 5432, database: 'doctorsale', user: 'doctorsale_app', password: 'nao-usado' },
     } as AppConfig;
@@ -223,6 +224,17 @@ describe('A-01 · escopo de atribuições em canais e filas (API + PostgreSQL de
     assert.equal(channelAllowed.json().distributionCapacity, null);
     assert.deepEqual(channelAllowed.json().userCapacities, []);
     assert.equal(channelAllowed.json().users.some((x: {id:string}) => x.id === ids.inv), false);
+
+    const customerApp = buildApp({ ...cfg, deploymentMode: 'customer', simulatedChannel: false }, appPool, LATEST,
+      await hashPassword('dummy-login-password'));
+    try {
+      const customerChannels = await customerApp.inject({ method: 'GET', url: '/api/settings/channels',
+        cookies: { ds_session: channelManageCookie } });
+      assert.equal(customerChannels.statusCode, 200);
+      assert.equal(customerChannels.json().simulatedChannel, null);
+    } finally {
+      await customerApp.close();
+    }
     assert.equal(channelAllowed.json().groups.some((x: {id:string}) => x.id === ids.gInv), false);
     assert.ok(channelAllowed.json().groups.every((x: {distribution_enabled:boolean|null}) => x.distribution_enabled === null));
     assertNoLeak(channelAllowed.body, [names.chOut, names.qOut, names.qHid]);

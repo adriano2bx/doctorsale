@@ -4,7 +4,7 @@ import { ApiError, api, can, type Me } from './api';
 type Hours = { intervals: Array<{ day: number; start: string; end: string }> } | null;
 type Queue = { id: string; name: string; kind: string; active: boolean; distribution_enabled: boolean; hours_override: Hours; effectiveHours: Hours; hoursSource: string; user_ids:string[];group_ids:string[] };
 type Channel = { id: string; name: string; kind: string; provider: string | null; connection_state: string | null; channelConfigurable:boolean; defaultQueueVisible:boolean; distribution_enabled: boolean; default_queue_id: string | null; hours_override: Hours; user_ids: string[]; group_ids: string[]; queues: Queue[] };
-type Data = { channels: Channel[]; users: Array<{id:string;name:string;active:boolean}>; groups:Array<{id:string;name:string;active:boolean;distribution_enabled:boolean|null}>; providers:Array<{key:string;label:string;connectionState:string;credentialsCollected:boolean}>; generalHours:Hours; distributionCapacity:number|null; userCapacities:Array<{user_id:string;capacity:number}>; simulatedChannel:{label:string;noExternalConnection:boolean} };
+type Data = { channels: Channel[]; users: Array<{id:string;name:string;active:boolean}>; groups:Array<{id:string;name:string;active:boolean;distribution_enabled:boolean|null}>; providers:Array<{key:string;label:string;connectionState:string;credentialsCollected:boolean}>; generalHours:Hours; distributionCapacity:number|null; userCapacities:Array<{user_id:string;capacity:number}>; simulatedChannel:{label:string;noExternalConnection:boolean}|null };
 const days=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const errorText=(e:unknown)=>e instanceof ApiError?e.message:'Não foi possível salvar a configuração.';
 
@@ -22,7 +22,7 @@ export function CanaisAtendimento({me}:{me:Me}) {
   const setGroupDistribution=async(groupId:string,distributionEnabled:boolean)=>{setBusy(true);try{await api('PATCH',`/api/settings/distribution-groups/${groupId}`,{distributionEnabled});setNotice('Grupo atualizado para distribuição.');await load()}catch(e){setError(errorText(e))}finally{setBusy(false)}};
   if(!data&&!error)return <p className="muted">Carregando configurações…</p>;
   return <div className="acc channel-settings">
-    <header className="acc-head"><div><h2>Canais e Atendimento</h2><p className="muted small">Configuração local de canais, filas, distribuição e horários. Alterações são verificadas e persistidas no servidor.</p></div></header>
+    <header className="acc-head"><div><h2>Canais e Atendimento</h2><p className="muted small">{me.features.simulatedChannel?'Configuração local de canais, filas, distribuição e horários.':'Configuração de canais, filas, distribuição e horários.'} Alterações são verificadas e persistidas no servidor.</p></div></header>
     {me.features.simulatedChannel
       ? <p className="notice info"><b>Canal simulado local</b> · Este canal de avaliação não envia nem recebe mensagens externas.</p>
       : <p className="notice info"><b>Nenhum provedor conectado</b> · O envio e o recebimento externos ficam indisponíveis até configurar e homologar uma integração.</p>}

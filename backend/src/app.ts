@@ -572,7 +572,7 @@ export function buildApp(
 
   registerCompanyRoutes(app, { pool, requireAuth, need });
   registerContactCompanyRoutes(app, { pool, requireAuth, need });
-  registerChannelRoutes(app, { pool, requireAuth, need });
+  registerChannelRoutes(app, { pool, requireAuth, need, simulationEnabled: cfg.deploymentMode === 'evaluation' && cfg.simulatedChannel });
   registerTagRoutes(app, { pool, requireAuth, need });
   registerActivityTypeRoutes(app, { pool, requireAuth, need });
   registerContactActivityRoutes(app, { pool, requireAuth, need });
