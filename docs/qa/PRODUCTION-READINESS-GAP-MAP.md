@@ -1,6 +1,6 @@
 # Mapa de lacunas de prontidão · DoctorSale
 
-> Rechecagem 2026-12-17 12:44 UTC: edge e origem direta em `2.25.146.62` retornaram 200/schema `0058_dsp_campaign_permanent_gate`; origem continua acessível, HSTS ausente. Candidato local chega à migration 0093. GATE-03/04 permanecem abertos. Evidência `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`; somente GET, host intocado.
+> Rechecagem 2026-12-17 12:55 UTC: edge e origem direta em `2.25.146.62` retornaram 200/schema `0058_dsp_campaign_permanent_gate`; origem continua acessível, HSTS ausente. Candidato local chega à migration 0093. GATE-03/04 permanecem abertos. Evidência `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`; somente GET, host intocado.
 
 > Rechecagem GATE-03/04 2026-12-16 06:30 UTC: GET via Cloudflare e direto ao IP `2.25.146.62` responderam 200 e schema `0058`; a origem é diretamente acessível. HSTS ausente em ambos; CSP idêntica neste endpoint. Digest servido não identificado. Evidência `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261216-0630UTC.md`; nenhuma alteração no host.
 

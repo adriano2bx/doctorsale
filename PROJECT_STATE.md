@@ -1,3 +1,8 @@
+## Confirmação pública GATE-03/04 · 2026-12-17 12:55 UTC
+
+- Repetidos somente GETs anônimos de readiness via Cloudflare e diretamente ao origin `2.25.146.62`: ambos HTTP 200/schema `0058_dsp_campaign_permanent_gate`; origem acessível e HSTS ausente. Ray ID edge `a6b6153a98011cf9-GRU`.
+- Não houve sessão, escrita ou alteração em servidor/EasyPanel/DNS/banco/volume. GATE-03/04 e liberação do primeiro cliente permanecem abertos; evidência adicionada a `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`.
+
 ## CI e publicação · 2026-12-17 12:50 UTC
 
 - Read-back do GitHub para HEAD `273d0c5331323baefc822e9d0e7379d8cbde6bcc`: os runs push `50055894974` e PR `50055903688` concluíram com sucesso, cinco jobs cada (backend/PostgreSQL, frontend, secret scan, Compose guards e imagens/SBOM).

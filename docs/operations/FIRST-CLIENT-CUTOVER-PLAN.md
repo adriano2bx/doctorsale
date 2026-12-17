@@ -2,7 +2,7 @@
 
 **Estado:** plano local para revisão; nenhuma alteração remota autorizada ou executada.  
 **Candidato de código:** HEAD `273d0c5331323baefc822e9d0e7379d8cbde6bcc` em `codex/prod-readiness-local`; CI push `50055894974` e PR `50055903688` passaram 5/5 jobs cada. PR #1 segue OPEN/DRAFT; `main` permanece `d5cd61570f767356c6ba91e914e8f789c7cc897e`. A CI não altera os gates comerciais/operacionais, não atualiza o serviço público nem autoriza corte.
-**Última leitura pública:** 2026-12-17 12:44 UTC, dois GETs anônimos de `/api/health/ready`: pelo Cloudflare e diretamente ao IP `2.25.146.62`. Ambos HTTP 200, schema `0058_dsp_campaign_permanent_gate`; a candidata local está na migration `0093`, HSTS ausente e a origem diretamente acessível. Digest/commit servido não identificado. Evidência `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`. Nenhum login ou escrita remota.
+**Última leitura pública:** 2026-12-17 12:55 UTC, GETs anônimos de `/api/health/ready` pelo Cloudflare e diretamente ao IP `2.25.146.62`. Ambos HTTP 200, schema `0058_dsp_campaign_permanent_gate`; a candidata local está na migration `0093`, HSTS ausente e a origem diretamente acessível. Digest/commit servido não identificado. Evidência `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`. Nenhum login ou escrita remota.
 **Regra de proteção:** não modificar o projeto EasyPanel atual, seus containers, volumes, rotas, banco ou serviços de terceiros.
 
 ## Objetivo
@@ -41,7 +41,7 @@ O corte do domínio do cliente será uma mudança separada, restrita ao serviço
 
 ## Rechecagem pública de 2026-12-17
 
-GETs sem autenticação em 2026-12-17 12:44 UTC: edge e origem responderam HTTP/2 200 com schema `0058`, HSTS ausente; conexão direta confirmou que o origin permanece alcançável. A raiz não foi consultada nesta rechecagem. Não houve sessão nem escrita remota. A comprovação externa da imagem/commit ativo e a homologação do GATE-04 continuam pendentes.
+GETs sem autenticação em 2026-12-17 12:55 UTC: edge e origem responderam HTTP/2 200 com schema `0058`, HSTS ausente; conexão direta confirmou que o origin permanece alcançável. A raiz não foi consultada nesta rechecagem. Não houve sessão nem escrita remota. A comprovação externa da imagem/commit ativo e a homologação do GATE-04 continuam pendentes.
 
 ## Mudança local feita para viabilizar isolamento
 

@@ -1,3 +1,7 @@
+## Readiness público e direto · 2026-12-17 12:55 UTC
+- [x] Repetir GET anônimo via edge e origin `2.25.146.62`: HTTP 200/schema `0058` em ambos, origin continua acessível e HSTS ausente; Ray ID edge `a6b6153a98011cf9-GRU`.
+- [ ] GATE-03/04 e cliente permanecem abertos; nenhum login ou escrita remota. Evidência em `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`.
+
 ## CI HEAD 273d0c5 · 2026-12-17 12:50 UTC
 - [x] Push `50055894974` e PR `50055903688` concluídos com sucesso, 5/5 jobs em cada (backend/PostgreSQL, frontend, secret scan, Compose guards e imagens/SBOM).
 - [ ] PR #1 permanece OPEN/DRAFT; `main` inalterada. GATE-03/04, auditoria semântica dos 262 handlers e gates de cliente seguem abertos. Readiness público `0058` vs candidata `0093`, HSTS ausente e origin diretamente acessível; relatório `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`. Nenhuma alteração no servidor.
