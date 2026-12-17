@@ -2512,7 +2512,7 @@ export function ProductStockSettingsPanel({ permissions }: { permissions: string
           ) : (
             <p className="prd-note">Alerta padrão: {settings.defaultLowThreshold} unidades. Só quem tem permissão de ajuste de estoque altera esta configuração.</p>
           )}
-          <p className="prd-note">Baixa automática por pedido confirmado e integração com ERP/estoque ainda não existem neste ambiente local.</p>
+          <p className="prd-note">A baixa automática por pedido confirmado e a integração com ERP/estoque ainda não estão disponíveis nesta versão.</p>
         </div>
       )}
     </section>

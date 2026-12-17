@@ -130,7 +130,7 @@ const ERROR_MESSAGE: Record<string, string> = {
 
 const messageOf = (e: unknown, fallback: string): string => {
   if (e instanceof ApiError) return ERROR_MESSAGE[e.code] ?? (e.status === 400 ? e.message : fallback);
-  if (e instanceof TypeError) return 'Não foi possível falar com a API local. Verifique se o serviço está ativo e tente de novo.';
+  if (e instanceof TypeError) return 'Não foi possível conectar à API. Verifique se o serviço está ativo e tente de novo.';
   return fallback;
 };
 const brl = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

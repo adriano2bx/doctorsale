@@ -453,16 +453,21 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
         {CONFIG_GROUPS.map((group) => (
           <div className="cfg-group-wrap" key={group.label}>
             <h2 className="cfg-group">{group.label}</h2>
-            {group.items.filter((item) => item.id !== 'requisicao' || me.org.orgType === 'negocios').map((item) => (
+            {group.items.filter((item) => item.id !== 'requisicao' || me.org.orgType === 'negocios').map((item) => {
+              const stateLabel = item.id === 'canais' && !isEvaluationBuild
+                ? 'Consulte o status dos provedores nesta seção'
+                : item.stateLabel;
+              return (
               <button key={item.id} className={section === item.section ? 'cfg-item active' : 'cfg-item'}
                 aria-current={section === item.section ? 'page' : undefined}
-                aria-label={`${item.label} · ${item.stateLabel}`} title={item.stateLabel}
+                aria-label={`${item.label} · ${stateLabel}`} title={stateLabel}
                 disabled={!item.section || (!!item.requires && !can(me, item.requires))} onClick={() => item.section && setSection(item.section)}>
                 <Icon name={item.icon} size={16} />
                 <span className="cfg-label">{item.label}</span>
                 <span className={`cfg-dot ${item.progress}`} aria-hidden="true" />
               </button>
-            ))}
+              );
+            })}
           </div>
         ))}
       </nav>

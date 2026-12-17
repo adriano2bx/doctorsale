@@ -1,3 +1,8 @@
+## Customer · textos de interface válidos em produção · 2026-12-17
+
+- A dica acessível de Canais não chama configuração de Customer de simulada; notas de Estoque e erros de Flows não descrevem produção como ambiente local. As limitações reais de integração continuam explícitas.
+- Relatório `docs/qa/CUSTOMER-PRODUCTION-COPY-20261217.md`; revisão estática, CI pendente. Nenhum teste/build local ou alteração no servidor.
+
 ## Customer · guarda de simulação na interface de Atendimento · 2026-12-17
 
 - Entrada simulada, resposta simulada e simulação de status de entrega agora exigem build `evaluation` além da flag e permissão da API. `isEvaluationBuild` só ativa avaliação explicitamente em bundles de produção; Vite dev mantém avaliação local por padrão. O bundle customer não renderiza controles simulados mesmo diante de uma flag de API incoerente.
