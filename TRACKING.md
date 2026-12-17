@@ -1,6 +1,6 @@
 ## Revisão focal CTT-12 · autorização de links sociais · 2026-12-17
 
-- Revi criação/edição, leitura do cartão, escopo tenant/`contact_view`, persistência e histórico; nenhum bypass identificado. Links hoje são dados do cartão protegidos por `contact.read`, não por grant próprio; alinhar classificação/acesso no inventário final sem inferir nova permissão. Testes E2E e RLS existentes cobrem validação, isolamento entre organizações e minimização do histórico; sem prova de corrida específica. Parecer `docs/qa/CTT12-SOCIAL-PROFILES-AUTHORIZATION-REVIEW-20261217.md`. Auditoria global e primeiro cliente seguem NÃO LIBERADOS.
+- Revi criação/edição, leitura do cartão, escopo tenant/`contact_view`, persistência e histórico; nenhum bypass identificado. Links hoje são dados do cartão protegidos por `contact.read`, não por grant próprio; alinhar classificação/acesso no inventário final sem inferir nova permissão. Testes E2E e RLS existentes cobrem validação, isolamento entre organizações e minimização do histórico; sem prova de corrida específica. Parecer `docs/qa/CTT12-SOCIAL-PROFILES-AUTHORIZATION-REVIEW-20261217.md`. Commit `d6af0ed`; CI push `50074541313` e PR `50074543377` passaram 5/5 jobs cada. Auditoria global e primeiro cliente seguem NÃO LIBERADOS.
 
 ## GATE-03 · saturação por identidades inexistentes · 2026-12-17 14:15 UTC
 - [x] Migration 0094 permite substituir chave não confirmada/sem lease no teto e protege chaves de contas conhecidas; revisão e teste PostgreSQL focal 8/8 no PostgreSQL 16.16 descartável.
