@@ -9,7 +9,7 @@
 
 ## Customer · fixtures de e-mail recusadas por modo · 2026-12-17
 - [x] Helper e script agora recusam customer mesmo em development, evitando executar fixture contra banco de cliente por erro de ambiente. Sem conexão externa ou gravação.
-- [ ] Aguardar CI push/PR. Parecer `docs/qa/CUSTOMER-EMAIL-FIXTURE-GUARD-20261217.md`; auditoria global permanece aberta.
+- [x] CI push `50081161276` e PR `50081173590`: 5/5 jobs cada. Parecer `docs/qa/CUSTOMER-EMAIL-FIXTURE-GUARD-20261217.md`; auditoria global permanece aberta.
 
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 

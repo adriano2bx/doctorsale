@@ -1,7 +1,7 @@
 # Recusa de fixtures de e-mail no modo customer
 
 Data: 2026-12-17  
-Status: correção na branch; CI pendente. Nenhum servidor foi alterado.
+Status: correção na branch; CI push e PR aprovados. Nenhum servidor foi alterado.
 
 ## Achado
 
@@ -12,6 +12,8 @@ O helper `insertEmailFixture` e o script `email-queue-fixture.ts` recusavam `NOD
 - O helper e o script agora recusam `DOCTORSALE_DEPLOYMENT_MODE=customer` antes de gravar ou abrir conexão, independentemente de `NODE_ENV`.
 - A recusa existente em produção e a confirmação explícita para execução local permanecem.
 - O seed geral já tinha uma guarda customer independente de `NODE_ENV`; este ajuste alinha as fixtures de e-mail à mesma regra.
+
+CI do commit `2d22e7a7fd8cb2b2e850bb0ac6b29e772bf6f95b`: push `50081161276` e PR `50081173590`, ambos 5/5 jobs aprovados, incluindo typecheck/build e regressão backend/PostgreSQL.
 
 ## Limites
 

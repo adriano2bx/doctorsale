@@ -12,7 +12,7 @@
 ## Customer · fixtures de e-mail recusadas por modo · 2026-12-17
 
 - `insertEmailFixture` e `email-queue-fixture.ts` agora recusam `DOCTORSALE_DEPLOYMENT_MODE=customer`, mesmo com `NODE_ENV=development`; o helper não grava e o script falha antes de abrir a conexão. Parecer `docs/qa/CUSTOMER-EMAIL-FIXTURE-GUARD-20261217.md`.
-- CI push/PR ainda pendentes. Não houve conexão com banco customer nem alteração de servidor. Auditoria global de conteúdo sintético continua aberta.
+- CI push `50081161276` e PR `50081173590` passaram 5/5 jobs cada, incluindo regressão backend/PostgreSQL, frontend, Compose, secret scan e builds/scans OCI com smoke do proxy. Não houve conexão com banco customer nem alteração de servidor. Auditoria global de conteúdo sintético continua aberta.
 
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 
