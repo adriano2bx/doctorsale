@@ -2220,3 +2220,10 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - O título público `DoctorSale · MVP local (dados fictícios)` coincide exatamente com `frontend/index.html` do `main` base `d5cd615`; o candidato Customer muda o título para `DoctorSale`. Indício forte de que o domínio serve `main`/artefato anterior, mas não prova o commit publicado.
 - CI do commit de comparação `f33454e` passou push `50134997690` e PR `50135006750`, 5/5 jobs cada; nenhum deploy foi realizado.
+
+## Read-back Customer-only EasyPanel · 2026-12-17
+
+- Commit `7dd9ec6` fixa API, bootstrap e build web Customer no Compose base, com tags `:customer`; `.env.example`/guia atualizados. O Compose base ignora uma variável Environment de modo, mas override Compose explícito do EasyPanel ainda requer inspeção da configuração mesclada.
+- A primeira validação revelou uma checagem incompleta porque `bootstrap-admin` e `reset-master-password` são serviços por perfil. Commit `94748a3` ativa ambos os perfis no caso de verificação; CI push `50138483234` e PR `50138494128` passou 5/5 jobs cada.
+- PR #1 continua OPEN/DRAFT, branch limpa e sem merge/deploy. A origem pública segue servindo bundle Evaluation/antigo; nenhum servidor, banco, volume ou serviço foi alterado. Primeiro cliente NÃO LIBERADO.
+- Permanecem abertos GATE-03/04, digest/commit e schema publicados, HSTS/proxy/origem direta, revisão semântica dos 262 handlers, privacidade/base legal/retenção, storage/antimalware, provedores/integrações e aceite de produto.

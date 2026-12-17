@@ -2813,3 +2813,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] `.env.example` e guia não pedem mais `DOCTORSALE_DEPLOYMENT_MODE`; avaliação segue somente nos fluxos locais/CI isolados.
 - [x] Validador verifica que `DOCTORSALE_DEPLOYMENT_MODE=evaluation` no ambiente não muda o Compose base; override gerado pelo EasyPanel ainda precisa de conferência manual.
 - [ ] Integrar/deployar branch e confirmar bundle e API Customer publicados; nenhum servidor foi alterado. GATE-03/04, revisão global e aceite seguem abertos.
+
+## Read-back Customer-only EasyPanel · 2026-12-17
+- [x] Commit `7dd9ec6` fixa modo Customer e nomes locais de imagem no Compose EasyPanel, retira `DOCTORSALE_DEPLOYMENT_MODE` do `.env.example` e documenta leitura do override gerado pelo painel.
+- [x] Commit de ajuste `94748a3` faz o guard renderizar os perfis bootstrap/account-recovery para validar todos os serviços. CI push `50138483234` e PR `50138494128` passaram 5/5 jobs cada (PostgreSQL, frontend, Compose, secret scan e OCI/SBOM/proxy smoke).
+- [ ] Operador ainda precisa integrar/deployar e ler de volta a configuração mesclada Customer, bundle, digest, commit, schema, TLS/HSTS e proxy. Sem alteração no servidor nesta atividade.
+- [ ] GATE-03/04, revisão global dos 262 handlers, privacidade/retenção, storage/antimalware, provedores e aceite do primeiro cliente permanecem abertos. Primeiro cliente NÃO LIBERADO.
