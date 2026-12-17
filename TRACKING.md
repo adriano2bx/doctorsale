@@ -2710,3 +2710,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Teste focal Fastify modela revogação do grant sensível no scheduler e verifica lock/reload e ausência de SELECT de notificações após a revogação. CI push/PR `50106678640`/`50106693972` passou 5/5 jobs cada, incluindo regressão backend/PostgreSQL. O mock não prova uma interleaving PostgreSQL real.
 - [x] Parecer canônico `docs/readiness/2026-12-17-notification-read-authorization/`.
 - [ ] CTT-21, PRM-R5, revisão semântica global e primeiro cliente continuam abertos. Sem alteração em produção/deploy.
+
+
+## PRM-R10 / CTT-27 · busca de contatos semelhantes · 2026-12-17
+- [x] Corrigida a autorização obsoleta de `POST /api/contacts/similar`; grants e `contact_view` atuais são recarregados sob lock antes da comparação, incluindo CPF sensível.
+- [x] Regressão sintética de grant revogado após autenticação; CI push/PR `50109148761`/`50109167238` passou 5/5 jobs cada, incluindo backend/PostgreSQL.
+- [x] Relatório `docs/readiness/2026-12-17-contact-similarity-auth/`; nenhum teste local ou deploy.
+- [ ] Teste usa pool mockado, não prova concorrência transacional real. PRM-R10/CTT-27 e revisão dos 262 handlers permanecem abertos.

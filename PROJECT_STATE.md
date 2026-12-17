@@ -1,3 +1,9 @@
+## PRM-R10 / CTT-27 · revalidação em contatos semelhantes · 2026-12-17
+
+- Corrigi `POST /api/contacts/similar`: revalida grants `contact.write`/`contact.read` e, para entradas sensíveis, `contact.sensitive.read` sob lock compartilhado antes da busca; a principal atual também define `contact_view`, auditoria e resposta.
+- A regressão de revogação pós-autenticação passou no CI push/PR `50109148761`/`50109167238`, 5/5 cada, incluindo backend/PostgreSQL. Teste usa pool mockado, não comprova interleaving de transações reais. Relatório `docs/readiness/2026-12-17-contact-similarity-auth/`.
+- Corrige gap desta rota, mas não encerra PRM-R10/CTT-27 ou auditoria semântica global de 262 handlers. Sem alterações em produção, servidor, banco, volumes ou deploy.
+
 ## CTT-21 · revalidação da caixa de notificações · 2026-12-17
 
 - Corrigi a leitura sensível de `GET /api/notifications`: agora revalida usuário, perfil, `contact.read`, `contact.sensitive.read` e `contact_view` sob lock compartilhado dentro da transação, após o scheduler. Mantém filtro por organização/destinatário e a resposta vazia sem acesso sensível.
