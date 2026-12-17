@@ -23,6 +23,7 @@
 - `GET /api/settings/tags` revalida `access.view`; `GET /api/contact-qualification-options` revalida `contact.read`; `GET /api/settings/contact-qualification-options` revalida `access.view`, sempre sob lock compartilhado na transação antes da leitura.
 - Teste Fastify simula revogação pós-auth e espera 403 sem consulta ao catálogo. Commit `16e55b0be88fb18ad54deddad8294d017cfef972`; CI push `50115382922` e PR `50115398077` passaram 5/5 jobs cada.
 - Parecer `docs/readiness/2026-12-17-configuration-catalog-auth/`. Teste usa pool mockado e não prova interleaving PostgreSQL real. REC/PROP inalterados; revisão global continua aberta e nenhum deploy/produção foi tocado.
+- Reconciliação `ef1588a` passou CI push/PR `50116173107`/`50116188174`, 5/5 jobs cada. Branch e PR #1 lidos de volta; auditoria global e primeiro cliente permanecem abertos.
 
 ## CTT-21 · revalidação da caixa de notificações · 2026-12-17
 

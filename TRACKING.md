@@ -2737,4 +2737,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revalidar `access.view` em `/api/settings/tags` e `/api/settings/contact-qualification-options`, e `contact.read` em `/api/contact-qualification-options`, sob lock na transação antes da leitura.
 - [x] Teste Fastify cobre revogação pós-auth nos três GETs e ausência de SELECT ao catálogo; CI push/PR `50115382922`/`50115398077` passou 5/5 jobs cada.
 - [x] Relatório `docs/readiness/2026-12-17-configuration-catalog-auth/`; pool mockado não prova corrida PostgreSQL real. Sem mudança de permissões REC/PROP.
-- [ ] Read-back documental, PR, Orca e catálogo pendentes. Revisão dos 262 handlers e primeiro cliente não encerrados; produção intocada.
+- [x] Read-back documental `ef1588a` passou CI push/PR `50116173107`/`50116188174`, 5/5 jobs cada; PR #1 OPEN/DRAFT, Orca e catálogo lidos de volta para a rodada.
+- [ ] Revisão dos 262 handlers e primeiro cliente não encerrados; produção intocada.
