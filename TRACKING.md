@@ -1,7 +1,7 @@
 ## Customer · guarda de simulação na interface de Atendimento · 2026-12-17
 - [x] Fortalecer renderização de entrada, resposta e status simulados: requerem build `evaluation`, permissão e feature flag do servidor. CI de `beed993`: push/PR `50085593515`/`50085609451`, 5/5 jobs cada.
-- [x] Avaliação agora é explícita em bundle de produção; Vite dev conserva avaliação local por padrão. Relatório `docs/qa/CUSTOMER-ATTENDANCE-SIMULATION-UI-GUARD-20261217.md`; nenhuma conta ou dado existente alterado.
-- [ ] Commit desta segunda defesa e CI pendentes; primeiro cliente continua NÃO LIBERADO e nenhuma alteração no servidor foi feita.
+- [x] Avaliação agora é explícita em bundle de produção; Vite dev conserva avaliação local por padrão. CI de `e70d841`: push/PR `50086496163`/`50086506820`, 5/5 jobs cada. Relatório `docs/qa/CUSTOMER-ATTENDANCE-SIMULATION-UI-GUARD-20261217.md`; nenhuma conta ou dado existente alterado.
+- [ ] Primeiro cliente continua NÃO LIBERADO e nenhuma alteração no servidor foi feita.
 
 ## Customer · guarda de startup para canal simulado · 2026-12-17
 - [x] Configuração customer rejeita `SIMULATED_CHANNEL=1` também em NODE_ENV development; evaluation permanece liberada em development.

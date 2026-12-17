@@ -1,7 +1,7 @@
 ## Customer · guarda de simulação na interface de Atendimento · 2026-12-17
 
 - Entrada simulada, resposta simulada e simulação de status de entrega agora exigem build `evaluation` além da flag e permissão da API. `isEvaluationBuild` só ativa avaliação explicitamente em bundles de produção; Vite dev mantém avaliação local por padrão. O bundle customer não renderiza controles simulados mesmo diante de uma flag de API incoerente.
-- Relatório `docs/qa/CUSTOMER-ATTENDANCE-SIMULATION-UI-GUARD-20261217.md`; CI pendente. Sem execução local de testes/build; nenhuma alteração no servidor.
+- Relatório `docs/qa/CUSTOMER-ATTENDANCE-SIMULATION-UI-GUARD-20261217.md`; CI de `beed993` push/PR `50085593515`/`50085609451` e de `e70d841` push/PR `50086496163`/`50086506820` passou 5/5 jobs cada. Sem execução local de testes/build; nenhuma alteração no servidor.
 
 ## Customer · simulação rejeitada no startup · 2026-12-17
 
