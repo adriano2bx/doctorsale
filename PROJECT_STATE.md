@@ -1,7 +1,7 @@
 ## Customer · textos de interface válidos em produção · 2026-12-17
 
 - A dica acessível de Canais não chama configuração de Customer de simulada; notas de Estoque e erros de Flows não descrevem produção como ambiente local. As limitações reais de integração continuam explícitas.
-- Relatório `docs/qa/CUSTOMER-PRODUCTION-COPY-20261217.md`; revisão estática, CI pendente. Nenhum teste/build local ou alteração no servidor.
+- Relatório `docs/qa/CUSTOMER-PRODUCTION-COPY-20261217.md`; revisão estática. CI push/PR `50088551993`/`50088565677` passou 5/5 jobs cada. Nenhum teste/build local ou alteração no servidor.
 
 ## Customer · guarda de simulação na interface de Atendimento · 2026-12-17
 

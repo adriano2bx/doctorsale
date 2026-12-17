@@ -1,7 +1,7 @@
 # Textos de interface para uso Customer
 
 Data: 2026-12-17  
-Status: revisão estática; CI pendente. Sem alteração no servidor.
+Status: revisão estática; CI aprovado. Sem alteração no servidor.
 
 ## Achados e correções
 
@@ -9,4 +9,4 @@ Status: revisão estática; CI pendente. Sem alteração no servidor.
 - A nota de estoque dizia que ERP e baixa automática não existiam “neste ambiente local”. Agora informa que ainda não estão disponíveis nesta versão.
 - O erro de rede de Flows mencionava “API local”. O texto agora é válido tanto em desenvolvimento quanto em produção.
 
-As limitações de integração continuam explícitas. Nenhum dado de negócio foi criado ou modificado. Revisão estática; nenhum teste ou build executado localmente.
+CI push/PR `50088551993`/`50088565677`: 5/5 jobs cada. As limitações de integração continuam explícitas. Nenhum dado de negócio foi criado ou modificado. Revisão estática; nenhum teste ou build executado localmente.

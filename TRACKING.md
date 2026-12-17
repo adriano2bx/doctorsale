@@ -1,7 +1,7 @@
 ## Customer · textos de interface válidos em produção · 2026-12-17
 - [x] Atualizar dica acessível de Canais e textos de indisponibilidade em Estoque/Flows para contexto válido em produção.
 - [x] Registrar parecer `docs/qa/CUSTOMER-PRODUCTION-COPY-20261217.md`; não omitir as limitações reais das integrações.
-- [ ] Revisão estática; CI pendente. Sem teste/build local e sem alteração no servidor.
+- [x] Revisão estática; CI push/PR `50088551993`/`50088565677` passou 5/5 jobs cada. Sem teste/build local e sem alteração no servidor.
 
 ## Customer · guarda de simulação na interface de Atendimento · 2026-12-17
 - [x] Fortalecer renderização de entrada, resposta e status simulados: requerem build `evaluation`, permissão e feature flag do servidor. CI de `beed993`: push/PR `50085593515`/`50085609451`, 5/5 jobs cada.
