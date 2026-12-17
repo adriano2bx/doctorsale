@@ -765,18 +765,24 @@ export function buildApp(
     if (disposition === 'pendentes') need(p, 'conv.transfer');
     const token = hashToken(readCookie(req.headers.cookie, sessionCookieName) ?? '');
     await withTenant(pool, p.orgId, async (c) => {
+      // A criação de Pendentes é condicionada a conv.transfer. Recarregue o grant
+      // sob o lock compartilhado dentro desta transação; o principal obtido antes
+      // do handler pode ter sido revogado enquanto a requisição aguardava.
+      const current = disposition === 'pendentes'
+        ? await lockAndLoadCurrentAccess(c, p, ['conv.transfer'])
+        : p;
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`logout:${p.userId}`]);
       const valid = (await c.query<{ session_id: string }>('SELECT session_id FROM public.session_resolve($1)', [token])).rows[0];
-      if (!valid || valid.session_id !== p.sessionId) throw new HttpError(401, 'unauthenticated', 'Sessão inválida ou expirada');
+      if (!valid || valid.session_id !== current.sessionId) throw new HttpError(401, 'unauthenticated', 'Sessão inválida ou expirada');
       const open = (await c.query<{ id: string }>(
         `SELECT id FROM public.conversations
           WHERE organization_id = $1 AND assigned_user_id = $2 AND status = 'em_atendimento'
           ORDER BY id FOR UPDATE`,
-        [p.orgId, p.userId])).rows;
+        [current.orgId, current.userId])).rows;
       if (open.length > 0 && disposition === undefined) {
         const others = (await c.query<{ n: number }>(
           'SELECT count(*)::int AS n FROM public.sessions WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now()',
-          [p.userId])).rows[0].n - 1;
+          [current.userId])).rows[0].n - 1;
         throw new HttpError(409, 'logout_disposition_required', 'Escolha o destino das conversas abertas antes de sair.', {
           openConversations: open.length, options: ['manter', 'devolver_fila', 'pendentes'], otherActiveSessions: others,
         });
@@ -785,14 +791,14 @@ export function buildApp(
         await c.query(
           `UPDATE public.conversations SET status = 'fila', assigned_user_id = NULL, updated_at = now(), version = version + 1
             WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND status = 'em_atendimento' AND assigned_user_id = $3`,
-          [p.orgId, open.map((r) => r.id), p.userId]);
+          [current.orgId, open.map((r) => r.id), current.userId]);
         for (const r of open) {
           // Linha do tempo: um evento por conversa, mesma transação. Rótulo genérico, sem conteúdo pessoal (0053).
           await c.query(
             `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label)
              VALUES ($1, $2, 'logout_returned_to_queue', $3, 'Devolvida à fila ao sair')`,
-            [p.orgId, r.id, p.userId]);
-          await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_returned_to_queue', objectType: 'conversation', objectId: r.id,
+            [current.orgId, r.id, current.userId]);
+          await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'conversation_returned_to_queue', objectType: 'conversation', objectId: r.id,
             detail: { reason: 'logout_devolver_fila' } });
         }
       }
@@ -800,29 +806,29 @@ export function buildApp(
         await c.query(
           `UPDATE public.conversations SET status = 'pendente', pending_visibility = 'agente', updated_at = now(), version = version + 1
             WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND status = 'em_atendimento' AND assigned_user_id = $3`,
-          [p.orgId, open.map((r) => r.id), p.userId]);
+          [current.orgId, open.map((r) => r.id), current.userId]);
         for (const r of open) {
           await c.query(
             `INSERT INTO public.conversation_pendencies (organization_id, conversation_id, visibility, note, created_by_user_id)
-             VALUES ($1, $2, 'agente', NULL, $3)`, [p.orgId, r.id, p.userId]);
+             VALUES ($1, $2, 'agente', NULL, $3)`, [current.orgId, r.id, current.userId]);
           await c.query(
             `INSERT INTO public.conversation_events (organization_id, conversation_id, kind, actor_user_id, label)
-             VALUES ($1, $2, 'pendente', $3, 'Enviada para pendentes ao sair')`, [p.orgId, r.id, p.userId]);
-          await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'conversation_pending', objectType: 'conversation', objectId: r.id,
+             VALUES ($1, $2, 'pendente', $3, 'Enviada para pendentes ao sair')`, [current.orgId, r.id, current.userId]);
+          await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'conversation_pending', objectType: 'conversation', objectId: r.id,
             detail: { visibility: 'agente', reason: 'logout_pendentes' } });
         }
       }
       await c.query('SELECT public.session_revoke($1)', [token]);
       const active = (await c.query(
         'SELECT count(*)::int AS n FROM public.sessions WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now()',
-        [p.userId],
+        [current.userId],
       )).rows[0].n;
       if (active === 0) {
         await c.query(
           `UPDATE public.agent_presence SET availability='offline',pause_reason=NULL,pause_started_at=NULL,updated_at=now()
-            WHERE organization_id=$1 AND user_id=$2`, [p.orgId, p.userId]);
+            WHERE organization_id=$1 AND user_id=$2`, [current.orgId, current.userId]);
       }
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'logout', objectType: 'user', objectId: p.userId,
+      await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'logout', objectType: 'user', objectId: current.userId,
         detail: { reason: disposition ? `logout_${disposition}` : 'logout_sem_conversas', count: open.length } });
     });
     reply.header('set-cookie', sessionCookie(sessionCookieName, '', 0, cfg.cookieSecure));

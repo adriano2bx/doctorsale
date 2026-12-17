@@ -16,10 +16,11 @@ import assert from 'node:assert/strict';
 import { Writable } from 'node:stream';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../src/app.js';
+import { buildApp, type Principal } from '../src/app.js';
 import type { AppConfig } from '../src/config.js';
 import { latestMigrationVersion } from '../src/migrations.js';
-import { hashPassword } from '../src/security.js';
+import type { Permission } from '../src/permissions.js';
+import { hashPassword, hashToken } from '../src/security.js';
 
 const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
 const cfg: AppConfig = {
@@ -45,6 +46,8 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
   let slugB = '';
   let contactSeq = 0;
   let userSeq = 0;
+  let staleLogoutPrincipal: Principal | null = null;
+  let revokeTransferBeforeLogoutHandler = false;
 
   async function login(slug: string, email: string): Promise<string> {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { orgSlug: slug, email, password: PASSWORD } });
@@ -123,6 +126,16 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
     admin = new pg.Pool({ connectionString: process.env.DATABASE_URL });
     const logStream = new Writable({ write(chunk, _enc, cb) { logs += chunk.toString(); cb(); } });
     app = await buildApp(cfg, pool, latestMigrationVersion(), await hashPassword('dummy-login-password'), logStream);
+    app.addHook('preHandler', async (req) => {
+      const principal = staleLogoutPrincipal;
+      if (req.url.split('?', 1)[0] !== '/api/auth/logout' || !revokeTransferBeforeLogoutHandler || !principal) return;
+      req.principal = principal;
+      revokeTransferBeforeLogoutHandler = false;
+      await admin.query(
+        `DELETE FROM public.access_profile_permissions WHERE organization_id=$1 AND profile_id=$2 AND permission='conv.transfer'`,
+        [principal.orgId, principal.profile.id],
+      );
+    });
 
     const stamp = Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
     orgA = await makeOrg(`conv01-a-${stamp}`);
@@ -355,6 +368,38 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
     assert.equal(await me(a.cookie), 200, 'sessão continua ativa após negação de permissão');
     assert.deepEqual(await convRow(id), before, 'conversa permanece inalterada');
     assert.equal((await admin.query(`SELECT count(*)::int AS n FROM conversation_pendencies WHERE conversation_id=$1`, [id])).rows[0].n, 0);
+  });
+
+  it('revalida conv.transfer se o grant for revogado depois do principal autenticado', async () => {
+    const a = await makeAgent(orgA, slugA);
+    const id = await conversation(orgA, fila, 'em_atendimento', a.userId);
+    const sessionId = (await admin.query<{ session_id: string }>(
+      'SELECT session_id FROM public.session_resolve($1)', [hashToken(a.cookie)],
+    )).rows[0]?.session_id;
+    assert.ok(sessionId, 'sessão sintética precisa estar ativa');
+    const profile = (await admin.query<{ id: string; name: string; is_master: boolean }>(
+      `SELECT p.id,p.name,p.is_master FROM public.users u JOIN public.access_profiles p ON p.id=u.profile_id WHERE u.id=$1`,
+      [a.userId],
+    )).rows[0];
+    assert.ok(profile, 'perfil sintético precisa existir');
+    staleLogoutPrincipal = {
+      sessionId, orgId: a.orgId, orgName: `Org ${a.slug}`, orgSlug: a.slug, orgType: 'negocios',
+      userId: a.userId, userName: a.name,
+      profile: { id: profile.id, name: profile.name, isMaster: profile.is_master },
+      conversationView: 'all', contactView: 'all', permissions: new Set<Permission>(['conv.transfer']),
+      channelIds: [], queueIds: [], scope: { channels: [], queues: [] },
+    };
+    revokeTransferBeforeLogoutHandler = true;
+    try {
+      const r = await logout(a.cookie, { disposition: 'pendentes' });
+      assert.equal(r.statusCode, 403, 'grant revogado deve negar a operação');
+      assert.equal(await me(a.cookie), 200, 'a negação de permissão não deve encerrar a sessão');
+      assert.equal((await convRow(id)).status, 'em_atendimento', 'conversa deve permanecer intacta');
+      assert.equal((await admin.query(`SELECT count(*)::int AS n FROM conversation_pendencies WHERE conversation_id=$1`, [id])).rows[0].n, 0);
+    } finally {
+      staleLogoutPrincipal = null;
+      revokeTransferBeforeLogoutHandler = false;
+    }
   });
 
   it('valores inválidos são rejeitados sem efeito', async () => {
