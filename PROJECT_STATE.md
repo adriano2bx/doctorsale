@@ -3,7 +3,7 @@
 - Corrigi textos acessíveis de Configurações, indisponibilidades de Contatos e módulos em construção que expunham “MVP local”/“local” ao cliente; limitações continuam explícitas como indisponíveis nesta versão. Removi referência de documentação interna da tela de módulo em construção.
 - Corrigi a descrição das Listas Inteligentes: publicação registra uma revisão e emissão separada habilita o link público existente (`/oferta`); não envia mensagens. O texto anterior negava a existência da página pública apesar da rota e API presentes.
 - Varredura estática encontrou perfis/contatos sintéticos no seed, que falha em `NODE_ENV=production`, modo `customer` e sem `DOCTORSALE_SEED=1`; bootstrap evaluation reserva o tenant sintético e customer exige dados explícitos. Isto não comprova estado do deploy nem conclui varredura dinâmica.
-- Relatório `docs/qa/CUSTOMER-PRODUCTION-COPY-20261217.md`. CI será registrada após a execução no push. Sem teste local, alteração de registros/servidor ou modificação do mockup. Auditoria integral, GATE-03/04, revisão semântica, integrações e demais gates de primeiro cliente continuam abertos.
+- Relatório `docs/qa/CUSTOMER-PRODUCTION-COPY-20261217.md`. CI do código `793d077` passou: push/PR `50090936774`/`50090945780`, 5/5 jobs cada; CI da reconciliação documental pendente. Sem teste local, alteração de registros/servidor ou modificação do mockup. Auditoria integral, GATE-03/04, revisão semântica, integrações e demais gates de primeiro cliente continuam abertos.
 
 ## Customer · textos de interface válidos em produção · 2026-12-17
 

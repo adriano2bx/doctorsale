@@ -1,7 +1,7 @@
 # Textos de interface para uso Customer
 
 Data: 2026-12-17  
-Status: revisão estática; CI do aditivo pendente. Sem alteração no servidor.
+Status: revisão estática; CI do código aprovado; CI da reconciliação documental pendente. Sem alteração no servidor.
 
 ## Achados e correções
 
@@ -18,3 +18,4 @@ CI push/PR `50088551993`/`50088565677`: 5/5 jobs cada. As limitações de integr
 - Listas Inteligentes agora descreve corretamente o comportamento observado no código: publicação congela uma revisão, o link público é emitido separadamente e nenhuma mensagem é enviada. A implementação possui a rota `/oferta` e endpoint público com bearer no fragmento; o texto anterior dizia incorretamente que não havia página pública.
 - A busca estática por contatos sintéticos encontrou-os em `backend/src/seed.ts`; `seed()` recusa `NODE_ENV=production`, modo customer e execução sem `DOCTORSALE_SEED=1`. O bootstrap reserva a organização sintética para modo evaluation e exige nome/identidade informados em customer. Isso confirma as guardas observadas no código, mas não substitui varredura dinâmica nem prova do estado publicado.
 - Escopo deste aditivo: strings de interface nos módulos consultados e ocorrências sintéticas pesquisáveis no frontend/backend. Auditoria integral de dados sintéticos, execução completa em customer e validação do deploy continuam abertas. Não houve alteração em registros, servidor ou no mockup preservado.
+- CI do código commit `793d077`: push `50090936774` e PR `50090945780` passaram 5/5 jobs cada (frontend customer/evaluation, backend/PostgreSQL, Compose, secret scan e OCI/SBOM). Isso não cobre o escopo da auditoria dinâmica nem o ambiente publicado.
