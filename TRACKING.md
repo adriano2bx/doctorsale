@@ -2819,3 +2819,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Commit de ajuste `94748a3` faz o guard renderizar os perfis bootstrap/account-recovery para validar todos os serviços. CI push `50138483234` e PR `50138494128` passaram 5/5 jobs cada (PostgreSQL, frontend, Compose, secret scan e OCI/SBOM/proxy smoke).
 - [ ] Operador ainda precisa integrar/deployar e ler de volta a configuração mesclada Customer, bundle, digest, commit, schema, TLS/HSTS e proxy. Sem alteração no servidor nesta atividade.
 - [ ] GATE-03/04, revisão global dos 262 handlers, privacidade/retenção, storage/antimalware, provedores e aceite do primeiro cliente permanecem abertos. Primeiro cliente NÃO LIBERADO.
+
+## Rechecagem GATE-03/04 · origem pública · 2026-12-17 19:37 UTC
+- [x] GET anônimo: `/`, `/healthz`, `/api/health/ready` responderam 200; schema ainda `0058_dsp_campaign_permanent_gate`.
+- [x] HTML/bundle público ainda mostram avaliação/dados fictícios; SHA-256 do JS permaneceu `4f534d806583a2d192295697f873142256c2ec081a68cc5ad7b2ac2489e7bf16`.
+- [x] HSTS ausente no edge e em HTTPS ao origin direto; origin publicamente alcançável sem Cloudflare.
+- [ ] Operador deve integrar/deployar candidata Customer; depois verificar configuração Compose mesclada, digest/commit/schema, HSTS, Cloudflare/origin, tenant/dados permitidos. Esta checagem não leu banco/volume e não alterou produção.

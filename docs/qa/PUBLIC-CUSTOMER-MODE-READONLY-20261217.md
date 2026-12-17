@@ -37,3 +37,11 @@ The current branch has hardened `deploy/easypanel/compose.yaml` to pin API, boot
 - O `frontend/index.html` público traz exatamente o título que existe no `main` base do PR (`d5cd615`): `DoctorSale · MVP local (dados fictícios)`. O candidato Customer atual troca o título para `DoctorSale`.
 - Essa coincidência reforça que o domínio provavelmente serve a base `main` anterior ao candidato Customer, ou um artefato derivado dela. Ainda não prova o commit implantado; o digest/metadata servidos não expõem essa identidade.
 - O commit documental de comparação `f33454e` passou os workflows GitHub push `50134997690` e PR `50135006750`, ambos com 5/5 jobs. Isso comprova checks do commit, não uma publicação.
+
+## Atualização read-only pública · 2026-12-17 19:37 UTC
+
+- Repeti GETs anônimos do domínio público, sem autenticação ou envio de formulário. `/` e `/healthz` responderam HTTP 200; `/api/health/ready` respondeu `{"status":"ready","schema":"0058_dsp_campaign_permanent_gate"}`.
+- O HTML ainda tem o título `DoctorSale · MVP local (dados fictícios)` e referencia `/assets/index-C_yuRTFh.js`; SHA-256 do JS permanece `4f534d806583a2d192295697f873142256c2ec081a68cc5ad7b2ac2489e7bf16`. O bundle contém as strings de aviso Evaluation/dados fictícios.
+- `Strict-Transport-Security` continua ausente nas respostas públicas. Uma requisição HTTPS direta ao endereço de origem, contornando o proxy Cloudflare, também respondeu HTTP 200 e não tinha HSTS. Assim, a origem permanece publicamente alcançável.
+- O schema servido (`0058_dsp_campaign_permanent_gate`) está atrás das migrações do candidato. A leitura não inspecionou nem prova o conteúdo de banco/volume, e não identifica commit/digest da imagem em execução.
+- Evidência limitada a GET público anônimo e hashes de artefato público. Nenhuma alteração, login, escrita, comando de controle, acesso ao painel, DNS, banco, volume ou serviço foi realizada.
