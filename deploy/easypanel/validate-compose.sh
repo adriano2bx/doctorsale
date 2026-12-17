@@ -139,18 +139,17 @@ if [ "$st" -eq 0 ]; then
   if printf '%s\n' "$rendered" | grep -Eq 'NODE_ENV: development'; then check "nenhum NODE_ENV=development renderizado" 1; else check "nenhum NODE_ENV=development renderizado" 0; fi
   if printf '%s\n' "$rendered" | grep -Eq 'pg_isready -h 127\.0\.0\.1 -p 5432'; then check "healthcheck do db renderizado com TCP local" 0; else check "healthcheck do db renderizado com TCP local" 1; fi
   if printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_DEPLOYMENT_MODE: customer$' \
-    && printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_WEB_MODE: customer$' \
-    && printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_BOOTSTRAP_MODE: customer$'; then
-    check "modo Customer fixo controla API, bootstrap e interface" 0
+    && printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_WEB_MODE: customer$'; then
+    check "modo Customer fixo controla API e interface no deploy padrão" 0
   else
-    check "modo Customer fixo controla API, bootstrap e interface" 1
+    check "modo Customer fixo controla API e interface no deploy padrão" 1
   fi
 else
   check "renderizado: checagens pulada porque o caso feliz falhou" 1
 fi
 
 # 4b. Um override acidental para evaluation não deve mudar o Compose de produção EasyPanel.
-run $good_env DOCTORSALE_DEPLOYMENT_MODE=evaluation
+run $good_env COMPOSE_PROFILES=bootstrap,account-recovery DOCTORSALE_DEPLOYMENT_MODE=evaluation
 if [ "$st" -eq 0 ] \
   && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_DEPLOYMENT_MODE: customer$' \
   && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_WEB_MODE: customer$' \
