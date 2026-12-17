@@ -2840,3 +2840,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## CI da auditoria visual · 2026-12-17
 - [x] CI push `50143513938` e PR `50143522846` do HEAD `ff46f56b129f1c0a1a90e025a7e52463cd02c250` concluíram 5/5 jobs cada: backend/PostgreSQL, frontend, EasyPanel Compose guards, secret scan e container builds/SBOM.
 - [ ] Customer publicado e verificado, GATE-03/04, revisão semântica global de autorização, privacidade/retenção, storage/antimalware, provedores e aceite do primeiro cliente permanecem abertos. PR OPEN/DRAFT; sem merge/deploy/alteração no servidor.
+
+
+## Revisão estática Customer · dados sintéticos · 2026-12-17
+- [x] Registrei em `docs/qa/CUSTOMER-SYNTHETIC-DATA-STATIC-REVIEW-20261217.md` as guardas do build/runtime Customer, do seed e da organização reservada Evaluation. Avisos de avaliação na UI são condicionados ao modo Evaluation.
+- [x] Limite preservado: é evidência de código, não confirmação do bundle/banco remoto. A leitura pública ainda encontrou Evaluation/artefato antigo.
+- [ ] Operador publica Customer e confere Compose mesclado, HTML/bundle, commit/digest/schema; depois retomar auditoria visual autenticada. Sem servidor alterado.

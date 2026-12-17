@@ -2244,3 +2244,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - HEAD `ff46f56b129f1c0a1a90e025a7e52463cd02c250`: CI push `50143513938` e PR `50143522846` concluíram com sucesso, 5/5 jobs cada (backend/PostgreSQL, frontend, guards EasyPanel, secret scan e builds OCI/SBOM).
 - O resultado valida o commit e o pacote do repositório; não demonstra Customer publicado nem fecha os gates externos e funcionais listados acima. PR #1 continua OPEN/DRAFT; sem merge, deploy ou alteração no servidor.
+
+
+## Revisão estática do modo Customer · conteúdo sintético · 2026-12-17
+
+- Relatório `docs/qa/CUSTOMER-SYNTHETIC-DATA-STATIC-REVIEW-20261217.md`: o candidato fixa Customer no Compose EasyPanel, condiciona os avisos Evaluation ao build Evaluation, recusa seed sintético em production/customer e a API recusa iniciar quando a organização reservada de avaliação existe.
+- A revisão é estática e limitada: não prova o conteúdo remoto ou a configuração implantada. A leitura pública ainda encontrou bundle Evaluation/antigo; é necessário deploy pelo operador e read-back do Compose mesclado, HTML/bundle, commit/digest/schema. Mockup preservado e não publicado; sem alteração no servidor.
