@@ -45,3 +45,9 @@ The current branch has hardened `deploy/easypanel/compose.yaml` to pin API, boot
 - `Strict-Transport-Security` continua ausente nas respostas públicas. Uma requisição HTTPS direta ao endereço de origem, contornando o proxy Cloudflare, também respondeu HTTP 200 e não tinha HSTS. Assim, a origem permanece publicamente alcançável.
 - O schema servido (`0058_dsp_campaign_permanent_gate`) está atrás das migrações do candidato. A leitura não inspecionou nem prova o conteúdo de banco/volume, e não identifica commit/digest da imagem em execução.
 - Evidência limitada a GET público anônimo e hashes de artefato público. Nenhuma alteração, login, escrita, comando de controle, acesso ao painel, DNS, banco, volume ou serviço foi realizada.
+
+## Pré-condição para comparação visual autenticada · 2026-12-17
+
+- No Orca, a única aba pública do DoctorSale permanece na tela anônima de avaliação; a segunda aba é o mockup local preservado. Não há sessão autenticada da aplicação disponível no navegador atual.
+- O snapshot da página confirma o aviso Evaluation/dados fictícios. Não submeti credenciais de produção a essa tela. As tentativas do Orca de capturar pixels do mockup e da página pública falharam porque o navegador não desenhou um frame; não há captura visual anexada.
+- Portanto, esta rodada não conclui a auditoria visual autenticada. Para retomá-la com segurança, a origem precisa servir o candidato Customer e uma sessão autenticada deve estar aberta no Orca. O mockup segue intacto; nenhuma alteração foi feita no servidor.

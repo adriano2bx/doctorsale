@@ -2830,3 +2830,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## CI · rechecagem pública GATE-03/04 · 2026-12-17
 - [x] CI push `50140461013` e PR `50140469909` do commit de evidência `dab8d71` concluíram 5/5 jobs cada. Os checks validam pacote do repositório, não corrigem nem verificam a configuração remota.
 - [ ] Página pública ainda Evaluation, HSTS ausente e origin acessível. Deploy e configuração do origin/Cloudflare continuam a cargo do operador; nenhum host foi alterado.
+
+## Auditoria visual · sessão indisponível · 2026-12-17
+- [x] Orca confirma página pública anônima em Evaluation e mockup local; nenhuma sessão autenticada disponível. Tentativas de screenshot não renderizaram frame.
+- [x] Não submeti credenciais de produção à tela Evaluation; servidor e mockup permanecem inalterados.
+- [ ] Retomar comparação visual autenticada depois do deploy Customer e com sessão disponível no Orca.

@@ -2233,3 +2233,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - GET `/`, `/healthz` e `/api/health/ready`: 200; schema público `0058_dsp_campaign_permanent_gate`. A página ainda identifica avaliação/dados fictícios; bundle público `/assets/index-C_yuRTFh.js` tem o hash já registrado e inclui strings de avaliação.
 - HSTS ausente no edge e na requisição HTTPS direta ao origin; o origin responde publicamente, contornando Cloudflare. Isso revalida GATE-03/04 como abertos.
 - Leitura anônima não prova conteúdos de banco/volume nem commit/digest implantado. Nenhum login ou mudança no servidor foi feito. Evidência `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`; CI push/PR do commit de read-back `dab8d71` (`50140461013`/`50140469909`) passou 5/5 jobs cada.
+
+## Pré-condição de auditoria visual autenticada · 2026-12-17
+
+- Read-back do Orca: somente a tela pública anônima de Evaluation e o mockup local estão abertos; não há sessão autenticada disponível. A captura de pixels falhou porque as páginas não desenharam frame.
+- Não enviei credenciais de produção para a tela Evaluation que pede dados fictícios. Auditoria visual autenticada permanece pendente até o candidato Customer ser servido e haver sessão autenticada no navegador. Mockup e servidor inalterados; detalhes em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`.
