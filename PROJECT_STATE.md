@@ -1,7 +1,7 @@
 ## Remoção de exemplo fictício do CSV de Produtos · 2026-12-17
 
 - A interface oferecia no modo customer um modelo CSV com uma linha de produto inventada. O arquivo agora contém somente o cabeçalho; o fluxo de importação não foi alterado. Parecer `docs/qa/CUSTOMER-UI-FICTITIOUS-SAMPLE-DATA-REVIEW-20261217.md`.
-- Revisão estática; sem teste/browser local. CI será executada após o push. Isso remove o exemplo de interface, mas não comprova publicação; versão pública segue desatualizada conforme GATE-04. Sem alteração no servidor.
+- Revisão estática; sem teste/browser local dedicado. CI push `50059199264` e PR `50059210519` passaram 5/5 jobs cada (incluem build/wiring de frontend, backend/PostgreSQL, Compose, secret scan e imagens/SBOM). Isso remove o exemplo de interface, mas não comprova publicação; versão pública segue desatualizada conforme GATE-04. Sem alteração no servidor.
 
 ## Confirmação pública GATE-03/04 · 2026-12-17 12:55 UTC
 

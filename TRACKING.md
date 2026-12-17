@@ -1,6 +1,6 @@
 ## Conteúdo fictício no modelo CSV de Produtos · 2026-12-17
 - [x] Remover linha demonstrativa do CSV customer; agora baixa somente o cabeçalho com colunas do importador. Relatório `docs/qa/CUSTOMER-UI-FICTITIOUS-SAMPLE-DATA-REVIEW-20261217.md`.
-- [ ] CI do novo HEAD pendente. Revisão estática; sem teste/browser local; deploy fora do escopo e versão pública não comprovada.
+- [x] CI push `50059199264` e PR `50059210519` passaram 5/5 jobs cada. Revisão estática; sem teste/browser local dedicado. Deploy fora do escopo e versão pública não comprovada.
 
 ## Readiness público e direto · 2026-12-17 12:55 UTC
 - [x] Repetir GET anônimo via edge e origin `2.25.146.62`: HTTP 200/schema `0058` em ambos, origin continua acessível e HSTS ausente; Ray ID edge `a6b6153a98011cf9-GRU`.
