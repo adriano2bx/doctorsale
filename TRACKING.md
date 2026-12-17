@@ -2695,3 +2695,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Diagnosticar falha em CI `50100127565`/`50100151034`: a versão `r34` dos pacotes Alpine deixou de ser elegível para a base/repositório atualizados. Não era erro do código de autorização.
 - [x] Commit `0ba0a5803735bae3dd5d420ddaeb113963f08457` removeu a pinagem fixa de patch e preserva atualização de pacotes. CI push/PR `50100906018`/`50100927527` passou 5/5 jobs cada; build web, scanners de imagem e smoke do proxy passaram.
 - [x] PR #1 OPEN/DRAFT; HEAD remoto atualizado. Sem alteração no servidor, deploy, DNS, banco ou volumes. Revisão global e primeiro cliente permanecem abertos.
+
+
+## Read-back final · autorização em Produtos · 2026-12-17
+- [x] Código `8a6bb39`: CI push/PR `50099152879`/`50099168026` passou 5/5 jobs.
+- [x] Correção Alpine `0ba0a58`: CI push/PR `50100906018`/`50100927527` passou 5/5 jobs, incluindo builds e scans OCI.
+- [x] Read-back `06dd97e`: CI push/PR `50101720689`/`50101743384` passou 5/5 jobs; branch sincronizada, PR #1 OPEN/DRAFT, Orca e catálogo reconciliados.
+- [ ] Revisão semântica global, requisitos parciais PRD-09–12, GATE-03/04 e aceite de primeiro cliente continuam abertos. Sem deploy/alteração em produção.

@@ -1,3 +1,9 @@
+## Read-back final · autorização em Produtos · 2026-12-17
+
+- Código `8a6bb39` revalida grants de Produtos dentro das transações; CI push/PR `50099152879`/`50099168026` passou 5/5. Ajuste do pin móvel Alpine em `0ba0a58`; CI push/PR `50100906018`/`50100927527` passou 5/5.
+- Reconciliação `06dd97e` inclui o read-back e o pacote de readiness; CI push/PR `50101720689`/`50101743384` passou 5/5. HEAD de trabalho `06dd97e`, branch sincronizada ao remoto; PR #1 OPEN/DRAFT.
+- Relatório `docs/readiness/2026-12-17-product-auth-revalidation/`. Revisão global semântica segue aberta; PRD-09–12 e gates de primeiro cliente permanecem pendentes. Nenhuma mudança em servidor, EasyPanel, banco, volumes ou deploy.
+
 ## Ajuste do build web Alpine · 2026-12-17
 
 - A execução documental intermediária CI `50100127565`/`50100151034` falhou no build web porque `frontend/Dockerfile` exigia pacotes `r34` que já não estavam disponíveis no repositório Alpine, enquanto a base atualizada requeria `r35`. O erro não era de autorização.

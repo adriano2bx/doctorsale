@@ -9,3 +9,5 @@
 - Limites: sem testes locais/dedicados de concorrência, sem dados de produção, sem acesso ou alteração no servidor e sem deploy. PR #1 OPEN/DRAFT.
 
 - Follow-up de build da branch HEAD `0ba0a5803735bae3dd5d420ddaeb113963f08457`: CI push `50100906018` e PR `50100927527`, ambos sucesso 5/5 jobs. A falha intermediária dos runs `50100127565`/`50100151034` foi corrigida no Dockerfile após o repositório Alpine remover `r34`; a imagem web e seus scans passaram no follow-up.
+
+- CI da reconciliação documental `06dd97ede042e6dee64522a8f9e461a184243328`: push `50101720689` e PR `50101743384`, ambos sucesso 5/5 jobs.
