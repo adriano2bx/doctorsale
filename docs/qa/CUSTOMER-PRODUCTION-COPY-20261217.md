@@ -1,7 +1,7 @@
 # Textos de interface para uso Customer
 
 Data: 2026-12-17  
-Status: revisão estática; CI do código aprovado; CI da reconciliação documental pendente. Sem alteração no servidor.
+Status: revisão estática; CI dos ajustes de código aprovado; CI da reconciliação documental pendente. Sem alteração no servidor.
 
 ## Achados e correções
 
@@ -19,3 +19,5 @@ CI push/PR `50088551993`/`50088565677`: 5/5 jobs cada. As limitações de integr
 - A busca estática por contatos sintéticos encontrou-os em `backend/src/seed.ts`; `seed()` recusa `NODE_ENV=production`, modo customer e execução sem `DOCTORSALE_SEED=1`. O bootstrap reserva a organização sintética para modo evaluation e exige nome/identidade informados em customer. Isso confirma as guardas observadas no código, mas não substitui varredura dinâmica nem prova do estado publicado.
 - Escopo deste aditivo: strings de interface nos módulos consultados e ocorrências sintéticas pesquisáveis no frontend/backend. Auditoria integral de dados sintéticos, execução completa em customer e validação do deploy continuam abertas. Não houve alteração em registros, servidor ou no mockup preservado.
 - CI do código commit `793d077`: push `50090936774` e PR `50090945780` passaram 5/5 jobs cada (frontend customer/evaluation, backend/PostgreSQL, Compose, secret scan e OCI/SBOM). Isso não cobre o escopo da auditoria dinâmica nem o ambiente publicado.
+- Complemento de cópia em `95125bf`: substitui “nesta fatia” em Flows por “nesta versão” e informa o requisito de provedor homologado em campanhas customer. Push CI `50092371425` passou 5/5; PR `50092394472` falhou um de 1000 testes por uma colisão do teste de exportação: o SKU baseado em `Date.now()` podia conter os dígitos `4321` procurados globalmente pela asserção de ausência do custo. Não era falha da exportação.
+- Correção do teste em `8e39c0f`: asserção procura o valor CSV exato `"4321"`, evitando confundir parte do SKU com o campo de custo. CI push/PR `50093174992`/`50093191741` passou 5/5 jobs cada. Nenhuma regra de produção foi alterada nesse ajuste.

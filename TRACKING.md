@@ -1,3 +1,9 @@
+## Cópia Customer + correção do teste CSV · 2026-12-17
+- [x] Clarificar disponibilidade em Flows/campanhas: commit `95125bf`; push CI `50092371425` passou, PR `50092394472` revelou colisão não determinística no teste CSV (999/1000 testes).
+- [x] Restringir a asserção ao campo CSV completo `"4321"`; commit `8e39c0f`, CI push/PR `50093174992`/`50093191741` passou 5/5 jobs cada.
+- [x] CI dos ajustes de cópia `793d077` e reconciliação `7d864dc` passou 5/5 push/PR (`50090936774`/`50090945780`; `50091609423`/`50091622549`). Evidência no relatório `docs/qa/CUSTOMER-PRODUCTION-COPY-20261217.md`.
+- [ ] Auditoria integral de dados sintéticos e gates de primeiro cliente continuam abertos. Sem servidor/deploy; PR #1 OPEN/DRAFT.
+
 ## Auditoria estática de conteúdo Customer · aditivo · 2026-12-17
 - [x] Revisar strings de Configurações, Atividades, módulos em construção, Contatos e Listas Inteligentes; remover rótulos de ambiente local/MVP das telas customer sem esconder limitações reais.
 - [x] Corrigir contradição: publicar oferta congela revisão; emissão de link separada dá acesso à rota pública `/oferta`; não há envio de mensagens por esse fluxo.

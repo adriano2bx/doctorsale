@@ -1,3 +1,10 @@
+## Cópia Customer e asserção de exportação · CI reconciliada · 2026-12-17
+
+- `95125bf` esclarece a disponibilidade de atividades em Flows e que campanhas aguardam provedor de envio conectado e homologado. Push CI `50092371425` passou 5/5; PR `50092394472` falhou 1/1000 no teste de exportação de produtos porque o SKU dinâmico continha a sequência `4321` que o teste procurava para garantir ausência do custo.
+- `8e39c0f` limita a asserção ao campo CSV exatamente igual a `"4321"`; não muda comportamento da aplicação. CI push/PR `50093174992`/`50093191741` passou 5/5 jobs cada.
+- Commit `793d077` de textos de produção: CI push/PR `50090936774`/`50090945780` passou 5/5. Reconciliação documental `7d864dc`: push/PR `50091609423`/`50091622549` passou 5/5. Relatório `docs/qa/CUSTOMER-PRODUCTION-COPY-20261217.md`.
+- Branch segue em PR #1 OPEN/DRAFT; sem merge/deploy/alteração de servidor. Auditoria dinâmica integral de conteúdo fictício, revisão semântica, GATE-03/04 e demais critérios de primeiro cliente continuam abertos.
+
 ## Auditoria estática de conteúdo Customer · aditivo de cópia · 2026-12-17
 
 - Corrigi textos acessíveis de Configurações, indisponibilidades de Contatos e módulos em construção que expunham “MVP local”/“local” ao cliente; limitações continuam explícitas como indisponíveis nesta versão. Removi referência de documentação interna da tela de módulo em construção.
