@@ -2193,3 +2193,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Corrigi `GET /api/access/catalog`: agora revalida `access.view` sob o lock compartilhado dentro da transação antes de devolver o catálogo. Payload, grants e REC/PROP permanecem inalterados.
 - Teste sintético em `backend/test/access-routes.test.ts` modela a retirada do grant após autenticação e espera 403. O primeiro CI da reconciliação `f1a3385` falhou porque a asserção comparou o objeto `error` com uma string; o log confirmou status 403 e código `forbidden`. `1517a19` corrigiu a asserção para `error.code`; CI push/PR `50130346339`/`50130357691` passou 5/5 jobs cada. Backend/PostgreSQL: 1012/1012, teste focal `ok 53`. O pool mockado não demonstra disputa PostgreSQL real.
 - Parecer `docs/readiness/2026-12-17-access-catalog-auth/`; revisão semântica dos 262 handlers e gates do primeiro cliente continuam abertos. Sem mudança em produção, servidor ou deploy.
+
+## Read-back documental · catálogo de acesso · 2026-12-17
+
+- Commit documental `82e3dee` passou CI push `50131065537` e PR `50131078133`, ambos 5/5 jobs; backend/PostgreSQL, frontend, Compose, secret scan, builds/scans OCI/SBOM e smoke do proxy concluídos.
+- Código focal `f8d55a2` e regressão corrigida `1517a19` passaram anteriormente CI push/PR `50130346339`/`50130357691`, 5/5 cada; backend 1012/1012.
+- PR #1 permanece OPEN/DRAFT. Auditoria global de 262 handlers, gates GATE-03/04, privacidade/retenção, integração e aceite do primeiro cliente seguem abertos. Nenhuma alteração no servidor ou deploy.

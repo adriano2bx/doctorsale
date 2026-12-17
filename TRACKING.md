@@ -2788,3 +2788,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] CI push/PR do HEAD `1517a19` (`50130346339`/`50130357691`) passou 5/5 jobs cada; regressão backend/PostgreSQL 1012/1012, incluindo o teste de revogação do catálogo (`ok 53`).
 - [ ] CI desta reconciliação documental e read-back final pendentes.
 - [ ] Revisão global de 262 handlers, gates GATE-03/04 e aceite do primeiro cliente seguem pendentes. Nenhum servidor/deploy foi alterado.
+
+## Read-back CI · catálogo de acesso · 2026-12-17
+- [x] CI documental do commit `82e3dee`: push `50131065537` e PR `50131078133`, ambos sucesso 5/5 jobs.
+- [x] CI do código focal `f8d55a2`/correção de teste `1517a19`: push/PR `50130346339`/`50130357691`, 5/5 cada; backend/PostgreSQL 1012/1012.
+- [ ] Permanecem: auditoria semântica global dos 262 handlers, GATE-03/04, PRD-09–12, decisões de privacidade/retenção, integração contratada e aceite do primeiro cliente. Sem merge/deploy ou alteração no servidor.
