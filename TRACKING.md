@@ -2725,3 +2725,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Pacote `docs/readiness/2026-12-17-presence-auth-revalidation/`, aditivo do inventário e errata do parecer focal enviados como `d9e9cf2`; push CI `50111802672` passou 5/5 jobs. PR #1, Orca e catálogo lidos de volta para esse HEAD.
 - [ ] Reconciliar o novo commit final de tracking/read-back e seu CI.
 - [ ] Auditoria semântica de 262 handlers e gates do primeiro cliente seguem abertos; nenhum deploy ou alteração no servidor.
+
+## Catálogos de tags · revalidação de grant sensível · 2026-12-17
+- [x] `GET /api/contact-tags` e `/api/professional-tags` recarregam `contact.sensitive.read` sob lock na transação antes de ler o catálogo; escrita continua exigindo `contact.write` e grant sensível.
+- [x] Teste Fastify modela retirada do grant depois da autenticação e verifica 403 sem SELECT em `public.tags` para ambos os endpoints. CI push/PR `50113500656`/`50113516172` passou 5/5 jobs cada.
+- [x] Parecer `docs/readiness/2026-12-17-contact-tag-catalog-auth/`; pool mockado não demonstra interleaving PostgreSQL real. Nenhum teste executado localmente.
+- [ ] Read-back documental, PR, Orca e catálogo a reconciliar. Revisão dos 262 handlers e gates de primeiro cliente permanecem abertos; produção intocada.

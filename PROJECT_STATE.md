@@ -11,6 +11,12 @@
 - CI push/PR `50111094479`/`50111108567` passou 5/5 jobs em cada workflow, incluindo backend/PostgreSQL, frontend, Compose, secret scan, builds/scan OCI/SBOM e smoke do proxy. O mock não comprova interleaving PostgreSQL real; parecer `docs/readiness/2026-12-17-presence-auth-revalidation/`.
 - A leitura focal de 2026-12-15 não cobria essa corrida; errata e aditivo do inventário agora apontam para a correção. Reconciliação documental `d9e9cf2` passou CI push `50111802672`, 5/5 jobs, incluindo regressão backend/PostgreSQL e scans/smoke OCI. PR #1, Orca e catálogo foram lidos de volta; branch em sincronização. Auditoria semântica global, gates do primeiro cliente e aceite continuam abertos; sem alteração em produção/deploy.
 
+## Catálogos de tags de contato · revalidação sensível · 2026-12-17
+
+- `GET /api/contact-tags` e `GET /api/professional-tags` agora revalidam `contact.sensitive.read` sob lock compartilhado dentro da transação antes de consultar tags. A revalidação de escrita existente foi preservada sem exigir `contact.write` para leitura.
+- Teste Fastify focal modela revogação após autenticação e garante 403 sem SELECT de tags nos dois endpoints. Commit `c1d761b1cfaaba19ed9f94b49f4484e0cdd4a6aa`; CI push `50113500656` e PR `50113516172` passaram 5/5 jobs cada.
+- Relatório `docs/readiness/2026-12-17-contact-tag-catalog-auth/`. O teste mockado não prova interleaving PostgreSQL real. Sem mudanças em grants, REC/PROP, produção ou deploy; revisão semântica global continua aberta.
+
 ## CTT-21 · revalidação da caixa de notificações · 2026-12-17
 
 - Corrigi a leitura sensível de `GET /api/notifications`: agora revalida usuário, perfil, `contact.read`, `contact.sensitive.read` e `contact_view` sob lock compartilhado dentro da transação, após o scheduler. Mantém filtro por organização/destinatário e a resposta vazia sem acesso sensível.
