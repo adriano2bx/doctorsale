@@ -1,3 +1,9 @@
+## Rechecagem GATE-03/04 somente leitura · 2026-12-17 13:10 UTC
+
+- GET anônimo de `/api/health/ready` via Cloudflare e com TLS/Host fixados na origem `2.25.146.62`: ambos HTTP 200 e schema `0058_dsp_campaign_permanent_gate`; a resposta direta veio de nginx. Origem diretamente alcançável e `Strict-Transport-Security` ausente. CSP e `Cache-Control: no-store` observados.
+- Candidata local segue em migration `0093`; não identifica o digest nem prova o código ativo. GATE-03/04 permanecem abertos.
+- Apenas GETs sem sessão/autenticação; nenhum login, escrita ou mudança no servidor/EasyPanel/DNS/banco/volume.
+
 ## Remoção de exemplo fictício do CSV de Produtos · 2026-12-17
 
 - A interface oferecia no modo customer um modelo CSV com uma linha de produto inventada. O arquivo agora contém somente o cabeçalho; o fluxo de importação não foi alterado. Parecer `docs/qa/CUSTOMER-UI-FICTITIOUS-SAMPLE-DATA-REVIEW-20261217.md`.

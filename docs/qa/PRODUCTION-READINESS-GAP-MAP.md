@@ -1,3 +1,5 @@
+> Rechecagem somente leitura 2026-12-17 13:10 UTC: GET de readiness via Cloudflare e IP direto `2.25.146.62` retornaram HTTP 200/schema `0058`; origem continua alcançável e HSTS ausente. Candidata local em `0093`. GATE-03/04 permanecem abertos; nenhum login/escrita/alteração no host.
+
 # Mapa de lacunas de prontidão · DoctorSale
 
 > Rechecagem 2026-12-17 12:55 UTC: edge e origem direta em `2.25.146.62` retornaram 200/schema `0058_dsp_campaign_permanent_gate`; origem continua acessível, HSTS ausente. Candidato local chega à migration 0093. GATE-03/04 permanecem abertos. Evidência `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`; somente GET, host intocado.
