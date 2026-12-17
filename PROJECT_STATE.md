@@ -2153,3 +2153,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - Dois GETs read-only de readiness via Cloudflare e origem direta `2.25.146.62`: ambos HTTP 200/schema `0058_dsp_campaign_permanent_gate`; HSTS ausente; origem contornável permanece.
 - Candidato local vai até migration 0093. Digest ativo não identificado. Relatório `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`.
 - GATE-03/04 seguem abertos e dependem do deploy/configuração de rede e confirmação do ambiente, sob responsabilidade do usuário; servidor não alterado.
+
+## Caixa de e-mail · autorização das leituras · 2026-12-17
+
+- `GET /api/email/close-reasons`, `/api/email/tags`, `/api/email/queue` e `/api/email/items/:id` revalidam `conv.view`/perfil atual sob lock compartilhado na transação antes de consultar; busca e visibilidade de contatos usam permissões atuais.
+- Teste Fastify modela revogação pós-auth e exige 403 sem consultar dados; teste não executado localmente e pool mockado não prova interleaving PostgreSQL real. Commit `aca49dcd`; CI push/PR `50118250188`/`50118261394` passou 5/5 jobs cada. Parecer em `docs/readiness/2026-12-17-email-queue-read-auth/`.
+- Correção focal. Auditoria semântica dos 262 handlers, GATE-03/04 e primeiro cliente permanecem abertos. Nenhuma alteração em produção/deploy.

@@ -2745,3 +2745,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Regressão de revogação pós-auth confirma 403 e ausência de SELECT do conteúdo. CI push/PR `50117052422`/`50117062838` passou 5/5 jobs cada.
 - [x] Parecer `docs/readiness/2026-12-17-personal-quick-replies-auth/`; teste de pool mockado não prova corrida real de PostgreSQL.
 - [ ] Read-back documental, PR, Orca e catálogo pendentes. Auditoria global e gates do cliente permanecem abertos; produção intocada.
+
+## Caixa de e-mail · autorização das leituras · 2026-12-17
+
+- `GET /api/email/close-reasons`, `/api/email/tags`, `/api/email/queue` e `/api/email/items/:id` revalidam `conv.view`/perfil atual sob lock compartilhado na transação antes de consultar; busca e visibilidade de contatos usam permissões atuais.
+- Teste Fastify modela revogação pós-auth e exige 403 sem consultar dados; teste não executado localmente e pool mockado não prova interleaving PostgreSQL real. Commit `aca49dcd`; CI push/PR `50118250188`/`50118261394` passou 5/5 jobs cada. Parecer em `docs/readiness/2026-12-17-email-queue-read-auth/`.
+- Correção focal. Auditoria semântica dos 262 handlers, GATE-03/04 e primeiro cliente permanecem abertos. Nenhuma alteração em produção/deploy.
