@@ -2739,3 +2739,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Relatório `docs/readiness/2026-12-17-configuration-catalog-auth/`; pool mockado não prova corrida PostgreSQL real. Sem mudança de permissões REC/PROP.
 - [x] Read-back documental `ef1588a` passou CI push/PR `50116173107`/`50116188174`, 5/5 jobs cada; PR #1 OPEN/DRAFT, Orca e catálogo lidos de volta para a rodada.
 - [ ] Revisão dos 262 handlers e primeiro cliente não encerrados; produção intocada.
+
+## Respostas rápidas pessoais · autorização de leitura · 2026-12-17
+- [x] `/api/personal-quick-replies` revalida `conv.personal_quick_replies.manage` sob lock dentro da transação antes de ler o catálogo pessoal.
+- [x] Regressão de revogação pós-auth confirma 403 e ausência de SELECT do conteúdo. CI push/PR `50117052422`/`50117062838` passou 5/5 jobs cada.
+- [x] Parecer `docs/readiness/2026-12-17-personal-quick-replies-auth/`; teste de pool mockado não prova corrida real de PostgreSQL.
+- [ ] Read-back documental, PR, Orca e catálogo pendentes. Auditoria global e gates do cliente permanecem abertos; produção intocada.

@@ -25,6 +25,12 @@
 - Parecer `docs/readiness/2026-12-17-configuration-catalog-auth/`. Teste usa pool mockado e não prova interleaving PostgreSQL real. REC/PROP inalterados; revisão global continua aberta e nenhum deploy/produção foi tocado.
 - Reconciliação `ef1588a` passou CI push/PR `50116173107`/`50116188174`, 5/5 jobs cada. Branch e PR #1 lidos de volta; auditoria global e primeiro cliente permanecem abertos.
 
+## Respostas rápidas pessoais · revalidação do grant de leitura · 2026-12-17
+
+- `GET /api/personal-quick-replies` agora revalida `conv.personal_quick_replies.manage` sob lock compartilhado dentro da transação antes de consultar os textos do usuário atual.
+- Teste Fastify simula revogação após autenticação, espera 403 e garante ausência de SELECT do conteúdo. Commit `da260dd49bff57ac7fcd7af0f0c1337d76ca2a34`; CI push `50117052422` e PR `50117062838` passaram 5/5 jobs cada.
+- Parecer `docs/readiness/2026-12-17-personal-quick-replies-auth/`. A regressão usa pool mockado e não comprova interleaving PostgreSQL real. Sem deploy/alteração em produção; autorização global continua em revisão.
+
 ## CTT-21 · revalidação da caixa de notificações · 2026-12-17
 
 - Corrigi a leitura sensível de `GET /api/notifications`: agora revalida usuário, perfil, `contact.read`, `contact.sensitive.read` e `contact_view` sob lock compartilhado dentro da transação, após o scheduler. Mantém filtro por organização/destinatário e a resposta vazia sem acesso sensível.

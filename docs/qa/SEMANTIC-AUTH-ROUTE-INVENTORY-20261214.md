@@ -12,6 +12,10 @@
 
 `GET /api/settings/tags` recarrega `access.view`; `GET /api/contact-qualification-options` recarrega `contact.read`; e `GET /api/settings/contact-qualification-options` recarrega `access.view`, todos sob lock na transação antes de consultar dados. Teste focal simula revogação e ausência de SELECT após 403. Ver `docs/readiness/2026-12-17-configuration-catalog-auth/`. O caso mockado não comprova concorrência PostgreSQL real e não fecha a revisão global.
 
+## Aditivo · respostas rápidas pessoais · 2026-12-17
+
+`GET /api/personal-quick-replies` recarrega `conv.personal_quick_replies.manage` sob lock compartilhado dentro da transação antes de ler o conteúdo do usuário autenticado. A regressão focal simula revogação e confirma ausência de SELECT após 403. Ver `docs/readiness/2026-12-17-personal-quick-replies-auth/`. O teste mockado não prova interleaving PostgreSQL real nem conclui a revisão semântica global.
+
 ## Método e resultado
 
 Foi feita uma leitura estática da AST TypeScript dos 45 arquivos em `backend/src`, usando o compilador TypeScript já presente em `frontend/node_modules`; nenhuma dependência foi instalada. O inventário encontrou 247 chamadas de registro `app.get/post/put/patch/delete`.
