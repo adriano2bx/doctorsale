@@ -1,5 +1,9 @@
 # Revisão focal de autorização · presença e avisos de transferência · 2026-12-15
 
+## Errata · corrida de revogação em presença · 2026-12-17
+
+O escopo original explicitamente não examinou a corrida entre revogação de permissão e leitura. O follow-up `docs/readiness/2026-12-17-presence-auth-revalidation/` corrige GET/PUT sob lock e inclui teste focal de revogação após autenticação. A evidência usa pool mockado; não prova o interleaving PostgreSQL. As conclusões originais de status e escopo devem ser lidas com esta errata.
+
 ## Escopo e método
 
 Leitura estática das rotas `GET/PUT /api/me/presence` e `GET /api/conversation-transfer-notifications`, `POST /api/conversation-transfer-notifications/:id/read` em `backend/src/app.ts`; tabela/política em `backend/migrations/0007_auto_distribution.sql` e `0088_conversation_transfer_observations.sql`; contrato CONV-02/11 e testes existentes. Nenhum teste foi executado nesta revisão.

@@ -1,5 +1,9 @@
 # Inventário preliminar de autorização por rota · 2026-12-14
 
+## Aditivo · presença do agente · 2026-12-17
+
+`GET/PUT /api/me/presence` agora chamam `lockAndLoadCurrentAccess` dentro da transação de tenant, exigindo `conv.message` atual antes de ler ou gravar. O teste em `backend/test/access-routes.test.ts` simula a retirada do grant depois do `requireAuth` e verifica que a rota falha sem tocar em `agent_presence`. Ver `docs/readiness/2026-12-17-presence-auth-revalidation/`. Essa correção fecha apenas o caso focal; não altera `semantic_authorization_reviewed:false` nem a contagem/globalidade do inventário. O teste usa pool mockado e não demonstra uma corrida PostgreSQL real.
+
 ## Método e resultado
 
 Foi feita uma leitura estática da AST TypeScript dos 45 arquivos em `backend/src`, usando o compilador TypeScript já presente em `frontend/node_modules`; nenhuma dependência foi instalada. O inventário encontrou 247 chamadas de registro `app.get/post/put/patch/delete`.

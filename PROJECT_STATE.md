@@ -4,6 +4,13 @@
 - A regressão de revogação pós-autenticação passou no CI push/PR `50109148761`/`50109167238`, 5/5 cada, incluindo backend/PostgreSQL. Teste usa pool mockado, não comprova interleaving de transações reais. Relatório `docs/readiness/2026-12-17-contact-similarity-auth/`.
 - Corrige gap desta rota, mas não encerra PRM-R10/CTT-27 ou auditoria semântica global de 262 handlers. Sem alterações em produção, servidor, banco, volumes ou deploy.
 
+## Presença do agente · revalidação sob revogação concorrente · 2026-12-17
+
+- Corrigi `GET/PUT /api/me/presence`: ambas revalidam `conv.message` e o perfil atual sob lock compartilhado antes da leitura/gravação; a leitura e a auditoria usam organização/usuário atuais.
+- Teste focal Fastify simula a revogação do grant depois da autenticação e verifica que nenhuma consulta/mutação de presença ocorre. Commit `847b6c334daf26283f76e9cbde7d63813872fc48`; enviado ao branch do PR #1.
+- CI push/PR `50111094479`/`50111108567` passou 5/5 jobs em cada workflow, incluindo backend/PostgreSQL, frontend, Compose, secret scan, builds/scan OCI/SBOM e smoke do proxy. O mock não comprova interleaving PostgreSQL real; parecer `docs/readiness/2026-12-17-presence-auth-revalidation/`.
+- A leitura focal de 2026-12-15 não cobria essa corrida; errata e aditivo do inventário agora apontam para a correção. Read-back de código reconciliado; documentos/read-back final ainda em andamento. Auditoria semântica global, gates do primeiro cliente e aceite continuam abertos; sem alteração em produção/deploy.
+
 ## CTT-21 · revalidação da caixa de notificações · 2026-12-17
 
 - Corrigi a leitura sensível de `GET /api/notifications`: agora revalida usuário, perfil, `contact.read`, `contact.sensitive.read` e `contact_view` sob lock compartilhado dentro da transação, após o scheduler. Mantém filtro por organização/destinatário e a resposta vazia sem acesso sensível.

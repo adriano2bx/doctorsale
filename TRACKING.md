@@ -2717,3 +2717,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Regressão sintética de grant revogado após autenticação; CI push/PR `50109148761`/`50109167238` passou 5/5 jobs cada, incluindo backend/PostgreSQL.
 - [x] Relatório `docs/readiness/2026-12-17-contact-similarity-auth/`; nenhum teste local ou deploy.
 - [ ] Teste usa pool mockado, não prova concorrência transacional real. PRM-R10/CTT-27 e revisão dos 262 handlers permanecem abertos.
+
+## Presença do agente · revalidação de autorização · 2026-12-17
+- [x] `GET/PUT /api/me/presence` recarregam `conv.message` e perfil atuais sob lock compartilhado antes de consultar/gravar; identidade atual usada na operação e auditoria.
+- [x] Teste focal Fastify modela revogação pós-auth e confirma ausência de SELECT/INSERT; não prova interleaving transacional PostgreSQL.
+- [x] Código commitado e enviado ao PR #1: `847b6c334daf26283f76e9cbde7d63813872fc48`. CI push/PR `50111094479`/`50111108567` passou 5/5 jobs cada.
+- [x] Pacote `docs/readiness/2026-12-17-presence-auth-revalidation/`, aditivo do inventário e errata do parecer focal preparados; read-back final do commit documental, Orca e catálogo pendentes.
+- [ ] Auditoria semântica de 262 handlers e gates do primeiro cliente seguem abertos; nenhum deploy ou alteração no servidor.
