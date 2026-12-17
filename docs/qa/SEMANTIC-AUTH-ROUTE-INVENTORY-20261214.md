@@ -432,3 +432,8 @@ Criação/edição, atribuição de gerente, fila preferencial, contatos semelha
 ### Organização e tipos de atividade · revogação concorrente · 2026-12-16
 
 Leituras/escritas de organização, unidades, departamentos e catálogo de tipos de atividade revalidam seus grants `org.view`/`org.manage` ou `access.view`/`access.manage` sob lock compartilhado na transação. Parecer `docs/qa/ORG-ACTIVITY-CATALOG-AUTHORIZATION-RACE-REVIEW-20261216.md`; revisão estática, sem teste local dedicado, CI de `8e1f7a9` passou 5/5 (push/PR), commit integrado `5aa77e0` passou CI push/PR 5/5 (`49771634118`/`49771647948`) e sem prova específica da interleaving. `semantic_authorization_reviewed:false` permanece.
+
+
+### CTT-12 · links sociais de contatos · 2026-12-17
+
+Revisão focal de criação, edição, leitura do cartão, persistência e histórico dos links sociais. `POST/PATCH` exigem `contact.write` e revalidam grant/visão atuais; a leitura exige `contact.read`, recarrega escopo e limita contato/tenant; a junção dos links é tenant-scoped. Histórico guarda somente nomes de campos. Teste E2E existente cobre criação, edição parcial, limpeza, validação de host, isolamento entre organizações e ausência dos valores no histórico; migration 0068/db-checks cobrem RLS e privilégios. Nenhum bypass identificado neste recorte. A decisão de grant dedicado/classificação do link precisa ser reconciliada com o catálogo de dados; não alterei permissões. Parecer `docs/qa/CTT12-SOCIAL-PROFILES-AUTHORIZATION-REVIEW-20261217.md`. Revisão estática, sem teste novo ou prova de corrida de revogação; `semantic_authorization_reviewed:false` permanece.

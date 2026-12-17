@@ -1,3 +1,7 @@
+## Revisão focal CTT-12 · autorização de links sociais · 2026-12-17
+
+- Revi criação/edição, leitura do cartão, escopo tenant/`contact_view`, persistência e histórico; nenhum bypass identificado. Links hoje são dados do cartão protegidos por `contact.read`, não por grant próprio; alinhar classificação/acesso no inventário final sem inferir nova permissão. Testes E2E e RLS existentes cobrem validação, isolamento entre organizações e minimização do histórico; sem prova de corrida específica. Parecer `docs/qa/CTT12-SOCIAL-PROFILES-AUTHORIZATION-REVIEW-20261217.md`. Auditoria global e primeiro cliente seguem NÃO LIBERADOS.
+
 ## GATE-03 · reduzir exaustão por identidade inexistente · 2026-12-17 14:15 UTC
 
 - Migration `0094` marca chaves de contas existentes e, sob saturação, substitui somente chaves de identidades não confirmadas sem lease ativo. Estado de contas conhecidas e leases ativos são preservados. Checker DB atualizado; parecer `docs/qa/LOGIN-THROTTLE-UNKNOWN-IDENTITY-EVICTION-REVIEW-20261217.md`.
