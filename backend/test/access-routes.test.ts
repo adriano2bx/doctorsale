@@ -706,3 +706,22 @@ test('presença revalida conv.message e não lê nem grava após revogação con
   assert.ok(!write.calls.some((call) => call.sql.includes('INSERT INTO public.agent_presence')),
     'a presença não deve ser alterada depois da revogação');
 });
+
+test('catálogos de tags revalidam contact.sensitive.read antes de listar', async () => {
+  const sensitiveReader: Profile = {
+    ...AGENT, id: P_NEW, name: 'Leitor sensível', permissions: ['contact.sensitive.read'],
+  };
+  const w = world(sensitiveReader, {
+    profiles: [MASTER, MANAGER, AGENT, OPS, CLOSE_ONLY, BULK_CLOSE_ONLY, QUEUE_CLOSE_ONLY, WIDE_CONTACT, sensitiveReader],
+    actorPermissionsAfterAccessLock: [],
+  });
+
+  for (const path of ['/api/contact-tags', '/api/professional-tags']) {
+    const result = await send(w, 'GET', path);
+    assert.equal(result.status, 403, `${path} deve negar após revogação concorrente`);
+    assert.ok(result.calls.some((call) => call.sql.includes("pg_advisory_xact_lock_shared(hashtextextended('doctorsale:access-users:'")),
+      `${path} deve serializar com a revogação de grants`);
+    assert.ok(!result.calls.some((call) => call.sql.includes('FROM public.tags')),
+      `${path} não deve consultar tags após revogação`);
+  }
+});

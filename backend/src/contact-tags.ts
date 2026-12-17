@@ -12,14 +12,18 @@ interface TagRow { id:string; name:string; color:string; active:boolean }
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function invalid(field:string):never { throw new HttpError(400,'validation_error',`Campo inválido: ${field}`); }
 function contactId(value:unknown):string { if(typeof value!=='string'||!UUID.test(value)) throw new HttpError(404,'not_found','Contato não encontrado'); return value; }
-async function lockAndReloadSensitiveContactAccess(c:pg.PoolClient,p:Principal,need:Deps['need']):Promise<Principal> {
+async function lockAndReloadSensitiveContactAccess(
+  c:pg.PoolClient,
+  p:Principal,
+  need:Deps['need'],
+  requiredPermissions:Permission[]=['contact.write','contact.sensitive.read'],
+):Promise<Principal> {
   await lockUserAccessForWrite(c,p.orgId);
   const access=await loadUserAccess(c,p.userId);
   if(!access?.userActive) throw new HttpError(401,'unauthenticated','Sessão inválida');
   if(!access.profileActive) throw new HttpError(403,'forbidden','Permissão insuficiente');
   const current:Principal={...p,profile:{...p.profile,isMaster:access.isMaster},contactView:access.contactView,permissions:access.permissions};
-  need(current,'contact.write');
-  need(current,'contact.sensitive.read');
+  for(const permission of requiredPermissions) need(current,permission);
   return current;
 }
 async function contactTags(c:pg.PoolClient,orgId:string,id:string) {
@@ -28,7 +32,7 @@ async function contactTags(c:pg.PoolClient,orgId:string,id:string) {
 }
 
 export function registerContactTagRoutes(app:FastifyInstance,{pool,requireAuth,need}:Deps):void {
-  app.get('/api/contact-tags',async(req)=>{ const p=await requireAuth(req); need(p,'contact.sensitive.read'); return withTenant(pool,p.orgId,async(c)=>({items:(await c.query<TagRow>(`SELECT id,name,color,active FROM public.tags WHERE organization_id=$1 AND tag_type='contact' AND active ORDER BY lower(name),id`,[p.orgId])).rows})); });
+  app.get('/api/contact-tags',async(req)=>{ const p=await requireAuth(req); need(p,'contact.sensitive.read'); return withTenant(pool,p.orgId,async(c)=>{ const current=await lockAndReloadSensitiveContactAccess(c,p,need,['contact.sensitive.read']); return {items:(await c.query<TagRow>(`SELECT id,name,color,active FROM public.tags WHERE organization_id=$1 AND tag_type='contact' AND active ORDER BY lower(name),id`,[current.orgId])).rows}; }); });
   app.put('/api/contacts/:id/tags',async(req)=>{ const p=await requireAuth(req); need(p,'contact.write'); need(p,'contact.sensitive.read'); const id=contactId((req.params as {id:string}).id); const b=(req.body??{}) as Record<string,unknown>; const raw=b.tagIds;
     if(!Array.isArray(raw)||raw.length>50||!raw.every(x=>typeof x==='string'&&UUID.test(x))) invalid('tagIds');
     const ids=raw as string[]; if(new Set(ids).size!==ids.length) invalid('tagIds');
@@ -51,7 +55,7 @@ export function registerContactTagRoutes(app:FastifyInstance,{pool,requireAuth,n
 
 /** Associações de tags profissionais (CTT-28), separadas das tags de qualificação. */
 export function registerProfessionalTagRoutes(app:FastifyInstance,{pool,requireAuth,need}:Deps):void {
-  app.get('/api/professional-tags',async(req)=>{ const p=await requireAuth(req); need(p,'contact.sensitive.read'); return withTenant(pool,p.orgId,async(c)=>({items:(await c.query<TagRow>(`SELECT id,name,color,active FROM public.tags WHERE organization_id=$1 AND tag_type='professional' AND active ORDER BY lower(name),id`,[p.orgId])).rows})); });
+  app.get('/api/professional-tags',async(req)=>{ const p=await requireAuth(req); need(p,'contact.sensitive.read'); return withTenant(pool,p.orgId,async(c)=>{ const current=await lockAndReloadSensitiveContactAccess(c,p,need,['contact.sensitive.read']); return {items:(await c.query<TagRow>(`SELECT id,name,color,active FROM public.tags WHERE organization_id=$1 AND tag_type='professional' AND active ORDER BY lower(name),id`,[current.orgId])).rows}; }); });
   app.put('/api/contacts/:id/professional-tags',async(req)=>{ const p=await requireAuth(req); need(p,'contact.write'); need(p,'contact.sensitive.read'); const id=contactId((req.params as {id:string}).id); const b=(req.body??{}) as Record<string,unknown>; const raw=b.tagIds;
     if(!Array.isArray(raw)||raw.length>50||!raw.every(x=>typeof x==='string'&&UUID.test(x))) invalid('tagIds');
     const ids=raw as string[]; if(new Set(ids).size!==ids.length) invalid('tagIds');
