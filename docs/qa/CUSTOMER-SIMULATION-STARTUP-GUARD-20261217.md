@@ -1,7 +1,7 @@
 # Customer: bloqueio de canal simulado na configuração de startup
 
 Data: 2026-12-17  
-Status: corrigido localmente; CI do commit ainda necessário. Sem deploy ou alteração do servidor.
+Status: corrigido na branch; CI push e PR aprovados. Sem deploy ou alteração do servidor.
 
 ## Achado
 
@@ -20,6 +20,7 @@ O Compose de produção já usa `NODE_ENV=production` e `SIMULATED_CHANNEL=0`; p
 - Node 22.23.4: `backend/test/config.test.ts`, 27/27, zero falhas/skips.
 - Typecheck backend com TypeScript instalado no repositório: passou.
 - `git diff --check`: passou.
+- GitHub Actions para HEAD `670edaa7c5d74a81c32b6ef3b0f72c1c3130a839`: push `50078217890` e PR `50078229412`, ambos com 5/5 jobs aprovados; inclui regressão backend/PostgreSQL e smoke dos headers no proxy.
 - Uma execução exploratória do Node 20 do sistema terminou em SIGSEGV antes de iniciar subtestes; Node 20 está fora do `engines` (`>=22`) e não é usada como evidência. Node 22 é a evidência local suportada.
 
 ## Limites

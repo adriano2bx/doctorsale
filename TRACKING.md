@@ -1,7 +1,7 @@
 ## Customer · guarda de startup para canal simulado · 2026-12-17
 - [x] Configuração customer rejeita `SIMULATED_CHANNEL=1` também em NODE_ENV development; evaluation permanece liberada em development.
 - [x] Node 22.23.4 config suite 27/27; typecheck e diff-check passaram. Node 20 exploratório SIGSEGV é ignorado por runtime não suportado.
-- [ ] CI do commit e leitura do deploy ainda pendentes; relatório `docs/qa/CUSTOMER-SIMULATION-STARTUP-GUARD-20261217.md`. Sem alteração de servidor.
+- [x] CI push `50078217890` e PR `50078229412`: 5/5 jobs cada; backend/PostgreSQL, frontend, Compose, secret scan e imagens/SBOM mais smoke de headers passaram. A leitura do deploy continua pendente; relatório `docs/qa/CUSTOMER-SIMULATION-STARTUP-GUARD-20261217.md`. Sem alteração de servidor.
 
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 
