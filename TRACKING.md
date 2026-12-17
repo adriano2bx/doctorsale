@@ -2780,3 +2780,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Código `2cc2da4`; CI push/PR `50126721220`/`50126736696` passou 5/5 jobs cada. O caso focal consta como `ok 11` no log backend/PostgreSQL. Parecer `docs/readiness/2026-12-17-logout-pending-auth/`; inventário semântico atualizado.
 - [ ] CI da reconciliação documental final e read-back dos registros externos.
 - [ ] Revisão global dos 262 handlers, PRD-09–12, GATE-03/04, privacidade/retenção, integrações e aceite do primeiro cliente permanecem abertos. Sem merge/deploy ou alteração no servidor.
+
+## Auditoria de acesso · catálogo de permissões · 2026-12-17
+- [x] Revalidar `access.view` sob lock no `GET /api/access/catalog` antes de responder; manter payload e classificação REC/PROP sem alteração.
+- [x] Adicionar regressão Fastify sintética para revogação de grant entre autenticação e consulta. `git diff --check` passou antes do commit; nenhum teste local foi executado.
+- [ ] CI push/PR do código `f8d55a2` em andamento; registrar o resultado e reconciliar PR, Orca e catálogo após read-back.
+- [ ] Revisão global de 262 handlers, gates GATE-03/04 e aceite do primeiro cliente seguem pendentes. Nenhum servidor/deploy foi alterado.

@@ -16,6 +16,10 @@
 
 `GET /api/personal-quick-replies` recarrega `conv.personal_quick_replies.manage` sob lock compartilhado dentro da transação antes de ler o conteúdo do usuário autenticado. A regressão focal simula revogação e confirma ausência de SELECT após 403. Ver `docs/readiness/2026-12-17-personal-quick-replies-auth/`. O teste mockado não prova interleaving PostgreSQL real nem conclui a revisão semântica global.
 
+## Aditivo · catálogo de permissões de acesso · 2026-12-17
+
+`GET /api/access/catalog` exigia `access.view` no principal inicial, mas respondia o catálogo estático sem revalidar o grant dentro de uma transação. Embora o payload não contenha dados do tenant nem segredos, uma revogação concorrente ainda permitia responder com metadados de permissão após perder `access.view`. Agora a rota usa `lockAndLoadCurrentAccess` sob lock compartilhado antes de montar a mesma resposta. O teste Fastify usa perfil sintético `access.view` e simula revogação depois da autenticação; espera 403. Não altera contrato, grants ou rótulos REC/PROP. Código `f8d55a2`; CI push/PR pendente no momento do registro. Relatório `docs/readiness/2026-12-17-access-catalog-auth/`. A regressão com pool mockado não prova interleaving PostgreSQL real, e esta correção focal não altera `semantic_authorization_reviewed:false`.
+
 ## Método e resultado
 
 Foi feita uma leitura estática da AST TypeScript dos 45 arquivos em `backend/src`, usando o compilador TypeScript já presente em `frontend/node_modules`; nenhuma dependência foi instalada. O inventário encontrou 247 chamadas de registro `app.get/post/put/patch/delete`.

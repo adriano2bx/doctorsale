@@ -2187,3 +2187,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - `POST /api/auth/logout` agora revalida `conv.transfer` sob lock compartilhado dentro da transação antes de enviar conversas para Pendentes. A regressão PostgreSQL sintética confirma 403 sem logout nem alteração de conversa se o grant for revogado após autenticação.
 - Código `2cc2da4`; CI push/PR `50126721220`/`50126736696` passou 5/5 jobs cada. O log backend/PostgreSQL registra o teste focal como `ok 11`. Parecer `docs/readiness/2026-12-17-logout-pending-auth/` e inventário semântico atualizados nesta reconciliação.
 - PR #1 OPEN/DRAFT; nenhum merge/deploy/alteração de produção. `semantic_authorization_reviewed:false`, auditoria dos 262 handlers e os gates restantes de produção continuam abertos.
+
+## Catálogo de permissões · revogação concorrente · 2026-12-17
+
+- Corrigi `GET /api/access/catalog`: agora revalida `access.view` sob o lock compartilhado dentro da transação antes de devolver o catálogo. Payload, grants e REC/PROP permanecem inalterados.
+- Teste sintético em `backend/test/access-routes.test.ts` modela a retirada do grant após autenticação e espera 403. O teste com pool mockado não demonstra disputa PostgreSQL real; CI do commit `f8d55a2` está em andamento.
+- Parecer `docs/readiness/2026-12-17-access-catalog-auth/`; revisão semântica dos 262 handlers e gates do primeiro cliente continuam abertos. Sem mudança em produção, servidor ou deploy.
