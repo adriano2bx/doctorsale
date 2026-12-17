@@ -484,3 +484,7 @@ Revisão do `POST /api/contacts/similar` encontrou principal obsoleta entre `req
 ### Configuração de Requisição/Orçamento · revogação concorrente · 2026-12-17
 
 As cinco rotas GET/POST/PATCH de `requisition-settings.ts` agora revalidam usuário ativo, perfil ativo e `flow.config.manage` sob lock compartilhado dentro da transação antes de ler/criar defaults ou mutar categorias. Regressão Fastify modela retirada do grant e garante 403 sem SELECT/INSERT. Parecer `docs/readiness/2026-12-17-requisition-settings-auth/`; pool mockado, sem prova de interleaving PostgreSQL real. Status REC/PROP não foi alterado.
+
+### CONV-01 · revogação de `conv.transfer` durante logout · 2026-12-17
+
+`POST /api/auth/logout` agora recarrega `conv.transfer` sob o lock compartilhado de autorização dentro da mesma transação que transforma conversas em Pendentes. Isso fecha a janela entre autenticação e uso de um principal antigo. O teste de integração revoga o grant depois de preparar um principal autenticado e confirma 403, sessão ainda válida e conversa sem alterações. O caso `revalida conv.transfer se o grant for revogado depois do principal autenticado` apareceu como `ok 11` no job backend/PostgreSQL do CI push `50126721220`; CI push/PR `50126721220`/`50126736696` passou 5/5 jobs cada. O recorte cobre apenas a opção Pendentes; logout para manter/devolver fila não exige esse grant. Não encerra a revisão dos 262 handlers.

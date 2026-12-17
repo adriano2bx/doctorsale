@@ -2773,3 +2773,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - Branch `codex/prod-readiness-local`, HEAD `514e7e8a88a98616747fa35deb7d117e5c0caa46`; PR #1 continua OPEN/DRAFT contra `main` em `d5cd615`. Código de autorização `df8b733` passou CI push/PR `50122505306`/`50122519549`; reconciliação documental `514e7e8` passou CI push/PR `50124115988`/`50124132436`, 5/5 jobs cada.
 - PR body, Orca e catálogo foram reconciliados para o HEAD `514e7e8`; a atualização deste registro está sendo publicada agora. Suite local não foi executada. `git diff --check` passou antes dos commits.
 - Auditoria semântica dos 262 handlers, PRD-09–12, GATE-03/04, privacidade/retenção, integrações e aceite do primeiro cliente permanecem abertos. Sem merge, deploy ou alteração no servidor.
+
+## CONV-01 · revalidação de grant no logout · 2026-12-17
+
+- [x] `POST /api/auth/logout` revalida `conv.transfer` sob lock compartilhado na transação antes de criar Pendentes; regressão sintética de revogação após autenticação confirma 403 e ausência de efeitos.
+- [x] Código `2cc2da4`; CI push/PR `50126721220`/`50126736696` passou 5/5 jobs cada. O caso focal consta como `ok 11` no log backend/PostgreSQL. Parecer `docs/readiness/2026-12-17-logout-pending-auth/`; inventário semântico atualizado.
+- [ ] CI da reconciliação documental final e read-back dos registros externos.
+- [ ] Revisão global dos 262 handlers, PRD-09–12, GATE-03/04, privacidade/retenção, integrações e aceite do primeiro cliente permanecem abertos. Sem merge/deploy ou alteração no servidor.
