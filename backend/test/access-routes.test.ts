@@ -791,3 +791,20 @@ test('leituras da caixa de e-mail revalidam conv.view antes de consultar conteú
       `${item.path} não deve consultar dados da caixa após revogação`);
   }
 });
+
+test('fila de conversas pendentes revalida conv.view e escopo antes de ler contatos', async () => {
+  const pendingReader: Profile = {
+    ...AGENT, id: P_NEW, name: 'Leitor de pendentes', view: 'all', permissions: ['conv.view'],
+  };
+  const w = world(pendingReader, {
+    profiles: [MASTER, MANAGER, AGENT, OPS, CLOSE_ONLY, BULK_CLOSE_ONLY, QUEUE_CLOSE_ONLY, WIDE_CONTACT, pendingReader],
+    actorPermissionsAfterAccessLock: [],
+  });
+
+  const result = await send(w, 'GET', '/api/conversations/pendentes');
+  assert.equal(result.status, 403, 'a fila deve negar após revogação concorrente');
+  assert.ok(result.calls.some((call) => call.sql.includes("pg_advisory_xact_lock_shared(hashtextextended('doctorsale:access-users:'")),
+    'a lista deve serializar com alteração de grants e escopos');
+  assert.ok(!result.calls.some((call) => call.sql.includes('FROM public.conversations c')),
+    'a fila não deve consultar conversas/contatos após revogação');
+});

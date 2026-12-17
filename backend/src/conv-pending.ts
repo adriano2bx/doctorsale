@@ -115,49 +115,52 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
     const kind = q.kind === undefined ? 'todas' : q.kind;
     if (scope !== 'todos' && scope !== 'meus') bad('Escopo inválido (todos ou meus)');
     if (kind !== 'todas' && kind !== 'agente' && kind !== 'publicas') bad('Filtro inválido (todas, agente ou publicas)');
-    const vis = visibility(p, 'c', 1);
-    const params: unknown[] = [...vis.params];
-    let extra = '';
-    if (kind !== 'todas') {
-      params.push(kind === 'agente' ? 'agente' : 'publica');
-      extra += ` AND c.pending_visibility = $${params.length}`;
-    }
-    if (scope === 'meus') {
-      params.push(p.userId);
-      extra += ` AND c.assigned_user_id = $${params.length}::uuid`;
-    }
-    const rows = await withTenant(pool, p.orgId, async (c) => (await c.query(
-      `SELECT c.id, c.version, c.updated_at, c.pending_visibility, c.assigned_user_id,
-              pen.note, pen.created_at AS pending_since, pen.remind_at,
-              q.id AS queue_id, q.name AS queue_name, ch.name AS channel_name,
-              ct.id AS contact_id, ct.full_name AS contact_name, ct.phone_digits,
-              u.full_name AS assigned_name, ${WINDOW_OPEN_SQL} AS window_open
-         FROM public.conversations c
-         JOIN public.queues q ON q.id = c.queue_id
-         JOIN public.channels ch ON ch.id = c.channel_id
-         JOIN public.contacts ct ON ct.id = c.contact_id
-         LEFT JOIN public.users u ON u.id = c.assigned_user_id
-         LEFT JOIN public.conversation_pendencies pen ON pen.conversation_id = c.id AND pen.resolved_at IS NULL
-        WHERE ${vis.sql} AND c.status = 'pendente'${extra}
-        ORDER BY c.updated_at DESC LIMIT 100`, params)).rows);
-    return {
-      items: rows.map((r) => ({
-        id: r.id,
-        status: 'pendente',
-        version: r.version,
-        visibility: r.pending_visibility,
-        note: r.note ?? null,
-        remindAt: r.assigned_user_id === p.userId ? r.remind_at : null,
-        pendingSince: r.pending_since,
-        updatedAt: r.updated_at,
-        windowOpen: r.window_open === true,
-        queue: { id: r.queue_id, name: r.queue_name },
-        channel: { name: r.channel_name },
-        contact: { id: r.contact_id, name: r.contact_name, phoneMasked: maskPhone(String(r.phone_digits)) },
-        assignedTo: r.assigned_name ?? null,
-        assignedToMe: r.assigned_user_id === p.userId,
-      })),
-    };
+    return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadConversationAccess(c, p, need, 'conv.view');
+      const vis = visibility(current, 'c', 1);
+      const params: unknown[] = [...vis.params];
+      let extra = '';
+      if (kind !== 'todas') {
+        params.push(kind === 'agente' ? 'agente' : 'publica');
+        extra += ` AND c.pending_visibility = $${params.length}`;
+      }
+      if (scope === 'meus') {
+        params.push(current.userId);
+        extra += ` AND c.assigned_user_id = $${params.length}::uuid`;
+      }
+      const rows = (await c.query(
+        `SELECT c.id, c.version, c.updated_at, c.pending_visibility, c.assigned_user_id,
+                pen.note, pen.created_at AS pending_since, pen.remind_at,
+                q.id AS queue_id, q.name AS queue_name, ch.name AS channel_name,
+                ct.id AS contact_id, ct.full_name AS contact_name, ct.phone_digits,
+                u.full_name AS assigned_name, ${WINDOW_OPEN_SQL} AS window_open
+           FROM public.conversations c
+           JOIN public.queues q ON q.id = c.queue_id
+           JOIN public.channels ch ON ch.id = c.channel_id
+           JOIN public.contacts ct ON ct.id = c.contact_id
+           LEFT JOIN public.users u ON u.id = c.assigned_user_id
+           LEFT JOIN public.conversation_pendencies pen ON pen.conversation_id = c.id AND pen.resolved_at IS NULL
+          WHERE ${vis.sql} AND c.status = 'pendente'${extra}
+          ORDER BY c.updated_at DESC LIMIT 100`, params)).rows;
+      return {
+        items: rows.map((r) => ({
+          id: r.id,
+          status: 'pendente',
+          version: r.version,
+          visibility: r.pending_visibility,
+          note: r.note ?? null,
+          remindAt: r.assigned_user_id === current.userId ? r.remind_at : null,
+          pendingSince: r.pending_since,
+          updatedAt: r.updated_at,
+          windowOpen: r.window_open === true,
+          queue: { id: r.queue_id, name: r.queue_name },
+          channel: { name: r.channel_name },
+          contact: { id: r.contact_id, name: r.contact_name, phoneMasked: maskPhone(String(r.phone_digits)) },
+          assignedTo: r.assigned_name ?? null,
+          assignedToMe: r.assigned_user_id === current.userId,
+        })),
+      };
+    });
   });
 
   // Enviar para pendentes: só o agente atribuído, com a conversa em atendimento.
