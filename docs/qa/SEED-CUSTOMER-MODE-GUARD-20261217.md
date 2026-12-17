@@ -10,6 +10,6 @@ O seed agora falha antes de ler segredo ou conectar ao banco quando `DOCTORSALE_
 
 ## Evidência e limite
 
-Revisão estática do ramo de entrada e `git diff --check`; nenhum teste local foi executado. O CI GitHub acionado pelo commit fará a regressão geral, mas não prova por si só esse caso de ambiente combinado. A proteção de startup customer via migration 0093 e o bloqueio do slug evaluation no bootstrap continuam complementares.
+Revisão estática do ramo de entrada e `git diff --check`; nenhum teste local foi executado. CI push/PR `50054856382`/`50054862993` passou 5/5 jobs cada, incluindo backend/PostgreSQL, frontend, Compose, containers/SBOM e secret scan. A suíte não tem caso dedicado para essa combinação de ambiente. A proteção de startup customer via migration 0093 e o bloqueio do slug evaluation no bootstrap continuam complementares.
 
 Esta correção impede uma forma de inserção acidental de dados sintéticos; não é evidência de que o banco customer esteja vazio nem substitui a exigência de banco/volume isolado. Sem deploy ou alteração no servidor.

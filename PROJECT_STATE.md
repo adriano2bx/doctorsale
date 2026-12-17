@@ -1979,5 +1979,5 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Leitura do caminho `seed.ts` encontrou que ele bloqueava `NODE_ENV=production`, mas não `DOCTORSALE_DEPLOYMENT_MODE=customer` com runtime development.
 - O seed agora falha antes de ler segredos/conectar ao DB nesse modo, evitando povoar um banco customer com tenants sintéticos em execução manual equivocada.
-- Parecer `docs/qa/SEED-CUSTOMER-MODE-GUARD-20261217.md`; revisão estática e `git diff --check`; sem teste local. CI do novo commit pendente.
+- Parecer `docs/qa/SEED-CUSTOMER-MODE-GUARD-20261217.md`; revisão estática e `git diff --check`; sem teste local. CI push/PR `50054856382`/`50054862993` passou 5/5 jobs cada.
 - Não prova DB limpo nem substitui volume isolado. Sem deploy/alterações no servidor.
