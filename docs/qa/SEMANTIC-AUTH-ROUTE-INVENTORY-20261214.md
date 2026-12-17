@@ -492,3 +492,7 @@ As cinco rotas GET/POST/PATCH de `requisition-settings.ts` agora revalidam usuá
 ### CONV-01 · revogação de `conv.transfer` durante logout · 2026-12-17
 
 `POST /api/auth/logout` agora recarrega `conv.transfer` sob o lock compartilhado de autorização dentro da mesma transação que transforma conversas em Pendentes. Isso fecha a janela entre autenticação e uso de um principal antigo. O teste de integração revoga o grant depois de preparar um principal autenticado e confirma 403, sessão ainda válida e conversa sem alterações. O caso `revalida conv.transfer se o grant for revogado depois do principal autenticado` apareceu como `ok 11` no job backend/PostgreSQL do CI push `50126721220`; CI push/PR `50126721220`/`50126736696` passou 5/5 jobs cada. O recorte cobre apenas a opção Pendentes; logout para manter/devolver fila não exige esse grant. Não encerra a revisão dos 262 handlers.
+
+### CTT-13 · fotos privadas de contato · 2026-12-17
+
+Revisão estática dos três handlers em `contact-photos.ts`: `contact.read`/`contact.write`, reload de grants e `contact_view` sob lock, tenant scoping, `no-store`, validação de imagem e antimalware fail-closed no Customer. Migrations 0072 mantém RLS, limite de uma foto pronta e sweeper de uploads S3 `pending`; worker processa a fila durável. Não identifiquei bypass de autorização neste recorte. Sem teste novo nem validação de provedor real; consentimento/retenção e aceite seguem pendentes. Relatório `docs/qa/CONTACT-PHOTO-AUTHORIZATION-REVIEW-20261217.md`; a auditoria global dos 262 handlers segue incompleta.

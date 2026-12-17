@@ -2852,3 +2852,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Edge Cloudflare e origem HTTPS direta servem o título Evaluation, respondem 200, omitem HSTS e mostram CSP sem `blob:`; `frontend/nginx.conf` no candidato configura HSTS e `img-src ... data: blob:`.
 - [x] Divergência registrada em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`; sem atribuir causa a uma camada específica porque digest/configuração efetiva não estão identificados.
 - [ ] Após deploy, conferir override Compose mesclado, resposta do web container/Traefik/Cloudflare, digest e commit; manter origem direta fechada e HSTS presente. Nenhuma alteração remota nesta checagem.
+
+
+## CTT-13 · revisão focal de autorização de fotos · 2026-12-17
+- [x] Leitura estática de GET/PUT/DELETE, escopo, scanner, RLS e sweeper registrada em `docs/qa/CONTACT-PHOTO-AUTHORIZATION-REVIEW-20261217.md`; sem bypass óbvio no recorte.
+- [x] Inventário semântico reconciliado. Nenhum teste novo nem integração real com S3/ClamAV.
+- [ ] CTT-13, base legal/consentimento/retenção e aceite continuam pendentes; auditoria global permanece `false`. Sem alteração no servidor.

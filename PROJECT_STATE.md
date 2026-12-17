@@ -2257,3 +2257,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - GET anônimo pelo Cloudflare e HTTPS direto à origem `2.25.146.62` responderam 200 e ainda serviram a página Evaluation; HSTS ausente em ambos e origem acessível diretamente.
 - O `frontend/nginx.conf` no candidato `5cc6346` define HSTS e CSP com `blob:`, enquanto ambos os caminhos públicos serviram CSP sem `blob:` e sem HSTS. Confirma divergência entre configuração candidata e resposta pública; não identifica commit/digest nem qual camada removeu/alterou cabeçalhos.
 - Evidência atualizada em `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`; só GET e leitura local, sem alteração no servidor. O override EasyPanel e o caminho efetivo precisam de read-back após deploy Customer.
+
+
+## Auditoria focal CTT-13 · autorização de fotos · 2026-12-17
+
+- Revisão estática de leitura/upload/remoção, escopo de contato, validação de imagem, scanner, RLS e fila de limpeza não encontrou bypass óbvio neste recorte. Parecer `docs/qa/CONTACT-PHOTO-AUTHORIZATION-REVIEW-20261217.md`; inventário semântico atualizado.
+- Sem testes novos, sem S3/ClamAV real. CTT-13 segue PARCIAL por aceite, consentimento/retenção e provedor; revisão global de autorização permanece incompleta. Nenhuma alteração no servidor ou em grants/REC/PROP.
