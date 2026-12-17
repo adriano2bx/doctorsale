@@ -2584,3 +2584,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Recusar o seed quando `DOCTORSALE_DEPLOYMENT_MODE=customer`, antes de segredo, conexão ou escrita, mesmo que `NODE_ENV=development`.
 - [x] Registrar o achado e limite em `docs/qa/SEED-CUSTOMER-MODE-GUARD-20261217.md`; `git diff --check` limpo.
 - [x] CI push/PR `50054856382`/`50054862993` passou 5/5 jobs cada. Sem deploy ou alteração no servidor.
+- [x] Reconciliação `4bee154` passou CI push/PR `50055379969`/`50055391939`, 5/5 jobs cada.
+
+## GATE-03/04 · rechecagem read-only · 2026-12-17
+- [x] Revalidar readiness pelo edge e pela origem: ambos 200/schema 0058; origem direta responde; HSTS ausente; candidato local tem migrations até 0093.
+- [x] Registrar evidência em `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`; nenhuma escrita/alteração no servidor.
+- [ ] Origin access control, deploy do candidato, digest/schema de runtime e HSTS continuam pendentes sob o escopo de deploy do usuário.

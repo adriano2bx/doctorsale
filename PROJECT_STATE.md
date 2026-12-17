@@ -1968,6 +1968,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - `git diff --check` limpo. Testes/build locais não executados; validação foi feita pelo CI GitHub.
 - PR #1 permanece OPEN/DRAFT; nenhum deploy, merge ou alteração no servidor.
 
+- Reconciliar commit documental `4bee154`: CI push/PR `50055379969`/`50055391939` passou 5/5 jobs cada.
+
 ## Ajustes de avisos visíveis no build customer · 2026-12-16
 
 - Removido o rótulo “dados sintéticos” do cadastro real de contato; o aviso do chat interno agora diferencia avaliação de customer e recomenda minimização de dados pessoais/de saúde.
@@ -1981,3 +1983,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - O seed agora falha antes de ler segredos/conectar ao DB nesse modo, evitando povoar um banco customer com tenants sintéticos em execução manual equivocada.
 - Parecer `docs/qa/SEED-CUSTOMER-MODE-GUARD-20261217.md`; revisão estática e `git diff --check`; sem teste local. CI push/PR `50054856382`/`50054862993` passou 5/5 jobs cada.
 - Não prova DB limpo nem substitui volume isolado. Sem deploy/alterações no servidor.
+
+## Rechecagem pública de GATE-03/04 · 2026-12-17
+
+- Dois GETs read-only de readiness via Cloudflare e origem direta `2.25.146.62`: ambos HTTP 200/schema `0058_dsp_campaign_permanent_gate`; HSTS ausente; origem contornável permanece.
+- Candidato local vai até migration 0093. Digest ativo não identificado. Relatório `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`.
+- GATE-03/04 seguem abertos e dependem do deploy/configuração de rede e confirmação do ambiente, sob responsabilidade do usuário; servidor não alterado.
