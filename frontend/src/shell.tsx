@@ -235,10 +235,7 @@ export function ModuleInProgress({ module }: { module: ModuleDef }) {
       <p>
         {agendaValidation
           ? 'Minhas agendas (FLW-20) está em validação. Agenda de Serviços não está disponível nesta versão; nenhum dado ou ação de agenda é carregado.'
-          : 'Este módulo aparece na navegação de referência, mas ainda não tem tela funcional no MVP local. Não há dados carregados, ações disponíveis nem comportamento de backend nesta área.'}
-      </p>
-      <p className="muted small">
-        Esta navegação não promove requisitos: eles continuam como estão em <code>docs/product</code>.
+          : 'Este módulo ainda não está disponível nesta versão. Nenhum dado é exibido nem alterado nesta seção.'}
       </p>
     </section>
   );

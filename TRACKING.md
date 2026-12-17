@@ -1,3 +1,9 @@
+## Auditoria estática de conteúdo Customer · aditivo · 2026-12-17
+- [x] Revisar strings de Configurações, Atividades, módulos em construção, Contatos e Listas Inteligentes; remover rótulos de ambiente local/MVP das telas customer sem esconder limitações reais.
+- [x] Corrigir contradição: publicar oferta congela revisão; emissão de link separada dá acesso à rota pública `/oferta`; não há envio de mensagens por esse fluxo.
+- [x] Registrar a evidência e os limites da busca em `docs/qa/CUSTOMER-PRODUCTION-COPY-20261217.md`; seed sintético permanece guardado por NODE_ENV/modo customer/opt-in. CI pós-push pendente.
+- [ ] Auditoria integral de dados sintéticos e GATE-03/04 continuam abertos; primeiro cliente NÃO LIBERADO. Sem alteração no servidor ou mockup.
+
 ## Customer · textos de interface válidos em produção · 2026-12-17
 - [x] Atualizar dica acessível de Canais e textos de indisponibilidade em Estoque/Flows para contexto válido em produção.
 - [x] Registrar parecer `docs/qa/CUSTOMER-PRODUCTION-COPY-20261217.md`; não omitir as limitações reais das integrações.

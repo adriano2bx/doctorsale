@@ -1,7 +1,7 @@
 # Textos de interface para uso Customer
 
 Data: 2026-12-17  
-Status: revisão estática; CI aprovado. Sem alteração no servidor.
+Status: revisão estática; CI do aditivo pendente. Sem alteração no servidor.
 
 ## Achados e correções
 
@@ -10,3 +10,11 @@ Status: revisão estática; CI aprovado. Sem alteração no servidor.
 - O erro de rede de Flows mencionava “API local”. O texto agora é válido tanto em desenvolvimento quanto em produção.
 
 CI push/PR `50088551993`/`50088565677`: 5/5 jobs cada. As limitações de integração continuam explícitas. Nenhum dado de negócio foi criado ou modificado. Revisão estática; nenhum teste ou build executado localmente.
+
+## Aditivo · textos de produção e escopo do inventário
+
+- CONFIG/Atividades/Flows/Contatos não descrevem registros persistidos como “locais” nem chamam a aplicação de “MVP local”; limitações de integrações e ações ainda indisponíveis seguem declaradas como limitações desta versão.
+- Módulos ainda não implementados informam que não exibem nem alteram dados; removida da tela a referência interna a `docs/product`.
+- Listas Inteligentes agora descreve corretamente o comportamento observado no código: publicação congela uma revisão, o link público é emitido separadamente e nenhuma mensagem é enviada. A implementação possui a rota `/oferta` e endpoint público com bearer no fragmento; o texto anterior dizia incorretamente que não havia página pública.
+- A busca estática por contatos sintéticos encontrou-os em `backend/src/seed.ts`; `seed()` recusa `NODE_ENV=production`, modo customer e execução sem `DOCTORSALE_SEED=1`. O bootstrap reserva a organização sintética para modo evaluation e exige nome/identidade informados em customer. Isso confirma as guardas observadas no código, mas não substitui varredura dinâmica nem prova do estado publicado.
+- Escopo deste aditivo: strings de interface nos módulos consultados e ocorrências sintéticas pesquisáveis no frontend/backend. Auditoria integral de dados sintéticos, execução completa em customer e validação do deploy continuam abertas. Não houve alteração em registros, servidor ou no mockup preservado.

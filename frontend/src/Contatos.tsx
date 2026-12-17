@@ -150,9 +150,9 @@ function ContactTable({ items, selectedId, showConvenio, sort, onSort, onOpen, c
                 {showConvenio && cell('Convênio', i.convenio || '—')}
                 <td data-label="Ações" className="ct-actions-cell">
                   <div className="ct-action-group">
-                    <button type="button" className="ct-action-icon" disabled aria-label="Ligar (indisponível)" title="Indisponível no MVP local: ligações ainda não estão integradas.">📞</button>
-                    <button type="button" className="ct-action-icon" disabled aria-label="Enviar e-mail (indisponível)" title="Indisponível no MVP local: envio de e-mail ainda não está integrado.">✉️</button>
-                    <button type="button" className="ct-action-icon" disabled aria-label="Iniciar conversa (indisponível)" title="Indisponível no MVP local: iniciar conversa ainda não está implementado.">💬</button>
+                    <button type="button" className="ct-action-icon" disabled aria-label="Ligar (indisponível)" title="Indisponível nesta versão: ligações ainda não estão integradas.">📞</button>
+                    <button type="button" className="ct-action-icon" disabled aria-label="Enviar e-mail (indisponível)" title="Indisponível nesta versão: envio de e-mail ainda não está integrado.">✉️</button>
+                    <button type="button" className="ct-action-icon" disabled aria-label="Iniciar conversa (indisponível)" title="Indisponível nesta versão: iniciar conversa ainda não está implementado.">💬</button>
                     <button type="button" className="ct-action-icon" disabled={!canCreateFlow || flowBusy} aria-label={canCreateFlow ? 'Criar Flow' : 'Criar Flow (indisponível)'} title={canCreateFlow ? 'Criar oportunidade ou processo associado a este contato' : 'Requer contact.read, flow.view e flow.create.'} onClick={(e) => onCreateFlow(i, e.currentTarget)}>⚙️</button>
                   </div>
                 </td>
@@ -668,7 +668,7 @@ export function Contatos({ me, onOpenConversation=()=>{} }: { me: Me; onOpenConv
                 <button type="button" className="contact-drawer-x" aria-label="Fechar cadastro" title={guard.busy || flowSaving ? 'Aguarde a gravação terminar' : 'Fechar'} disabled={guard.busy || flowSaving} onClick={closeDrawer}>×</button>
               </div>
               {card && !creating && <div className="contact-drawer-actions" role="group" aria-label="Ações do contato">
-                <button type="button" disabled title="Indisponível no MVP local: iniciar conversa pelo cadastro ainda não está implementado.">Iniciar conversa</button>
+                <button type="button" disabled title="Indisponível nesta versão: iniciar conversa pelo cadastro ainda não está implementado.">Iniciar conversa</button>
                 {(() => {
                   const nativeActions = nativeContactActionUrls(card);
                   return <>
@@ -1185,7 +1185,7 @@ function CardView({ card, me, inlineCompany, lists, flowRefreshKey, onSaved, onO
           <CrmDocuments ownerType="contact" ownerId={card.id} me={me} />
         </section>
         {footerSlot && createPortal(<footer className="contact-drawer-f">
-          <button type="button" className="danger" disabled title="Exclusão de contato não está disponível no MVP local.">Excluir contato</button>
+          <button type="button" className="danger" disabled title="Exclusão de contato ainda não está disponível nesta versão.">Excluir contato</button>
           <button type="button" className="ghost" onClick={onClose}>Cancelar</button>
           <button type="button" className="secondary-action" disabled={!canWrite || !lists} title={!canWrite ? 'Sem permissão para editar o contato.' : lists ? undefined : 'Indisponível até as listas de opções carregarem'} onClick={() => startEdit()}>Editar contato</button>
           <button type="button" className="primary" disabled>Salvar alterações</button>
@@ -1231,7 +1231,7 @@ function CardView({ card, me, inlineCompany, lists, flowRefreshKey, onSaved, onO
       )}
       {err && <p className="error" role="alert">{err}</p>}
       {footerSlot && createPortal(<footer className="contact-drawer-f">
-        <button type="button" className="danger" disabled title="Exclusão de contato não está disponível no MVP local.">Excluir contato</button>
+        <button type="button" className="danger" disabled title="Exclusão de contato ainda não está disponível nesta versão.">Excluir contato</button>
         <button type="button" className="ghost" disabled={saving || companyBusy} onClick={cancelEdit}>Cancelar</button>
         <button type="button" className="secondary-action" disabled>Editando</button>
         <button type="submit" className="primary" form="contact-edit-form" disabled={saving || companyBusy}>Salvar alterações</button>

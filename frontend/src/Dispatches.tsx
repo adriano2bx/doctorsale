@@ -20,7 +20,7 @@ const COMPANY_SIZES = [
   '0 a 10 funcionários', '10 a 20 funcionários', '20 a 50 funcionários', '50 a 100 funcionários',
   '100 a 200 funcionários', 'Acima de 200 funcionários', 'Acima de 1000 funcionários',
 ] as const;
-const LIST_STATUS_LABEL: Record<string, string> = { draft: 'Rascunho', published: 'Publicada (local)', ended: 'Encerrada', expired: 'Vencida' };
+const LIST_STATUS_LABEL: Record<string, string> = { draft: 'Rascunho', published: 'Publicada', ended: 'Encerrada', expired: 'Vencida' };
 const CAMPAIGN_STATUS_LABEL: Record<string, string> = {
   draft: 'Rascunho',
   scheduled: 'Agendada (não dispara)',
@@ -632,7 +632,7 @@ export function ListasInteligentes({ me }: { me: Me }) {
     try {
       await api('POST', `/api/lst/lists/${detail.id}/end`);
       setConfirmAction(null);
-      setFlash({ kind: 'ok', text: 'Oferta encerrada localmente. A lista continua registrada e não pode ser editada.' });
+      setFlash({ kind: 'ok', text: 'Oferta encerrada. A lista continua registrada e não pode ser editada.' });
       await Promise.all([loadDetail(detail.id), loadLists(filters, offset)]);
     } catch (err) {
       setConfirmAction(null);
@@ -685,7 +685,7 @@ export function ListasInteligentes({ me }: { me: Me }) {
   if (!canView) {
     return (
       <div className="dsp">
-        <ModuleHead icon="spark" title="Listas Inteligentes">Ofertas e rascunhos locais.</ModuleHead>
+        <ModuleHead icon="spark" title="Listas Inteligentes">Ofertas e rascunhos registrados nesta organização.</ModuleHead>
         <Notice kind="info">Sem permissão para visualizar listas (lst.view). Peça acesso à administração da organização.</Notice>
       </div>
     );
@@ -702,7 +702,7 @@ export function ListasInteligentes({ me }: { me: Me }) {
   return (
     <div className="dsp">
       <ModuleHead icon="spark" title="Listas Inteligentes">
-        Ofertas e rascunhos locais. Publicar cria um snapshot local: nada é enviado e não há página pública nesta fatia.
+        Ofertas e rascunhos registrados nesta organização. Publicar congela uma revisão; um link público pode ser emitido separadamente. Nenhuma mensagem é enviada.
       </ModuleHead>
       <Notice kind="info">{isEvaluationBuild
         ? 'Ambiente de avaliação com dados fictícios. Esta tela não envia mensagens nem publica ofertas externamente.'
@@ -721,7 +721,7 @@ export function ListasInteligentes({ me }: { me: Me }) {
               <select value={filters.status} onChange={(e) => { setOffset(0); setFilters((f) => ({ ...f, status: e.target.value })); }}>
                 <option value="">Todas</option>
                 <option value="draft">Rascunho</option>
-                <option value="published">Publicada (local)</option>
+                <option value="published">Publicada</option>
                 <option value="expired">Vencida</option>
                 <option value="ended">Encerrada</option>
               </select>
@@ -892,7 +892,7 @@ export function ListasInteligentes({ me }: { me: Me }) {
             {canEdit && detail.status === 'draft' && <button onClick={() => startEdit(detail)} disabled={busy}>Editar rascunho</button>}
             {canEdit && <button onClick={() => void duplicate(detail.id)} disabled={busy}>Duplicar</button>}
                 {canPublish && detail.status === 'draft' && (
-                  <button onClick={() => setConfirmAction('publish')} disabled={busy || publishGaps(detail).length > 0}>Publicar localmente</button>
+                  <button onClick={() => setConfirmAction('publish')} disabled={busy || publishGaps(detail).length > 0}>Publicar oferta</button>
                 )}
                 {canPublish && detail.status === 'published' && <button onClick={() => void issuePublicLink()} disabled={busy}>Emitir/renovar link público</button>}
                 {canPublish && (detail.status === 'published' || detail.status === 'expired') && <button className="danger" onClick={() => setConfirmAction('end')} disabled={busy}>Encerrar oferta</button>}
@@ -909,11 +909,11 @@ export function ListasInteligentes({ me }: { me: Me }) {
               )}
 
               {confirmAction === 'publish' && (
-                <div className="dsp-confirm" role="group" aria-label="Confirmar publicação local">
+                <div className="dsp-confirm" role="group" aria-label="Confirmar publicação da oferta">
                   <p className="small">Publicar congela título, itens e validade em um snapshot. A oferta só ficará acessível externamente se você emitir o link público depois. Nenhuma mensagem será enviada.</p>
                   <div className="row end">
                     <button className="ghost" onClick={() => setConfirmAction(null)} disabled={busy}>Cancelar</button>
-                    <button className="primary" onClick={() => void publish()} disabled={busy}>Confirmar publicação local</button>
+                    <button className="primary" onClick={() => void publish()} disabled={busy}>Confirmar publicação</button>
                   </div>
                 </div>
               )}
