@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { audit } from './audit.js';
 import { HttpError, withTenant } from './db.js';
+import { loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 import type { Principal } from './app.js';
 import type { Permission } from './permissions.js';
 
@@ -103,10 +104,19 @@ export function registerRequisitionSettingsRoutes(app: FastifyInstance, { pool, 
     business(p);
     return p;
   };
+  const authorizeCurrent = async (c: pg.PoolClient, principal: Principal): Promise<void> => {
+    await lockUserAccessForWrite(c, principal.orgId);
+    const access = await loadUserAccess(c, principal.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive || !access.permissions.has('flow.config.manage')) {
+      throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    }
+  };
 
   app.get('/api/settings/requisition-categories', async (req) => {
     const p = await authorize(req);
     return withTenant(pool, p.orgId, async (c) => {
+      await authorizeCurrent(c, p);
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 89027))', [p.orgId]);
       await ensureDefaults(c, p.orgId);
       const quoteCategories = (await c.query(
@@ -137,6 +147,7 @@ export function registerRequisitionSettingsRoutes(app: FastifyInstance, { pool, 
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
     const input = quoteInput(body, false);
     return withTenant(pool, p.orgId, async (c) => {
+      await authorizeCurrent(c, p);
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 89027))', [p.orgId]);
       await ensureDefaults(c, p.orgId);
       try {
@@ -167,6 +178,7 @@ export function registerRequisitionSettingsRoutes(app: FastifyInstance, { pool, 
     if ('active' in body && typeof body.active !== 'boolean') invalid('active');
     if (!Object.keys(input).length && !('active' in body)) invalid('body');
     return withTenant(pool, p.orgId, async (c) => {
+      await authorizeCurrent(c, p);
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 89027))', [p.orgId]);
       const current = (await c.query<{ is_default: boolean }>(
         'SELECT is_default FROM public.quote_design_categories WHERE id=$1 AND organization_id=$2 FOR UPDATE', [id, p.orgId])).rows[0];
@@ -208,6 +220,7 @@ export function registerRequisitionSettingsRoutes(app: FastifyInstance, { pool, 
     const flowId = b.flowDefinitionId === null ? null : typeof b.flowDefinitionId === 'string' && UUID.test(b.flowDefinitionId) ? b.flowDefinitionId : invalid('flowDefinitionId');
     const quoteId = typeof b.quoteDesignCategoryId === 'string' && UUID.test(b.quoteDesignCategoryId) ? b.quoteDesignCategoryId : invalid('quoteDesignCategoryId');
     return withTenant(pool, p.orgId, async (c) => {
+      await authorizeCurrent(c, p);
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 89027))', [p.orgId]);
       await ensureDefaults(c, p.orgId);
       try {
@@ -243,6 +256,7 @@ export function registerRequisitionSettingsRoutes(app: FastifyInstance, { pool, 
     if (b.active !== undefined && typeof b.active !== 'boolean') invalid('active');
     if (name === undefined && flowId === undefined && quoteId === undefined && b.active === undefined) invalid('body');
     return withTenant(pool, p.orgId, async (c) => {
+      await authorizeCurrent(c, p);
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 89027))', [p.orgId]);
       const current = (await c.query<{ is_default: boolean; flow_definition_id: string | null; quote_design_category_id: string }>(
         'SELECT is_default, flow_definition_id, quote_design_category_id FROM public.requisition_categories WHERE id=$1 AND organization_id=$2 FOR UPDATE', [id, p.orgId])).rows[0];

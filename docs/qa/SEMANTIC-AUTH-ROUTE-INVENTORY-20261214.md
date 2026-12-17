@@ -472,3 +472,7 @@ Revisão do `POST /api/contacts/similar` encontrou principal obsoleta entre `req
 ### Caixa de e-mail · leituras · 2026-12-17
 
 `GET /api/email/close-reasons`, `/api/email/tags`, `/api/email/queue` e `/api/email/items/:id` revalidam `conv.view` e o perfil atual sob lock compartilhado dentro da transação tenant-scoped. A busca e a exposição de nomes de contatos na fila usam `contact.read`/`contact_view` atuais. Teste focal modela revogação pós-autenticação, mas usa pool mockado e não prova interleaving PostgreSQL real; CI do commit `aca49dcd` pendente de read-back. Parecer `docs/readiness/2026-12-17-email-queue-read-auth/`. A auditoria semântica dos 262 handlers permanece incompleta.
+
+### Conversas Pendentes · leitura e escopo atuais · 2026-12-17
+
+`GET /api/conversations/pendentes` agora revalida usuário, perfil, `conv.view`, canais/filas e visão de conversa sob lock compartilhado dentro da transação antes de montar a visibilidade e selecionar a fila/contato. Teste focal de revogação pós-auth em `backend/test/access-routes.test.ts`; usa pool mockado, sem prova de interleaving PostgreSQL real. Relatório `docs/readiness/2026-12-17-pending-inbox-auth/`. A auditoria semântica global permanece incompleta.

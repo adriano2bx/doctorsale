@@ -2751,3 +2751,15 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - `GET /api/email/close-reasons`, `/api/email/tags`, `/api/email/queue` e `/api/email/items/:id` revalidam `conv.view`/perfil atual sob lock compartilhado na transação antes de consultar; busca e visibilidade de contatos usam permissões atuais.
 - Teste Fastify modela revogação pós-auth e exige 403 sem consultar dados; teste não executado localmente e pool mockado não prova interleaving PostgreSQL real. Commit `aca49dcd`; CI push/PR `50118250188`/`50118261394` passou 5/5 jobs cada. Parecer em `docs/readiness/2026-12-17-email-queue-read-auth/`.
 - Correção focal. Auditoria semântica dos 262 handlers, GATE-03/04 e primeiro cliente permanecem abertos. Nenhuma alteração em produção/deploy.
+
+## Caixa Pendentes · revalidação de leitura · 2026-12-17
+
+- `GET /api/conversations/pendentes` agora revalida `conv.view`, perfil e escopos atuais sob lock compartilhado dentro da transação antes de consultar fila e dados de contato.
+- Teste Fastify simula revogação pós-auth e exige 403 sem consulta a conversas; pool mockado não prova interleaving PostgreSQL real. Commit `85978cc`; CI em andamento. Parecer `docs/readiness/2026-12-17-pending-inbox-auth/`.
+- Correção focal. Auditoria dos 262 handlers e gates de primeiro cliente continuam abertos; nenhuma alteração em produção/deploy.
+
+## Caixa Pendentes · revalidação de leitura · 2026-12-17
+
+- `GET /api/conversations/pendentes` revalida `conv.view`, perfil e escopos atuais sob lock compartilhado dentro da transação antes de consultar a fila/contatos.
+- Teste Fastify simula revogação pós-auth e exige 403 sem consulta. Pool mockado não prova interleaving PostgreSQL real. Commit `85978cc`; CI push passou 5/5 no run `50119981832`; PR CI do commit foi substituído pela verificação do HEAD seguinte. Parecer `docs/readiness/2026-12-17-pending-inbox-auth/`.
+- Correção focal; auditoria dos 262 handlers e gates de primeiro cliente continuam abertos. Sem alterações em produção/deploy.

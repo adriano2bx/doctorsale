@@ -913,7 +913,6 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
     need(p, 'dsp.report');
     rejectCustomerMetrics();
     return withTenant(pool, p.orgId, async (c) => {
-      const current = await lockAndReloadAccess(c, p, ['dsp.report']);
       const rows = (await c.query<{
         channel: string; campaigns: number; simulated_campaigns: number; simulated_runs: number; simulated_audience: number;
       }>(
@@ -931,7 +930,7 @@ export function registerDspLstRoutes(app: FastifyInstance, { pool, requireAuth, 
              ON ev.organization_id = d.organization_id AND ev.campaign_id = d.id AND ev.event_type = 'simulated'
           GROUP BY ch.channel
           ORDER BY CASE ch.channel WHEN 'whatsapp' THEN 1 WHEN 'telegram' THEN 2 ELSE 3 END`,
-        [current.orgId, allowLocalSimulation],
+        [p.orgId, allowLocalSimulation],
       )).rows;
       return {
         scope: 'organization_all_time',
