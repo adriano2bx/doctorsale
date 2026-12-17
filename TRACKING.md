@@ -2858,3 +2858,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Leitura estática de GET/PUT/DELETE, escopo, scanner, RLS e sweeper registrada em `docs/qa/CONTACT-PHOTO-AUTHORIZATION-REVIEW-20261217.md`; sem bypass óbvio no recorte.
 - [x] Inventário semântico reconciliado. Nenhum teste novo nem integração real com S3/ClamAV.
 - [ ] CTT-13, base legal/consentimento/retenção e aceite continuam pendentes; auditoria global permanece `false`. Sem alteração no servidor.
+
+
+## Read-back deploy e sessão visual · 2026-12-17 20:19–20:20 UTC
+- [x] Edge e origin ainda servem Evaluation, HSTS ausente, CSP antiga e readiness schema `0058`; leitura registrada no relatório público.
+- [x] Aba Orca pública permanece sem sessão autenticada; campos vazios e nenhuma credencial submetida. Comparação visual autenticada aguarda deploy Customer e sessão.
+- [ ] Primeiro cliente continua NÃO LIBERADO; sem alteração em produção/servidor.

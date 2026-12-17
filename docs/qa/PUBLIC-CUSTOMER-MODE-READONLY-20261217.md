@@ -58,3 +58,9 @@ The current branch has hardened `deploy/easypanel/compose.yaml` to pin API, boot
 - A CSP servida nos dois caminhos é `img-src 'self' data:`; o `frontend/nginx.conf` deste candidato usa `img-src 'self' data: blob:` e define HSTS com `max-age=31536000` no bloco principal e nas rotas de API/upload. O código candidato também configura `customer` no Compose EasyPanel. Isso comprova diferença entre os cabeçalhos versionados e os observados; não identifica a imagem, commit, regra Traefik/Cloudflare ou serviço que produziu a resposta. Causa precisa ser localizada no read-back pós-deploy/override.
 - Relatório estático `CUSTOMER-SYNTHETIC-DATA-STATIC-REVIEW-20261217.md` descreve os guardas no candidate `5cc6346`; isso não muda a conclusão sobre o runtime público.
 - Somente GET e leitura de arquivos versionados; sem login, formulário, banco/volume, controle do host ou alteração de serviço.
+
+## Read-back público e sessão Orca · 2026-12-17 20:19–20:20 UTC
+
+- Repeti GET anônimo `/` via edge e `/api/health/ready` via edge e origem `2.25.146.62`. Root retornou HTTP 200, título `DoctorSale · MVP local (dados fictícios)`, CSP `img-src 'self' data:` e sem HSTS. Readiness retornou `{"status":"ready","schema":"0058_dsp_campaign_permanent_gate"}` nos dois caminhos.
+- A aba pública antiga do Orca carregou o login com os avisos Evaluation; os campos de organização, e-mail e senha estavam vazios. Não há sessão autenticada e nenhuma credencial/formulário foi usada. A auditoria visual autenticada segue sem pré-condição; mockup e host não alterados.
+- Evidência somente leitura, commit candidato local `521fe94`; não identifica a imagem nem os dados do banco servidos.

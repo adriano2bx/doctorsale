@@ -2263,3 +2263,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Revisão estática de leitura/upload/remoção, escopo de contato, validação de imagem, scanner, RLS e fila de limpeza não encontrou bypass óbvio neste recorte. Parecer `docs/qa/CONTACT-PHOTO-AUTHORIZATION-REVIEW-20261217.md`; inventário semântico atualizado.
 - Sem testes novos, sem S3/ClamAV real. CTT-13 segue PARCIAL por aceite, consentimento/retenção e provedor; revisão global de autorização permanece incompleta. Nenhuma alteração no servidor ou em grants/REC/PROP.
+
+
+## Read-back público e sessão Orca · 2026-12-17 20:19–20:20 UTC
+
+- Root público segue HTTP 200 com título Evaluation, CSP sem `blob:` e HSTS ausente; readiness via Cloudflare e IP direto `2.25.146.62` retorna schema `0058_dsp_campaign_permanent_gate`, abaixo das migrations do candidato.
+- Aba pública do Orca continua em login Evaluation, campos vazios, sem sessão. Nenhuma credencial submetida. Evidência `docs/qa/PUBLIC-CUSTOMER-MODE-READONLY-20261217.md`; sem alteração remota.
