@@ -725,3 +725,27 @@ test('catálogos de tags revalidam contact.sensitive.read antes de listar', asyn
       `${path} não deve consultar tags após revogação`);
   }
 });
+
+test('catálogos de configuração revalidam a permissão de leitura antes de consultar', async () => {
+  const cases: Array<{ path: string; permission: string; query: string }> = [
+    { path: '/api/settings/tags', permission: 'access.view', query: 'FROM public.tags' },
+    { path: '/api/contact-qualification-options', permission: 'contact.read', query: 'FROM public.contact_qualification_options' },
+    { path: '/api/settings/contact-qualification-options', permission: 'access.view', query: 'FROM public.contact_qualification_options' },
+  ];
+
+  for (const [index, item] of cases.entries()) {
+    const reader: Profile = {
+      ...AGENT, id: P_NEW, name: `Leitor de catálogo ${index}`, permissions: [item.permission],
+    };
+    const w = world(reader, {
+      profiles: [MASTER, MANAGER, AGENT, OPS, CLOSE_ONLY, BULK_CLOSE_ONLY, QUEUE_CLOSE_ONLY, WIDE_CONTACT, reader],
+      actorPermissionsAfterAccessLock: [],
+    });
+    const result = await send(w, 'GET', item.path);
+    assert.equal(result.status, 403, `${item.path} deve negar após revogação concorrente`);
+    assert.ok(result.calls.some((call) => call.sql.includes("pg_advisory_xact_lock_shared(hashtextextended('doctorsale:access-users:'")),
+      `${item.path} deve serializar com a alteração de grants`);
+    assert.ok(!result.calls.some((call) => call.sql.includes(item.query)),
+      `${item.path} não deve consultar o catálogo após revogação`);
+  }
+});

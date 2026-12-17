@@ -35,13 +35,13 @@ function duplicate(err:unknown):never {
   throw err;
 }
 
-async function lockAndReloadSettingsAccess(client:pg.PoolClient,p:Principal,need:Deps['need']):Promise<Principal> {
+async function lockAndReloadSettingsAccess(client:pg.PoolClient,p:Principal,need:Deps['need'],requiredPermission:Permission='access.manage'):Promise<Principal> {
   await lockUserAccessForWrite(client,p.orgId);
   const access=await loadUserAccess(client,p.userId);
   if(!access?.userActive) throw new HttpError(401,'unauthenticated','Sessão inválida');
   if(!access.profileActive) throw new HttpError(403,'forbidden','Permissão insuficiente');
   const current:Principal={...p,profile:{...p.profile,isMaster:access.isMaster},permissions:access.permissions};
-  need(current,'access.manage');
+  need(current,requiredPermission);
   return current;
 }
 
@@ -83,11 +83,11 @@ async function listOptions(client:pg.PoolClient,organizationId:string,includeUsa
 export function registerContactQualificationRoutes(app:FastifyInstance,{pool,requireAuth,need}:Deps):void {
   app.get('/api/contact-qualification-options',async(req)=>{
     const p=await requireAuth(req); need(p,'contact.read');
-    return withTenant(pool,p.orgId,c=>listOptions(c,p.orgId,false));
+    return withTenant(pool,p.orgId,async c=>{const current=await lockAndReloadSettingsAccess(c,p,need,'contact.read');return listOptions(c,current.orgId,false);});
   });
   app.get('/api/settings/contact-qualification-options',async(req)=>{
     const p=await requireAuth(req); need(p,'access.view');
-    return withTenant(pool,p.orgId,c=>listOptions(c,p.orgId,true));
+    return withTenant(pool,p.orgId,async c=>{const current=await lockAndReloadSettingsAccess(c,p,need,'access.view');return listOptions(c,current.orgId,true);});
   });
   app.post('/api/settings/contact-qualification-options',async(req,reply)=>{
     const p=await requireAuth(req); need(p,'access.manage');
