@@ -14,8 +14,9 @@ O scheduler permanece serviço interno e não envia mensagens. Nenhum grant, reg
 
 ## Evidência
 
-- `git diff --check` passou antes do commit.
-- CI push `50103792083` e PR `50103806033` passou, ambos 5/5 jobs. A suíte backend/PostgreSQL inclui `contact-activity-reminders.test.mjs`, que cobre leitura, destinatário, visão e resposta vazia para perfil sem acesso sensível; também houve typecheck/build, frontend, Compose, secret scan, build/scan OCI e smoke de headers.
+- `git diff --check` passou antes dos commits.
+- Código `2d653a2`: CI push `50103792083` e PR `50103806033` passou, ambos 5/5 jobs.
+- Teste focal `ae74bc2`: CI push `50106678640` e PR `50106693972` passou, ambos 5/5 jobs; backend/PostgreSQL incluiu o novo caso e concluiu a suíte. A suíte backend/PostgreSQL inclui `contact-activity-reminders.test.mjs`, que cobre leitura, destinatário, visão e resposta vazia para perfil sem acesso sensível; também houve typecheck/build, frontend, Compose, secret scan, build/scan OCI e smoke de headers.
 - O read-back do PR confirma o SHA `2d653a2eff7a7820cc3fcfcdc4cfcebb2e5a93e1`.
 
 ## Teste focal adicionado
@@ -24,4 +25,4 @@ O scheduler permanece serviço interno e não envia mensagens. Nenhum grant, reg
 
 ## Limites
 
-O teste é determinístico e usa um pool mockado; não prova a interleaving entre duas transações PostgreSQL reais nem o bloqueio de uma revogação simultânea. A nova regressão ainda aguarda CI. A correção/teste cobre esta rota e não fecha PRM-R5, CTT-21 ou a auditoria semântica global. Nenhuma permissão foi habilitada. Sem acesso ou alteração em produção, banco/volumes, EasyPanel, DNS, mockup, merge ou deploy.
+O teste é determinístico e usa um pool mockado; não prova a interleaving entre duas transações PostgreSQL reais nem o bloqueio de uma revogação simultânea. A nova regressão passou na CI de push e PR; a correção/teste cobre esta rota e não fecha PRM-R5, CTT-21 ou a auditoria semântica global. Nenhuma permissão foi habilitada. Sem acesso ou alteração em produção, banco/volumes, EasyPanel, DNS, mockup, merge ou deploy.
