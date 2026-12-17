@@ -509,6 +509,27 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     return { ...principal, profile: { ...principal.profile, isMaster: access.isMaster }, permissions: access.permissions };
   };
 
+  /** Revalida o grant efetivo no mesmo lock/transação que protege a operação de produto. */
+  const withProductAccess = <T>(principal: Principal, required: readonly Permission[], operation: (c: pg.PoolClient, current: Principal) => Promise<T>) =>
+    withTenant(pool, principal.orgId, async (c) => {
+      await lockUserAccessForWrite(c, principal.orgId);
+      const access = await loadUserAccess(c, principal.userId);
+      if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+      if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+      const current: Principal = {
+        ...principal,
+        profile: { id: access.profileId, name: access.profileName, isMaster: access.isMaster },
+        permissions: access.permissions,
+        conversationView: access.conversationView,
+        contactView: access.contactView,
+        channelIds: access.channels.map((x) => x.id),
+        queueIds: access.queues.map((x) => x.id),
+        scope: { channels: access.channels, queues: access.queues },
+      };
+      for (const permission of required) need(current, permission);
+      return operation(c, current);
+    });
+
   app.get<{ Params: { productId: string } }>('/api/products/:productId/files', async (req, reply) => {
     const p = await requireAuth(req); need(p, 'products.files.manage');
     const productId = UUID.test(req.params.productId) ? req.params.productId : null;
@@ -689,7 +710,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
   app.get<{ Querystring: { type?: string } }>('/api/products/categories', async (req) => {
     const p = await requireAuth(req);
     need(p, 'products.view');
-    return withTenant(pool, p.orgId, async (c) => {
+    return withProductAccess(p, ['products.view'], async (c, p) => {
       const rows = (await c.query<any>(
         'SELECT id, name, description, active, created_at FROM public.product_categories WHERE organization_id = $1 ORDER BY sort_order, name',
         [p.orgId]
@@ -707,7 +728,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const description = text(b.description, 'description', 0, 500, true);
     const slug = name!.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
-    const created = await withTenant(pool, p.orgId, async (c) => {
+    const created = await withProductAccess(p, ['products.categories.manage'], async (c, p) => {
       try {
         const r = (await c.query<any>(
           'INSERT INTO public.product_categories(organization_id, name, slug, description) VALUES($1, $2, $3, $4) RETURNING id, name, description, active, created_at',
@@ -734,7 +755,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const description = text(b.description, 'description', 0, 500, true);
     const active = typeof b.active === 'boolean' ? b.active : invalid('active');
 
-    const updated = await withTenant(pool, p.orgId, async (c) => {
+    const updated = await withProductAccess(p, ['products.categories.manage'], async (c, p) => {
       const slug = name!.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
       const r = (await c.query<any>(
         'UPDATE public.product_categories SET name = $2, slug = $3, description = $4, active = $5, updated_at = now() WHERE id = $1 AND organization_id = $6 RETURNING id, name, description, active, created_at',
@@ -754,7 +775,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const { categoryId } = req.query;
     const catId = categoryId && UUID.test(categoryId) ? categoryId : null;
 
-    const result = await withTenant(pool, p.orgId, async (c) => {
+    const result = await withProductAccess(p, ['products.view'], async (c, p) => {
       let where = 'WHERE pf.organization_id = $1';
       const params: any[] = [p.orgId];
       if (catId) {
@@ -778,7 +799,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const description = text(b.description, 'description', 0, 500, true);
     const slug = name!.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
-    const created = await withTenant(pool, p.orgId, async (c) => {
+    const created = await withProductAccess(p, ['products.categories.manage'], async (c, p) => {
       try {
         const r = (await c.query<any>(
           'INSERT INTO public.product_families(organization_id, category_id, name, slug, description) VALUES($1, $2, $3, $4, $5) RETURNING id, category_id, name, description, active, created_at',
@@ -806,7 +827,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const description = text(b.description, 'description', 0, 500, true);
     const active = typeof b.active === 'boolean' ? b.active : invalid('active');
 
-    const updated = await withTenant(pool, p.orgId, async (c) => {
+    const updated = await withProductAccess(p, ['products.categories.manage'], async (c, p) => {
       const slug = name!.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
       const r = (await c.query<any>(
         'UPDATE public.product_families SET name = $2, slug = $3, description = $4, active = $5, updated_at = now() WHERE id = $1 AND organization_id = $6 RETURNING id, category_id, name, description, active, created_at',
@@ -823,7 +844,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
   app.get('/api/products/stock-settings', async (req) => {
     const p = await requireAuth(req);
     need(p, 'products.view');
-    return withTenant(pool, p.orgId, async (c) => loadStockSettings(c, p.orgId));
+    return withProductAccess(p, ['products.view'], async (c, p) => loadStockSettings(c, p.orgId));
   });
 
   app.put<{ Body: any }>('/api/products/stock-settings', async (req) => {
@@ -837,7 +858,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     }
     if (b.defaultLowThreshold !== undefined && (integer(b.defaultLowThreshold, 'defaultLowThreshold', 0) > 100000)) invalid('defaultLowThreshold');
 
-    return withTenant(pool, p.orgId, async (c) => {
+    return withProductAccess(p, ['products.stock.adjust'], async (c, p) => {
       const before = await loadStockSettings(c, p.orgId);
       const next = {
         useProductStock: b.useProductStock === undefined ? before.useProductStock : b.useProductStock as boolean,
@@ -869,11 +890,10 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     if (status && !['active', 'inactive'].includes(status)) throw new HttpError(400, 'validation_error', 'Status inválido');
     const typeFilter = type && ['product', 'service'].includes(type) ? type : null;
     const statusActive = status === 'active' ? true : status === 'inactive' ? false : null;
-    const canViewStock = p.permissions.has('products.stock.view');
-    const canViewCost = p.permissions.has('products.cost.view');
-    const canManageFiles = p.permissions.has('products.files.manage');
-
-    return withTenant(pool, p.orgId, async (c) => {
+    return withProductAccess(p, ['products.view'], async (c, p) => {
+      const canViewStock = p.permissions.has('products.stock.view');
+      const canViewCost = p.permissions.has('products.cost.view');
+      const canManageFiles = p.permissions.has('products.files.manage');
       const settings = await loadStockSettings(c, p.orgId);
       let where = 'WHERE pr.organization_id = $1';
       const params: any[] = [p.orgId];
@@ -942,11 +962,11 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
       if (status) addFilter('pr.active = ?', status === 'active');
       // The endpoint is intentionally bounded to avoid an unbounded in-memory CSV.
       // Exceeding the cap fails explicitly; callers can narrow filters and retry.
-      const canViewCost = p.permissions.has('products.cost.view');
-      const canViewStock = p.permissions.has('products.stock.view');
       const exportLimit = 50_001;
 
-      const result = await withTenant(pool, p.orgId, async (c) => {
+      const result = await withProductAccess(p, ['products.view', 'products.export'], async (c, p) => {
+        const canViewCost = p.permissions.has('products.cost.view');
+        const canViewStock = p.permissions.has('products.stock.view');
         const settings = await loadStockSettings(c, p.orgId);
         const costColumn = canViewCost ? ', pr.cost_cents' : '';
         const rows = (await c.query<any>(
@@ -987,7 +1007,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     if (typeof req.body?.csv !== 'string') throw new HttpError(400, 'invalid_csv_import', 'Conteúdo CSV ausente');
     const rows = parseProductImportCsv(Buffer.from(req.body.csv, 'utf8'));
     const preview = req.query.preview === 'true';
-    const result = await withTenant(pool, p.orgId, async (c) => {
+    const result = await withProductAccess(p, ['products.create', 'products.import'], async (c, p) => {
       const categories = (await c.query<any>(`SELECT id, name FROM public.product_categories
         WHERE organization_id = $1 AND active = true`, [p.orgId])).rows;
       const families = (await c.query<any>(`SELECT f.id, f.category_id, f.name FROM public.product_families f
@@ -1042,13 +1062,13 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const p = await requireAuth(req);
     need(p, 'products.create');
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const canViewStock = p.permissions.has('products.stock.view');
-    const canViewCost = p.permissions.has('products.cost.view');
-    if (Object.hasOwn(body, 'costCents') && !canViewCost) throw new HttpError(403, 'forbidden', 'Permissão insuficiente para informar custo ou margem');
-    const costCents = canViewCost && Object.hasOwn(body, 'costCents') ? requestedCost(body.costCents) : null;
 
     // Resposta enviada só após COMMIT: withTenant confirma depois do callback, então enviar dentro dele deixaria o item invisível por um instante.
-    const created = await withTenant(pool, p.orgId, async (c) => {
+    const created = await withProductAccess(p, ['products.create'], async (c, p) => {
+      const canViewStock = p.permissions.has('products.stock.view');
+      const canViewCost = p.permissions.has('products.cost.view');
+      if (Object.hasOwn(body, 'costCents') && !canViewCost) throw new HttpError(403, 'forbidden', 'Permissão insuficiente para informar custo ou margem');
+      const costCents = canViewCost && Object.hasOwn(body, 'costCents') ? requestedCost(body.costCents) : null;
       const settings = await loadStockSettings(c, p.orgId);
       const input = parseProductWrite(body, { enabled: { product: settings.useProductStock, service: settings.useServiceCapacity } });
       await assertCategoryFamily(c, p.orgId, input.categoryId, input.familyId, true);
@@ -1088,11 +1108,10 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const id = UUID.test(req.params.id) ? req.params.id : null;
     if (!id) throw new HttpError(404, 'not_found', 'Item não encontrado');
     const b = (req.body ?? {}) as Record<string, unknown>;
-    const canViewStock = p.permissions.has('products.stock.view');
-    const canViewCost = p.permissions.has('products.cost.view');
-    if (Object.hasOwn(b, 'costCents') && !canViewCost) throw new HttpError(403, 'forbidden', 'Permissão insuficiente para informar custo ou margem');
-
-    return withTenant(pool, p.orgId, async (c) => {
+    return withProductAccess(p, ['products.edit'], async (c, p) => {
+      const canViewStock = p.permissions.has('products.stock.view');
+      const canViewCost = p.permissions.has('products.cost.view');
+      if (Object.hasOwn(b, 'costCents') && !canViewCost) throw new HttpError(403, 'forbidden', 'Permissão insuficiente para informar custo ou margem');
       const settings = await loadStockSettings(c, p.orgId);
       const cur = (await c.query<any>(
         `SELECT id, type, category_id, family_id, sku, stock_units, stock_low_threshold, capacity_units, stock_initialized${canViewCost ? ', cost_cents' : ''}
@@ -1166,10 +1185,9 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     if (!id) throw new HttpError(404, 'not_found', 'Item não encontrado');
     const b = (req.body ?? {}) as Record<string, unknown>;
     const active = typeof b.active === 'boolean' ? b.active : invalid('active');
-    const canViewStock = p.permissions.has('products.stock.view');
-    const canViewCost = p.permissions.has('products.cost.view');
-
-    const updated = await withTenant(pool, p.orgId, async (c) => {
+    const updated = await withProductAccess(p, ['products.inactivate'], async (c, p) => {
+      const canViewStock = p.permissions.has('products.stock.view');
+      const canViewCost = p.permissions.has('products.cost.view');
       const settings = await loadStockSettings(c, p.orgId);
       const r = (await c.query<any>(
         `UPDATE public.products SET active = $2, updated_at = now() WHERE id = $1 AND organization_id = $3 RETURNING ${productColumns(canViewCost, false)}`,
@@ -1190,7 +1208,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const id = UUID.test(req.params.id) ? req.params.id : null;
     if (!id) throw new HttpError(404, 'not_found', 'Item não encontrado');
 
-    const created = await withTenant(pool, p.orgId, async (c) => {
+    const created = await withProductAccess(p, ['products.delete'], async (c, p) => {
       const row = (await c.query<{ id: string; ever_used: boolean }>(
         'SELECT id, ever_used FROM public.products WHERE id = $1 AND organization_id = $2 FOR UPDATE',
         [id, p.orgId]
@@ -1224,7 +1242,6 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
   app.post<{ Params: { id: string }; Body: any }>('/api/products/:id/stock-adjustment', async (req, reply) => {
     const p = await requireAuth(req);
     need(p, 'products.stock.adjust');
-    const canViewStock = p.permissions.has('products.stock.view');
     const id = UUID.test(req.params.id) ? req.params.id : null;
     if (!id) throw new HttpError(404, 'not_found', 'Item não encontrado');
     const b = (req.body ?? {}) as Record<string, unknown>;
@@ -1233,7 +1250,8 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const reason = text(b.reason, 'reason', 1, 200);
 
     // Resposta só após COMMIT (ver criação de produto).
-    const adjusted = await withTenant(pool, p.orgId, async (c) => {
+    const adjusted = await withProductAccess(p, ['products.stock.adjust'], async (c, p) => {
+      const canViewStock = p.permissions.has('products.stock.view');
       // Check product exists and is a product type with row lock for atomicity
       const prod = (await c.query<any>(
         'SELECT type, stock_units, stock_initialized FROM public.products WHERE id = $1 AND organization_id = $2 FOR UPDATE',
@@ -1280,7 +1298,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
   app.get('/api/products/payment-rules', async (req) => {
     const p = await requireAuth(req);
     need(p, 'products.payment.manage');
-    return withTenant(pool, p.orgId, async (c) => {
+    return withProductAccess(p, ['products.payment.manage'], async (c, p) => {
       const rows = (await c.query<any>(
         'SELECT id, category_id, name, method, min_value_cents, max_value_cents, parcels_min, parcels_max, parcel_min_value_cents, rate_percent, monthly_interest_percent, method_discount_percent, interest_free_parcels_max, is_default, active, created_at FROM public.payment_rules WHERE organization_id = $1 ORDER BY is_default DESC, created_at',
         [p.orgId]
@@ -1292,7 +1310,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
   app.get('/api/products/payment-rule-categories', async (req) => {
     const p = await requireAuth(req);
     need(p, 'products.payment.manage');
-    return withTenant(pool, p.orgId, async (c) => {
+    return withProductAccess(p, ['products.payment.manage'], async (c, p) => {
       const rows = (await c.query<{ id: string; name: string; active: boolean }>(
         'SELECT id, name, active FROM public.product_categories WHERE organization_id = $1 AND active = true ORDER BY name, id',
         [p.orgId]
@@ -1321,7 +1339,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
       ? null
       : (typeof b.categoryId === 'string' && UUID.test(b.categoryId) ? b.categoryId : invalid('categoryId'));
 
-    const created = await withTenant(pool, p.orgId, async (c) => {
+    const created = await withProductAccess(p, ['products.payment.manage'], async (c, p) => {
       if (categoryId) {
         const category = (await c.query<{ id: string }>(
           'SELECT id FROM public.product_categories WHERE id = $1 AND organization_id = $2', [categoryId, p.orgId]
@@ -1344,7 +1362,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
   app.get('/api/products/discount-policies', async (req) => {
     const p = await requireAuth(req);
     need(p, 'products.discount.manage');
-    return withTenant(pool, p.orgId, async (c) => {
+    return withProductAccess(p, ['products.discount.manage'], async (c, p) => {
       const rows = (await c.query<any>(
         'SELECT id, name, description, priority, criteria, min_order_value_cents, max_order_value_cents, category_id, family_id, discount_type, discount_amount, apply_rule, limit_per_profile_percent, require_approval_above_percent, approval_required, is_default, active, valid_from, valid_until, created_at FROM public.discount_policies WHERE organization_id = $1 ORDER BY priority DESC, created_at',
         [p.orgId]
@@ -1391,7 +1409,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
       throw new HttpError(400, 'validation_error', 'validUntil deve ser posterior a validFrom');
     }
 
-    const created = await withTenant(pool, p.orgId, async (c) => {
+    const created = await withProductAccess(p, ['products.discount.manage'], async (c, p) => {
       if (categoryId) {
         const category = (await c.query('SELECT id FROM public.product_categories WHERE id = $1 AND organization_id = $2', [categoryId, p.orgId])).rows[0];
         if (!category) throw new HttpError(400, 'validation_error', 'Categoria inválida');
@@ -1441,7 +1459,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const sourceProductId = UUID.test(req.params.sourceProductId) ? req.params.sourceProductId : null;
     if (!sourceProductId) throw new HttpError(404, 'not_found', 'Item não encontrado');
 
-    return withTenant(pool, p.orgId, async (c) => {
+    return withProductAccess(p, ['products.view'], async (c, p) => {
       // Verify source product exists
       const source = (await c.query<any>(
         'SELECT id, active FROM public.products WHERE id = $1 AND organization_id = $2',
@@ -1480,7 +1498,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
 
     if (sourceProductId === targetProductId) throw new HttpError(400, 'validation_error', 'Produto não pode fazer cross-selling com ele mesmo');
 
-    const created = await withTenant(pool, p.orgId, async (c) => {
+    const created = await withProductAccess(p, ['products.edit'], async (c, p) => {
       // Verify both products exist and belong to the same org
       const [source, target] = await Promise.all([
         c.query<any>('SELECT id, active FROM public.products WHERE id = $1 AND organization_id = $2', [sourceProductId, p.orgId]),
@@ -1521,7 +1539,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const b = (req.body ?? {}) as Record<string, unknown>;
     const displayOrder = typeof b.displayOrder === 'number' ? b.displayOrder : 0;
 
-    const updated = await withTenant(pool, p.orgId, async (c) => {
+    const updated = await withProductAccess(p, ['products.edit'], async (c, p) => {
       const r = (await c.query<any>(
         `UPDATE public.product_cross_selling SET display_order = $2 WHERE id = $1 AND organization_id = $3
          RETURNING id, source_product_id, target_product_id, display_order`,
@@ -1543,7 +1561,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const crossSellingId = UUID.test(req.params.crossSellingId) ? req.params.crossSellingId : null;
     if (!crossSellingId) throw new HttpError(404, 'not_found', 'Cross-selling não encontrado');
 
-    await withTenant(pool, p.orgId, async (c) => {
+    await withProductAccess(p, ['products.edit'], async (c, p) => {
       const r = (await c.query<any>(
         'DELETE FROM public.product_cross_selling WHERE id = $1 AND organization_id = $2 RETURNING source_product_id',
         [crossSellingId, p.orgId]
@@ -1563,7 +1581,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const profileId = UUID.test(req.params.profileId) ? req.params.profileId : null;
     if (!profileId) throw new HttpError(404, 'not_found', 'Perfil não encontrado');
 
-    return withTenant(pool, p.orgId, async (c) => {
+    return withProductAccess(p, ['products.discount.manage'], async (c, p) => {
       const r = (await c.query<any>(
         'SELECT id, profile_id, max_discount_percent, active, created_at FROM public.discount_profile_ceilings WHERE organization_id = $1 AND profile_id = $2',
         [p.orgId, profileId]
@@ -1586,7 +1604,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const maxDiscountPercent = percent(b.maxDiscountPercent, 'maxDiscountPercent');
     const active = typeof b.active === 'boolean' ? b.active : true;
 
-    const updated = await withTenant(pool, p.orgId, async (c) => {
+    const updated = await withProductAccess(p, ['products.discount.manage'], async (c, p) => {
       // Verify profile exists and belongs to organization
       const profile = (await c.query<any>(
         'SELECT id FROM public.access_profiles WHERE id = $1 AND organization_id = $2',
@@ -1631,7 +1649,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
       ? null
       : (typeof b.categoryId === 'string' && UUID.test(b.categoryId) ? b.categoryId : invalid('categoryId'));
 
-    const updated = await withTenant(pool, p.orgId, async (c) => {
+    const updated = await withProductAccess(p, ['products.payment.manage'], async (c, p) => {
       if (categoryId) {
         const category = (await c.query<{ id: string }>(
           'SELECT id FROM public.product_categories WHERE id = $1 AND organization_id = $2', [categoryId, p.orgId]
@@ -1660,7 +1678,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const b = (req.body ?? {}) as Record<string, unknown>;
     const active = typeof b.active === 'boolean' ? b.active : invalid('active');
 
-    const updated = await withTenant(pool, p.orgId, async (c) => {
+    const updated = await withProductAccess(p, ['products.payment.manage'], async (c, p) => {
       const r = (await c.query<any>(
         'UPDATE public.payment_rules SET active = $2, updated_at = now() WHERE id = $1 AND organization_id = $3 RETURNING id, category_id, name, method, min_value_cents, max_value_cents, parcels_min, parcels_max, parcel_min_value_cents, rate_percent, monthly_interest_percent, method_discount_percent, interest_free_parcels_max, is_default, active, created_at',
         [id, active, p.orgId]
@@ -1679,7 +1697,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const id = UUID.test(req.params.id) ? req.params.id : null;
     if (!id) throw new HttpError(404, 'not_found', 'Regra de pagamento não encontrada');
 
-    await withTenant(pool, p.orgId, async (c) => {
+    await withProductAccess(p, ['products.payment.manage'], async (c, p) => {
       const r = (await c.query<any>(
         'DELETE FROM public.payment_rules WHERE id = $1 AND organization_id = $2 RETURNING id',
         [id, p.orgId]
@@ -1707,7 +1725,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const validFrom = optionalTimestamp(b.validFrom, 'validFrom');
     const validUntil = optionalTimestamp(b.validUntil, 'validUntil');
 
-    const updated = await withTenant(pool, p.orgId, async (c) => {
+    const updated = await withProductAccess(p, ['products.discount.manage'], async (c, p) => {
       // Validar datas
       if (validFrom && validUntil && new Date(validUntil) <= new Date(validFrom)) {
         throw new HttpError(400, 'validation_error', 'validUntil deve ser posterior a validFrom');
@@ -1735,7 +1753,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const b = (req.body ?? {}) as Record<string, unknown>;
     const active = typeof b.active === 'boolean' ? b.active : invalid('active');
 
-    const updated = await withTenant(pool, p.orgId, async (c) => {
+    const updated = await withProductAccess(p, ['products.discount.manage'], async (c, p) => {
       const r = (await c.query<any>(
         'UPDATE public.discount_policies SET active = $2, updated_at = now() WHERE id = $1 AND organization_id = $3 RETURNING id, name, description, priority, criteria, min_order_value_cents, max_order_value_cents, category_id, family_id, discount_type, discount_amount, apply_rule, limit_per_profile_percent, require_approval_above_percent, approval_required, is_default, active, valid_from, valid_until, created_at',
         [id, active, p.orgId]
@@ -1754,7 +1772,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const id = UUID.test(req.params.id) ? req.params.id : null;
     if (!id) throw new HttpError(404, 'not_found', 'Política de desconto não encontrada');
 
-    await withTenant(pool, p.orgId, async (c) => {
+    await withProductAccess(p, ['products.discount.manage'], async (c, p) => {
       const r = (await c.query<any>(
         'DELETE FROM public.discount_policies WHERE id = $1 AND organization_id = $2 RETURNING id',
         [id, p.orgId]
@@ -1775,7 +1793,7 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     const limitPercent = percent(b.limitPercent, 'limitPercent');
     const reason = text(b.overrideReason, 'overrideReason', 0, 500, true);
 
-    const created = await withTenant(pool, p.orgId, async (c) => {
+    const created = await withProductAccess(p, ['products.discount.approve'], async (c, p) => {
       // Verify policy exists
       const policy = (await c.query<any>(
         'SELECT id FROM public.discount_policies WHERE id = $1 AND organization_id = $2',
@@ -1805,10 +1823,9 @@ export function registerProductRoutes(app: FastifyInstance, { pool, requireAuth,
     if (b.familyId != null && (typeof b.familyId !== 'string' || !UUID.test(b.familyId))) invalid('familyId');
     const categoryId = typeof b.categoryId === 'string' ? b.categoryId : null;
     const familyId = typeof b.familyId === 'string' ? b.familyId : null;
-    // CRITICAL: profile_id comes from session, never from body (security: RBAC cannot be falsified)
-    const profileId = p.profile.id;
-
-    const result = await withTenant(pool, p.orgId, async (c) => {
+    const result = await withProductAccess(p, ['products.view'], async (c, p) => {
+      // CRITICAL: profile_id comes from the reloaded session principal, never from body.
+      const profileId = p.profile.id;
       // Resolve scope inside the tenant before selecting policies. A family inherits category rules.
       let resolvedCategoryId = categoryId;
       if (categoryId) {
