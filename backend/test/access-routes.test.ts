@@ -527,6 +527,12 @@ test('catálogo: expõe permissões sem fluxo como não concedíveis, mantendo o
   assert.equal(permissions.find((permission) => permission.key === 'products.import')?.grantable, true);
 });
 
+test('catálogo: revalida access.view se o grant for revogado depois da autenticação', async () => {
+  const r = await send(world(MANAGER, { actorPermissionsAfterAccessLock: [] }), 'GET', '/api/access/catalog');
+  assert.equal(r.status, 403);
+  assert.equal(r.json?.error, 'forbidden');
+});
+
 test('Master atribui canal fora do próprio escopo, porque sua concessão não é limitada pelo escopo', async () => {
   const w = world(MASTER, { actorChannels: [], actorQueues: [] });
   const r = await send(w, 'PUT', USER_URL, userPut({ channelIds: [CH_B], queueIds: [Q_B], groupIds: [G_INV] }));

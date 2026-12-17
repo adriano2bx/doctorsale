@@ -3248,16 +3248,19 @@ export function buildApp(
   app.get('/api/access/catalog', async (req) => {
     const p = await requireAuth(req);
     need(p, 'access.view');
-    return {
-      permissions: PERMISSIONS.map((key) => ({
-        key, module: PERMISSION_CATALOG[key].module, label: PERMISSION_CATALOG[key].label,
-        grantable: PERMISSION_CATALOG[key].grantable !== false,
-        ...(PERMISSION_CATALOG[key].availabilityNote ? { availabilityNote: PERMISSION_CATALOG[key].availabilityNote } : {}),
-        ...(PERMISSION_CATALOG[key].masterOnly ? { masterOnly: true } : {}),
-      })),
-      conversationViews: (Object.keys(CONVERSATION_VIEW_LABELS) as ConversationView[]).map((key) => ({ key, label: CONVERSATION_VIEW_LABELS[key] })),
-      contactViews: CONTACT_VIEWS.map((key) => ({ key, label: CONTACT_VIEW_LABELS[key] })),
-    };
+    return withTenant(pool, p.orgId, async (c) => {
+      await lockAndLoadCurrentAccess(c, p, ['access.view']);
+      return {
+        permissions: PERMISSIONS.map((key) => ({
+          key, module: PERMISSION_CATALOG[key].module, label: PERMISSION_CATALOG[key].label,
+          grantable: PERMISSION_CATALOG[key].grantable !== false,
+          ...(PERMISSION_CATALOG[key].availabilityNote ? { availabilityNote: PERMISSION_CATALOG[key].availabilityNote } : {}),
+          ...(PERMISSION_CATALOG[key].masterOnly ? { masterOnly: true } : {}),
+        })),
+        conversationViews: (Object.keys(CONVERSATION_VIEW_LABELS) as ConversationView[]).map((key) => ({ key, label: CONVERSATION_VIEW_LABELS[key] })),
+        contactViews: CONTACT_VIEWS.map((key) => ({ key, label: CONTACT_VIEW_LABELS[key] })),
+      };
+    });
   });
 
   app.get('/api/access/profiles', async (req) => {
