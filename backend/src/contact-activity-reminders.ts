@@ -99,7 +99,17 @@ export function registerActivityReminderRoutes(app: FastifyInstance, { pool, req
     if (!p.permissions.has('contact.sensitive.read')) return { unreadCount: 0, items: [] };
     await scheduler.runNow(p.orgId);
     return withTenant(pool, p.orgId, async (c) => {
-      const visible = contactVisibilitySql('ct', p.contactView, 3, 4);
+      // Serialize this sensitive read with user/profile/grant changes. The
+      // session principal may have been revoked while the scheduler ran.
+      await lockUserAccessForWrite(c, p.orgId);
+      const access = await loadUserAccess(c, p.userId);
+      if (!access?.userActive) throw new HttpError(401,'unauthenticated','Sessão inválida');
+      if (!access.profileActive || !access.permissions.has('contact.read')) {
+        throw new HttpError(403,'forbidden','Permissão insuficiente');
+      }
+      if (!access.permissions.has('contact.sensitive.read')) return { unreadCount: 0, items: [] };
+
+      const visible = contactVisibilitySql('ct', access.contactView, 3, 4);
       const unreadCount = Number((await c.query<{ count: string }>(
         `SELECT count(*)::text AS count FROM public.contact_activity_notifications n
           JOIN public.contact_activities a ON a.id=n.activity_id AND a.organization_id=n.organization_id
