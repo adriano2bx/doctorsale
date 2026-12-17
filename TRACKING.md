@@ -1,3 +1,8 @@
+## Customer · guarda de simulação na interface de Atendimento · 2026-12-17
+- [x] Fortalecer renderização de entrada, resposta e status simulados: requerem build `evaluation`, permissão e feature flag do servidor.
+- [x] Registrar parecer `docs/qa/CUSTOMER-ATTENDANCE-SIMULATION-UI-GUARD-20261217.md`; nenhuma conta ou dado existente alterado.
+- [ ] CI push/PR pendente; primeiro cliente continua NÃO LIBERADO e nenhuma alteração no servidor foi feita.
+
 ## Customer · guarda de startup para canal simulado · 2026-12-17
 - [x] Configuração customer rejeita `SIMULATED_CHANNEL=1` também em NODE_ENV development; evaluation permanece liberada em development.
 - [x] Node 22.23.4 config suite 27/27; typecheck e diff-check passaram. Node 20 exploratório SIGSEGV é ignorado por runtime não suportado.

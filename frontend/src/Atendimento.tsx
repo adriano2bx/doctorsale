@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent as ReactFormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ApiError, api, can, type Me } from './api';
+import { isEvaluationBuild } from './deployment-mode';
 import { ScopeInfo } from './shell';
 import { ProfessionalTags } from './ProfessionalTags';
 import { PendentesPanel, PendencyBar, SendToPendingControl, type PendencyInfo } from './ConvPendentes';
@@ -144,7 +145,7 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
               onClick={() => { setView(v); setSelected(null); }}>{VIEW_LABEL[v]}</button>
           ))}
         </div>
-        {can(me, 'conv.simulate') && me.features.simulatedChannel && (
+        {isEvaluationBuild && can(me, 'conv.simulate') && me.features.simulatedChannel && (
           <div className="q-extra">
             <SimulatedInbound me={me} onDone={(id, text) => { setMessage({ kind: 'ok', text }); setView('entrada'); setSelected(null); setRefresh((n) => n + 1); return id; }} />
           </div>
@@ -462,7 +463,7 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
                 {m.direction === 'saida' ? (m.authorName ?? 'Agente') : 'Contato'} · {fmt(m.createdAt)}
                 {m.direction === 'saida' && m.deliveryStatus && <span className={`delivery-status ${m.deliveryStatus}`} title={Object.entries({ Enviada:m.deliveryTimes?.sentAt, Entregue:m.deliveryTimes?.deliveredAt, Lida:m.deliveryTimes?.readAt, Falha:m.deliveryTimes?.failedAt }).filter(([,v])=>v).map(([k,v])=>`${k}: ${fmt(String(v))}`).join(' · ')} aria-label={`Status: ${{sent:'enviada',delivered:'entregue',read:'lida',failed:'falha'}[m.deliveryStatus]}`}>{m.deliveryStatus==='failed'?'⚠':m.deliveryStatus==='sent'?'✓':'✓✓'}</span>}
                 {m.direction === 'saida' && m.deliveryStatus === 'failed' && open && <button type="button" className="retry-message" onClick={()=>void retryMessage(m.id)}>Reenviar</button>}
-                {m.direction === 'saida' && open && me.features.simulatedChannel && can(me,'conv.simulate') && <details className="delivery-simulator"><summary>Simular status</summary><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'delivered')}}>Entregue</button><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'read')}}>Lida</button><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'failed')}}>Falha</button></details>}
+                {m.direction === 'saida' && open && isEvaluationBuild && me.features.simulatedChannel && can(me,'conv.simulate') && <details className="delivery-simulator"><summary>Simular status</summary><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'delivered')}}>Entregue</button><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'read')}}>Lida</button><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'failed')}}>Falha</button></details>}
               </div>
             </div>
           ))}
@@ -478,7 +479,7 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
         ) : (
           <p className="muted small cv-note">{detail.status === 'fila' ? 'Aceite a conversa para responder.' : 'Somente leitura.'}</p>
         )}
-        {open && me.features.simulatedChannel && can(me, 'conv.simulate') && (
+        {open && isEvaluationBuild && me.features.simulatedChannel && can(me, 'conv.simulate') && (
           <form className="composer sim-reply" onSubmit={(e) => { e.preventDefault(); const t = reply.trim(); if (!t) return; void (async()=>{setError(null);try{await api('POST', `/api/conversations/${id}/simulated-reply`, { body:t, ...(simulatedReplyTo?{replyToMessageId:simulatedReplyTo}:{}) });setReply('');setSimulatedReplyTo('');await load();onChanged()}catch(e){setError(e instanceof ApiError?e.message:'Não foi possível simular a resposta.')}})(); }}>
             <select value={simulatedReplyTo} onChange={e=>setSimulatedReplyTo(e.target.value)} aria-label="Mensagem marcada pelo contato"><option value="">Sem citação</option>{detail.messages.map(m=><option key={m.id} value={m.id}>Responder: {m.body.slice(0,70)}</option>)}</select>
             <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Simular resposta do contato (canal local)" aria-label="Resposta simulada do contato" maxLength={2000} />
