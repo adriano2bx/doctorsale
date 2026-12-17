@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS build
 WORKDIR /app
-ARG DOCTORSALE_WEB_MODE=evaluation
+# Builds are customer-facing by default. Evaluation must be requested explicitly.
+ARG DOCTORSALE_WEB_MODE=customer
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY index.html tsconfig.json vite.config.ts ./

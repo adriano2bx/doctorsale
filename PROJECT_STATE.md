@@ -4,6 +4,11 @@
 - Node 22.23.4 `backend/test/config.test.ts`: 27/27; typecheck e `git diff --check` passaram. Execução exploratória do Node 20 local terminou em SIGSEGV antes dos testes; runtime não suportado (`engines >=22`), não conta como evidência.
 - Parecer `docs/qa/CUSTOMER-SIMULATION-STARTUP-GUARD-20261217.md`. CI push `50078217890` e PR `50078229412` passaram com sucesso (5/5 jobs cada: backend/PostgreSQL, frontend, Compose, secret scan e imagens/SBOM com smoke de headers). Nenhuma alteração no servidor. Auditoria integral de dados sintéticos e GATE-03/04 permanecem abertos.
 
+## Customer · build Docker direto assume modo customer · 2026-12-17
+
+- Auditoria de conteúdo encontrou `frontend/Dockerfile` com `DOCTORSALE_WEB_MODE=evaluation` como padrão. Embora o Compose EasyPanel já enviasse `customer`, um build Docker direto sem argumento criava bundle de avaliação. O padrão agora é `customer`; evaluation requer seleção explícita.
+- Aditivo registrado em `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`. CI push/PR deste commit pendentes; nenhum servidor foi alterado. Auditoria global de dados fictícios e primeiro cliente permanecem NÃO LIBERADOS.
+
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 
 - Confirmei `trustProxy:false`, login `POST /api/auth/login`/401, limitador interno por organização/e-mail, topologia `web`→`api` e origem diretamente alcançável; Fastify não pode inferir IP real atrás desse proxy sem configuração confiável.

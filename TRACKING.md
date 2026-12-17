@@ -3,6 +3,10 @@
 - [x] Node 22.23.4 config suite 27/27; typecheck e diff-check passaram. Node 20 exploratório SIGSEGV é ignorado por runtime não suportado.
 - [x] CI push `50078217890` e PR `50078229412`: 5/5 jobs cada; backend/PostgreSQL, frontend, Compose, secret scan e imagens/SBOM mais smoke de headers passaram. A leitura do deploy continua pendente; relatório `docs/qa/CUSTOMER-SIMULATION-STARTUP-GUARD-20261217.md`. Sem alteração de servidor.
 
+## Customer · build Docker direto assume modo customer · 2026-12-17
+- [x] Corrigido default `DOCTORSALE_WEB_MODE` do Dockerfile de `evaluation` para `customer`. Compose já enviava customer; agora builds diretos também escolhem avaliação somente explicitamente.
+- [ ] Aguardar CI push/PR desta correção. Aditivo em `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`; sem alteração no servidor.
+
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 
 - Confirmei `trustProxy:false`, login `POST /api/auth/login`/401, limitador interno por organização/e-mail, topologia `web`→`api` e origem diretamente alcançável; Fastify não pode inferir IP real atrás desse proxy sem configuração confiável.

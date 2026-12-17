@@ -25,3 +25,7 @@ O frontend agora tem um modo de build explícito `DOCTORSALE_WEB_MODE`:
 ## Limites
 
 Este modo só muda a apresentação do ambiente; não habilita integração, dados de cliente ou comportamento ausente, não é prova de autorização de uso de dados reais e não certifica prontidão. O Compose continua em `evaluation` por padrão. Não alterei o servidor, EasyPanel, domínio, banco ou serviços. A página pública observada e o runtime seguem sem mudança até publicação autorizada. Primeiro cliente continua **NÃO LIBERADO**.
+
+## Aditivo · padrão seguro para build direto · 2026-12-17
+
+Auditoria posterior encontrou que builds Docker diretos sem `--build-arg DOCTORSALE_WEB_MODE=...` ainda usavam `evaluation`, apesar do Compose EasyPanel propagar `customer`. O `ARG` agora assume `customer`; `evaluation` continua disponível somente como escolha explícita. Isso reduz a chance de criar uma imagem customer com avisos/conteúdo de avaliação por omissão. CI de código executa builds Docker após esta alteração; nenhum servidor foi alterado.
