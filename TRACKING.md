@@ -1,3 +1,8 @@
+## GATE-03 · saturação por identidades inexistentes · 2026-12-17 14:15 UTC
+- [x] Migration 0094 permite substituir chave não confirmada/sem lease no teto e protege chaves de contas conhecidas; revisão e teste PostgreSQL focal 8/8 no PostgreSQL 16.16 descartável.
+- [x] Typecheck, auth-hardening 17/17 e `git diff --check` passaram; commit `3407855` CI push/PR `50072559786`/`50072574581` passou 5/5 jobs, backend 997/997.
+- [ ] GATE-03 permanece aberto para limiter confiável no origin, anti-bypass e alertas/monitoramento. Sem deploy/alteração no servidor.
+
 ## Canais customer sem rótulo de simulação · 2026-12-17 13:56 UTC
 - [x] Ocultar na resposta da API o descritor de canal simulado em customer; manter apenas em evaluation com simulação habilitada. UI informa ausência de provedor em customer.
 - [x] Regressão PostgreSQL sintética e typechecks locais; `git diff --check` limpo. CI commit `d9f8780` passou 5/5 nos runs push `50068511711` e PR `50068518877`; backend 997/997.

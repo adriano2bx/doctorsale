@@ -1,3 +1,10 @@
+## GATE-03 · reduzir exaustão por identidade inexistente · 2026-12-17 14:15 UTC
+
+- Migration `0094` marca chaves de contas existentes e, sob saturação, substitui somente chaves de identidades não confirmadas sem lease ativo. Estado de contas conhecidas e leases ativos são preservados. Checker DB atualizado; parecer `docs/qa/LOGIN-THROTTLE-UNKNOWN-IDENTITY-EVICTION-REVIEW-20261217.md`.
+- Commit `3407855f9ea1a92c5fda9c5ac0a0389949aa70b1` enviado à branch. CI push `50072559786` e PR `50072574581` passaram 5/5 jobs; backend Node 22/PostgreSQL 16 passou 997/997, zero falhas/cancelamentos/skips.
+- Verificação local: typecheck e `git diff --check` passaram; auth-hardening Node 22 passou 17/17; teste isolado login-throttle em PostgreSQL 16.16 descartável, com papéis runtime/migrator, passou 8/8. Containers descartáveis removidos.
+- GATE-03 segue aberto: ainda requer limiter confiável por origem, defesa contra bypass direto ao origin e alertas/monitoramento homologados no hosting. Nenhum deploy ou alteração no servidor.
+
 ## Canais customer sem rótulo de simulação · 2026-12-17 13:56 UTC
 
 - `GET /api/settings/channels` agora devolve `simulatedChannel: null` em `customer`; o descritor de simulação só aparece em `evaluation` com a flag ativa. Interface também diferencia a avaliação de um cliente sem provedor conectado. Regressão PostgreSQL sintética cobre ambos os modos.
