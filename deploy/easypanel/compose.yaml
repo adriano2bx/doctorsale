@@ -116,10 +116,11 @@ services:
       DB_NAME: doctorsale
       DB_APP_USER: doctorsale_app
       DB_MIGRATOR_PASSWORD_FILE: /run/secrets/db_migrator_password
-      # Confirmação literal exigida pelo CLI (CREATE_INITIAL_MASTER) e e-mail da conta inicial.
+      # Confirmação literal, e-mail e nome da pessoa autorizada para a conta customer inicial.
       # Vazios por padrão: sem eles o CLI recusa antes de qualquer leitura de senha ou conexão.
       DOCTORSALE_BOOTSTRAP_CONFIRM: ${DOCTORSALE_BOOTSTRAP_CONFIRM:-}
       DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL: ${DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL:-}
+      DOCTORSALE_BOOTSTRAP_ADMIN_NAME: ${DOCTORSALE_BOOTSTRAP_ADMIN_NAME:-}
       DOCTORSALE_BOOTSTRAP_MODE: ${DOCTORSALE_DEPLOYMENT_MODE:-customer}
       DOCTORSALE_BOOTSTRAP_ORG_SLUG: ${DOCTORSALE_BOOTSTRAP_ORG_SLUG:-}
       DOCTORSALE_BOOTSTRAP_ORG_NAME: ${DOCTORSALE_BOOTSTRAP_ORG_NAME:-}

@@ -219,10 +219,11 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     if (scratch) rmSync(scratch, { recursive: true, force: true });
   });
 
-  function input(db: BootstrapDbTarget, overrides: Partial<{ confirm: string | undefined; email: string | undefined; password: string; readEmail: () => string | undefined; readPassword: () => string; organization: BootstrapOrganization }> = {}) {
+  function input(db: BootstrapDbTarget, overrides: Partial<{ confirm: string | undefined; email: string | undefined; adminName: string | undefined; password: string; readEmail: () => string | undefined; readAdminName: () => string | undefined; readPassword: () => string; organization: BootstrapOrganization }> = {}) {
     return {
       confirm: 'confirm' in overrides ? overrides.confirm : BOOTSTRAP_CONFIRM_VALUE,
       readEmail: overrides.readEmail ?? (() => ('email' in overrides ? overrides.email : EMAIL)),
+      readAdminName: overrides.readAdminName ?? (() => ('adminName' in overrides ? overrides.adminName : `Nome Sintético de Teste ${TAG}`)),
       readPassword: overrides.readPassword ?? (() => overrides.password ?? PASSWORD),
       ...(overrides.organization ? { organization: overrides.organization } : {}),
       db,
@@ -230,11 +231,12 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
   }
 
   /** Leitores que contam chamadas. Usados para provar que o rerun não lê credenciais de bootstrap. */
-  function counted(readers: { email?: () => string | undefined; password?: () => string } = {}) {
-    const reads = { email: 0, password: 0 };
+  function counted(readers: { email?: () => string | undefined; adminName?: () => string | undefined; password?: () => string } = {}) {
+    const reads = { email: 0, adminName: 0, password: 0 };
     return {
       reads,
       readEmail: () => { reads.email++; return readers.email ? readers.email() : EMAIL; },
+      readAdminName: () => { reads.adminName++; return readers.adminName ? readers.adminName() : `Nome Sintético de Teste ${TAG}`; },
       readPassword: () => { reads.password++; return readers.password ? readers.password() : PASSWORD; },
     };
   }
@@ -296,17 +298,29 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     }
   });
 
-  it('modo customer: cria exatamente os dados de organização fornecidos', async () => {
+  it('modo customer: cria exatamente a organização e o nome real fornecidos', async () => {
     const db = await freshDb('customer');
     const organization = { slug: `cliente-${TAG}`, name: `Cliente Sintético ${TAG}`, type: 'negocios' as const };
-    assert.equal(await runInitialMasterBootstrap(input(db, { organization })), 'created');
+    const adminName = `Administrador Sintético ${TAG}`;
+    assert.equal(await runInitialMasterBootstrap(input(db, { organization, adminName })), 'created');
     const c = await superClient(db.database);
     try {
       const createdOrg = (await c.query('SELECT slug, name, org_type FROM public.organizations')).rows[0];
       assert.deepEqual(createdOrg, { slug: organization.slug, name: organization.name, org_type: organization.type });
+      const createdUser = (await c.query('SELECT full_name FROM public.users')).rows[0];
+      assert.deepEqual(createdUser, { full_name: adminName });
     } finally {
       await c.end();
     }
+  });
+
+  it('modo customer: rejeita nome genérico e reverte o banco vazio', async () => {
+    const db = await freshDb('customer-name');
+    const organization = { slug: `cliente-${TAG}`, name: `Cliente Sintético ${TAG}`, type: 'negocios' as const };
+    await assert.rejects(runInitialMasterBootstrap(input(db, { organization, adminName: 'Master' })), /Nome real do administrador inicial/);
+    const s = await snapshot(db.database);
+    assert.equal(s.organizations, 0);
+    assert.equal(s.users, 0);
   });
 
   it('segunda execução com usuário presente: nenhuma linha muda e a senha existente é preservada', async () => {
@@ -320,7 +334,7 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     assert.deepEqual(second, first, 'rerun não pode alterar contagens nem a credencial do usuário existente');
   });
 
-  it('rerun com usuário presente não lê e-mail nem senha, mesmo quando ambos estão ausentes', async () => {
+  it('rerun com usuário presente não lê e-mail, nome ou senha, mesmo quando estão ausentes', async () => {
     const db = await freshDb('b2');
     assert.equal(await runInitialMasterBootstrap(input(db)), 'created');
     const first = await snapshot(db.database);
@@ -328,15 +342,16 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     // Caso 1: variáveis ausentes (e-mail indefinido, senha sem valor, leitor lançaria se chamado).
     const absent = counted({
       email: () => undefined,
+      adminName: () => { throw new Error('leitura indevida do nome'); },
       password: () => { throw new Error('leitura indevida da senha'); },
     });
-    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: absent.readEmail, readPassword: absent.readPassword, db }), 'skipped_users_present');
-    assert.deepEqual(absent.reads, { email: 0, password: 0 }, 'rerun com credenciais ausentes não pode ler nada');
+    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: absent.readEmail, readAdminName: absent.readAdminName, readPassword: absent.readPassword, db }), 'skipped_users_present');
+    assert.deepEqual(absent.reads, { email: 0, adminName: 0, password: 0 }, 'rerun com dados ausentes não pode ler nada');
 
     // Caso 2: variáveis presentes e diferentes: também não podem ser lidas.
     const present = counted({ password: () => OTHER_PASSWORD });
-    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: present.readEmail, readPassword: present.readPassword, db }), 'skipped_users_present');
-    assert.deepEqual(present.reads, { email: 0, password: 0 }, 'rerun com credenciais presentes não pode ler nada');
+    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: present.readEmail, readAdminName: present.readAdminName, readPassword: present.readPassword, db }), 'skipped_users_present');
+    assert.deepEqual(present.reads, { email: 0, adminName: 0, password: 0 }, 'rerun com dados presentes não pode ler nada');
 
     assert.deepEqual(await snapshot(db.database), first);
   });
@@ -344,8 +359,8 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
   it('banco vazio: e-mail e senha são lidos uma vez cada, depois da verificação do banco', async () => {
     const db = await freshDb('b3');
     const c = counted();
-    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: c.readEmail, readPassword: c.readPassword, db }), 'created');
-    assert.deepEqual(c.reads, { email: 1, password: 1 });
+    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: c.readEmail, readAdminName: c.readAdminName, readPassword: c.readPassword, db }), 'created');
+    assert.deepEqual(c.reads, { email: 1, adminName: 0, password: 1 }, 'evaluation usa o nome sintético Master sem ler o campo customer');
   });
 
   it('banco vazio sem senha: falha fechada, nada criado', async () => {

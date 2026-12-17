@@ -11,6 +11,10 @@
 - [x] Helper e script agora recusam customer mesmo em development, evitando executar fixture contra banco de cliente por erro de ambiente. Sem conexão externa ou gravação.
 - [x] CI push `50081161276` e PR `50081173590`: 5/5 jobs cada. Parecer `docs/qa/CUSTOMER-EMAIL-FIXTURE-GUARD-20261217.md`; auditoria global permanece aberta.
 
+## Customer · nome real na criação da conta inicial · 2026-12-17
+- [x] Bootstrap customer exige `DOCTORSALE_BOOTSTRAP_ADMIN_NAME` real e recusa nomes genéricos; evaluation preserva o nome sintético em isolamento. Rerun com usuário presente não lê o campo.
+- [ ] Aguardar CI push/PR. Guia EasyPanel, Compose, `.env.example` e testes de bootstrap atualizados; nenhuma conta existente ou servidor foi alterado. Parecer `docs/qa/CUSTOMER-BOOTSTRAP-REAL-ADMIN-NAME-20261217.md`.
+
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 
 - Confirmei `trustProxy:false`, login `POST /api/auth/login`/401, limitador interno por organização/e-mail, topologia `web`→`api` e origem diretamente alcançável; Fastify não pode inferir IP real atrás desse proxy sem configuração confiável.

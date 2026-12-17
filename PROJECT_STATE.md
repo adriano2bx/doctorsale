@@ -14,6 +14,11 @@
 - `insertEmailFixture` e `email-queue-fixture.ts` agora recusam `DOCTORSALE_DEPLOYMENT_MODE=customer`, mesmo com `NODE_ENV=development`; o helper não grava e o script falha antes de abrir a conexão. Parecer `docs/qa/CUSTOMER-EMAIL-FIXTURE-GUARD-20261217.md`.
 - CI push `50081161276` e PR `50081173590` passaram 5/5 jobs cada, incluindo regressão backend/PostgreSQL, frontend, Compose, secret scan e builds/scans OCI com smoke do proxy. Não houve conexão com banco customer nem alteração de servidor. Auditoria global de conteúdo sintético continua aberta.
 
+## Customer · nome real na criação da conta inicial · 2026-12-17
+
+- O bootstrap customer não usa mais `full_name='Master'`: exige nome real da pessoa via `DOCTORSALE_BOOTSTRAP_ADMIN_NAME`, com recusa de rótulos genéricos. O tenant de avaliação mantém o nome sintético isolado. Reruns com usuário existente não leem o campo.
+- Guia EasyPanel, Compose e testes de bootstrap atualizados. Parecer `docs/qa/CUSTOMER-BOOTSTRAP-REAL-ADMIN-NAME-20261217.md`. CI push/PR pendentes; contas já criadas e produção não foram alteradas.
+
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 
 - Confirmei `trustProxy:false`, login `POST /api/auth/login`/401, limitador interno por organização/e-mail, topologia `web`→`api` e origem diretamente alcançável; Fastify não pode inferir IP real atrás desse proxy sem configuração confiável.

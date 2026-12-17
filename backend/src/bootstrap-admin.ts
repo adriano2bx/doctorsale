@@ -3,7 +3,8 @@
  *
  * Cria, somente em banco realmente vazio, uma organização configurada explicitamente em modo `evaluation`
  * (sintética) ou `customer` (valores informados pelo operador), os perfis padrão via access_create_default_profiles e um único
- * usuário `Master` ligado ao perfil Master canônico. Não cria contatos, canais, filas, conversas nem
+ * usuário ligado ao perfil Master canônico. `evaluation` usa o nome sintético `Master`; `customer` exige o nome da pessoa autorizada.
+ * Não cria contatos, canais, filas, conversas nem
  * dados de cliente ou paciente. Não altera permissões existentes.
  *
  * Regras (fail-closed):
@@ -58,6 +59,8 @@ export interface BootstrapInput {
   confirm: string | undefined;
   /** Lido somente no ramo de banco vazio (após conexão, lock, schema e contagens). Nunca registrado. */
   readEmail: () => string | undefined;
+  /** Lido somente no ramo customer de banco vazio. Deve ser o nome real do administrador autorizado. Nunca registrado. */
+  readAdminName: () => string | undefined;
   /** Lido somente no ramo de banco vazio (após conexão, lock, schema e contagens). Nunca registrado. */
   readPassword: () => string;
   db: BootstrapDbTarget;
@@ -123,6 +126,15 @@ export function normalizeBootstrapEmail(raw: string | undefined): string {
   return email;
 }
 
+export function normalizeBootstrapAdminName(raw: string | undefined): string {
+  const name = (raw ?? '').normalize('NFKC').trim();
+  const generic = new Set(['master', 'admin', 'administrator', 'administrador', 'user', 'usuário', 'usuario', 'cliente', 'customer']);
+  if ([...name].length < 2 || [...name].length > 120 || /[\u0000-\u001f\u007f]/.test(name) || generic.has(name.toLocaleLowerCase('pt-BR'))) {
+    throw new BootstrapError('Nome real do administrador inicial ausente ou inválido: defina DOCTORSALE_BOOTSTRAP_ADMIN_NAME');
+  }
+  return name;
+}
+
 export function assertBootstrapPassword(raw: string): string {
   const password = raw.trim();
   if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
@@ -149,6 +161,9 @@ export async function runInitialMasterBootstrap(input: BootstrapInput): Promise<
     name: BOOTSTRAP_ORG_NAME,
     type: 'saude',
   });
+  if (organization.slug === BOOTSTRAP_ORG_SLUG && (organization.name !== BOOTSTRAP_ORG_NAME || organization.type !== 'saude')) {
+    throw new BootstrapError('Organização reservada de avaliação inválida');
+  }
   const client = new pg.Client({
     host: input.db.host,
     port: input.db.port,
@@ -189,6 +204,9 @@ export async function runInitialMasterBootstrap(input: BootstrapInput): Promise<
     // Banco realmente vazio: só agora as credenciais da conta inicial são lidas e validadas.
     // Falha de validação aqui reverte a transação (nada foi criado).
     const email = normalizeBootstrapEmail(input.readEmail());
+    const fullName = organization.slug === BOOTSTRAP_ORG_SLUG
+      ? BOOTSTRAP_USER_NAME
+      : normalizeBootstrapAdminName(input.readAdminName());
     const password = assertBootstrapPassword(input.readPassword());
     // O scrypt roda dentro da transação com o lock já adquirido; ocorre só neste ramo.
     const passwordHash = await hashPassword(password);
@@ -207,7 +225,7 @@ export async function runInitialMasterBootstrap(input: BootstrapInput): Promise<
     await client.query(
       `INSERT INTO public.users (organization_id, email_norm, full_name, role, password_hash, profile_id)
        VALUES ($1, $2, $3, 'master', $4, $5)`,
-      [org, email, BOOTSTRAP_USER_NAME, passwordHash, master],
+      [org, email, fullName, passwordHash, master],
     );
 
     await audit(client, {
@@ -252,6 +270,7 @@ async function main(): Promise<void> {
   const state = await runInitialMasterBootstrap({
     confirm: process.env.DOCTORSALE_BOOTSTRAP_CONFIRM,
     readEmail: () => process.env.DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL,
+    readAdminName: () => process.env.DOCTORSALE_BOOTSTRAP_ADMIN_NAME,
     readPassword: readPasswordSecret,
     organization,
     db: {
