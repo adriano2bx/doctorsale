@@ -46,12 +46,13 @@ export function registerPersonalQuickReplyRoutes(app: FastifyInstance, { pool, r
   app.get('/api/personal-quick-replies', async (req) => {
     const p = await requireAuth(req);
     need(p, 'conv.personal_quick_replies.manage');
-    return withTenant(pool, p.orgId, async (c) => ({
-      items: (await c.query<Row>(
+    return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadManagementAccess(c, p, need);
+      return { items: (await c.query<Row>(
         `SELECT id,name,body,created_at,updated_at FROM public.personal_quick_replies
-         WHERE organization_id=$1 AND owner_user_id=$2 ORDER BY updated_at DESC,id`, [p.orgId, p.userId],
-      )).rows.map(map),
-    }));
+         WHERE organization_id=$1 AND owner_user_id=$2 ORDER BY updated_at DESC,id`, [current.orgId, current.userId],
+      )).rows.map(map) };
+    });
   });
 
   app.post('/api/personal-quick-replies', async (req, reply) => {

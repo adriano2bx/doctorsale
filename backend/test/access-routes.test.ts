@@ -749,3 +749,20 @@ test('catálogos de configuração revalidam a permissão de leitura antes de co
       `${item.path} não deve consultar o catálogo após revogação`);
   }
 });
+
+test('respostas rápidas pessoais revalidam conv.personal_quick_replies.manage antes de listar', async () => {
+  const replyManager: Profile = {
+    ...AGENT, id: P_NEW, name: 'Gerente de respostas próprias', permissions: ['conv.personal_quick_replies.manage'],
+  };
+  const w = world(replyManager, {
+    profiles: [MASTER, MANAGER, AGENT, OPS, CLOSE_ONLY, BULK_CLOSE_ONLY, QUEUE_CLOSE_ONLY, WIDE_CONTACT, replyManager],
+    actorPermissionsAfterAccessLock: [],
+  });
+
+  const result = await send(w, 'GET', '/api/personal-quick-replies');
+  assert.equal(result.status, 403);
+  assert.ok(result.calls.some((call) => call.sql.includes("pg_advisory_xact_lock_shared(hashtextextended('doctorsale:access-users:'")),
+    'a listagem deve serializar com a revogação de grants');
+  assert.ok(!result.calls.some((call) => call.sql.includes('FROM public.personal_quick_replies')),
+    'as respostas pessoais não devem ser consultadas após revogação');
+});
