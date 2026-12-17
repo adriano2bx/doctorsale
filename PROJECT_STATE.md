@@ -7,7 +7,7 @@
 ## Customer · build Docker direto assume modo customer · 2026-12-17
 
 - Auditoria de conteúdo encontrou `frontend/Dockerfile` com `DOCTORSALE_WEB_MODE=evaluation` como padrão. Embora o Compose EasyPanel já enviasse `customer`, um build Docker direto sem argumento criava bundle de avaliação. O padrão agora é `customer`; evaluation requer seleção explícita.
-- Aditivo registrado em `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`. CI push/PR deste commit pendentes; nenhum servidor foi alterado. Auditoria global de dados fictícios e primeiro cliente permanecem NÃO LIBERADOS.
+- Aditivo registrado em `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`. CI push `50079548030` e PR `50079558961` passaram 5/5 jobs cada, incluindo builds de evaluation/customer, Compose, regressão backend/PostgreSQL, secret scan e imagens/SBOM com smoke do proxy. Nenhum servidor foi alterado. Auditoria global de dados fictícios e primeiro cliente permanecem NÃO LIBERADOS.
 
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 

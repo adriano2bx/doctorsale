@@ -5,7 +5,7 @@
 
 ## Customer · build Docker direto assume modo customer · 2026-12-17
 - [x] Corrigido default `DOCTORSALE_WEB_MODE` do Dockerfile de `evaluation` para `customer`. Compose já enviava customer; agora builds diretos também escolhem avaliação somente explicitamente.
-- [ ] Aguardar CI push/PR desta correção. Aditivo em `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`; sem alteração no servidor.
+- [x] CI push `50079548030` e PR `50079558961`: 5/5 jobs cada, incluindo builds de evaluation/customer, Compose, regressão backend/PostgreSQL, secret scan e imagens/SBOM com smoke do proxy. Aditivo em `docs/qa/FRONTEND-CUSTOMER-MODE-QA-20261214.md`; sem alteração no servidor.
 
 ## GATE-03 · procedimento Cloudflare/EasyPanel preparado · 2026-12-17
 

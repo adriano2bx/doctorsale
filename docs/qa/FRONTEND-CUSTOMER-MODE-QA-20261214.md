@@ -28,4 +28,4 @@ Este modo só muda a apresentação do ambiente; não habilita integração, dad
 
 ## Aditivo · padrão seguro para build direto · 2026-12-17
 
-Auditoria posterior encontrou que builds Docker diretos sem `--build-arg DOCTORSALE_WEB_MODE=...` ainda usavam `evaluation`, apesar do Compose EasyPanel propagar `customer`. O `ARG` agora assume `customer`; `evaluation` continua disponível somente como escolha explícita. Isso reduz a chance de criar uma imagem customer com avisos/conteúdo de avaliação por omissão. CI de código executa builds Docker após esta alteração; nenhum servidor foi alterado.
+Auditoria posterior encontrou que builds Docker diretos sem `--build-arg DOCTORSALE_WEB_MODE=...` ainda usavam `evaluation`, apesar do Compose EasyPanel propagar `customer`. O `ARG` agora assume `customer`; `evaluation` continua disponível somente como escolha explícita. Isso reduz a chance de criar uma imagem customer com avisos/conteúdo de avaliação por omissão. CI push `50079548030` e PR `50079558961` passaram 5/5 jobs cada; incluem build/scan OCI e smoke de cabeçalhos, além das compilações e verificações de bundles de evaluation/customer. Nenhum servidor foi alterado.
