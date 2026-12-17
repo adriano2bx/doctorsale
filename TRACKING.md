@@ -2682,3 +2682,10 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Revalidar readiness pelo edge e pela origem: ambos 200/schema 0058; origem direta responde; HSTS ausente; candidato local tem migrations até 0093.
 - [x] Registrar evidência em `docs/qa/PUBLIC-AND-ORIGIN-READONLY-CHECK-20261217-1244UTC.md`; nenhuma escrita/alteração no servidor.
 - [ ] Origin access control, deploy do candidato, digest/schema de runtime e HSTS continuam pendentes sob o escopo de deploy do usuário.
+
+
+## Revalidação de autorização · Produtos e Serviços · 2026-12-17
+- [x] Revalidar principal/grants dentro das transações tenant-scoped, sob o lock compartilhado de administração de acesso, para rotas transacionais do catálogo; decisão de custo/estoque/arquivo usa o principal atual. Commit `8a6bb39296d33981fdf7a93146f98f1872ac4950`.
+- [x] CI push `50099152879` passou 5/5 jobs: backend/PostgreSQL (typecheck, build e regressão completa), frontend, guards Compose/permissões, secret scan e OCI/SBOM/vulnerability scans/proxy smoke. `git diff --check` passou.
+- [x] Relatório em `docs/readiness/2026-12-17-product-auth-revalidation/`; nenhum grant ou status REC/PROP alterado. Rotas de arquivos mantêm revalidação especializada.
+- [ ] Não há teste dedicado de corrida revogação/escrita; revisão semântica global ainda `false`. PRD-09–12, GATE-03/04, privacidade/retention, provedores e aceite do primeiro cliente continuam abertos. Nenhuma alteração em produção/deploy.

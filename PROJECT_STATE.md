@@ -1,3 +1,9 @@
+## Revalidação de autorização · Produtos e Serviços · 2026-12-17
+
+- Corrigi a corrida de revogação em rotas transacionais do catálogo: agora o principal e os grants são recarregados e revalidados sob lock compartilhado, dentro da transação; a operação mantém o lock até o commit. As rotas de arquivos preservam seu helper específico.
+- Commit `8a6bb39296d33981fdf7a93146f98f1872ac4950`; CI push `50099152879` passou 5/5 jobs, incluindo typecheck/build e regressão PostgreSQL completa. Sem teste local/dedicado de interleaving.
+- Parecer canônico `docs/readiness/2026-12-17-product-auth-revalidation/`. `semantic_authorization_reviewed:false` permanece; PRD-09–12 e gates globais/primeiro cliente continuam pendentes. PR #1 OPEN/DRAFT; sem merge, deploy ou mudança no servidor.
+
 ## Auditoria estática Customer · dados sintéticos · 2026-12-17
 
 - Revisei superfícies runtime em `frontend/src`, `backend/src`, `backend/migrations` e `deploy/easypanel/compose.yaml`. Não encontrei registros comerciais de demonstração embutidos na UI Customer nem seed de contatos/conversas no caminho normal de produção.
