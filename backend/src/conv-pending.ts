@@ -207,16 +207,17 @@ export function registerConvPendingRoutes(app: FastifyInstance, deps: Deps): voi
     const p = await requireAuth(req);
     need(p, 'conv.view');
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadConversationAccess(c, p, need, 'conv.view');
       const unreadCount = Number((await c.query<{count:string}>(
         `SELECT count(*)::text AS count FROM public.conversation_pendencies
           WHERE organization_id=$1 AND created_by_user_id=$2 AND resolved_at IS NULL
-            AND remind_at IS NOT NULL AND remind_at <= now() AND reminder_read_at IS NULL`, [p.orgId,p.userId])).rows[0].count);
+            AND remind_at IS NOT NULL AND remind_at <= now() AND reminder_read_at IS NULL`, [current.orgId,current.userId])).rows[0].count);
       const rows = (await c.query<{ id:string;remind_at:Date;created_at:Date;read_at:Date|null }>(
         `SELECT id,remind_at,created_at,reminder_read_at AS read_at
            FROM public.conversation_pendencies
           WHERE organization_id=$1 AND created_by_user_id=$2 AND resolved_at IS NULL
             AND remind_at IS NOT NULL AND remind_at <= now()
-          ORDER BY remind_at DESC,id DESC LIMIT 50`, [p.orgId,p.userId])).rows;
+          ORDER BY remind_at DESC,id DESC LIMIT 50`, [current.orgId,current.userId])).rows;
       return { unreadCount, items: rows.map(r => ({ id:r.id, remindAt:r.remind_at, createdAt:r.created_at, readAt:r.read_at })) };
     });
   });

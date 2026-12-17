@@ -826,3 +826,20 @@ test('configuração de requisição revalida flow.config.manage antes de ler ou
     'nenhuma configuração deve ser consultada após revogação');
   assert.equal(result.writes.length, 0, 'defaults não devem ser criados depois da revogação');
 });
+
+test('lembretes Pendentes revalidam conv.view antes de consultar metadados', async () => {
+  const reminderReader: Profile = {
+    ...AGENT, id: P_NEW, name: 'Leitor de lembretes', permissions: ['conv.view'],
+  };
+  const w = world(reminderReader, {
+    profiles: [MASTER, MANAGER, AGENT, OPS, CLOSE_ONLY, BULK_CLOSE_ONLY, QUEUE_CLOSE_ONLY, WIDE_CONTACT, reminderReader],
+    actorPermissionsAfterAccessLock: [],
+  });
+
+  const result = await send(w, 'GET', '/api/conversations/pending-reminders');
+  assert.equal(result.status, 403, 'os lembretes devem negar após revogação concorrente');
+  assert.ok(result.calls.some((call) => call.sql.includes("pg_advisory_xact_lock_shared(hashtextextended('doctorsale:access-users:'")),
+    'a consulta deve serializar com revogação de grants');
+  assert.ok(!result.calls.some((call) => call.sql.includes('public.conversation_pendencies')),
+    'nenhum metadado de lembrete deve ser consultado após revogação');
+});
