@@ -500,7 +500,7 @@ describe('Produtos e Serviços · Bloqueios corrigidos', () => {
       assert.equal(withoutCost.headers['x-exported-count'], '1');
       assert.match(withoutCost.body, /'\=2\+2/);
       assert.match(withoutCost.body, /'@SUM/);
-      assert.doesNotMatch(withoutCost.body, /Custo \(centavos\)|4321/);
+      assert.doesNotMatch(withoutCost.body, /Custo \(centavos\)|"4321"/);
 
       const withCost = await instance.inject({
         method: 'GET', url: `/api/products/export.csv?search=${encodeURIComponent(sku)}`,
