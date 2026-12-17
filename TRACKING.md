@@ -2868,4 +2868,9 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 
 ## Guard CSP · proxy web · 2026-12-17
 - [x] Smoke existente reforçado para exigir diretivas completas de CSP, inclusive `img-src` e `media-src` com `blob:`, em rotas root/API/upload. Uso de `URL.createObjectURL` confirmado no frontend.
-- [ ] Aguardar CI do commit; validação do container não substitui read-back edge/origin pós-deploy. Nenhum teste local nem alteração no servidor.
+- [x] CI push `50150225669` e PR `50150240153` do commit `f1fb04c` passaram 5/5 jobs cada. A validação do container não substitui read-back edge/origin pós-deploy. Nenhum teste local nem alteração no servidor.
+
+
+## Read-back CI CSP · 2026-12-17
+- [x] Commit `f1fb04c` passou 5/5 jobs no push (`50150225669`) e no PR (`50150240153`).
+- [ ] Deploy Customer, divergência de CSP/HSTS pública, GATE-03/04 e demais gates seguem abertos; host não alterado.

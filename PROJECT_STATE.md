@@ -2275,3 +2275,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Reforcei o smoke runtime de `tests/e2e/nginx-proxy-header-smoke.test.mjs`: agora verifica todas as diretivas CSP configuradas, incluindo `blob:` usado por previews/downloads, em root, API e rotas especiais. Evidência motivadora: resposta pública antiga ainda serve CSP diferente da candidata.
 - Nenhum teste foi executado localmente; CI disparada após push verifica a alteração. Isso não prova cabeçalhos do deploy remoto. Nenhuma mudança de servidor.
+
+
+## Read-back do smoke CSP · 2026-12-17
+
+- O commit `f1fb04c` reforçou asserções de CSP do Nginx; CI push `50150225669` e PR `50150240153` passaram 5/5 jobs cada, incluindo backend/PostgreSQL, frontend, Compose, secret scan e imagens/SBOM.
+- O smoke valida o container candidato. Produção ainda serve Evaluation e CSP antiga; exige novo read-back edge/origin após o deploy. Sem execução de testes local ou alteração remota.
