@@ -442,3 +442,8 @@ Revisão focal de criação, edição, leitura do cartão, persistência e hist�
 ### Produtos · revalidação de grants em transações · 2026-12-17
 
 As rotas transacionais não relacionadas a arquivos em `backend/src/products.ts` agora usam `withProductAccess`: lock compartilhado, principal/grants atuais e validação de todos os grants do handler dentro da transação tenant-scoped, mantendo o lock até commit. Campos de custo/estoque e o teto derivado do perfil usam o principal atualizado. Rotas de arquivos mantêm `lockAndReloadFileAccess`. Código `8a6bb39`; CI push `50099152879` passou 5/5. Parecer `docs/readiness/2026-12-17-product-auth-revalidation/reports/PRODUCT-AUTH-REVALIDATION.md`. Sem teste dedicado de interleaving; isso fecha apenas a corrida de revogação no recorte de produtos, não a revisão semântica global de 262 handlers. `semantic_authorization_reviewed:false` permanece; PRD-09–12 e primeiro cliente seguem abertos.
+
+
+### CTT-21 · leitura sensível da caixa de notificações · 2026-12-17
+
+`GET /api/notifications` agora recarrega usuário/perfil/grants/`contact_view` sob o lock compartilhado dentro de `withTenant`; revogação de `contact.read` ou `contact.sensitive.read` durante o scheduler impede que a consulta use o principal antigo. Sem acesso sensível a resposta permanece vazia. O filtro segue limitado a tenant/destinatário. Parecer `docs/readiness/2026-12-17-notification-read-authorization/reports/NOTIFICATION-INBOX-AUTH-REVIEW.md`; código `2d653a2`, CI push/PR `50103792083`/`50103806033` passou 5/5. Sem teste dedicado de interleaving. CTT-21/PRM-R5 e `semantic_authorization_reviewed:false` permanecem.
