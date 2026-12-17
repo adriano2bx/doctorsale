@@ -12,7 +12,7 @@ import { PERMISSIONS } from '../src/permissions.ts';
 
 const ORIGIN = 'http://127.0.0.1:18080';
 const CFG: AppConfig = {
-  env: 'development', port: 3000, publicOrigin: ORIGIN, cookieSecure: false, sessionTtlHours: 8,
+  env: 'development', deploymentMode: 'customer', port: 3000, publicOrigin: ORIGIN, cookieSecure: false, sessionTtlHours: 8,
   simulatedChannel: false,
   db: { host: 'db', port: 5432, database: 'doctorsale', user: 'doctorsale_app', password: 'nao-usado' },
 };
@@ -234,9 +234,9 @@ const WRITE = /^\s*(INSERT|UPDATE|DELETE)\b/i;
 const writesOf = (calls: Call[]) => calls.filter((c) => WRITE.test(c.sql));
 const quiet = () => new Writable({ write(_c, _e, cb) { cb(); } });
 
-async function send(w: World, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) {
+async function send(w: World, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown, cfg: AppConfig = CFG) {
   const { pool, calls } = fakeDb(w);
-  const app = buildApp(CFG, pool, 'x', 'nao-usado', quiet());
+  const app = buildApp(cfg, pool, 'x', 'nao-usado', quiet());
   try {
     const res = await app.inject({ method, url, headers: { origin: ORIGIN, cookie: `ds_session=${TOKEN}` }, payload: body as object });
     let json: Record<string, unknown> | null = null;
@@ -807,4 +807,22 @@ test('fila de conversas pendentes revalida conv.view e escopo antes de ler conta
     'a lista deve serializar com alteração de grants e escopos');
   assert.ok(!result.calls.some((call) => call.sql.includes('FROM public.conversations c')),
     'a fila não deve consultar conversas/contatos após revogação');
+});
+
+test('métricas DSP revalidam dsp.report sob lock antes de agregar campanhas', async () => {
+  const reporter: Profile = {
+    ...AGENT, id: P_NEW, name: 'Leitor de métricas DSP', permissions: ['dsp.report'],
+  };
+  const w = world(reporter, {
+    profiles: [MASTER, MANAGER, AGENT, OPS, CLOSE_ONLY, BULK_CLOSE_ONLY, QUEUE_CLOSE_ONLY, WIDE_CONTACT, reporter],
+    actorPermissionsAfterAccessLock: [],
+  });
+
+  const evaluationConfig = { ...CFG, deploymentMode: 'evaluation' as const };
+  const result = await send(w, 'GET', '/api/dsp/metrics/by-channel', undefined, evaluationConfig);
+  assert.equal(result.status, 403, 'as métricas devem negar após revogação concorrente');
+  assert.ok(result.calls.some((call) => call.sql.includes("pg_advisory_xact_lock_shared(hashtextextended('doctorsale:access-users:'")),
+    'a agregação deve serializar com a revogação de grants');
+  assert.ok(!result.calls.some((call) => call.sql.includes('public.dsp_campaigns') || call.sql.includes('public.dsp_campaign_events')),
+    'campanhas não devem ser agregadas depois da revogação');
 });
