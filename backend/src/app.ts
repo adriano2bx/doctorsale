@@ -835,9 +835,10 @@ export function buildApp(
     const p = await requireAuth(req);
     need(p, 'conv.message');
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.message']);
       const state = (await c.query(
-        'SELECT availability,pause_reason,pause_started_at,last_received_at FROM public.agent_presence WHERE user_id=$1',
-        [p.userId],
+        'SELECT availability,pause_reason,pause_started_at,last_received_at FROM public.agent_presence WHERE organization_id=$1 AND user_id=$2',
+        [current.orgId, current.userId],
       )).rows[0];
       return state ?? { availability: 'offline', pause_reason: null, pause_started_at: null, last_received_at: null };
     });
@@ -850,6 +851,7 @@ export function buildApp(
     if (b.availability !== 'available' && b.availability !== 'paused') bad('Status inválido');
     const reason = b.availability === 'paused' ? text(b, 'pauseReason', 3, 80) ?? '' : null;
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadCurrentAccess(c, p, ['conv.message']);
       const row = (await c.query(
         `INSERT INTO public.agent_presence (organization_id,user_id,availability,pause_reason,pause_started_at)
          VALUES ($1,$2,$3,$4,CASE WHEN $3='paused' THEN now() ELSE NULL END)
@@ -857,9 +859,9 @@ export function buildApp(
            SET availability=EXCLUDED.availability,pause_reason=EXCLUDED.pause_reason,
                pause_started_at=EXCLUDED.pause_started_at,updated_at=now()
          RETURNING availability,pause_reason,pause_started_at,last_received_at`,
-        [p.orgId, p.userId, b.availability, reason],
+        [current.orgId, current.userId, b.availability, reason],
       )).rows[0];
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'agent_presence_changed', objectType: 'user', objectId: p.userId,
+      await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'agent_presence_changed', objectType: 'user', objectId: current.userId,
         detail: { status: String(b.availability) } });
       return row;
     });

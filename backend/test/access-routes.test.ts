@@ -46,6 +46,7 @@ interface Profile { id: string; name: string; isMaster: boolean; active: boolean
 interface Group { channels: string[]; queues: string[]; members: string[]; isEquipe?: boolean }
 interface World {
   actorProfileId: string;
+  actorPermissionsAfterAccessLock?: string[];
   /** Escopo efetivo do ator (vínculos diretos e por grupo ativo), como loadUserAccess devolve. */
   actorChannels: string[];
   actorQueues: string[];
@@ -108,7 +109,7 @@ const TABLE_KEYS = (w: World, table: string): string[] => {
   return [];
 };
 
-function respond(w: World, sql: string, v: unknown[]): Row[] {
+function respond(w: World, sql: string, v: unknown[], accessLockTaken: boolean): Row[] {
   if (sql.includes('session_resolve')) return [{ session_id: SESSION_ID, org_id: ORG_ID, user_id: ACTOR_ID }];
   if (sql.includes('SELECT u.id, pr.is_master') && sql.includes('FROM public.users u JOIN public.access_profiles pr')) {
     if (v[0] === ACTOR_ID) return [{ id: ACTOR_ID, is_master: prof(w, w.actorProfileId).isMaster }];
@@ -122,10 +123,12 @@ function respond(w: World, sql: string, v: unknown[]): Row[] {
       is_master: p.isMaster, profile_active: p.active, conversation_view: p.view, contact_view: p.contactView }];
   }
   if (sql.includes('SELECT permission FROM public.access_profile_permissions WHERE profile_id')) {
-    return prof(w, v[0]).permissions.map((permission) => ({ permission }));
+    const permissions = accessLockTaken ? w.actorPermissionsAfterAccessLock ?? prof(w, v[0]).permissions : prof(w, v[0]).permissions;
+    return permissions.map((permission) => ({ permission }));
   }
   if (sql.includes('SELECT permission::text AS permission FROM public.access_profile_permissions WHERE profile_id')) {
-    return prof(w, v[0]).permissions.map((permission) => ({ permission }));
+    const permissions = accessLockTaken ? w.actorPermissionsAfterAccessLock ?? prof(w, v[0]).permissions : prof(w, v[0]).permissions;
+    return permissions.map((permission) => ({ permission }));
   }
   if (sql.includes('FROM public.access_profiles pr WHERE pr.id = $1 FOR UPDATE')) {
     const p = prof(w, v[0]);
@@ -215,9 +218,11 @@ function respond(w: World, sql: string, v: unknown[]): Row[] {
 
 function fakeDb(w: World) {
   const calls: Call[] = [];
+  let accessLockTaken = false;
   const run = async (sql: string, values: unknown[] = []) => {
     calls.push({ sql, values });
-    const rows = respond(w, sql, values);
+    if (sql.includes("pg_advisory_xact_lock_shared(hashtextextended('doctorsale:access-users:'")) accessLockTaken = true;
+    const rows = respond(w, sql, values, accessLockTaken);
     return { rows, rowCount: rows.length };
   };
   const client = { query: run, release() {} };
@@ -676,4 +681,28 @@ test('PRM-R1/R2: opções de recurso na administração respeitam os grants view
   const queueGrant = await send(world(queueWide, { profiles: [MASTER, queueWide, AGENT, OPS, CLOSE_ONLY, BULK_CLOSE_ONLY, QUEUE_CLOSE_ONLY, WIDE_CONTACT] }), 'GET', '/api/access/resources');
   assert.deepEqual(queueGrant.json?.channels, [{ id: CH_A, name: 'Canal sintético' }]);
   assert.deepEqual(queueGrant.json?.queues, [Q_A, Q_B].map((id) => ({ id, name: 'Fila sintética', channelId: CH_A })));
+});
+
+test('presença revalida conv.message e não lê nem grava após revogação concorrente', async () => {
+  const presenceAgent: Profile = {
+    ...AGENT, id: P_NEW, name: 'Agente de presença', permissions: ['conv.message'],
+  };
+  const initial = world(presenceAgent, {
+    profiles: [MASTER, MANAGER, AGENT, OPS, CLOSE_ONLY, BULK_CLOSE_ONLY, QUEUE_CLOSE_ONLY, WIDE_CONTACT, presenceAgent],
+    actorPermissionsAfterAccessLock: [],
+  });
+
+  const read = await send(initial, 'GET', '/api/me/presence');
+  assert.equal(read.status, 403);
+  assert.ok(read.calls.some((call) => call.sql.includes("pg_advisory_xact_lock_shared(hashtextextended('doctorsale:access-users:'")),
+    'a leitura deve serializar com a revogação de grants');
+  assert.ok(!read.calls.some((call) => call.sql.includes('FROM public.agent_presence')),
+    'a presença não deve ser consultada depois da revogação');
+
+  const write = await send(initial, 'PUT', '/api/me/presence', { availability: 'available' });
+  assert.equal(write.status, 403);
+  assert.ok(write.calls.some((call) => call.sql.includes("pg_advisory_xact_lock_shared(hashtextextended('doctorsale:access-users:'")),
+    'a mutação deve serializar com a revogação de grants');
+  assert.ok(!write.calls.some((call) => call.sql.includes('INSERT INTO public.agent_presence')),
+    'a presença não deve ser alterada depois da revogação');
 });
