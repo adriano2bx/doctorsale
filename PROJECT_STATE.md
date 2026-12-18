@@ -2282,6 +2282,12 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 - O commit `f1fb04c` reforçou asserções de CSP do Nginx; CI push `50150225669` e PR `50150240153` passaram 5/5 jobs cada, incluindo backend/PostgreSQL, frontend, Compose, secret scan e imagens/SBOM.
 - O smoke valida o container candidato. Produção ainda serve Evaluation e CSP antiga; exige novo read-back edge/origin após o deploy. Sem execução de testes local ou alteração remota.
 
+## Conversão in-place Evaluation → Customer · 2026-12-18
+
+- Direção confirmou que não haverá instalação, banco ou volumes separados. Foi implementada no serviço `migrate` uma conversão única e explicitamente confirmada da organização reservada, preservando o banco, o tipo organizacional, o hash de senha e os catálogos padrão; sessões antigas são revogadas.
+- A conversão recusa atomicamente múltiplas organizações/usuários, conflito de identidade ou qualquer registro operacional fora do bootstrap e catálogos de sistema. Não apaga registros automaticamente; a recusa lista somente tabelas e contagens para revisão.
+- Typecheck backend, 4 testes focais e guardas Compose passaram. Ainda não está na `main` nem publicada; deploy/read-back no EasyPanel permanece com o usuário. Nenhuma alteração no servidor, banco, projeto ou volumes.
+
 ## Merge da candidata de prontidão na main · 2026-12-18
 
 - PR #1 foi integrada à `main` por merge commit `93581024b218bd85fa3071cb85d5d001094e132b`; read-back confirma o commit como HEAD de `origin/main`. CI de push `50150891659` e PR `50150912444` passou 5/5 jobs cada.

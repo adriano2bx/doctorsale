@@ -18,6 +18,7 @@ import { Writable } from 'node:stream';
 import pg from 'pg';
 import { bootstrapAndMigrate } from '../src/migrate.ts';
 import { latestMigrationVersion } from '../src/migrations.ts';
+import { CUSTOMER_PROMOTION_CONFIRM, promoteEvaluationTenant } from '../src/customer-promotion.ts';
 import { buildApp } from '../src/app.ts';
 import { assertPublicOrigin, type AppConfig } from '../src/config.ts';
 import {
@@ -311,6 +312,44 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
       assert.deepEqual(createdUser, { full_name: adminName });
     } finally {
       await c.end();
+    }
+  });
+
+  it('converte no mesmo banco o tenant antigo e preserva a credencial do Master', async () => {
+    const db = await freshDb('promotion');
+    assert.equal(await runInitialMasterBootstrap(input(db)), 'created');
+    const migrator = new pg.Client({
+      host: adminUrl.hostname,
+      port: Number(adminUrl.port || 5432),
+      database: db.database,
+      user: 'doctorsale_migrator',
+      password: MIGRATOR_PASSWORD,
+    });
+    await migrator.connect();
+    try {
+      const before = (await migrator.query<{ password_hash: string }>('SELECT password_hash FROM public.users')).rows[0];
+      const session = randomBytes(32).toString('hex');
+      await migrator.query(
+        'INSERT INTO public.sessions (organization_id, user_id, token_hash, expires_at) SELECT organization_id, id, $1, now() + interval \'1 hour\' FROM public.users',
+        [session],
+      );
+      const config = {
+        confirm: CUSTOMER_PROMOTION_CONFIRM,
+        slug: `cliente-${TAG}`,
+        name: `Cliente Sintético ${TAG}`,
+        orgType: 'saude',
+        adminEmail: `master.customer.${TAG}@cliente.example.test`,
+        adminName: `Administrador Sintético ${TAG}`,
+      };
+      assert.deepEqual(await promoteEvaluationTenant(migrator, config), { state: 'promoted', revokedSessions: 1 });
+      const org = (await migrator.query('SELECT slug, name, org_type FROM public.organizations')).rows[0];
+      assert.deepEqual(org, { slug: config.slug, name: config.name, org_type: 'saude' });
+      const user = (await migrator.query('SELECT email_norm, full_name, password_hash FROM public.users')).rows[0];
+      assert.deepEqual(user, { email_norm: config.adminEmail, full_name: config.adminName, password_hash: before.password_hash });
+      assert.equal(Number((await migrator.query('SELECT count(*)::int AS n FROM public.sessions')).rows[0].n), 0);
+      assert.deepEqual(await promoteEvaluationTenant(migrator, config), { state: 'already_promoted', revokedSessions: 0 });
+    } finally {
+      await migrator.end();
     }
   });
 
