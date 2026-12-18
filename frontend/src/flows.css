@@ -5,6 +5,7 @@
 .fl-head p { margin-top: 4px; }
 /* Título com ícone do shell, no mesmo padrão de page-header de Configurações, Disparos e Dashboards. */
 .fl-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+@media (max-width: 760px) { .fl-title { align-items: flex-start; } }
 .fl-head-actions { display: flex; gap: 8px; align-items: center; }
 .fl-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .fl-tabs .qt { border-color: var(--border); background: var(--surface); }

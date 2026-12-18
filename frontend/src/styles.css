@@ -1054,6 +1054,12 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
   .sb-tip { display: none; }
   .sb.min .nav-t { display: flex; }
   .sb.min .nav { gap: 8px; }
+  /* Títulos de página como no page-h do mockup (align-items:flex-start): o ícone acompanha o h1 quando a descrição quebra. */
+  .dsp-head, .prd-header, .cfg-page-head { align-items: flex-start; }
+}
+/* Faixa muito estreita: a marca "D" permanece e só o nome por extenso sai (como no menu compacto do mockup), para o item ativo caber inteiro. */
+@media (max-width: 420px) {
+  .sb .brand, .sb.min .brand { display: none; }
 }
 
 /* Atendimento sem conversa selecionada: duas colunas; contexto da sessão recolhido sob o estado ocioso. */
@@ -1088,13 +1094,17 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
 }
 
 /* Configurações: status em texto curto no lugar de pontos coloridos sem legenda; itens desabilitados legíveis. */
-.cfg-status { flex: none; height: 18px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 10px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; background: var(--surface-3); color: var(--muted); }
+.cfg-status { flex: none; min-height: 18px; max-width: 100%; padding: 1px 6px; line-height: 1.4; border-radius: 999px; display: inline-flex; align-items: center; font-size: 10px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; background: var(--surface-3); color: var(--muted); }
 .cfg-status.partial { background: var(--warn-soft); color: var(--warn); }
 .cfg-status.denied { background: var(--surface-3); color: var(--text-2); }
 .cfg-status.menu { background: var(--primary-soft); color: var(--primary-ink); }
 /* Itens sem seção aqui ou sem permissão: aria-disabled (continuam focáveis para leitura do motivo). */
 .cfg-item[aria-disabled="true"] .ic { opacity: .65; }
 .cfg-item { flex-wrap: wrap; }
+/* Zoom de texto: o rótulo mantém largura mínima proporcional à fonte (em) e o selo desce para a linha de baixo em vez de esmagá-lo. */
+.cfg-item .cfg-label { flex: 1 1 0%; min-width: min(7em, 100%); }
+/* ≤900 px o menu vira linha de itens do tamanho do conteúdo: o rótulo não precisa de mínimo e o selo segue ao lado. */
+@media (max-width: 900px) { .cfg-item .cfg-label { flex: 0 1 auto; min-width: 0; } }
 .cfg-item:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 /* Detalhe do status: linha secundária visível ao focar pelo teclado, apontar, tocar ou na seção ativa. */
 .cfg-detail { display: none; flex-basis: 100%; padding-left: 24px; color: var(--muted); font-size: 11.5px; font-weight: 400; line-height: 1.4; }
@@ -1103,6 +1113,8 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
 .cfg-item.active .cfg-detail { color: var(--primary-ink); }
 .cfg-legend { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 3px; padding: 4px 12px 6px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .cfg-legend li { display: flex; align-items: center; gap: 6px; }
+/* Legenda com zoom de texto: o significado desce para baixo do selo em vez de virar uma coluna de uma palavra que vaza do menu. */
+.cfg-legend li { flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .cfg-detail { padding-left: 0; } .cfg-legend { width: 100%; } }
 
 /* Produtos e Serviços: abas com ícones do shell. */

@@ -208,6 +208,18 @@ export function Sidebar({ active, onSelect, collapsed, onToggle, chat, can, orgT
     return () => document.removeEventListener('keydown', onKey);
   }, [tip]);
   useEffect(() => () => cancelHide(), []);
+  // Faixa horizontal: o item ativo fica inteiro na área visível da faixa (rolagem só da lista, sem mover a página).
+  const listRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!horizontal || !list) return;
+    const item = list.querySelector<HTMLElement>('.nav.active');
+    if (!item) return;
+    const lr = list.getBoundingClientRect();
+    const ir = item.getBoundingClientRect();
+    if (ir.left < lr.left) list.scrollLeft -= lr.left - ir.left + 6;
+    else if (ir.right > lr.right) list.scrollLeft += ir.right - lr.right + 6;
+  }, [active, horizontal]);
   const showFloatingTip = collapsed && !horizontal && tip;
   return (
     <aside className={collapsed ? 'sb min' : 'sb'} aria-label="Menu lateral">
@@ -221,7 +233,8 @@ export function Sidebar({ active, onSelect, collapsed, onToggle, chat, can, orgT
           <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={16} />
         </button>
       </div>
-      <nav className="nav-list" aria-label="Módulos">
+      {/* Rolar a lista fecha o rótulo flutuante, que tem posição fixa e deixaria de corresponder ao item. */}
+      <nav className="nav-list" aria-label="Módulos" ref={listRef} onScroll={tip ? hideTip : undefined}>
         {MODULES.filter((m) => m.key !== 'dashboards' || orgType === 'negocios' && can('dashboard.view') && ['dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view'].some((permission) => can(permission))).map((m) => {
           const isActive = m.key === active;
           const blocked = !!m.requires && !can(m.requires);
