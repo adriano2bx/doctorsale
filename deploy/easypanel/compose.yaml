@@ -81,6 +81,13 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       DB_MIGRATOR_PASSWORD_FILE: /run/secrets/db_migrator_password
       DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+      # Conversão única in-place do bootstrap Evaluation anterior. Todos vazios no deploy normal.
+      DOCTORSALE_CUSTOMER_PROMOTION_CONFIRM: ${DOCTORSALE_CUSTOMER_PROMOTION_CONFIRM:-}
+      DOCTORSALE_CUSTOMER_ORG_SLUG: ${DOCTORSALE_CUSTOMER_ORG_SLUG:-}
+      DOCTORSALE_CUSTOMER_ORG_NAME: ${DOCTORSALE_CUSTOMER_ORG_NAME:-}
+      DOCTORSALE_CUSTOMER_ORG_TYPE: ${DOCTORSALE_CUSTOMER_ORG_TYPE:-}
+      DOCTORSALE_CUSTOMER_ADMIN_EMAIL: ${DOCTORSALE_CUSTOMER_ADMIN_EMAIL:-}
+      DOCTORSALE_CUSTOMER_ADMIN_NAME: ${DOCTORSALE_CUSTOMER_ADMIN_NAME:-}
     command:
       - sh
       - -c

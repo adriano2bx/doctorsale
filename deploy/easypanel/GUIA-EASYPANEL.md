@@ -28,7 +28,7 @@ O Compose de MVP local (`compose.yaml` na raiz) é um fluxo separado e não deve
 
 Os nomes de telas abaixo podem variar conforme a versão do EasyPanel. Estes passos **não foram executados nem verificados** no painel nesta entrega.
 
-1. Crie um projeto EasyPanel com nome exclusivo para o cliente. Não reutilize o projeto/volume PostgreSQL de avaliação.
+1. Para uma instalação nova, crie um projeto EasyPanel com nome exclusivo para o cliente. Para converter a instalação Evaluation que já existe, mantenha o projeto e os volumes atuais e siga a seção 9.2; não crie uma segunda instalação.
 2. Crie um serviço do tipo **Compose** com origem **Git**:
    - URL pública do repositório `https://github.com/adriano2bx/doctorsale.git` e o branch/SHA aprovado para a finalidade escolhida; a branch candidata ainda não é um release aprovado para go-live;
    - **Build Path: `/`** (raiz do repositório; no EasyPanel ele é a raiz do projeto Compose);
@@ -49,7 +49,7 @@ Valores fixados no `compose.yaml` (não precisam ser preenchidos e não devem se
 | `NODE_ENV` (api, migrate, bootstrap-admin) | `production` | Cookies `Secure`, validação de origem HTTPS e recusa de seed. |
 | `SIMULATED_CHANNEL` (api) | `0` | Canal simulado desabilitado. O código recusa canal simulado em produção. |
 
-O Compose EasyPanel fixa `DOCTORSALE_DEPLOYMENT_MODE=customer` na API, `DOCTORSALE_BOOTSTRAP_MODE=customer` no bootstrap e `DOCTORSALE_WEB_MODE=customer` no build estático web. Um valor `DOCTORSALE_DEPLOYMENT_MODE=evaluation` adicionado apenas ao Environment não muda o Compose base. Confira o Compose mesclado e qualquer `docker-compose.override.yml` gerado pelo painel: os modos da API/bootstrap/web e as imagens devem permanecer `customer`. A API falha fechada se o banco contiver a organização sintética reservada `doctorsale-avaliacao`. O CI continua construindo Evaluation separadamente para QA; esse bundle não deve ser publicado pelo Compose EasyPanel. Customer não comprova prontidão, dados corretos ou integrações.
+O Compose EasyPanel fixa `DOCTORSALE_DEPLOYMENT_MODE=customer` na API, `DOCTORSALE_BOOTSTRAP_MODE=customer` no bootstrap e `DOCTORSALE_WEB_MODE=customer` no build estático web. Um valor `DOCTORSALE_DEPLOYMENT_MODE=evaluation` adicionado apenas ao Environment não muda o Compose base. Confira o Compose mesclado e qualquer `docker-compose.override.yml` gerado pelo painel: os modos da API/bootstrap/web e as imagens devem permanecer `customer`. A API continua recusando a organização reservada `doctorsale-avaliacao`; em uma instalação antiga que já usa esse banco, aplique a conversão in-place da seção 9.2 antes de iniciar a API. O CI continua construindo Evaluation separadamente para QA; esse bundle não deve ser publicado pelo Compose EasyPanel. Customer não comprova prontidão, dados corretos ou integrações.
 
 **Como preencher.** O `deploy/easypanel/.env.example` não é lido pelo Compose nem importado pelo EasyPanel neste pacote: ele serve apenas como lista de nomes. O Compose precisa receber as variáveis de interpolação no processo que executa `docker compose`; uma variável guardada em um cofre interno do painel não necessariamente chega a esse processo. As chaves declaradas em `secrets.*.environment` também dependem de a variável existir no ambiente do Compose. Portanto, não considere o valor salvo na UI como prova: valide a configuração renderizada e os logs de startup em projeto isolado antes de qualquer uso com cliente. Nunca copie os valores para logs, tickets ou chat.
 
@@ -203,7 +203,32 @@ O endpoint real `POST /api/auth/login` foi exercitado por teste focal com `build
 
 Se o job rodar de novo com a conta já criada, ele sai com código `0` e `bootstrap_skipped`, sem efeito. Por isso o passo 6 e o passo 7 são obrigatórios depois do sucesso, mesmo que o job seja inofensivo em reexecução.
 
-### 9.2 Recuperação break-glass de uma conta Master existente
+### 9.2 Conversão in-place do bootstrap Evaluation antigo
+
+Use somente na instalação existente que falha com `Organização reservada de avaliação encontrada`. Mantém o mesmo projeto EasyPanel, banco, volume `pgdata` e volume `product_files`; não crie outro projeto e não remova volumes. A conversão preserva o hash de senha do Master, atualiza slug/nome da organização e identidade do Master, revoga as sessões e registra auditoria. O `org_type` existente é imutável e precisa coincidir com o valor informado.
+
+O job recusa a conversão se houver mais organizações/usuários que o bootstrap inicial, se existir conflito de slug/e-mail, ou se detectar registros nas tabelas operacionais do tenant. Nessa recusa, a transação é revertida e os logs mostram somente nomes de tabelas e contagens, sem conteúdo pessoal. Não remova a guarda Customer para contornar essa validação. O código não apaga dados; registros encontrados precisam ser revisados e tratados antes de repetir.
+
+1. No serviço Compose **existente**, preserve o projeto e os volumes. Remova `COMPOSE_PROFILES=bootstrap` para que o job de bootstrap não rode neste deploy. Confirme que a imagem é Customer e que o serviço `migrate` usa o código que contém `customerPromotion`.
+2. Na aba Environment, defina uma única vez:
+
+   | Variável | Valor deste tenant |
+   |---|---|
+   | `DOCTORSALE_CUSTOMER_PROMOTION_CONFIRM` | `PROMOTE_EXISTING_EVALUATION_TO_CUSTOMER` |
+   | `DOCTORSALE_CUSTOMER_ORG_SLUG` | `doctorsale` |
+   | `DOCTORSALE_CUSTOMER_ORG_NAME` | `DoctorSale` |
+   | `DOCTORSALE_CUSTOMER_ORG_TYPE` | `saude` (tipo atual; a conversão não muda classificação) |
+   | `DOCTORSALE_CUSTOMER_ADMIN_EMAIL` | e-mail real de login do Master atual |
+   | `DOCTORSALE_CUSTOMER_ADMIN_NAME` | nome real do Master autorizado |
+
+   Esses valores identificam a organização e o administrador; não são segredos. Não coloque senha nesta etapa. A senha atual é preservada.
+3. Faça deploy. O log de `migrate` deve terminar com `customerPromotion.state="promoted"`; `migrate` recusa atomicamente caso as precondições não sejam atendidas. O serviço `bootstrap-admin` pode aparecer por causa do perfil antigo, mas deve registrar `bootstrap_skipped` porque o Master existente foi preservado.
+4. Confira que `api` e `web` ficam saudáveis. Tente o login com o slug `doctorsale`, o e-mail configurado e a senha atual. A conversão revoga sessões anteriores.
+5. Depois do sucesso, remova `DOCTORSALE_CUSTOMER_PROMOTION_CONFIRM` e os cinco campos `DOCTORSALE_CUSTOMER_*` da aba Environment; remova também o perfil `bootstrap` e seus campos, se já não forem necessários. Faça um deploy normal e leia os logs de volta para confirmar `customerPromotion.state="not_requested"`.
+
+Se a conta atual não autenticar depois da conversão, use o fluxo break-glass da seção 9.3; não repita a promoção nem apague o volume.
+
+### 9.3 Recuperação break-glass de uma conta Master existente
 
 Este procedimento é uma ferramenta operacional de último recurso, não um fluxo de rotina nem uma troca de senha pela interface. O job `reset-master-password` fica ausente no deploy normal e só é renderizado com `COMPOSE_PROFILES=account-recovery`. Ele aceita somente uma conta `Master` ativa identificada por e-mail exato e inequívoco, incrementa a versão da credencial, revoga todas as sessões daquela conta e registra `master_password_reset` sem e-mail ou senha. O campo de auditoria `by` recebe o identificador do operador informado no painel; ele é uma referência declarada, não uma autenticação independente do operador. Senhas novas são armazenadas com Argon2id; hashes scrypt legados continuam verificáveis.
 

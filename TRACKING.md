@@ -2875,6 +2875,11 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Commit `f1fb04c` passou 5/5 jobs no push (`50150225669`) e no PR (`50150240153`).
 - [ ] Deploy Customer, divergência de CSP/HSTS pública, GATE-03/04 e demais gates seguem abertos; host não alterado.
 
+## Conversão in-place do tenant antigo · 2026-12-18
+- [x] Implementado caminho opt-in no serviço `migrate`, mesma instalação/banco/volumes; preserva hash do Master e catálogos, atualiza identidade, revoga sessões e registra auditoria.
+- [x] Typecheck, 4 testes focais e guardas Compose passaram; `git diff --check` limpo.
+- [ ] PR/CI e merge pendentes. Conversão/deploy ainda não executados no EasyPanel; servidor e volumes intactos.
+
 ## Merge na main · 2026-12-18
 - [x] PR #1 integrada; merge `93581024b218bd85fa3071cb85d5d001094e132b` confirmado em `origin/main`.
 - [x] CI push/PR `50150891659`/`50150912444`: 5/5 jobs em cada workflow.

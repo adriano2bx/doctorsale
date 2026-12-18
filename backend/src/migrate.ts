@@ -8,9 +8,15 @@
 import pg from 'pg';
 import { readSecretFile } from './config.js';
 import { listMigrations } from './migrations.js';
+import { promoteEvaluationTenant } from './customer-promotion.js';
 
 const MIGRATOR = 'doctorsale_migrator';
 const APP = 'doctorsale_app';
+
+export interface BootstrapAndMigrateResult {
+  applied: string[];
+  customerPromotion: Awaited<ReturnType<typeof promoteEvaluationTenant>>;
+}
 
 function required(name: string): string {
   const v = process.env[name];
@@ -18,7 +24,7 @@ function required(name: string): string {
   return v;
 }
 
-export async function bootstrapAndMigrate(): Promise<string[]> {
+export async function bootstrapAndMigrate(): Promise<BootstrapAndMigrateResult> {
   const host = required('DB_HOST');
   const port = Number(process.env.DB_PORT ?? 5432);
   const database = required('DB_NAME');
@@ -78,17 +84,25 @@ export async function bootstrapAndMigrate(): Promise<string[]> {
         throw new Error(`Falha na migração ${m.version}: ${(err as Error).message}`);
       }
     }
+    const customerPromotion = await promoteEvaluationTenant(migrator, {
+      confirm: process.env.DOCTORSALE_CUSTOMER_PROMOTION_CONFIRM,
+      slug: process.env.DOCTORSALE_CUSTOMER_ORG_SLUG,
+      name: process.env.DOCTORSALE_CUSTOMER_ORG_NAME,
+      orgType: process.env.DOCTORSALE_CUSTOMER_ORG_TYPE,
+      adminEmail: process.env.DOCTORSALE_CUSTOMER_ADMIN_EMAIL,
+      adminName: process.env.DOCTORSALE_CUSTOMER_ADMIN_NAME,
+    });
     await migrator.query('SELECT pg_advisory_unlock(70110001)');
+    return { applied, customerPromotion };
   } finally {
     await migrator.end();
   }
-  return applied;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   bootstrapAndMigrate()
-    .then((applied) => {
-      console.log(JSON.stringify({ event: 'migrate_ok', applied }));
+    .then(({ applied, customerPromotion }) => {
+      console.log(JSON.stringify({ event: 'migrate_ok', applied, customerPromotion }));
     })
     .catch((err: Error) => {
       console.error(JSON.stringify({ event: 'migrate_failed', message: err.message }));
