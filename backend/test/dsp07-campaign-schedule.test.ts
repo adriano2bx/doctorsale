@@ -16,7 +16,7 @@ import { hashPassword } from '../src/security.js';
 
 const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
 const cfg: AppConfig = {
-  env: 'development', port: 3000, publicOrigin: 'http://127.0.0.1:18090',
+  env: 'development', deploymentMode: 'evaluation', port: 3000, publicOrigin: 'http://127.0.0.1:18090',
   cookieSecure: false, sessionTtlHours: 8, simulatedChannel: false,
   loginThrottleKey: Buffer.alloc(32, 7),
   db: { host: 'db', port: 5432, database: 'doctorsale', user: 'postgres', password: 'qa-only' },

@@ -14,7 +14,7 @@
 ## Desvios justificados
 | Item | Plano | Implementado | Motivo |
 |---|---|---|---|
-| Hash de senha | argon2id | scrypt (`node:crypto`, N=16384) | argon2 exige dependência nativa; scrypt é da biblioteca padrão. Migrar para argon2id é tarefa de produção. |
+| Hash de senha (histórico local) | argon2id | scrypt (`node:crypto`, N=16384) | Decisão provisória de implementação local para evitar dependência nativa. A direção técnica de 2026-12-12 definiu Argon2id para produção; migration 0059 migra scrypt após login válido e mantém verificação legada até a atualização da conta. |
 | Auditoria | Tabela somente anexar | Tabela sem RLS; runtime só tem `INSERT` | Auditoria precisa gravar antes de existir contexto de organização (falha de login com organização desconhecida). |
 | Container `web` | `read_only` | Sem `read_only`; mantém usuário 101, `cap_drop: ALL` e `no-new-privileges` | A imagem nginx cria diretórios de cache na inicialização. Temporários ficam em `/tmp` (tmpfs). |
 | Perfil | 3 perfis (plano) | Inclui **Supervisão** (`supervisao`) | Sem ele não havia caso de teste em que o perfil enxerga o atendimento mas não vê dados sensíveis. É sugestão ➕ da proposta de configurações, não requisito aprovado. |

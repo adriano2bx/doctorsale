@@ -2,6 +2,7 @@
 // Dados sintéticos apenas. Roda contra a API de um ambiente QA descartável (BASE_URL).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomInt } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { call, login, EMAIL, ORG_A, ORG_B } from './helpers.mjs';
 
@@ -16,8 +17,9 @@ const makeCnpj = (seed) => {
   return `${base}${a}${b}`;
 };
 const UUID_ANY = '00000000-0000-4000-8000-000000000001';
-const CARD_KEYS = ['fullName', 'id', 'jobTitle', 'phone', 'status'];
+const CARD_KEYS = ['fullName', 'id', 'jobTitle', 'phoneMasked', 'status'];
 const ALPHA = 'abcdefghijklmnopqrstuvwxyz';
+const RUN_SUFFIX = randomInt(1000, 10000);
 const letters3 = (n) => ALPHA[Math.floor(n / 676) % 26] + ALPHA[Math.floor(n / 26) % 26] + ALPHA[n % 26];
 
 // Cria N contatos vinculados à empresa. Pares compartilham o nome (desempate por id); telefones são únicos.
@@ -77,12 +79,13 @@ function assertCoverage(items, created) {
 
 // Empresa nova com contatos sintéticos. Cada cenário usa um run próprio para evitar colisões.
 async function scenario(cookie, label, n, seed) {
+  const uniqueSeed = (seed + RUN_SUFFIX) % 10000;
   const company = await call('POST', '/api/companies', { cookie, body: {
-    name: `Empresa CTT23 ${label}`, legalName: `Razão CTT23 ${label} Sintética LTDA`, cnpj: makeCnpj(seed),
+    name: `Empresa CTT23 ${label} ${RUN_SUFFIX}`, legalName: `Razão CTT23 ${label} ${RUN_SUFFIX} Sintética LTDA`, cnpj: makeCnpj(uniqueSeed),
     relationship: 'Cliente', companySize: '10 a 20 funcionários',
   } });
   assert.equal(company.status, 201, company.raw);
-  const run = String(1000 + (seed % 9000)).padStart(4, '0');
+  const run = String(1000 + (uniqueSeed % 9000)).padStart(4, '0');
   const created = await seedContacts(cookie, company.data.id, n, run);
   return { companyId: company.data.id, created, run };
 }
@@ -99,11 +102,12 @@ test('cobertura exata: 0, 3, 100, 101 e 205 contatos, em ordem (lower(nome), id)
     if (n === 101) { assert.equal(pages, 2); assert.equal(card.contacts.length, 100); assert.ok(card.contactsNextCursor); }
     if (n === 205) { assert.equal(pages, 3); assert.equal(card.contacts.length, 100); }
     if (n === 205 || n === 101) assert.equal(card.contactsNextCursor === null, false);
-    // Campos completos da linha: telefone integral (mesmo do cartão de contato) e cargo.
+    // Resumo da empresa mantém o telefone mascarado; o cargo continua visível.
     if (n > 0) {
       const first = items[0];
       const stored = s.created.find((x) => x.id === first.id);
-      assert.equal(first.phone, stored.phone);
+      assert.match(first.phoneMasked, /^\*+\d{2}$/);
+      assert.ok(!JSON.stringify(card).includes(stored.phone));
       assert.equal(first.jobTitle, stored.jobTitle);
       assert.equal(first.status, 'Ativo');
     }
@@ -139,7 +143,7 @@ test('continuação do cartão: 101 contatos → cursor leva ao último, sem dup
   assert.ok(!first.data.contactsNextCursor.includes(s.created[0].phone));
 });
 
-test('erros controlados: cursor ausente/adulterado/de outra empresa, query repetida e tenant cruzado', async () => {
+test('erros controlados: cursor adulterado/de outra empresa, query repetida e tenant cruzado', async () => {
   const a = await login(ORG_A, EMAIL.master);
   const b = await login(ORG_B, EMAIL.qaMaster);
   const s = await scenario(a.cookie, 'erros', 101, 9301);
@@ -156,7 +160,12 @@ test('erros controlados: cursor ausente/adulterado/de outra empresa, query repet
     assert.ok(!r.raw.includes(s.created[0].fullName), `${label}: nome no erro`);
   };
 
-  await badCursor('sem cursor', base);
+  const firstPage = await call('GET', base, { cookie: a.cookie });
+  assert.equal(firstPage.status, 200, firstPage.raw);
+  assert.equal(firstPage.data.items.length, 100);
+  assert.ok(firstPage.data.nextCursor);
+  assert.match(firstPage.data.items[0].phoneMasked, /^\*+\d{2}$/);
+  assert.ok(!JSON.stringify(firstPage.data).includes(s.created[0].phone));
   await badCursor('cursor vazio', `${base}?cursor=`);
   await badCursor('tamanho errado', `${base}?cursor=${good.slice(0, 47)}`);
   await badCursor('caractere inválido', `${base}?cursor=${good.slice(0, 10)}!${good.slice(11)}`);

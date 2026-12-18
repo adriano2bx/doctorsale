@@ -29,7 +29,7 @@ const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
 
 // Parse DATABASE_APP_URL to derive db config
 function parseDbUrl(url: string): { host: string; port: number; database: string; user: string; password: string } {
-  const match = url.match(/postgresql:\/\/([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)/);
+  const match = url.match(/postgres(?:ql)?:\/\/([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)/);
   if (!match) throw new Error('Invalid DATABASE_APP_URL format');
   return {
     user: match[1],
@@ -55,7 +55,7 @@ const UUID_INEXISTENTE = '00000000-0000-4000-8000-000000000055';
 
 // Permissões exatas dos perfis padrão, conforme o corpo de access_create_default_profiles após 0055
 // (Agente, Agente (consulta) e Supervisão). Master contém a lista da função de 0040 mais conv.transfer.
-const AGENTE = ['contact.read', 'contact.sensitive.read', 'contact.write', 'conv.accept', 'conv.close', 'conv.message',
+const AGENTE = ['contact.read', 'contact.write', 'conv.accept', 'conv.close', 'conv.message',
   'conv.simulate', 'conv.transfer', 'conv.view', 'requisition.read', 'requisition.write'];
 const CONSULTA = ['contact.read', 'conv.view', 'requisition.read'];
 const SUPERVISAO = ['contact.read', 'conv.transfer', 'conv.view', 'queues.view_all', 'requisition.read'];
@@ -64,7 +64,7 @@ const MASTER_MINIMO = ['access.manage', 'access.view', 'conv.accept', 'conv.chat
   'requisition.read', 'requisition.write', 'queues.view_all', 'org.view', 'org.manage', 'products.view',
   'products.create', 'products.edit', 'products.inactivate', 'products.stock.view', 'products.stock.adjust',
   'products.categories.manage', 'products.files.manage', 'products.cost.view', 'products.payment.manage',
-  'products.discount.manage', 'products.discount.approve', 'products.export', 'lst.view', 'lst.manage',
+  'products.discount.manage', 'products.discount.approve', 'products.import', 'products.export', 'lst.view', 'lst.manage',
   'lst.publish', 'dsp.view', 'dsp.manage', 'dsp.launch', 'dsp.pause', 'dsp.end', 'dsp.report', 'dsp.approve_volume',
   'dsp.recipients.view', 'flow.view', 'flow.view_group', 'flow.view_global', 'flow.create', 'flow.edit', 'flow.assign',
   'flow.move', 'flow.close', 'flow.config.manage', 'flow.task.manage', 'flow.task.assign', 'flow.value.view'];
@@ -83,6 +83,7 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
   let orgSlug = '';
   let canal = '';
   let fila = '';
+  let filaInativa = '';
   let master: Actor;
   let agente: Actor;
   let agente2: Actor;
@@ -172,6 +173,7 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
 
     canal = (await admin.query(`INSERT INTO channels(organization_id, name, kind) VALUES($1, 'Canal Sintético CDG55', 'simulado') RETURNING id`, [orgId])).rows[0].id;
     fila = (await admin.query(`INSERT INTO queues(organization_id, channel_id, name, kind) VALUES($1, $2, 'Entrada Sintética CDG55', 'entrada') RETURNING id`, [orgId, canal])).rows[0].id;
+    filaInativa = (await admin.query(`INSERT INTO queues(organization_id, channel_id, name, kind, active) VALUES($1, $2, 'Fila inativa Sintética CDG55', 'restrita', false) RETURNING id`, [orgId, canal])).rows[0].id;
 
     const pSemGrant = await customProfile('Operação CDG55 sem grant', 'scope', ['conv.view', 'conv.accept', 'contact.read']);
     const pOptIn = await customProfile('Transferência CDG55 opt-in', 'scope', ['conv.view', 'conv.transfer', 'contact.read']);
@@ -179,7 +181,7 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
     const uMaster = await makeUser(await profileId('Master'), 'master');
     const uAgente = await makeUser(await profileId('Agente'), 'agente');
     const uAgente2 = await makeUser(await profileId('Agente'), 'agente2');
-    const uSup = await makeUser(await profileId('Supervisão'), 'supervisao');
+    const uSup = await makeUser(await profileId('Supervisor'), 'supervisao');
     const uConsulta = await makeUser(await profileId('Agente (consulta)'), 'consulta');
     const uSemGrant = await makeUser(pSemGrant, 'semgrant');
     const uOptIn = await makeUser(pOptIn, 'optin');
@@ -209,7 +211,7 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
   it('catálogo: novas organizações recebem conv.transfer em Master, Agente e Supervisão; Agente (consulta) não', async () => {
     assert.deepEqual(await perms('Agente'), AGENTE);
     assert.deepEqual(await perms('Agente (consulta)'), CONSULTA);
-    assert.deepEqual(await perms('Supervisão'), SUPERVISAO);
+    assert.deepEqual(await perms('Supervisor'), SUPERVISAO);
     const m = new Set(await perms('Master'));
     for (const p of MASTER_MINIMO) assert.ok(m.has(p), `Master sem ${p}`);
     assert.ok(m.has('conv.transfer'), 'Master sem conv.transfer');
@@ -221,8 +223,8 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
     assert.equal(map['Master'], 'all');
     assert.equal(map['Agente'], 'scope');
     assert.equal(map['Agente (consulta)'], 'scope');
-    assert.equal(map['Supervisão'], 'all');
-    for (const name of ['Agente', 'Agente (consulta)', 'Supervisão']) {
+    assert.equal(map['Supervisor'], 'all');
+    for (const name of ['Agente', 'Agente (consulta)', 'Supervisor']) {
       const p = await perms(name);
       for (const bad of AMPLIACOES_PROIBIDAS) assert.ok(!p.includes(bad), `${name} recebeu ${bad}`);
     }
@@ -236,18 +238,18 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
       SELECT ap.organization_id, ap.name, ap.canonical_profile_kind,
              EXISTS (SELECT 1 FROM access_profile_permissions pp WHERE pp.profile_id = ap.id AND pp.permission = 'conv.transfer') AS tem
       FROM access_profiles ap
-      WHERE ap.canonical_profile_kind IS NOT NULL AND ap.organization_id = $1`, [orgId]);
+      WHERE ap.canonical_profile_kind IN ('master', 'agent', 'supervision') AND ap.organization_id = $1`, [orgId]);
     const faltando = canonicos.rows.filter((r) => !r.tem).map((r) => `${r.organization_id}:${r.name}:${r.canonical_profile_kind}`);
     assert.deepEqual(faltando, [], 'perfil canônico marcado sem conv.transfer');
 
     // Identificadores estáveis das organizações criadas após 0056: Master, Agente, Supervisão marcados; consulta não.
     const kinds = await admin.query(`SELECT name, canonical_profile_kind FROM access_profiles
-      WHERE organization_id = $1 AND name IN ('Master', 'Agente', 'Agente (consulta)', 'Supervisão') ORDER BY name`, [orgId]);
+      WHERE organization_id = $1 AND name IN ('Master', 'Agente', 'Agente (consulta)', 'Supervisor') ORDER BY name`, [orgId]);
     assert.deepEqual(kinds.rows, [
       { name: 'Agente', canonical_profile_kind: 'agent' },
       { name: 'Agente (consulta)', canonical_profile_kind: null },
       { name: 'Master', canonical_profile_kind: 'master' },
-      { name: 'Supervisão', canonical_profile_kind: 'supervision' },
+      { name: 'Supervisor', canonical_profile_kind: 'supervision' },
     ]);
 
     // Fail-closed para Agente e Supervisão ambíguos (aditivo de 2026-12-10, que prevalece sobre a tabela de 2026-12-08).
@@ -283,7 +285,7 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
   });
 
   it('autorização: Master, Agente e Supervisão passam do 403 em /transfer-targets (404 para conversa inexistente)', async () => {
-    for (const [label, a] of [['Master', master], ['Agente', agente], ['Supervisão', supervisao]] as const) {
+    for (const [label, a] of [['Master', master], ['Agente', agente], ['Supervisor', supervisao]] as const) {
       const res = await api(a, 'GET', `/api/conversations/${UUID_INEXISTENTE}/transfer-targets`);
       assert.equal(res.statusCode, 404, `${label}: esperado 404 (autorizado), veio ${res.statusCode}`);
     }
@@ -319,12 +321,77 @@ describe('0055 · conv.transfer nos perfis padrão (API + PostgreSQL)', {
     assert.equal(ev.rows[0].n, 1);
   });
 
+  it('filas inativas não aparecem como destino e são recusadas sem alterar a conversa', async () => {
+    const id = await conversation('em_atendimento', agente.userId);
+    const targets = await api(agente, 'GET', `/api/conversations/${id}/transfer-targets`);
+    assert.equal(targets.statusCode, 200, targets.body);
+    assert.ok(!(targets.json().queues as Array<{ id: string }>).some((q) => q.id === filaInativa));
+
+    const res = await api(agente, 'POST', `/api/conversations/${id}/transfer`, { to: 'queue', queueId: filaInativa });
+    assert.equal(res.statusCode, 400, res.body);
+    const row = (await admin.query('SELECT status, assigned_user_id, queue_id FROM conversations WHERE id = $1', [id])).rows[0];
+    assert.equal(row.status, 'em_atendimento');
+    assert.equal(row.assigned_user_id, agente.userId);
+    assert.equal(row.queue_id, fila);
+  });
+
   it('transferência real pela Supervisão padrão para agente elegível do mesmo canal e fila', async () => {
     const id = await conversation('em_atendimento', supervisao.userId);
     const res = await api(supervisao, 'POST', `/api/conversations/${id}/transfer`, { to: 'user', userId: agente2.userId });
     assert.equal(res.statusCode, 200, res.body);
     const row = (await admin.query('SELECT assigned_user_id FROM conversations WHERE id = $1', [id])).rows[0];
     assert.equal(row.assigned_user_id, agente2.userId);
+  });
+
+  it('CONV-11: observação fica no histórico e notifica somente o agente destinatário', async () => {
+    const id = await conversation('em_atendimento', agente.userId);
+    const observation = 'Sintético: retornar após revisar o caso';
+    const transfer = await api(agente, 'POST', `/api/conversations/${id}/transfer`, {
+      to: 'user', userId: agente2.userId, observation,
+    });
+    assert.equal(transfer.statusCode, 200, transfer.body);
+
+    const event = (await admin.query(
+      `SELECT observation FROM conversation_events WHERE conversation_id=$1 AND kind='transferida'`, [id],
+    )).rows[0];
+    assert.equal(event.observation, observation);
+    const timeline = await api(agente2, 'GET', `/api/conversations/${id}/timeline`);
+    assert.equal(timeline.statusCode, 200, timeline.body);
+    assert.ok((timeline.json().items as Array<{ observation:string|null }>).some((x) => x.observation === observation));
+
+    const inbox = await api(agente2, 'GET', '/api/conversation-transfer-notifications');
+    assert.equal(inbox.statusCode, 200, inbox.body);
+    const notification = (inbox.json().items as Array<{ id:string;conversationId:string;contactName:string;observation:string|null;readAt:Date|null }>)
+      .find((x) => x.conversationId === id);
+    assert.ok(notification, 'destinatário não recebeu notificação');
+    assert.equal(notification.observation, observation);
+    assert.ok(notification.contactName);
+    assert.equal(notification.readAt, null);
+
+    const senderInbox = await api(agente, 'GET', '/api/conversation-transfer-notifications');
+    assert.equal(senderInbox.statusCode, 200, senderInbox.body);
+    assert.ok(!(senderInbox.json().items as Array<{ conversationId:string }>).some((x) => x.conversationId === id));
+
+    const readBySender = await api(agente, 'POST', `/api/conversation-transfer-notifications/${notification.id}/read`, {});
+    assert.equal(readBySender.statusCode, 404);
+    const read = await api(agente2, 'POST', `/api/conversation-transfer-notifications/${notification.id}/read`, {});
+    assert.equal(read.statusCode, 200, read.body);
+    const after = await api(agente2, 'GET', '/api/conversation-transfer-notifications');
+    assert.equal(after.statusCode, 200, after.body);
+    const saved = (after.json().items as Array<{ id:string;readAt:string|null }>).find((x) => x.id === notification.id);
+    assert.ok(saved?.readAt);
+  });
+
+  it('CONV-11: recusa observação acima do limite sem efetuar a transferência', async () => {
+    const id = await conversation('em_atendimento', agente.userId);
+    const res = await api(agente, 'POST', `/api/conversations/${id}/transfer`, {
+      to: 'user', userId: agente2.userId, observation: 'x'.repeat(501),
+    });
+    assert.equal(res.statusCode, 400);
+    const row = (await admin.query('SELECT assigned_user_id FROM conversations WHERE id=$1', [id])).rows[0];
+    assert.equal(row.assigned_user_id, agente.userId);
+    const events = await admin.query("SELECT count(*)::int AS n FROM conversation_events WHERE conversation_id=$1 AND kind='transferida'", [id]);
+    assert.equal(events.rows[0].n, 0);
   });
 
   it('transferência real pelo Master padrão: a conversa passa à fila e o remetente perde a visão', async () => {

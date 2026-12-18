@@ -6,6 +6,7 @@ import { audit } from './audit.js';
 import type { Permission } from './permissions.js';
 import type { Principal } from './app.js';
 import { legacyCanonical } from './activity-types.js';
+import { contactVisibilitySql, loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 
 interface ActivityRow { id:string;activity_type:string;activity_type_id:string|null;description:string;occurred_at:Date;responsible_user_id:string;responsible_name:string;recorded_by_user_id:string;recorded_by_name:string;created_at:Date;state:'realized'|'scheduled'|'completed';reminder_offset_minutes:number|null;completed_at:Date|null;completed_by_user_id:string|null;completed_by_name?:string|null }
 interface ActivityTypeRow { id:string;name:string;behavior:string;active:boolean }
@@ -39,6 +40,17 @@ function occurredAt(value:unknown,scheduled=false):Date {
   return date;
 }
 function map(row:ActivityRow,includeDescription:boolean) { return {id:row.id,type:row.activity_type,activityTypeId:row.activity_type_id??null,...(includeDescription?{description:row.description}:{}),occurredAt:row.occurred_at,responsible:{id:row.responsible_user_id,name:row.responsible_name},recordedBy:{id:row.recorded_by_user_id,name:row.recorded_by_name},createdAt:row.created_at,state:row.state,mode:row.state==='scheduled'?'scheduled':'realized',reminderOffsetMinutes:row.reminder_offset_minutes,completedAt:row.completed_at,completedBy:row.completed_by_user_id?{id:row.completed_by_user_id,name:row.completed_by_name??''}:null,source:'manual' as const}; }
+async function lockAndLoadActivityActor(c:pg.PoolClient,p:Principal):Promise<NonNullable<Awaited<ReturnType<typeof loadUserAccess>>>> {
+  // Profile, user and group access writes take this lock exclusively. Reload the
+  // actor's effective grants and contact view under its shared form and hold it
+  // through the activity write and response.
+  await lockUserAccessForWrite(c,p.orgId);
+  const access=await loadUserAccess(c,p.userId);
+  if(!access?.userActive||!access.profileActive||!access.permissions.has('contact.write')||!access.permissions.has('contact.sensitive.read')) {
+    throw new HttpError(403,'forbidden','Permissão insuficiente');
+  }
+  return access;
+}
 const SELECT=`SELECT a.id,a.activity_type,a.activity_type_id,a.description,a.occurred_at,a.responsible_user_id,ru.full_name AS responsible_name,
     a.recorded_by_user_id,au.full_name AS recorded_by_name,a.created_at,a.state,a.reminder_offset_minutes,a.completed_at,a.completed_by_user_id,cu.full_name AS completed_by_name
   FROM public.contact_activities a
@@ -78,18 +90,29 @@ async function found(c:pg.PoolClient,orgId:string,t:ActivityTypeRow,snapshot:str
 
 export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireAuth,need}:Deps):void {
   app.get('/api/contact-activity-types',async req=>{
-    const p=await requireAuth(req);need(p,'contact.read');
-    return withTenant(pool,p.orgId,async c=>({items:(await c.query<ActivityTypeRow>(
-      'SELECT id,name,behavior,active FROM public.activity_types WHERE organization_id=$1 AND active ORDER BY sort_order,lower(name)',[p.orgId]
-    )).rows.map(r=>({id:r.id,name:r.name,behavior:r.behavior}))}));
+    const p=await requireAuth(req);need(p,'contact.read');need(p,'contact.sensitive.read');
+    return withTenant(pool,p.orgId,async c=>{
+      await lockUserAccessForWrite(c,p.orgId);
+      const access=await loadUserAccess(c,p.userId);
+      if(!access?.userActive)throw new HttpError(401,'unauthenticated','Sessão inválida');
+      if(!access.profileActive||!access.permissions.has('contact.read')||!access.permissions.has('contact.sensitive.read'))throw new HttpError(403,'forbidden','Permissão insuficiente');
+      return {items:(await c.query<ActivityTypeRow>(
+        'SELECT id,name,behavior,active FROM public.activity_types WHERE organization_id=$1 AND active ORDER BY sort_order,lower(name)',[p.orgId]
+      )).rows.map(r=>({id:r.id,name:r.name,behavior:r.behavior}))};
+    });
   });
   app.get('/api/contacts/:id/activities',async req=>{
     const p=await requireAuth(req);need(p,'contact.read');const id=contactId((req.params as {id:string}).id);
     return withTenant(pool,p.orgId,async c=>{
-      const exists=(await c.query('SELECT 1 FROM public.contacts WHERE id=$1',[id])).rowCount;
+      await lockUserAccessForWrite(c,p.orgId);
+      const access=await loadUserAccess(c,p.userId);
+      if(!access?.userActive)throw new HttpError(401,'unauthenticated','Sessão inválida');
+      if(!access.profileActive||!access.permissions.has('contact.read'))throw new HttpError(403,'forbidden','Permissão insuficiente');
+      const exists=(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ${contactVisibilitySql('ct',access.contactView,2,3)}`,[id,p.orgId,p.userId])).rowCount;
       if(!exists)throw new HttpError(404,'not_found','Contato não encontrado');
-      const rows=(await c.query<ActivityRow>(`${SELECT} WHERE a.organization_id=$1 AND a.contact_id=$2 ORDER BY a.occurred_at DESC,a.created_at DESC,a.id DESC LIMIT 100`,[p.orgId,id])).rows;
-      return {items:rows.map(row=>map(row,p.permissions.has('contact.sensitive.read')))};
+      if(!access.permissions.has('contact.sensitive.read'))return {items:[]};
+      const rows=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',access.contactView,1,3)} WHERE a.organization_id=$1 AND a.contact_id=$2 ORDER BY a.occurred_at DESC,a.created_at DESC,a.id DESC LIMIT 100`,[p.orgId,id,p.userId])).rows;
+      return {items:rows.map(row=>map(row,access.permissions.has('contact.sensitive.read')))};
     });
   });
   app.post('/api/contacts/:id/activities',async(req,reply)=>{
@@ -103,19 +126,26 @@ export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireA
     if(!scheduled&&reminderOffset!==undefined)return invalid('Lembrete só pode ser definido em atividade programada');
     const responsibleId=body.responsibleUserId===undefined?p.userId:body.responsibleUserId;
     if(typeof responsibleId!=='string'||!UUID.test(responsibleId))return invalid('Responsável inválido');
-    return withTenant(pool,p.orgId,async c=>{
-      const exists=(await c.query('SELECT 1 FROM public.contacts WHERE id=$1',[id])).rowCount;
+    const created=await withTenant(pool,p.orgId,async c=>{
+      const actorAccess=await lockAndLoadActivityActor(c,p);
+      const exists=(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ${contactVisibilitySql('ct',actorAccess.contactView,2,3)} FOR UPDATE OF ct`,[id,p.orgId,p.userId])).rowCount;
       if(!exists)throw new HttpError(404,'not_found','Contato não encontrado');
-      const responsible=(await c.query<{full_name:string}>("SELECT full_name FROM public.users WHERE id=$1 AND status='ativo'",[responsibleId])).rows[0];
-      if(!responsible)throw new HttpError(400,'validation_error','Responsável ativo da organização não encontrado');
+      const responsible=await loadUserAccess(c,responsibleId);
+      if(!responsible?.userActive||!responsible.profileActive)throw new HttpError(400,'validation_error','Responsável ativo da organização não encontrado');
+      if(!responsible.permissions.has('contact.sensitive.read'))throw new HttpError(400,'validation_error','O responsável precisa ter acesso a dados sensíveis para receber esta atividade');
+      const responsibleCanSeeContact=(await c.query(`SELECT 1 FROM public.contacts ct WHERE ct.id=$1 AND ${contactVisibilitySql('ct',responsible.contactView,2,3)}`,[id,p.orgId,responsible.userId])).rowCount;
+      if(!responsibleCanSeeContact)throw new HttpError(400,'validation_error','O responsável precisa ter acesso a este contato');
       // Tipo resolvido e bloqueado (FOR UPDATE) na mesma transação do INSERT: exclusão e inativação concorrentes ficam serializadas.
       const {typeId,snapshot}=await resolveType(c,p.orgId,ref);
       const row=(await c.query<ActivityRow>(`INSERT INTO public.contact_activities(organization_id,contact_id,activity_type,activity_type_id,description,occurred_at,responsible_user_id,recorded_by_user_id,state,reminder_offset_minutes)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,activity_type,activity_type_id,description,occurred_at,responsible_user_id,$11::text AS responsible_name,recorded_by_user_id,$12::text AS recorded_by_name,created_at,state,reminder_offset_minutes,completed_at,completed_by_user_id,NULL::text AS completed_by_name`,
-        [p.orgId,id,snapshot,typeId,detail,when,responsibleId,p.userId,mode,scheduled?reminderOffset:null,responsible.full_name,p.userName])).rows[0];
+        [p.orgId,id,snapshot,typeId,detail,when,responsibleId,p.userId,mode,scheduled?reminderOffset:null,responsible.name,p.userName])).rows[0];
+      const visibleRow=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',actorAccess.contactView,1,4)} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3`,[p.orgId,id,row.id,p.userId])).rows[0];
+      if(!visibleRow)throw new HttpError(404,'not_found','Contato não encontrado');
       await audit(c,{orgId:p.orgId,actorId:p.userId,action:scheduled?'contact_activity_scheduled':'contact_activity_recorded',objectType:'contact_activity',objectId:row.id,detail:{count:1}});
-      return reply.code(201).send(map(row,true));
+      return map(visibleRow,true);
     });
+    return reply.code(201).send(created);
   });
 
   app.post('/api/contacts/:id/activities/:activityId/complete',async req=>{
@@ -123,14 +153,19 @@ export function registerContactActivityRoutes(app:FastifyInstance,{pool,requireA
     const params=req.params as {id:string;activityId:string},id=contactId(params.id);
     if(!UUID.test(params.activityId))throw new HttpError(404,'not_found','Atividade não encontrada');
     return withTenant(pool,p.orgId,async c=>{
-      const current=(await c.query<ActivityRow>(`${SELECT} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3 FOR UPDATE OF a`,[p.orgId,id,params.activityId])).rows[0];
+      const actorAccess=await lockAndLoadActivityActor(c,p);
+      // Lock the contact as well as the activity. A concurrent account-manager change
+      // must serialize with completion so contact_view cannot be lost between authorize
+      // and mutation/response.
+      const current=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',actorAccess.contactView,1,4)} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3 FOR UPDATE OF ct,a`,[p.orgId,id,params.activityId,p.userId])).rows[0];
       if(!current)throw new HttpError(404,'not_found','Atividade não encontrada');
       if(current.state==='completed')return map(current,true);
       if(current.state!=='scheduled')throw new HttpError(409,'activity_not_scheduled','Somente uma atividade programada pode ser marcada como realizada');
       const updated=(await c.query<ActivityRow>(`UPDATE public.contact_activities SET state='completed',completed_at=now(),completed_by_user_id=$4
         WHERE organization_id=$1 AND contact_id=$2 AND id=$3 AND state='scheduled'
         RETURNING id,activity_type,activity_type_id,description,occurred_at,responsible_user_id,NULL::text AS responsible_name,recorded_by_user_id,NULL::text AS recorded_by_name,created_at,state,reminder_offset_minutes,completed_at,completed_by_user_id,NULL::text AS completed_by_name`,[p.orgId,id,params.activityId,p.userId])).rows[0];
-      const full=(await c.query<ActivityRow>(`${SELECT} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3`,[p.orgId,id,params.activityId])).rows[0];
+      const full=(await c.query<ActivityRow>(`${SELECT} JOIN public.contacts ct ON ct.id=a.contact_id AND ${contactVisibilitySql('ct',actorAccess.contactView,1,4)} WHERE a.organization_id=$1 AND a.contact_id=$2 AND a.id=$3`,[p.orgId,id,params.activityId,p.userId])).rows[0];
+      if(!full)throw new HttpError(404,'not_found','Atividade não encontrada');
       await audit(c,{orgId:p.orgId,actorId:p.userId,action:'contact_activity_completed',objectType:'contact_activity',objectId:updated.id,detail:{count:1}});
       return map(full,true);
     });

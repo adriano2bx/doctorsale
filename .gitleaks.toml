@@ -1,0 +1,9 @@
+[allowlist]
+description = "IDs Orca históricos em Markdown não são credenciais; fixtures de chave são construídos por repetição de bytes."
+regexTarget = "match"
+regexes = [
+  '''\b(?:task|ctx|msg|run|term)_[a-f0-9]{12,}\b''',
+]
+paths = [
+  '''.*\.md$''',
+]

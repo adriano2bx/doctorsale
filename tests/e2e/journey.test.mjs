@@ -67,13 +67,28 @@ test('jornada completa: entrada, aceite, mensagens, requisição, encerramento',
   assert.equal(noReason.status, 400);
   assert.equal(noReason.data.error.code, 'reason_required');
   const reasons = (await call('GET', '/api/close-reasons', { cookie: S.agenteA.cookie })).data.items;
-  const closed = await call('POST', `/api/conversations/${inb.conversationId}/close`, { cookie: S.agenteA.cookie, body: { reasonId: reasons[0].id } });
+  const invalidTag = await call('POST', `/api/conversations/${inb.conversationId}/close`, { cookie: S.agenteA.cookie,
+    body: { reasonId: reasons[0].id, conversionTagId: '99999999-9999-4999-8999-999999999999' } });
+  assert.equal(invalidTag.status, 400);
+  assert.equal(invalidTag.data.error.code, 'conversion_tag_invalid');
+  assert.equal((await call('GET', `/api/conversations/${inb.conversationId}`, { cookie: S.agenteA.cookie })).data.status, 'em_atendimento');
+  const conversionTagName = `Conversão Sintética ${syntheticLabel()}`;
+  const createdTag = await call('POST', '/api/settings/tags', { cookie: S.master.cookie,
+    body: { name: conversionTagName, type: 'conversation', color: '#0F766E' } });
+  assert.equal(createdTag.status, 201);
+  const conversionTags = await call('GET', '/api/conversation-conversion-tags', { cookie: S.agenteA.cookie });
+  assert.ok(conversionTags.data.items.some((tag) => tag.id === createdTag.data.id));
+  const closed = await call('POST', `/api/conversations/${inb.conversationId}/close`, { cookie: S.agenteA.cookie,
+    body: { reasonId: reasons[0].id, conversionTagId: createdTag.data.id } });
   assert.equal(closed.status, 200);
   assert.equal(closed.data.status, 'encerrada');
+  assert.equal(closed.data.conversionTag.id, createdTag.data.id);
+  const closedDetail = await call('GET', `/api/conversations/${inb.conversationId}`, { cookie: S.agenteA.cookie });
+  assert.equal(closedDetail.data.conversionTag.name, conversionTagName);
   const enc = await call('GET', '/api/conversations?view=encerrados', { cookie: S.agenteA.cookie });
   assert.ok(enc.data.items.some((i) => i.id === inb.conversationId), 'conversa aparece em Encerrados do agente atribuído');
   const tl = await call('GET', `/api/conversations/${inb.conversationId}/timeline`, { cookie: S.agenteA.cookie });
-  assert.ok(tl.data.items.some((e) => e.kind === 'encerrada'));
+  assert.ok(tl.data.items.some((e) => e.kind === 'encerrada' && e.label.includes(conversionTagName)));
 
   if (EVIDENCE) {
     mkdirSync(EVIDENCE, { recursive: true });
@@ -178,8 +193,8 @@ test('contato: agente sem permissão sensível não grava CPF (403 sensitive_for
 
 test('contato: cadastro e edição com campos sensíveis pelo agente com permissão', async () => {
   const phone = syntheticPhone();
-  const created = await call('POST', '/api/contacts', { cookie: S.agenteA.cookie, body: { fullName: `Cadastro Sintético ${phone.slice(-6)}`, phone, cpf: syntheticCpf(), convenio: 'Convênio Sintético', plano: 'Plano Sintético' } });
-  assert.equal(created.status, 201);
+  const created = await call('POST', '/api/contacts', { cookie: S.agenteA.cookie, body: { fullName: `QA${phone.slice(-8)} Cadastro Sintético`, phone, cpf: syntheticCpf(), convenio: 'Convênio Sintético', plano: 'Plano Sintético' } });
+  assert.equal(created.status, 201, created.raw);
   assert.equal(created.data.sensitiveHidden, false);
   const dup = await call('POST', '/api/contacts', { cookie: S.agenteA.cookie, body: { fullName: 'Duplicado Sintético', phone } });
   assert.equal(dup.status, 409);

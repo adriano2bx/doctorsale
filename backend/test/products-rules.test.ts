@@ -101,7 +101,10 @@ describe('PRD-09–12 · Regras de Pagamento, Descontos e Simulador', () => {
           parcelsMax: 1,
           parcelMinValueCents: 10000,
           ratePercent: 0,
-          monthlyInterestPercent: 0
+          monthlyInterestPercent: 0,
+          categoryId,
+          methodDiscountPercent: 5,
+          interestFreeParcelsMax: 1,
         }
       });
       assert.strictEqual(res.statusCode, 201);
@@ -109,7 +112,20 @@ describe('PRD-09–12 · Regras de Pagamento, Descontos e Simulador', () => {
       assert.strictEqual(data.name, 'PIX SEM JUROS');
       assert.strictEqual(data.method, 'pix');
       assert.strictEqual(data.active, true);
+      assert.strictEqual(data.categoryId, categoryId);
+      assert.strictEqual(data.methodDiscountPercent, 5);
+      assert.strictEqual(data.interestFreeParcelsMax, 1);
       ruleId = data.id;
+    });
+
+    it('GET /api/products/payment-rule-categories · lista categorias disponíveis para a configuração', async () => {
+      const res = await instance.inject({
+        method: 'GET',
+        url: '/api/products/payment-rule-categories',
+        cookies: { ds_session: token },
+      });
+      assert.strictEqual(res.statusCode, 200);
+      assert.ok((res.json() as any).items.some((item: any) => item.id === categoryId));
     });
 
     it('GET /api/products/payment-rules · listar regras', async () => {
@@ -131,6 +147,7 @@ describe('PRD-09–12 · Regras de Pagamento, Descontos e Simulador', () => {
         cookies: { ds_session: token },
         payload: {
           name: 'PIX SEM JUROS (ATUALIZADO)',
+          method: 'credit_card',
           active: true,
           minValueCents: 10000,
           maxValueCents: 500000,
@@ -138,13 +155,20 @@ describe('PRD-09–12 · Regras de Pagamento, Descontos e Simulador', () => {
           parcelsMax: 1,
           parcelMinValueCents: 10000,
           ratePercent: 0,
-          monthlyInterestPercent: 0
+          monthlyInterestPercent: 0,
+          categoryId: null,
+          methodDiscountPercent: 0,
+          interestFreeParcelsMax: 0,
         }
       });
       assert.strictEqual(res.statusCode, 200);
       const data = res.json() as any;
       assert.strictEqual(data.name, 'PIX SEM JUROS (ATUALIZADO)');
+      assert.strictEqual(data.method, 'credit_card');
       assert.strictEqual(data.maxValueCents, 500000);
+      assert.strictEqual(data.categoryId, null);
+      assert.strictEqual(data.methodDiscountPercent, 0);
+      assert.strictEqual(data.interestFreeParcelsMax, 0);
     });
 
     it('PATCH /api/products/payment-rules/:id/status · inativar regra', async () => {
@@ -371,6 +395,66 @@ describe('PRD-09–12 · Regras de Pagamento, Descontos e Simulador', () => {
       const data = res.json() as any;
       assert.ok(data.paymentMethods.length >= 0);
     });
+
+    it('simulador aplica somente regras globais, da categoria e da família selecionadas', async () => {
+      const category = await instance.inject({ method: 'POST', url: '/api/products/categories', cookies: { ds_session: token }, payload: { name: 'Scoped Pricing Category' } });
+      assert.equal(category.statusCode, 201);
+      const scopedCategoryId = (category.json() as any).id;
+      const family = await instance.inject({ method: 'POST', url: '/api/products/families', cookies: { ds_session: token }, payload: { categoryId: scopedCategoryId, name: 'Scoped Pricing Family' } });
+      assert.equal(family.statusCode, 201);
+      const scopedFamilyId = (family.json() as any).id;
+      const existingRules = await instance.inject({ method: 'GET', url: '/api/products/payment-rules', cookies: { ds_session: token } });
+      assert.equal(existingRules.statusCode, 200);
+      const activeRuleIds = ((existingRules.json() as any).items as any[]).filter((rule) => rule.active).map((rule) => rule.id as string);
+      for (const id of activeRuleIds) await instance.inject({ method: 'PATCH', url: `/api/products/payment-rules/${id}/status`, cookies: { ds_session: token }, payload: { active: false } });
+      try {
+      const categoryPaymentRule = await instance.inject({
+        method: 'POST', url: '/api/products/payment-rules', cookies: { ds_session: token },
+        payload: {
+          name: 'Scoped category transfer', method: 'bank_transfer', categoryId: scopedCategoryId,
+          minValueCents: 100, maxValueCents: 1000000, parcelsMin: 1, parcelsMax: 1,
+          parcelMinValueCents: 100, ratePercent: 0, monthlyInterestPercent: 0,
+        },
+      });
+      assert.equal(categoryPaymentRule.statusCode, 201, categoryPaymentRule.body);
+      const makePolicy = async (name: string, criteria: string, scope: Record<string, string>) => {
+        const response = await instance.inject({
+          method: 'POST', url: '/api/products/discount-policies', cookies: { ds_session: token },
+          payload: { name, criteria, ...scope, discountType: 'fixed_cents', discountAmount: 100, applyRule: 'sum' },
+        });
+        assert.equal(response.statusCode, 201, response.body);
+        return (response.json() as any).id as string;
+      };
+      const categoryPolicy = await makePolicy('Scoped category policy', 'category', { categoryId: scopedCategoryId });
+      const familyPolicy = await makePolicy('Scoped family policy', 'family', { categoryId: scopedCategoryId, familyId: scopedFamilyId });
+      const simulate = async (scope: Record<string, string> = {}) => {
+        const response = await instance.inject({ method: 'POST', url: '/api/products/pricing-simulator', cookies: { ds_session: token }, payload: { totalCents: 100000, ...scope } });
+        assert.equal(response.statusCode, 200, response.body);
+        return (response.json() as any).discountPolicies.map((item: any) => item.policyId as string);
+      };
+
+      assert.ok(!(await simulate()).includes(categoryPolicy));
+      assert.ok(!(await simulate()).includes(familyPolicy));
+      assert.ok((await simulate({ categoryId: scopedCategoryId })).includes(categoryPolicy));
+      assert.ok(!(await simulate({ categoryId: scopedCategoryId })).includes(familyPolicy));
+      const familyApplied = await simulate({ categoryId: scopedCategoryId, familyId: scopedFamilyId });
+      assert.ok(familyApplied.includes(categoryPolicy));
+      assert.ok(familyApplied.includes(familyPolicy));
+      const familyOnlyApplied = await simulate({ familyId: scopedFamilyId });
+      assert.ok(familyOnlyApplied.includes(categoryPolicy));
+      assert.ok(familyOnlyApplied.includes(familyPolicy));
+      const noScope = await instance.inject({ method: 'POST', url: '/api/products/pricing-simulator', cookies: { ds_session: token }, payload: { totalCents: 100000 } });
+      assert.equal(noScope.statusCode, 200);
+      assert.ok(!(noScope.json() as any).paymentMethods.some((item: any) => item.method === 'bank_transfer'));
+      const familyScope = await instance.inject({ method: 'POST', url: '/api/products/pricing-simulator', cookies: { ds_session: token }, payload: { totalCents: 100000, familyId: scopedFamilyId } });
+      assert.equal(familyScope.statusCode, 200);
+      assert.ok((familyScope.json() as any).paymentMethods.some((item: any) => item.method === 'bank_transfer'));
+      const mismatchedScope = await instance.inject({ method: 'POST', url: '/api/products/pricing-simulator', cookies: { ds_session: token }, payload: { totalCents: 100000, categoryId, familyId: scopedFamilyId } });
+      assert.equal(mismatchedScope.statusCode, 400);
+      } finally {
+        for (const id of activeRuleIds) await instance.inject({ method: 'PATCH', url: `/api/products/payment-rules/${id}/status`, cookies: { ds_session: token }, payload: { active: true } });
+      }
+    });
   });
 
   describe('Erros e validação', () => {
@@ -406,6 +490,31 @@ describe('PRD-09–12 · Regras de Pagamento, Descontos e Simulador', () => {
         }
       });
       assert.strictEqual(res.statusCode, 400);
+    });
+
+    it('POST discount policy rejeita valores que não podem ser calculados em centavos', async () => {
+      const invalidPolicies = [
+        { discountType: 'fixed_cents', discountAmount: 100.5 },
+        { discountType: 'percent', discountAmount: 100.01 },
+        { discountType: 'percent', discountAmount: 5.555 },
+        { discountType: 'percent', discountAmount: 5, limitPerProfilePercent: 101 },
+        { discountType: 'percent', discountAmount: 5, minOrderValueCents: 100.5 },
+      ];
+      for (const [index, fields] of invalidPolicies.entries()) {
+        const res = await instance.inject({
+          method: 'POST', url: '/api/products/discount-policies', cookies: { ds_session: token },
+          payload: { name: `Invalid monetary policy ${index}`, criteria: 'value_range', ...fields },
+        });
+        assert.equal(res.statusCode, 400, res.body);
+      }
+    });
+
+    it('POST discount policy com data inválida retorna 400', async () => {
+      const res = await instance.inject({
+        method: 'POST', url: '/api/products/discount-policies', cookies: { ds_session: token },
+        payload: { name: 'Invalid policy date', criteria: 'value_range', discountType: 'percent', discountAmount: 5, validFrom: 'not-a-date' },
+      });
+      assert.equal(res.statusCode, 400);
     });
 
     it('POST payment simulator com totalCents < 100: rejeita', async () => {

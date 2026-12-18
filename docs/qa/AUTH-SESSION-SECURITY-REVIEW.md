@@ -162,10 +162,12 @@ Os demais pontos são lacunas de teste (seção 5) ou gates de produção (seç�
 - **Status:** o login por e-mail e senha está em "Detalhamento validado" (CONV-01). O alcance do 2FA, a credencial inicial e o convite estão **Pendentes**. Esta revisão não trata 2FA como requisito.
 - **Impacto:** a sessão atual autentica só com senha. Não há segundo fator, recuperação de conta nem redefinição de senha no runtime.
 
-### GATE-02 · Algoritmo de hash de senha · Gate de produção
+### GATE-02 · Algoritmo de hash de senha · implementação no candidato; produção não homologada
 
-- **Referência:** `MVP-LOCAL-DECISIONS.md:17` (scrypt provisório; argon2id para produção); `security.ts:1–34`; roadmap P0 (linha 63) exige decidir o hash de produção.
-- **Observação técnica:** os parâmetros (N=16384, r=8, p=1) são fixos e a verificação rejeita parâmetros diferentes (`security.ts:27–28`). Migrar o algoritmo exige reidentificação de hashes; a verificação atual não aceita outro esquema. Não aprovo scrypt nem argon2id.
+- **Decisão técnica:** Argon2id para novas credenciais e migração de hashes scrypt legados após login válido está registrada em `docs/architecture/MVP-LOCAL-DECISIONS.md:17`.
+- **Implementação candidata:** `backend/src/security.ts` gera e verifica Argon2id com parâmetros limitados; `needsPasswordRehash()` reconhece scrypt. A migration `0059_master_password_reset.sql` atualiza a senha no mesmo lock transacional usado para criar sessão, preservando a sessão normal e evitando autenticação concorrente após reset. `backend/test/security.test.ts` cobre hash/verificação e formatos; `backend/test/bootstrap-admin.test.ts` cobre migração no login.
+- **Evidência CI:** o código candidato `495278e` passou os workflows push/PR `49445049364` e `49445053797`, cinco jobs cada, incluindo regressão backend PostgreSQL 16.
+- **Estado efetivo de produção:** a última readiness pública somente leitura informou schema `0058`; isso antecede a migration `0059`. A branch candidata contém a migration, mas não foi implantada. Portanto Argon2id foi escolhido e implementado no candidato; não há prova de aplicação da migration, rehash de contas existentes ou algoritmo atualmente usado no domínio. O gate de produção só fecha após release autorizada e evidência do runtime.
 
 ### GATE-03 · Limite de tentativas compartilhado entre instâncias e por origem · Gate de produção
 
@@ -211,9 +213,9 @@ Os demais pontos são lacunas de teste (seção 5) ou gates de produção (seç�
 | DEF-10 cabeçalhos e limite no proxy | DEF (cabeçalhos) + GATE (HSTS) | técnico + hosting | Cabeçalho: sim |
 | DEF-11 cookie duplicado | GATE (hosting) | técnico futuro | Parcialmente |
 | GATE-01 identidade, 2FA, convite | GATE / Pendente | CONV-01 aprovado no login; 2FA e convite pendentes | Não |
-| GATE-02 hash | GATE | decisão de produção pendente | Não |
+| GATE-02 hash | Código candidato implementado; runtime produção não verificado | decisão técnica registrada; deploy pendente | Não no hosting |
 | GATE-03 limite compartilhado | GATE | decisão de produção pendente | Não |
-| GATE-04 hosting e Secure | GATE | hosting pendente | Não |
+| GATE-04 hosting e Secure | Código candidato inclui HSTS; hosting/runtime pendente | TLS válido observado, HSTS ausente no domínio | Não no hosting |
 | GATE-05 política e redefinição de senha | Pendente / Proposta | ➕ e pendente | Não |
 | GATE-06 derrubar sessões | Proposta | ➕ | Não |
 | GATE-07 TTL e inatividade | Pendente | sem decisão | Não |
@@ -312,3 +314,50 @@ O único arquivo escrito por esta revisão é `docs/qa/AUTH-SESSION-SECURITY-REV
 - **Unitários:** `backend/test/auth-hardening.test.ts`, casos P1-02 (3 casos): senha com espaços autentica só com o valor exato e a variante aparada retorna 401 com `login_fail` auditado; senha sem espaços mantém o comportamento; senha vazia e não textual continuam 400. Resultado: `npm run typecheck` sem erro; `npm test` do backend 44/44.
 - **E2E:** não executado nesta fatia. Não houve subida de stack.
 - **Limites:** a cobertura de sucesso é verificada pelo ramo de verificação de senha (o teste não conclui a sessão, pois o pool é falso). Política de senha, tamanho mínimo e tratamento de senhas compostas apenas de espaços continuam pendentes de decisão.
+
+## Errata de status · autenticação atual · 2026-12-14
+
+As conclusões nas seções históricas acima descrevem uma versão anterior e não devem ser usadas como lista de defeitos atuais sem esta reconciliação:
+
+- **DEF-01/02:** substituídos pelo `LoginThrottleStore` com estado PostgreSQL compartilhado (migration 0041), HMAC do par organização/e-mail, reservas com lease, limite de chaves, slots de verificação e sweep. Falhas só são auditadas quando a conta é conhecida; slug/usuário inexistente não cria linha sem organização. A suíte `backend/test/login-throttle.test.ts` passou 8/8 em PostgreSQL 16, conforme `docs/qa/LOGIN-THROTTLE-POSTGRES-QA-20261214.md`.
+- **DEF-03:** supersedido pelo logger redigido e registro mínimo de método, rota e status; a query string, cookies, corpo e stack não são logados. O adendo de 2026-12-08 e `backend/src/app.ts` descrevem a implementação atual.
+- **DEF-06/07/10 (cabeçalho):** corrigidos conforme adendos de 2026-12-08: cookie inválido/expirado é limpo, senha não sofre trim e `/api/` envia `Cache-Control: no-store` preservando os cabeçalhos de segurança.
+- **DEF-11:** corrigido no commit `520465b`: cookies `ds_session` duplicados são recusados antes da consulta de sessão e recebem `Set-Cookie` de expiração. `backend/test/auth-hardening.test.ts` cobre que a sessão não é resolvida; CI push 49336640854 e PR 49336669677 passaram com backend 965/965. Relatório: `docs/qa/AUTH-DUPLICATE-COOKIE-QA-20261214.md`.
+
+Pontos ainda abertos após a leitura atual:
+
+- Bloqueio por conta após falhas continua sendo uma decisão de produto com risco de negação de serviço direcionada; limite compartilhado e slot local não decidem a política de desbloqueio, limite por origem ou proxy confiável.
+- Não há evidência aqui de processo operacional/alertas/retention para o sweep do throttle em ambiente hospedado; falha de armazenamento é fail-closed.
+- Política de retenção de sessões/auditoria, expiração/inatividade escolhida, recuperação e troca de credencial, segundo fator e convite permanecem sujeitos às decisões e requisitos anotados nos documentos de produto. Não converter propostas em requisitos.
+- Prefixo `__Host-`, `Secure`, TLS/proxy e confiança em cabeçalhos dependem de validação no hosting real. Cookies duplicados já são recusados pelo backend. Nenhum alvo de produção foi verificado nesta revisão.
+
+Esta errata é leitura de código e evidências locais já registradas; não executou testes adicionais e não certifica a produção. O primeiro cliente continua NÃO LIBERADO até fechar os gates globais, privacidade, hosting, provedores, aceite e go-live.
+
+## Reconciliação com o código atual · 2026-12-14
+
+Esta seção atualiza os achados históricos acima sem apagar a linha de base de 2026-12-07/08:
+
+- **DEF-10, cache de respostas `/api/`: corrigido localmente.** `frontend/nginx.conf` aplica `Cache-Control: no-store` a toda resposta `/api/`, inclusive erros, e preserva os cabeçalhos de segurança nos blocos de proxy. `tests/e2e/proxy-security-headers.test.mjs` verifica login, `/api/me`, 401 e a interface fora do escopo. O adendo P1-03 registra execução QA 5/5 e os limites de hosting; a interface estática segue com sua própria política de cache.
+- **DEF-10, limite no proxy por origem: continua gated.** O login agora limita tentativas compartilhando estado no PostgreSQL (migration 0041), usando digest HMAC e reserva/lease antes da consulta de conta. `login-throttle.ts` também limita verificações concorrentes por processo e falha fechado se o armazenamento não estiver disponível. `backend/test/login-throttle.test.ts` cobre as funções com PostgreSQL; regressão oficial do commit `6acb497` passou 985/985 no run `49400895097`. Não há `limit_req` no Nginx: sem validar o endereço real do cliente através do proxy externo, uma regra local pode agrupar todos os usuários no IP do proxy. O limite por origem e a confiança de proxy continuam decisão/homologação do hosting; não declarar ausência de limitação por conta.
+- **GATE-03 revisado:** a parte de limite compartilhado por conta foi implementada no estado atual, mas limite por origem, dimensionamento/capacidade e comportamento operacional ainda precisam homologação no hosting. A referência de 2026-12-07 à memória por processo é histórica.
+- **GATE-04 continua aberto:** o Nginx interno não emite HSTS porque TLS termina fora dele. Ainda falta verificar o domínio HTTPS, o cookie Secure no caminho efetivo, cabeçalhos TLS e a confiança de proxy no EasyPanel/Cloudflare, sem tocar no servidor de produção.
+- **GATE-01/GATE-05 continuam abertos:** não há MFA, recuperação/troca de senha ou processo validado de convite/credencial inicial. O relatório não converte a proposta de 2FA/política de senha em requisito aprovado.
+
+## Atualização de HSTS · 2026-12-15
+
+A leitura somente `GET`/`HEAD` do domínio público em 2026-12-14 confirmou HTTPS/TLS válido, mas não encontrou `Strict-Transport-Security` na página nem no endpoint de readiness. O candidato local agora emite `Strict-Transport-Security: max-age=31536000` em todas as respostas do Nginx web, incluindo os quatro `location` com `add_header` próprio. A regressão `tests/e2e/proxy-security-headers.test.mjs` exige HSTS nos caminhos de API e na interface. O smoke runtime `tests/e2e/nginx-proxy-header-smoke.test.mjs` passou 3/3 na CI, com container efêmero; runs push `49445049364` e PR `49445053797` passaram 5/5 jobs cada no commit `495278e`. Nenhum container local foi iniciado.
+
+O cabeçalho ainda não está publicado no domínio. TLS e o caminho EasyPanel/Cloudflare precisam de homologação ponta a ponta; **GATE-04 continua aberto**. Nenhuma alteração remota foi feita. Parecer focal: `docs/qa/HSTS-HEADER-QA-20261215.md`.
+
+A CI citada valida o commit de código `6acb497` (run `49400895097`) e o HEAD documental `db283f1` (run `49402153751`), ambos 5/5 jobs com backend 985/985; isso não é homologação do proxy/hosting de produção. A revisão semântica global das 247 rotas e a liberação do primeiro cliente permanecem pendentes.
+
+
+## Errata · decisão e implementação de Argon2id · 2026-12-15
+
+A seção histórica GATE-02 foi reconciliada: a decisão de usar Argon2id para novas credenciais e rehash transparente de scrypt no próximo login está registrada em `MVP-LOCAL-DECISIONS.md`; o candidato implementa isso em `security.ts` e `0059_master_password_reset.sql`. Testes de segurança e bootstrap cobrem a migração, e CI do código `495278e` passou em push/PR. A aplicação ativa não foi atualizada: o endpoint público ainda reportou schema `0058`, anterior à migration `0059`. Não inferir o estado do hash no servidor nem liberar login/uso de cliente com base na branch. GATE-02 local está resolvido no candidato; validação de runtime depende de release autorizada. Nenhum deploy ou acesso autenticado foi feito.
+
+## Atualização GATE-03 · capacidade e saturação global · 2026-12-16
+
+Revisão do login confirmou novo bloqueador de disponibilidade: migration `0041` limita o estado compartilhado a 10.000 combinações HMAC de slug/e-mail. O endpoint reserva uma chave antes de verificar se organização/conta existem; ao saturar, `login_throttle_reserve` responde `saturated` e o login fail-closed responde 503 a todos até a limpeza recuperar capacidade. O limite de quatro verificações por processo não mitiga a criação de chaves únicas; não há limite confiável por origem identificado no Nginx. A chave de identidade de origem não pode vir de cabeçalho não confiável.
+
+Parecer `docs/qa/LOGIN-THROTTLE-CAPACITY-REVIEW-20261216.md`. GATE-03 só pode fechar com regra de origem validada no edge/proxy, confirmação de que o origin não é contornável, monitoramento/alerta e calibração de capacidade. Nenhum teste de carga, alteração remota ou servidor foi executado/modificado. Este risco reforça (não substitui) a decisão pendente de mitigação para bloqueio direcionado por conta (DEF-04).

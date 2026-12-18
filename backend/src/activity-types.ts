@@ -5,6 +5,7 @@ import { HttpError, withTenant } from './db.js';
 import { audit } from './audit.js';
 import type { Permission } from './permissions.js';
 import type { Principal } from './app.js';
+import { loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 
 export const ACTIVITY_BEHAVIORS = ['Mensagem por canal','Ligação','Reunião online','Reunião presencial','Reunião interna','Tarefa simples'] as const;
 type Behavior = typeof ACTIVITY_BEHAVIORS[number];
@@ -60,44 +61,55 @@ export async function markHistoricalUse(c:pg.PoolClient,orgId:string,typeId:stri
 }
 
 export function registerActivityTypeRoutes(app:FastifyInstance,{pool,requireAuth,need}:Deps):void {
+  const lockAndLoadAccess=async(c:pg.PoolClient,p:Principal,required:readonly Permission[]):Promise<Principal>=>{
+    await lockUserAccessForWrite(c,p.orgId);
+    const access=await loadUserAccess(c,p.userId);
+    if(!access?.userActive)throw new HttpError(401,'unauthenticated','Sessão inválida');
+    if(!access.profileActive)throw new HttpError(403,'forbidden','Permissão insuficiente');
+    const current:Principal={...p,profile:{id:access.profileId,name:access.profileName,isMaster:access.isMaster},permissions:access.permissions,
+      conversationView:access.conversationView,contactView:access.contactView,channelIds:access.channels.map(x=>x.id),queueIds:access.queues.map(x=>x.id),
+      scope:{channels:access.channels,queues:access.queues}};
+    for(const permission of required)need(current,permission);
+    return current;
+  };
   app.get('/api/settings/activity-types',async req=>{
     const p=await requireAuth(req);need(p,'access.view');
-    return withTenant(pool,p.orgId,async c=>({items:(await c.query<Row>(
+    return withTenant(pool,p.orgId,async c=>{await lockAndLoadAccess(c,p,['access.view']);return {items:(await c.query<Row>(
       'SELECT id,name,behavior,active,ever_used,sort_order,created_at,updated_at FROM public.activity_types ORDER BY sort_order,lower(name)'
-    )).rows.map(map)}));
+    )).rows.map(map)};});
   });
   app.post('/api/settings/activity-types',async(req,reply)=>{
     const p=await requireAuth(req);need(p,'access.manage');const b=(req.body??{}) as Record<string,unknown>,n=name(b.name),kind=behavior(b.behavior);
-    try{return await withTenant(pool,p.orgId,async c=>{const sort=(await c.query<{n:number}>(
-      'SELECT COALESCE(MAX(sort_order),0)+10 AS n FROM public.activity_types WHERE organization_id=$1',[p.orgId])).rows[0].n;
+    try{return await withTenant(pool,p.orgId,async c=>{const current=await lockAndLoadAccess(c,p,['access.manage']);const sort=(await c.query<{n:number}>(
+      'SELECT COALESCE(MAX(sort_order),0)+10 AS n FROM public.activity_types WHERE organization_id=$1',[current.orgId])).rows[0].n;
       const inserted=(await c.query<Row>(`INSERT INTO public.activity_types(organization_id,name,behavior,sort_order) VALUES($1,$2,$3,$4)
-        RETURNING ${RETURNING}`,[p.orgId,n,kind,sort])).rows[0];
-      await ensureLegacyAlias(c,p.orgId,inserted.id,n);
-      await markHistoricalUse(c,p.orgId,inserted.id);
+        RETURNING ${RETURNING}`,[current.orgId,n,kind,sort])).rows[0];
+      await ensureLegacyAlias(c,current.orgId,inserted.id,n);
+      await markHistoricalUse(c,current.orgId,inserted.id);
       const row=(await c.query<Row>(`SELECT ${RETURNING} FROM public.activity_types WHERE id=$1`,[inserted.id])).rows[0];
-      await audit(c,{orgId:p.orgId,actorId:p.userId,action:'activity_type_created',objectType:'activity_type',objectId:row.id,detail:{behavior:kind}});
+      await audit(c,{orgId:current.orgId,actorId:current.userId,action:'activity_type_created',objectType:'activity_type',objectId:row.id,detail:{behavior:kind}});
       return reply.code(201).send(map(row));});}catch(e){return duplicate(e);}
   });
   app.put('/api/settings/activity-types/:id',async req=>{
     const p=await requireAuth(req);need(p,'access.manage');const id=(req.params as {id:string}).id;if(!UUID.test(id))throw new HttpError(404,'not_found','Tipo de atividade não encontrado');
     const b=(req.body??{}) as Record<string,unknown>,n=name(b.name),kind=behavior(b.behavior);if(typeof b.active!=='boolean')return invalid('active');const active=b.active as boolean;
-    try{return await withTenant(pool,p.orgId,async c=>{const updated=(await c.query<Row>(`UPDATE public.activity_types SET name=$2,behavior=$3,active=$4,updated_at=now()
-      WHERE id=$1 AND organization_id=$5 RETURNING ${RETURNING}`,[id,n,kind,active,p.orgId])).rows[0];
+    try{return await withTenant(pool,p.orgId,async c=>{const current=await lockAndLoadAccess(c,p,['access.manage']);const updated=(await c.query<Row>(`UPDATE public.activity_types SET name=$2,behavior=$3,active=$4,updated_at=now()
+      WHERE id=$1 AND organization_id=$5 RETURNING ${RETURNING}`,[id,n,kind,active,current.orgId])).rows[0];
       if(!updated)throw new HttpError(404,'not_found','Tipo de atividade não encontrado');
-      await ensureLegacyAlias(c,p.orgId,id,n);
-      await markHistoricalUse(c,p.orgId,id);
+      await ensureLegacyAlias(c,current.orgId,id,n);
+      await markHistoricalUse(c,current.orgId,id);
       const row=(await c.query<Row>(`SELECT ${RETURNING} FROM public.activity_types WHERE id=$1`,[id])).rows[0];
-      await audit(c,{orgId:p.orgId,actorId:p.userId,action:'activity_type_updated',objectType:'activity_type',objectId:id,detail:{behavior:kind,active}});return map(row);});}catch(e){return duplicate(e);}
+      await audit(c,{orgId:current.orgId,actorId:current.userId,action:'activity_type_updated',objectType:'activity_type',objectId:id,detail:{behavior:kind,active}});return map(row);});}catch(e){return duplicate(e);}
   });
   app.delete('/api/settings/activity-types/:id',async req=>{
     const p=await requireAuth(req);need(p,'access.manage');const id=(req.params as {id:string}).id;if(!UUID.test(id))throw new HttpError(404,'not_found','Tipo de atividade não encontrado');
-    return withTenant(pool,p.orgId,async c=>{const row=(await c.query<{id:string;ever_used:boolean}>(
-      'SELECT id,ever_used FROM public.activity_types WHERE id=$1 AND organization_id=$2 FOR UPDATE',[id,p.orgId])).rows[0];
+    return withTenant(pool,p.orgId,async c=>{const current=await lockAndLoadAccess(c,p,['access.manage']);const row=(await c.query<{id:string;ever_used:boolean}>(
+      'SELECT id,ever_used FROM public.activity_types WHERE id=$1 AND organization_id=$2 FOR UPDATE',[id,current.orgId])).rows[0];
       if(!row)throw new HttpError(404,'not_found','Tipo de atividade não encontrado');
       if(row.ever_used)throw new HttpError(409,'activity_type_in_use','Tipos já utilizados não podem ser excluídos; inative o tipo.');
       // Aliases do tipo são removidos em cascata pela FK composta (o tipo nunca foi usado).
-      await c.query('DELETE FROM public.activity_types WHERE id=$1 AND organization_id=$2',[id,p.orgId]);
-      await audit(c,{orgId:p.orgId,actorId:p.userId,action:'activity_type_deleted',objectType:'activity_type',objectId:id,detail:{}});return {ok:true};
+      await c.query('DELETE FROM public.activity_types WHERE id=$1 AND organization_id=$2',[id,current.orgId]);
+      await audit(c,{orgId:current.orgId,actorId:current.userId,action:'activity_type_deleted',objectType:'activity_type',objectId:id,detail:{}});return {ok:true};
     });
   });
 }

@@ -30,7 +30,7 @@ const ME = {
   user: { id: 'u-dsb04-ui', name: 'QA Sintético', profile: { id: 'p-dsb04-ui', name: 'Consulta', isMaster: false } },
   conversationView: 'all',
   org: { id: 'org-dsb04-ui', name: 'Organização Sintética', slug: 'org-dsb04-ui', orgType: 'negocios' },
-  permissions: ['dashboard.view', 'conv.view'],
+  permissions: ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'conv.view'],
   features: { simulatedChannel: false },
   scope: {
     channels: [{ id: '00000000-0000-4000-8000-0000000000c1', name: 'Canal Sintético' }],

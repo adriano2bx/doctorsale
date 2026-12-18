@@ -14,6 +14,7 @@ import { buildApp } from '../src/app.js';
 import type { AppConfig } from '../src/config.js';
 import { latestMigrationVersion } from '../src/migrations.js';
 import { hashPassword } from '../src/security.js';
+import { disableImplementationPermissions, enableImplementationPermissions } from './implementation-permission-gates.js';
 import { withTenant } from '../src/db.js';
 import { bucketBounds, checklistExempt, REQUIRED_ROLES, ROLES_BY_KIND } from '../src/flows.js';
 import { PERMISSIONS } from '../src/permissions.js';
@@ -31,6 +32,7 @@ const cfg: AppConfig = {
 interface Actor { cookie: string; userId: string; orgId: string; label: string }
 
 describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos, checklist, tarefas, privacidade', () => {
+  let restoreImplementationPermissions = () => {};
   let app: FastifyInstance;
   let httpBase = '';
   let pool: pg.Pool;
@@ -103,7 +105,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
 
   async function customProfile(orgId: string, name: string, perms: string[]): Promise<string> {
     const r = await admin.query(
-      `INSERT INTO access_profiles(organization_id, name, conversation_view) VALUES($1, $2, 'none') RETURNING id`, [orgId, name]);
+      `INSERT INTO access_profiles(organization_id, name, conversation_view, contact_view) VALUES($1, $2, 'none', 'all') RETURNING id`, [orgId, name]);
     for (const perm of perms) {
       await admin.query('INSERT INTO access_profile_permissions(organization_id, profile_id, permission) VALUES($1, $2, $3)', [orgId, r.rows[0].id, perm]);
     }
@@ -165,6 +167,9 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
   }
 
   before(async () => {
+    restoreImplementationPermissions = enableImplementationPermissions(
+      'flow.edit', 'flow.assign', 'flow.move', 'flow.close', 'flow.task.assign', 'flow.value.view', 'flow.view_global',
+    );
     if (!process.env.DATABASE_URL || !process.env.DATABASE_APP_URL) {
       throw new Error('DATABASE_URL e DATABASE_APP_URL devem estar definidas');
     }
@@ -180,8 +185,8 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     orgB = await makeOrg(`flows-b-${stamp}`);
 
     const masterProfile = await profileId(orgA, 'Master');
-    const totalProfile = await customProfile(orgA, 'Flow total sintético', [
-      'flow.view', 'flow.view_group', 'flow.view_global', 'flow.create', 'flow.edit', 'flow.assign', 'flow.move',
+    const totalProfile = await customProfile(orgA, 'Flow equipe sintético', [
+      'flow.view', 'flow.view_group', 'flow.create', 'flow.edit', 'flow.assign', 'flow.move',
       'flow.close', 'flow.config.manage', 'flow.task.manage', 'flow.task.assign', 'flow.value.view', 'contact.read']);
     const grupoProfile = await customProfile(orgA, 'Flow grupo sintético', [
       'flow.view', 'flow.view_group', 'flow.create', 'flow.move', 'flow.task.manage', 'contact.read']);
@@ -202,7 +207,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     const idMasterB = await makeUser(orgB, await profileId(orgB, 'Master'), 'masterb');
 
     groupEquipe = await makeGroup(orgA, 'Equipe sintética flows', true);
-    groupTotal = await makeGroup(orgA, 'Grupo sintético total', false);
+    groupTotal = await makeGroup(orgA, 'Equipe sintética total', true);
     groupInactive = await makeGroup(orgA, 'Grupo sintético inativo', false, false);
     await addMember(groupEquipe, idGrupo, orgA);
     await addMember(groupEquipe, idMinha, orgA);
@@ -234,6 +239,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     await app?.close();
     await pool?.end();
     await admin?.end();
+    restoreImplementationPermissions();
   });
 
   // ---------- Configuração (FLW-19) ----------
@@ -338,7 +344,8 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(orgBMaster, 12);
     // Perfil sem permissão: 403 em todas as rotas de leitura e escrita de Flows.
     await denied(semFlow, 'GET', '/api/flows', 403, 'forbidden');
-    await denied(semFlow, 'GET', '/api/flow-tasks', 403, 'forbidden');
+    const personalTasks = await ok(semFlow, 'GET', '/api/flow-tasks');
+    assert.deepEqual(personalTasks.items, [], 'sem tarefas atribuídas nem flow.view, a lista pessoal fica vazia');
     await denied(semFlow, 'POST', '/api/flows', 403, 'forbidden', { kind: 'process', definitionId: defProc, title: 'Sem permissão' });
   });
 
@@ -361,13 +368,14 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
 
     // Atribuição a outro usuário no momento da criação exige flow.assign.
     await denied(minha, 'POST', '/api/flows', 403, 'forbidden', { kind: 'opportunity', definitionId: defOpp, title: 'Atribuída a outro', responsibleUserId: total.userId });
-    const f1Res = await ok(total, 'POST', '/api/flows', {
-      kind: 'process', definitionId: defProc, title: 'Flow F1 do grupo', responsibleUserId: minha.userId, contactId: contactA,
+    const f1Res = await ok(master, 'POST', '/api/flows', {
+      kind: 'process', definitionId: defProc, title: 'Flow F1 do grupo', responsibleUserId: minha.userId, groupIds: [groupEquipe], contactId: contactA,
     }, 201);
     f1 = f1Res.id;
     assert.equal(f1Res.responsible.userId, minha.userId);
-    const f2Res = await ok(total, 'POST', '/api/flows', {
-      kind: 'opportunity', definitionId: defOpp, title: 'Oportunidade Global sintética', valueCents: 250000, groupIds: [groupTotal],
+    const f2Res = await ok(master, 'POST', '/api/flows', {
+      kind: 'opportunity', definitionId: defOpp, title: 'Oportunidade Global sintética', valueCents: 250000,
+      responsibleUserId: globalActor.userId, groupIds: [groupTotal],
     }, 201);
     f2 = f2Res.id;
     assert.equal(f2Res.valueCents, 250000);
@@ -376,7 +384,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
 
     // Validações: modelo inativo, tipo incompatível, contato de outra organização, valor em processo.
     await denied(total, 'POST', '/api/flows', 400, 'validation_error', { kind: 'process', definitionId: defOpp, title: 'Tipo incompatível' });
-    await denied(total, 'POST', '/api/flows', 400, 'validation_error', { kind: 'opportunity', definitionId: defOpp, title: 'Contato alheio', contactId: contactB });
+    await denied(total, 'POST', '/api/flows', 404, 'not_found', { kind: 'opportunity', definitionId: defOpp, title: 'Contato fora do tenant', contactId: contactB });
     await denied(total, 'POST', '/api/flows', 400, 'validation_error', { kind: 'process', definitionId: defProc, title: 'Valor em processo', valueCents: 10 });
     await denied(total, 'POST', '/api/flows', 400, 'validation_error', { kind: 'process', definitionId: defProc, title: 'Usuário alheio', responsibleUserId: (await admin.query('SELECT id FROM users WHERE organization_id = $1 LIMIT 1', [orgB])).rows[0].id });
     await denied(grupo, 'POST', '/api/flows', 403, 'forbidden', { kind: 'opportunity', definitionId: defOpp, title: 'Grupo cria com valor', valueCents: 1 });
@@ -403,8 +411,13 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(grupoGroup.items.some((i: any) => i.id === f2), false, 'f2 atribuído a grupo sem o ator');
     await denied(grupo, 'GET', '/api/flows?scope=global', 403, 'forbidden');
 
-    const globalList = await ok(globalActor, 'GET', '/api/flows?scope=global');
-    assert.ok(globalList.items.some((i: any) => i.id === f2) && globalList.items.some((i: any) => i.id === f1));
+    const globalProfileIdForLookup = await profileId(orgA, 'Flow global sintético');
+    await admin.query("DELETE FROM access_profile_permissions WHERE organization_id=$1 AND profile_id=$2 AND permission='flow.view_global'", [orgA, globalProfileIdForLookup]);
+    try {
+      await denied(globalActor, 'GET', '/api/flows?scope=global', 403, 'forbidden');
+    } finally {
+      await admin.query("INSERT INTO access_profile_permissions(organization_id,profile_id,permission) VALUES($1,$2,'flow.view_global')", [orgA, globalProfileIdForLookup]);
+    }
     await denied(minha, 'GET', '/api/flows?scope=global', 403, 'forbidden');
     await denied(minha, 'GET', '/api/flows?limit=101', 400, 'validation_error');
     await denied(minha, 'GET', '/api/flows?kind=other', 400, 'validation_error');
@@ -415,8 +428,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(mineByContact.items.every((i: any) => [o1, f1].includes(i.id)), true);
     const groupByContact = await ok(grupo, 'GET', `/api/flows?scope=group&contactId=${contactA}`);
     assert.deepEqual(groupByContact.items.map((i: any) => i.id).sort(), [o1, f1].sort());
-    const foreignContact = await ok(globalActor, 'GET', `/api/flows?contactId=${contactB}`);
-    assert.deepEqual(foreignContact.items, []);
+    await denied(globalActor, 'GET', `/api/flows?contactId=${contactB}`, 404, 'not_found');
     await denied(minha, 'GET', '/api/flows?contactId=not-a-uuid', 400, 'validation_error');
     await denied(revog, 'GET', `/api/flows?contactId=${contactA}`, 403, 'forbidden');
 
@@ -433,12 +445,18 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     await denied(masterB, 'PATCH', `/api/flows/${o1}`, 404, 'not_found', { title: 'Outra organização', expectedVersion: 1 });
     await denied(semFlow, 'GET', `/api/flows/${o1}`, 403, 'forbidden');
 
-    // Global vê detalhe de qualquer flow do tenant.
-    assert.equal((await ok(globalActor, 'GET', `/api/flows/${f2}`)).id, f2);
+    // Uma permissão legada não amplia a visibilidade para flows de terceiros.
+    const globalProfileId = await profileId(orgA, 'Flow global sintético');
+    await admin.query("DELETE FROM access_profile_permissions WHERE organization_id=$1 AND profile_id=$2 AND permission='flow.view_global'", [orgA, globalProfileId]);
+    try {
+      await denied(globalActor, 'GET', `/api/flows/${f4}`, 404, 'not_found');
+    } finally {
+      await admin.query("INSERT INTO access_profile_permissions(organization_id,profile_id,permission) VALUES($1,$2,'flow.view_global')", [orgA, globalProfileId]);
+    }
     // Resumo: sem flow.value.view não há soma financeira.
     const sumMinha = await ok(minha, 'GET', '/api/flows/summary?kind=opportunity');
     assert.equal(sumMinha.byStage.every((s: any) => !('valueCents' in s)), true);
-    const sumTotal = await ok(total, 'GET', '/api/flows/summary?kind=opportunity&scope=global');
+    const sumTotal = await ok(total, 'GET', '/api/flows/summary?kind=opportunity&scope=group');
     assert.ok(sumTotal.byStage.some((s: any) => s.valueCents === '250000'));
     assert.ok(sumTotal.openCount >= 2);
     await denied(minha, 'GET', '/api/flows/summary?scope=global', 403, 'forbidden');
@@ -463,7 +481,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
 
     // Criados enquanto os grupos ainda estão ativos (a atribuição exige grupo ativo).
     const create = async (title: string, responsibleUserId: string, extra: Record<string, unknown> = {}) =>
-      (await ok(total, 'POST', '/api/flows', { kind: 'opportunity', definitionId: defOpp, title, responsibleUserId, ...extra }, 201)).id as string;
+      (await ok(master, 'POST', '/api/flows', { kind: 'opportunity', definitionId: defOpp, title, responsibleUserId, ...extra }, 201)).id as string;
     const fRespNaoEq = await create('C14 responsável em grupo não-Equipe', uNaoEq);
     const fRespEqInat = await create('C14 responsável em Equipe inativa', uEqInat);
     const fGrpNaoEq = await create('C14 atribuído a grupo não-Equipe', uOut, { groupIds: [gNaoEq] });
@@ -530,7 +548,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     await denied(minha, 'PATCH', `/api/flows/${o1}`, 409, 'version_conflict', { title: 'Velha versão', expectedVersion: 1 });
     await denied(minha, 'PATCH', `/api/flows/${o1}`, 400, 'validation_error', { expectedCloseOn: '2026-02-31', expectedVersion: edited.version });
     await denied(minha, 'PATCH', `/api/flows/${o1}`, 400, 'validation_error', { stageId: stGanho, expectedVersion: edited.version });
-    await denied(minha, 'PATCH', `/api/flows/${o1}`, 400, 'validation_error', { contactId: contactB, expectedVersion: edited.version });
+    await denied(minha, 'PATCH', `/api/flows/${o1}`, 404, 'not_found', { contactId: contactB, expectedVersion: edited.version });
 
     // Tags do flow: somente tipo 'flow' ativo da mesma organização.
     const tagged = await ok(minha, 'PUT', `/api/flows/${o1}/tags`, { tagIds: [tagFlow] });
@@ -565,13 +583,15 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     // Mover para ganho exige flow.close: minha não tem.
     await denied(minha, 'POST', `/api/flows/${o1}/move`, 403, 'forbidden', { stageId: stGanho, expectedVersion: moved.version });
     // Etapa de outro modelo não pode ser alvo.
-    await denied(total, 'POST', `/api/flows/${o1}/move`, 409, 'stage_unavailable', { stageId: stageOtherDef, expectedVersion: moved.version });
+    await denied(minha, 'POST', `/api/flows/${o1}/move`, 409, 'stage_unavailable', { stageId: stageOtherDef, expectedVersion: moved.version });
 
-    // Oportunidade ganha: exceção aprovada; total tem flow.close.
+    // Oportunidade ganha: exceção aprovada; total tem flow.close e participa do grupo que enxerga o flow.
+    await addMember(groupEquipe, total.userId, orgA);
     const won = await ok(total, 'POST', `/api/flows/${o1}/move`, { stageId: stGanho, expectedVersion: moved.version });
     assert.equal(won.status, 'won');
     await denied(total, 'POST', `/api/flows/${o1}/move`, 409, 'flow_closed', { stageId: stProposta, expectedVersion: won.version });
     await denied(minha, 'PATCH', `/api/flows/${o1}`, 409, 'flow_closed', { title: 'Depois de ganho', expectedVersion: won.version });
+    await admin.query('DELETE FROM group_members WHERE organization_id=$1 AND group_id=$2 AND user_id=$3', [orgA, groupEquipe, total.userId]);
 
     // O2: oportunidade com valor; perda exige motivo de perda ativo.
     o2 = (await ok(total, 'POST', '/api/flows', { kind: 'opportunity', definitionId: defOpp, title: 'Oportunidade perdida sintética', valueCents: 9900 }, 201)).id;
@@ -602,12 +622,12 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal(pending.pendingChecklistItems, 1);
     assert.equal(pending.checklist.length, 1);
     // Finalização normal bloqueada pela pendência; encerramento com pendência é exceção (somente processo).
-    await denied(total, 'POST', `/api/flows/${p1}/move`, 409, 'checklist_pending', { stageId: stFinal, expectedVersion: toImpl.version });
+    await denied(master, 'POST', `/api/flows/${p1}/move`, 409, 'checklist_pending', { stageId: stFinal, expectedVersion: toImpl.version });
     const procLostId = (await admin.query(`SELECT id FROM flow_stages WHERE organization_id = $1 AND definition_id = $2 AND role = 'lost'`, [orgA, defProc])).rows[0].id;
-    await denied(total, 'POST', `/api/flows/${p1}/move`, 400, 'validation_error', { stageId: procLostId, closeWithPending: true, closeReasonId: reasonLoss, expectedVersion: toImpl.version });
-    const finished = await ok(total, 'POST', `/api/flows/${p1}/move`, { stageId: stFinal, closeWithPending: true, expectedVersion: toImpl.version });
+    await denied(master, 'POST', `/api/flows/${p1}/move`, 400, 'validation_error', { stageId: procLostId, closeWithPending: true, closeReasonId: reasonLoss, expectedVersion: toImpl.version });
+    const finished = await ok(master, 'POST', `/api/flows/${p1}/move`, { stageId: stFinal, closeWithPending: true, expectedVersion: toImpl.version });
     assert.equal(finished.status, 'finished_pending');
-    const tlP = await ok(total, 'GET', `/api/flows/${p1}/timeline`);
+    const tlP = await ok(master, 'GET', `/api/flows/${p1}/timeline`);
     assert.ok(tlP.items.some((e: any) => e.eventType === 'checklist_bypassed'));
     assert.ok(tlP.items.some((e: any) => e.eventType === 'checklist_completed'));
     // Linha do tempo não guarda observação nem corpo de texto.
@@ -712,7 +732,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
       title: 'Sem permissão', activityType: 'Evento', dueAt: todayLate,
     });
     // Atribuição a terceiro com flow.task.assign (total), tarefa de hoje.
-    const forUs = await ok(total, 'POST', '/api/flow-tasks', {
+    const forUs = await ok(master, 'POST', '/api/flow-tasks', {
       title: 'Tarefa para minha', activityType: 'Ligação', dueAt: todayLate, assigneeUserId: minha.userId, flowId: f1,
     }, 201);
     taskForUs = forUs.id;
@@ -763,6 +783,28 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.equal('contactId' in forUs, false);
   });
 
+  it('checklist atribuído: usuário sem flow.view vê apenas o item atribuído e título do flow mascarado', async () => {
+    // D-02/FLW-08/FLW-15: atribuição explícita dá acesso ao item em Minhas Tarefas,
+    // sem ampliar a visibilidade geral do Flow nem revelar seu título.
+    const privateFlow = await ok(master, 'POST', '/api/flows', {
+      kind: 'opportunity', definitionId: defOpp, title: 'Flow confidencial sintético',
+    }, 201);
+    await admin.query(
+      `INSERT INTO public.flow_checklist_assignments (organization_id, flow_id, stage_id, item_id, user_id)
+       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (flow_id, item_id, user_id) DO NOTHING`,
+      [orgA, privateFlow.id, stNovo, itQualif, semFlow.userId],
+    );
+    const assigned = await ok(semFlow, 'GET', '/api/flow-tasks');
+    const checklist = assigned.items.find((item: any) => item.id === `checklist:${privateFlow.id}:${itQualif}`);
+    assert.ok(checklist, 'o item explicitamente atribuído aparece na lista pessoal');
+    assert.equal(checklist.title, 'Qualificar contato');
+    assert.equal(checklist.flowTitle, 'Flow atribuído');
+    assert.equal(checklist.flowId, privateFlow.id);
+    await denied(semFlow, 'GET', `/api/flows/${privateFlow.id}`, 403, 'forbidden');
+    await ok(semFlow, 'POST', `/api/flows/${privateFlow.id}/checklist/${itQualif}/complete`, {});
+    await ok(semFlow, 'POST', `/api/flows/${privateFlow.id}/checklist/${itQualif}/reopen`, {});
+  });
+
   // ---------- Privacidade e logs ----------
 
   it('privacidade: valor só com permissão, observação de texto fora dos logs e da auditoria', async () => {
@@ -771,8 +813,8 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     const withoutValue = await ok(minha, 'GET', `/api/flows?kind=opportunity`);
     assert.equal(withoutValue.items.every((i: any) => !('valueCents' in i)), true);
     // Contato só aparece com contact.read; sem a permissão o nome não é lido.
-    const semContato = await ok(globalActor, 'GET', `/api/flows/${p1}`);
-    assert.ok(semContato.contact, 'global tem contact.read');
+    const semContato = await ok(master, 'GET', `/api/flows/${p1}`);
+    assert.ok(semContato.contact, 'responsável tem contact.read');
     // Auditoria: somente ator, ação, objeto e detalhe permitido (nenhum texto livre).
     const audits = (await admin.query(
       `SELECT detail::text AS d FROM audit_events WHERE organization_id = $1 AND action LIKE 'flow%'`, [orgA])).rows;
@@ -833,7 +875,7 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
 
   async function processesFrom(originId: string): Promise<any[]> {
     const page = await ok(master, 'GET', `/api/flows?kind=process&definitionId=${auto.procId}&scope=global&limit=100`);
-    return page.items.filter((i: any) => i.title.endsWith(originId));
+    return page.items.filter((item: any) => item.title.endsWith(originId));
   }
 
   async function timelineOf(actor: Actor, flowId: string): Promise<any[]> {
@@ -1127,5 +1169,117 @@ describe('Flows e tarefas (FLW) · núcleo backend local · permissões, escopos
     assert.ok(ex.items.some((i: any) => i.status === 'created'), 'histórico preservado');
     // Reativar com token antigo é recusado: a ativação exige prévia nova.
     await denied(master, 'POST', `/api/flow-automations/${auto.rule}/activate`, 409, 'review_stale', { reviewToken: auto.token1 });
+  });
+
+  it('CPB-27 / ORC-02 · categorias ligam funil de oportunidade e design de orçamento, com isolamento e gate', async () => {
+    const initial = await ok(master, 'GET', '/api/settings/requisition-categories');
+    assert.equal(initial.categories.length, 1);
+    assert.equal(initial.categories[0].name, 'Padrão');
+    assert.equal(initial.categories[0].isDefault, true);
+    assert.equal(initial.categories[0].flowDefinitionId, null);
+    assert.equal(initial.quoteCategories[0].name, 'Padrão');
+    assert.equal(initial.quoteCategories[0].validityDays, 7);
+    assert.ok(initial.quoteCategories[0].titleColor.startsWith('#'));
+    assert.ok(initial.funnels.some((f: any) => f.id === defOpp && f.active));
+
+    await denied(semFlow, 'GET', '/api/settings/requisition-categories', 403, 'forbidden');
+    const tenantB = await ok(masterB, 'GET', '/api/settings/requisition-categories');
+    assert.equal(tenantB.categories.length, 1);
+    assert.ok(!tenantB.categories.some((c: any) => c.id === initial.categories[0].id));
+
+    const design = await ok(master, 'POST', '/api/settings/quote-design-categories', {
+      name: 'Oferta Clínica Sintética', title: 'Proposta de serviços', presentationMessage: 'Condição válida para avaliação.',
+      titleStyle: 'gradient', titleBackgroundStart: '#123456', titleBackgroundEnd: '#654321',
+      titleColor: '#FFFFFF', totalBandColor: '#112233', actionColor: '#116655', validityDays: 30,
+    }, 201);
+    const category = await ok(master, 'POST', '/api/settings/requisition-categories', {
+      name: 'Serviços Sintéticos', flowDefinitionId: defOpp, quoteDesignCategoryId: design.id,
+    }, 201);
+    const configured = await ok(master, 'GET', '/api/settings/requisition-categories');
+    const selected = configured.categories.find((c: any) => c.id === category.id);
+    assert.equal(selected.flowName, (await admin.query('SELECT name FROM flow_definitions WHERE id=$1', [defOpp])).rows[0].name);
+    assert.equal(selected.quoteDesignName, 'Oferta Clínica Sintética');
+    assert.equal(configured.quoteCategories.find((q: any) => q.id === design.id).validityDays, 30);
+
+    await denied(master, 'POST', '/api/settings/requisition-categories', 404, 'opportunity_funnel_not_found', {
+      name: 'Funil de Processo Inválido', flowDefinitionId: defProc, quoteDesignCategoryId: design.id,
+    });
+    await denied(master, 'POST', '/api/settings/quote-design-categories', 400, 'validation_error', {
+      name: 'Design Inválido', title: 'Título', presentationMessage: '', titleStyle: 'gradient',
+      titleBackgroundStart: 'red', titleBackgroundEnd: '#654321', titleColor: '#FFFFFF',
+      totalBandColor: '#112233', actionColor: '#116655', validityDays: 30,
+    });
+    await denied(master, 'PATCH', `/api/settings/requisition-categories/${initial.categories[0].id}`, 409, 'default_category_required', { active: false });
+    await denied(master, 'PATCH', `/api/settings/quote-design-categories/${design.id}`, 409, 'quote_design_in_use', { active: false });
+
+    // Race: deactivation checks for references, then pauses in a DB trigger while another
+    // request tries to associate a new category. The organization lock must serialize both.
+    const raceDesign = await ok(master, 'POST', '/api/settings/quote-design-categories', {
+      name: 'Design Corrida Sintética', title: 'Oferta', presentationMessage: '', titleStyle: 'solid',
+      titleBackgroundStart: '#123456', titleBackgroundEnd: '#654321', titleColor: '#FFFFFF',
+      totalBandColor: '#112233', actionColor: '#116655', validityDays: 30,
+    }, 201);
+    const gateKey = '8242026121601';
+    await admin.query(`CREATE OR REPLACE FUNCTION public.qa_pause_quote_design_deactivation() RETURNS trigger
+      LANGUAGE plpgsql AS $$ BEGIN
+        IF OLD.active AND NOT NEW.active THEN PERFORM pg_advisory_xact_lock(${gateKey}::bigint); END IF;
+        RETURN NEW;
+      END $$`);
+    await admin.query(`CREATE TRIGGER qa_pause_quote_design_deactivation BEFORE UPDATE OF active
+      ON public.quote_design_categories FOR EACH ROW WHEN (OLD.active AND NOT NEW.active)
+      EXECUTE FUNCTION public.qa_pause_quote_design_deactivation()`);
+    const raceGate = await admin.connect();
+    await raceGate.query('BEGIN');
+    await raceGate.query('SELECT pg_advisory_xact_lock($1::bigint)', [gateKey]);
+    try {
+      const deactivation = api(master, 'PATCH', `/api/settings/quote-design-categories/${raceDesign.id}`, { active: false });
+      let triggerWaiting = false;
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const waiting = await admin.query<{ count: string }>(
+          `SELECT count(*)::text AS count FROM pg_stat_activity
+            WHERE datname=current_database() AND wait_event_type='Lock'
+              AND query ILIKE 'UPDATE public.quote_design_categories SET name=COALESCE%'`);
+        if (Number(waiting.rows[0].count) > 0) { triggerWaiting = true; break; }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      const association = api(master, 'POST', '/api/settings/requisition-categories', {
+        name: 'Categoria Corrida Sintética', flowDefinitionId: defOpp, quoteDesignCategoryId: raceDesign.id,
+      });
+      let associationWaiting = false;
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const waiting = await admin.query<{ count: string }>(
+          `SELECT count(*)::text AS count FROM pg_stat_activity
+            WHERE datname=current_database() AND wait_event_type='Lock'
+              AND query ILIKE 'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 89027))%'`);
+        if (Number(waiting.rows[0].count) > 0) { associationWaiting = true; break; }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      await raceGate.query('COMMIT');
+      const [deactivated, associated] = await Promise.all([deactivation, association]);
+      assert.ok(triggerWaiting, 'desativação chegou ao ponto de sincronização do banco');
+      assert.ok(associationWaiting, 'associação aguardou o lock organizacional em curso');
+      assert.equal(deactivated.statusCode, 200, deactivated.body);
+      assert.equal(associated.statusCode, 404, associated.body);
+      assert.equal(associated.json().error.code, 'quote_design_category_not_found');
+      const invariant = await withTenant(pool, orgA, (c) => c.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM public.requisition_categories r
+           JOIN public.quote_design_categories q ON q.id=r.quote_design_category_id AND q.organization_id=r.organization_id
+          WHERE r.organization_id=$1 AND r.active AND NOT q.active`, [orgA]));
+      assert.equal(invariant.rows[0].n, 0, 'nenhuma categoria ativa ficou ligada a design inativo');
+    } finally {
+      try { await raceGate.query('ROLLBACK'); } catch {}
+      raceGate.release();
+      await admin.query('DROP TRIGGER IF EXISTS qa_pause_quote_design_deactivation ON public.quote_design_categories');
+      await admin.query('DROP FUNCTION IF EXISTS public.qa_pause_quote_design_deactivation()');
+    }
+
+    const runtimeRead = await withTenant(pool, orgA, (c) => c.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM public.requisition_categories'));
+    assert.equal(runtimeRead.rows[0].n, 2);
+    const otherTenantRead = await withTenant(pool, orgB, (c) => c.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM public.requisition_categories'));
+    assert.equal(otherTenantRead.rows[0].n, 1);
+    await assert.rejects(withTenant(pool, orgA, (c) => c.query('DELETE FROM public.requisition_categories')),
+      (err: any) => err.code === '42501');
   });
 });

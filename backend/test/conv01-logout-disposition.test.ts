@@ -16,10 +16,11 @@ import assert from 'node:assert/strict';
 import { Writable } from 'node:stream';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../src/app.js';
+import { buildApp, type Principal } from '../src/app.js';
 import type { AppConfig } from '../src/config.js';
 import { latestMigrationVersion } from '../src/migrations.js';
-import { hashPassword } from '../src/security.js';
+import type { Permission } from '../src/permissions.js';
+import { hashPassword, hashToken } from '../src/security.js';
 
 const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
 const cfg: AppConfig = {
@@ -45,6 +46,8 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
   let slugB = '';
   let contactSeq = 0;
   let userSeq = 0;
+  let staleLogoutPrincipal: Principal | null = null;
+  let revokeTransferBeforeLogoutHandler = false;
 
   async function login(slug: string, email: string): Promise<string> {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { orgSlug: slug, email, password: PASSWORD } });
@@ -123,6 +126,16 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
     admin = new pg.Pool({ connectionString: process.env.DATABASE_URL });
     const logStream = new Writable({ write(chunk, _enc, cb) { logs += chunk.toString(); cb(); } });
     app = await buildApp(cfg, pool, latestMigrationVersion(), await hashPassword('dummy-login-password'), logStream);
+    app.addHook('preHandler', async (req) => {
+      const principal = staleLogoutPrincipal;
+      if (req.url.split('?', 1)[0] !== '/api/auth/logout' || !revokeTransferBeforeLogoutHandler || !principal) return;
+      req.principal = principal;
+      revokeTransferBeforeLogoutHandler = false;
+      await admin.query(
+        `DELETE FROM public.access_profile_permissions WHERE organization_id=$1 AND profile_id=$2 AND permission='conv.transfer'`,
+        [principal.orgId, principal.profile.id],
+      );
+    });
 
     const stamp = Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
     orgA = await makeOrg(`conv01-a-${stamp}`);
@@ -162,7 +175,7 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
     const body = first.json() as any;
     assert.equal(body.error.code, 'logout_disposition_required');
     assert.equal(body.error.details.openConversations, 1);
-    assert.deepEqual(body.error.details.options, ['manter', 'devolver_fila']);
+    assert.deepEqual(body.error.details.options, ['manter', 'devolver_fila', 'pendentes']);
     assert.equal(await me(a.cookie), 200, 'sessão continua ativa após pedido sem escolha');
     assert.deepEqual(await convRow(c1), before1, 'nada alterado sem escolha');
     assert.equal(await returnEvents([c1]), 0, 'nenhum evento de linha do tempo em resposta 409');
@@ -183,7 +196,7 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
     assert.equal(trail.reason, 'logout_manter');
     assert.equal(trail.count, '1');
     assert.equal(await returnEvents([c1]), 0, 'manter não cria evento na linha do tempo');
-    const supervisor = await makeAgent(orgA, slugA, 'Supervisão');
+    const supervisor = await makeAgent(orgA, slugA, 'Supervisor');
     const tl = await timeline(supervisor.cookie, c1);
     assert.equal(tl.statusCode, 200);
     assert.equal((tl.json() as any).items.filter((i: any) => i.kind === 'logout_returned_to_queue').length, 0, 'linha do tempo sem devolução');
@@ -192,8 +205,8 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
   it('muitas conversas com "devolver à fila": todas vão para fila, sem responsável, queue_id preservado, auditoria por conversa', async () => {
     const a = await makeAgent(orgA, slugA);
     const other = await makeAgent(orgA, slugA);
-    const sup = await makeAgent(orgA, slugA, 'Supervisão');
-    const supB = await makeAgent(orgB, slugB, 'Supervisão');
+    const sup = await makeAgent(orgA, slugA, 'Supervisor');
+    const supB = await makeAgent(orgB, slugB, 'Supervisor');
     const mine = [
       await conversation(orgA, fila, 'em_atendimento', a.userId),
       await conversation(orgA, filaOutra, 'em_atendimento', a.userId),
@@ -321,19 +334,86 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
     assert.equal(ok.statusCode, 204, 'nova tentativa após a falha conclui');
   });
 
-  it('destino "pendentes" e valores inválidos são rejeitados sem efeito', async () => {
+  it('destino "pendentes" cria pendência privada para cada conversa antes de revogar sessão', async () => {
+    const a = await makeAgent(orgA, slugA);
+    const ids = [await conversation(orgA, fila, 'em_atendimento', a.userId), await conversation(orgA, filaOutra, 'em_atendimento', a.userId)];
+    const before = await Promise.all(ids.map(convRow));
+    const r = await logout(a.cookie, { disposition: 'pendentes' });
+    assert.equal(r.statusCode, 204);
+    assert.equal(await me(a.cookie), 401);
+    for (const [i, id] of ids.entries()) {
+      const row = await convRow(id);
+      assert.equal(row.status, 'pendente');
+      assert.equal(row.assigned_user_id, a.userId, 'pendência permanece com o agente que vai retomá-la');
+      assert.equal(row.queue_id, before[i].queue_id, 'fila de origem preservada');
+      assert.equal(row.version, before[i].version + 1);
+      const pending = (await admin.query(
+        `SELECT visibility, note, created_by_user_id FROM conversation_pendencies WHERE conversation_id=$1 AND resolved_at IS NULL`, [id])).rows[0];
+      assert.deepEqual(pending, { visibility: 'agente', note: null, created_by_user_id: a.userId });
+    }
+    assert.equal((await admin.query(`SELECT count(*)::int AS n FROM conversation_events WHERE conversation_id=ANY($1::uuid[]) AND kind='pendente'`, [ids])).rows[0].n, 2);
+    assert.equal((await admin.query(`SELECT count(*)::int AS n FROM audit_events WHERE organization_id=$1 AND action='conversation_pending' AND object_id=ANY($2::text[]) AND detail->>'reason'='logout_pendentes'`, [orgA, ids])).rows[0].n, 2);
+  });
+
+  it('destino "pendentes" exige conv.transfer e mantém sessão/conversa em 403', async () => {
+    await admin.query(`INSERT INTO access_profiles(organization_id, name, conversation_view) VALUES($1, 'Sem transferência', 'all')`, [orgA]);
+    await admin.query(
+      `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
+       SELECT $1, id, 'conv.view' FROM access_profiles WHERE organization_id=$1 AND name='Sem transferência'`, [orgA]);
+    const a = await makeAgent(orgA, slugA, 'Sem transferência');
+    const id = await conversation(orgA, fila, 'em_atendimento', a.userId);
+    const before = await convRow(id);
+    const r = await logout(a.cookie, { disposition: 'pendentes' });
+    assert.equal(r.statusCode, 403);
+    assert.equal(await me(a.cookie), 200, 'sessão continua ativa após negação de permissão');
+    assert.deepEqual(await convRow(id), before, 'conversa permanece inalterada');
+    assert.equal((await admin.query(`SELECT count(*)::int AS n FROM conversation_pendencies WHERE conversation_id=$1`, [id])).rows[0].n, 0);
+  });
+
+  it('revalida conv.transfer se o grant for revogado depois do principal autenticado', async () => {
+    const a = await makeAgent(orgA, slugA);
+    const id = await conversation(orgA, fila, 'em_atendimento', a.userId);
+    const sessionId = (await admin.query<{ session_id: string }>(
+      'SELECT session_id FROM public.session_resolve($1)', [hashToken(a.cookie)],
+    )).rows[0]?.session_id;
+    assert.ok(sessionId, 'sessão sintética precisa estar ativa');
+    const profile = (await admin.query<{ id: string; name: string; is_master: boolean }>(
+      `SELECT p.id,p.name,p.is_master FROM public.users u JOIN public.access_profiles p ON p.id=u.profile_id WHERE u.id=$1`,
+      [a.userId],
+    )).rows[0];
+    assert.ok(profile, 'perfil sintético precisa existir');
+    staleLogoutPrincipal = {
+      sessionId, orgId: a.orgId, orgName: `Org ${a.slug}`, orgSlug: a.slug, orgType: 'negocios',
+      userId: a.userId, userName: a.name,
+      profile: { id: profile.id, name: profile.name, isMaster: profile.is_master },
+      conversationView: 'all', contactView: 'all', permissions: new Set<Permission>(['conv.transfer']),
+      channelIds: [], queueIds: [], scope: { channels: [], queues: [] },
+    };
+    revokeTransferBeforeLogoutHandler = true;
+    try {
+      const r = await logout(a.cookie, { disposition: 'pendentes' });
+      assert.equal(r.statusCode, 403, 'grant revogado deve negar a operação');
+      assert.equal(await me(a.cookie), 200, 'a negação de permissão não deve encerrar a sessão');
+      assert.equal((await convRow(id)).status, 'em_atendimento', 'conversa deve permanecer intacta');
+      assert.equal((await admin.query(`SELECT count(*)::int AS n FROM conversation_pendencies WHERE conversation_id=$1`, [id])).rows[0].n, 0);
+    } finally {
+      staleLogoutPrincipal = null;
+      revokeTransferBeforeLogoutHandler = false;
+    }
+  });
+
+  it('valores inválidos são rejeitados sem efeito', async () => {
     const slug = slugA;
     const a = await makeAgent(orgA, slug);
     const c = await conversation(orgA, fila, 'em_atendimento', a.userId);
-    for (const disposition of ['pendente', 'enviar_pendentes', 'pendentes', 'DEVOLVER_FILA', 42, null]) {
+    for (const disposition of ['pendente', 'enviar_pendentes', 'DEVOLVER_FILA', 42, null]) {
       const r = await logout(a.cookie, { disposition });
       assert.equal(r.statusCode, 400, `destino ${String(disposition)} deve ser rejeitado`);
     }
     assert.equal(await me(a.cookie), 200);
     assert.equal((await convRow(c)).status, 'em_atendimento');
     const status = (await admin.query(`SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conrelid='conversations'::regclass AND contype='c' AND pg_get_constraintdef(oid) LIKE '%status%'`)).rows.map((r) => r.d).join(' ');
-    // CONV-12 (migração 0054) acrescentou o estado 'pendente' ao contrato de status. O logout continua sem destino de
-    // pendência: as tentativas acima seguem recusadas com 400. Esta asserção passou a verificar o novo contrato.
+    // CONV-12 (migração 0054) acrescentou o estado 'pendente' ao contrato de status.
     assert.ok(/pendente/.test(status), 'CONV-12: o estado pendente faz parte do contrato de status');
   });
 
@@ -343,7 +423,7 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
     const r = await logout(a.cookie);
     assert.equal(r.statusCode, 409);
     assert.equal(await returnEvents([c]), 0, 'nenhum evento em resposta 409');
-    const sup = await makeAgent(orgA, slugA, 'Supervisão');
+    const sup = await makeAgent(orgA, slugA, 'Supervisor');
     const tl = await timeline(sup.cookie, c);
     assert.equal(tl.statusCode, 200);
     assert.equal((tl.json() as any).items.filter((i: any) => i.kind === 'logout_returned_to_queue').length, 0, 'timeline sem devolução');
@@ -397,7 +477,7 @@ describe('CONV-01 · destino das conversas abertas ao sair (API + PostgreSQL)', 
         WHERE organization_id = $1 AND name = 'Transferência CONV-01'`, [orgA]);
     for (let i = 0; i < 10; i += 1) {
       const a = await makeAgent(orgA, slugA, 'Transferência CONV-01');
-      const target = await makeAgent(orgA, slugA, 'Supervisão');
+      const target = await makeAgent(orgA, slugA, 'Supervisor');
       const c = await conversation(orgA, fila, 'em_atendimento', a.userId);
       const [lo, tr] = await Promise.all([
         logout(a.cookie, { disposition: 'devolver_fila' }),

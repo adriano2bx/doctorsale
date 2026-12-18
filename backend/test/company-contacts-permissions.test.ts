@@ -24,6 +24,7 @@ function principal(permissions: Permission[]): Principal {
     userName: 'Usuário sintético',
     profile: { id: 'perfil-sintetico', name: 'Perfil sintético', isMaster: false },
     conversationView: 'none',
+    contactView: 'all',
     permissions: new Set(permissions),
     channelIds: [],
     queueIds: [],
@@ -88,6 +89,41 @@ test('GET /api/companies/:id/contacts nega com 403 sem contact.read, mesmo com c
   }
 });
 
+test('card da empresa mascara telefone dos contatos vinculados', async () => {
+  const fullPhone = '11987654321';
+  const client = {
+    query: async (sql: string) => {
+      if (sql.includes('FROM public.users u JOIN public.access_profiles p')) return { rows: [{ id: USER_ID, full_name: 'Usuário sintético', status: 'ativo', profile_id: 'perfil-sintetico', profile_name: 'Perfil sintético', is_master: false, profile_active: true, conversation_view: 'none', contact_view: 'all' }], rowCount: 1 };
+      if (sql.includes('FROM public.access_profile_permissions')) return { rows: [{ permission: 'contact.read' }], rowCount: 1 };
+      if (sql.startsWith('SELECT co.*,u.full_name AS manager_name')) return { rows: [{
+        id: COMPANY_ID, name: 'Empresa sintética', legal_name: 'Empresa sintética LTDA', cnpj_digits: '87654321000195',
+        state_registration: null, municipal_registration: null, company_size: null, phone_digits: null,
+        email_norm: null, email_type: 'Individual', address: null, website: null, linkedin: null,
+        instagram: null, facebook: null, status: 'Ativa', relationship: 'Cliente', account_manager_id: null,
+        manager_name: null, created_at: new Date('2026-01-01T00:00:00Z'), updated_at: new Date('2026-01-01T00:00:00Z'),
+      }], rowCount: 1 };
+      if (sql.startsWith('SELECT ct.id,ct.full_name,cp.job_title,ct.phone_digits,ct.status')) return { rows: [{
+        id: '44444444-4444-4444-8444-444444444444', full_name: 'Contato sintético', job_title: null,
+        phone_digits: fullPhone, status: 'Ativo',
+      }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined,
+  };
+  const pool = { connect: async () => client } as unknown as pg.Pool;
+  const app = await buildApp(principal(['contact.read']), pool);
+  try {
+    const res = await app.inject({ method: 'GET', url: `/api/companies/${COMPANY_ID}` });
+    assert.equal(res.statusCode, 200, res.body);
+    const body = res.json();
+    assert.equal(body.contacts[0].phoneMasked, '*********21');
+    assert.equal(Object.hasOwn(body.contacts[0], 'phone'), false);
+    assert.equal(res.body.includes(fullPhone), false);
+  } finally {
+    await app.close();
+  }
+});
+
 test('controle: com contact.read a rota alcança o pool, provando que a sonda funciona', async () => {
   const { pool, reached } = guardedPool();
   const app = await buildApp(principal(['contact.read']), pool);
@@ -98,4 +134,56 @@ test('controle: com contact.read a rota alcança o pool, provando que a sonda fu
   } finally {
     await app.close();
   }
+});
+
+test('GET /api/account-manager-options exige contact.manager.edit antes de consultar usuários', async () => {
+  const { pool, reached } = guardedPool();
+  const app = await buildApp(principal(['contact.read']), pool);
+  try {
+    const res = await app.inject({ method: 'GET', url: '/api/account-manager-options' });
+    assert.equal(res.statusCode, 403);
+    assert.deepEqual(reached, []);
+  } finally { await app.close(); }
+});
+
+test('GET /api/contact-assignment-options preserva o contrato para responsáveis com contact.read', async () => {
+  const { pool, reached } = guardedPool();
+  const app = await buildApp(principal(['contact.read']), pool);
+  try {
+    const res = await app.inject({ method: 'GET', url: '/api/contact-assignment-options' });
+    assert.equal(res.statusCode, 500, 'a permissão existente deve alcançar a leitura');
+    assert.deepEqual(reached, ['connect']);
+  } finally { await app.close(); }
+});
+
+test('PATCH /api/companies/:id/account-manager exige contact.manager.edit antes de consultar a empresa', async () => {
+  const { pool, reached } = guardedPool();
+  const app = await buildApp(principal(['contact.read']), pool);
+  try {
+    const res = await app.inject({ method: 'PATCH', url: `/api/companies/${COMPANY_ID}/account-manager`, payload: { accountManagerId: null } });
+    assert.equal(res.statusCode, 403);
+    assert.deepEqual(reached, []);
+  } finally { await app.close(); }
+});
+
+test('contact.manager.edit altera gerente de empresa sem contact.write', async () => {
+  const statements: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      statements.push(sql);
+      if (sql.startsWith('SELECT 1 FROM public.users u')) return { rows: [{ '?column?': 1 }], rowCount: 1 };
+      if (sql.startsWith('UPDATE public.companies')) return { rows: [{ id: COMPANY_ID }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined,
+  };
+  const pool = { connect: async () => client } as unknown as pg.Pool;
+  const app = await buildApp(principal(['contact.manager.edit']), pool);
+  try {
+    const res = await app.inject({ method: 'PATCH', url: `/api/companies/${COMPANY_ID}/account-manager`, payload: { accountManagerId: USER_ID } });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.deepEqual(res.json(), { id: COMPANY_ID, accountManagerId: USER_ID });
+    assert.ok(statements.some(sql => sql.startsWith('UPDATE public.companies')));
+    assert.ok(statements.some(sql => sql.includes('audit_events')));
+  } finally { await app.close(); }
 });

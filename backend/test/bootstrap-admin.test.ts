@@ -9,7 +9,8 @@
  */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, scrypt as scryptCallback } from 'node:crypto';
+import { promisify } from 'node:util';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,9 +27,14 @@ import {
   BootstrapError,
   MAX_PASSWORD_LENGTH,
   runInitialMasterBootstrap,
+  type BootstrapOrganization,
   type BootstrapDbTarget,
 } from '../src/bootstrap-admin.ts';
 import { hashPassword, verifyPassword } from '../src/security.ts';
+import {
+  RESET_MASTER_CONFIRM_VALUE,
+  resetExistingMasterPassword,
+} from '../src/reset-master-password.ts';
 
 const ADMIN_URL = process.env.DOCTORSALE_BOOTSTRAP_TEST_PG_URL;
 const TAG = randomUUID().replace(/-/g, '').slice(0, 10);
@@ -39,6 +45,7 @@ const MIGRATOR_PASSWORD = randomBytes(24).toString('hex');
 const APP_PASSWORD = randomBytes(24).toString('hex');
 /** Origem sintética em HTTPS: produção exige https (assertPublicOrigin). */
 const PUBLIC_ORIGIN = 'https://avaliacao-sintetica.example.test';
+const legacyScrypt = promisify(scryptCallback) as (password: string, salt: Buffer, keylen: number, options: { N: number; r: number; p: number }) => Promise<Buffer>;
 
 /** Senha sintética com tamanho exato, gerada em memória. */
 function syntheticPassword(length: number): string {
@@ -212,21 +219,24 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     if (scratch) rmSync(scratch, { recursive: true, force: true });
   });
 
-  function input(db: BootstrapDbTarget, overrides: Partial<{ confirm: string | undefined; email: string | undefined; password: string; readEmail: () => string | undefined; readPassword: () => string }> = {}) {
+  function input(db: BootstrapDbTarget, overrides: Partial<{ confirm: string | undefined; email: string | undefined; adminName: string | undefined; password: string; readEmail: () => string | undefined; readAdminName: () => string | undefined; readPassword: () => string; organization: BootstrapOrganization }> = {}) {
     return {
       confirm: 'confirm' in overrides ? overrides.confirm : BOOTSTRAP_CONFIRM_VALUE,
       readEmail: overrides.readEmail ?? (() => ('email' in overrides ? overrides.email : EMAIL)),
+      readAdminName: overrides.readAdminName ?? (() => ('adminName' in overrides ? overrides.adminName : `Nome Sintético de Teste ${TAG}`)),
       readPassword: overrides.readPassword ?? (() => overrides.password ?? PASSWORD),
+      ...(overrides.organization ? { organization: overrides.organization } : {}),
       db,
     };
   }
 
   /** Leitores que contam chamadas. Usados para provar que o rerun não lê credenciais de bootstrap. */
-  function counted(readers: { email?: () => string | undefined; password?: () => string } = {}) {
-    const reads = { email: 0, password: 0 };
+  function counted(readers: { email?: () => string | undefined; adminName?: () => string | undefined; password?: () => string } = {}) {
+    const reads = { email: 0, adminName: 0, password: 0 };
     return {
       reads,
       readEmail: () => { reads.email++; return readers.email ? readers.email() : EMAIL; },
+      readAdminName: () => { reads.adminName++; return readers.adminName ? readers.adminName() : `Nome Sintético de Teste ${TAG}`; },
       readPassword: () => { reads.password++; return readers.password ? readers.password() : PASSWORD; },
     };
   }
@@ -242,7 +252,7 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     const after = await snapshot(db.database);
     assert.equal(after.organizations, 1);
     assert.equal(after.users, 1);
-    assert.equal(after.access_profiles, 4, 'perfis padrão via access_create_default_profiles');
+    assert.equal(after.access_profiles, 9, 'perfis padrão via access_create_default_profiles');
     assert.equal(after.contacts, 0);
     assert.equal(after.channels, 0);
     assert.equal(after.queues, 0);
@@ -288,6 +298,31 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     }
   });
 
+  it('modo customer: cria exatamente a organização e o nome real fornecidos', async () => {
+    const db = await freshDb('customer');
+    const organization = { slug: `cliente-${TAG}`, name: `Cliente Sintético ${TAG}`, type: 'negocios' as const };
+    const adminName = `Administrador Sintético ${TAG}`;
+    assert.equal(await runInitialMasterBootstrap(input(db, { organization, adminName })), 'created');
+    const c = await superClient(db.database);
+    try {
+      const createdOrg = (await c.query('SELECT slug, name, org_type FROM public.organizations')).rows[0];
+      assert.deepEqual(createdOrg, { slug: organization.slug, name: organization.name, org_type: organization.type });
+      const createdUser = (await c.query('SELECT full_name FROM public.users')).rows[0];
+      assert.deepEqual(createdUser, { full_name: adminName });
+    } finally {
+      await c.end();
+    }
+  });
+
+  it('modo customer: rejeita nome genérico e reverte o banco vazio', async () => {
+    const db = await freshDb('customer-name');
+    const organization = { slug: `cliente-${TAG}`, name: `Cliente Sintético ${TAG}`, type: 'negocios' as const };
+    await assert.rejects(runInitialMasterBootstrap(input(db, { organization, adminName: 'Master' })), /Nome real do administrador inicial/);
+    const s = await snapshot(db.database);
+    assert.equal(s.organizations, 0);
+    assert.equal(s.users, 0);
+  });
+
   it('segunda execução com usuário presente: nenhuma linha muda e a senha existente é preservada', async () => {
     const db = await freshDb('b');
     assert.equal(await runInitialMasterBootstrap(input(db)), 'created');
@@ -299,7 +334,7 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     assert.deepEqual(second, first, 'rerun não pode alterar contagens nem a credencial do usuário existente');
   });
 
-  it('rerun com usuário presente não lê e-mail nem senha, mesmo quando ambos estão ausentes', async () => {
+  it('rerun com usuário presente não lê e-mail, nome ou senha, mesmo quando estão ausentes', async () => {
     const db = await freshDb('b2');
     assert.equal(await runInitialMasterBootstrap(input(db)), 'created');
     const first = await snapshot(db.database);
@@ -307,15 +342,16 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     // Caso 1: variáveis ausentes (e-mail indefinido, senha sem valor, leitor lançaria se chamado).
     const absent = counted({
       email: () => undefined,
+      adminName: () => { throw new Error('leitura indevida do nome'); },
       password: () => { throw new Error('leitura indevida da senha'); },
     });
-    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: absent.readEmail, readPassword: absent.readPassword, db }), 'skipped_users_present');
-    assert.deepEqual(absent.reads, { email: 0, password: 0 }, 'rerun com credenciais ausentes não pode ler nada');
+    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: absent.readEmail, readAdminName: absent.readAdminName, readPassword: absent.readPassword, db }), 'skipped_users_present');
+    assert.deepEqual(absent.reads, { email: 0, adminName: 0, password: 0 }, 'rerun com dados ausentes não pode ler nada');
 
     // Caso 2: variáveis presentes e diferentes: também não podem ser lidas.
     const present = counted({ password: () => OTHER_PASSWORD });
-    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: present.readEmail, readPassword: present.readPassword, db }), 'skipped_users_present');
-    assert.deepEqual(present.reads, { email: 0, password: 0 }, 'rerun com credenciais presentes não pode ler nada');
+    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: present.readEmail, readAdminName: present.readAdminName, readPassword: present.readPassword, db }), 'skipped_users_present');
+    assert.deepEqual(present.reads, { email: 0, adminName: 0, password: 0 }, 'rerun com dados presentes não pode ler nada');
 
     assert.deepEqual(await snapshot(db.database), first);
   });
@@ -323,8 +359,8 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
   it('banco vazio: e-mail e senha são lidos uma vez cada, depois da verificação do banco', async () => {
     const db = await freshDb('b3');
     const c = counted();
-    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: c.readEmail, readPassword: c.readPassword, db }), 'created');
-    assert.deepEqual(c.reads, { email: 1, password: 1 });
+    assert.equal(await runInitialMasterBootstrap({ confirm: BOOTSTRAP_CONFIRM_VALUE, readEmail: c.readEmail, readAdminName: c.readAdminName, readPassword: c.readPassword, db }), 'created');
+    assert.deepEqual(c.reads, { email: 1, adminName: 0, password: 1 }, 'evaluation usa o nome sintético Master sem ler o campo customer');
   });
 
   it('banco vazio sem senha: falha fechada, nada criado', async () => {
@@ -466,7 +502,7 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
       const res = await login(password200);
       assert.equal(res.statusCode, 200, `login recusado com status ${res.statusCode}`);
       const setCookie = String(res.headers['set-cookie'] ?? '');
-      assert.match(setCookie, /^ds_session=[^;]+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=28800; Secure$/);
+      assert.match(setCookie, /^__Host-ds_session=[^;]+; Path=\/; HttpOnly; SameSite=Strict; Max-Age=28800; Secure$/);
       const cookie = setCookie.split(';')[0];
 
       const me = await app.inject({ method: 'GET', url: '/api/me', headers: { origin: PUBLIC_ORIGIN, cookie } });
@@ -483,7 +519,7 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
       const text = logs.join('');
       assert.ok(!text.includes(password200), 'log não pode conter a senha');
       assert.ok(!text.includes(EMAIL), 'log não pode conter o e-mail');
-      assert.ok(!text.includes(cookie.slice('ds_session='.length)), 'log não pode conter o token de sessão');
+      assert.ok(!text.includes(cookie.slice('__Host-ds_session='.length)), 'log não pode conter o token de sessão');
     } finally {
       await app.close();
       await pool.end();
@@ -507,6 +543,113 @@ describe('bootstrap da conta inicial de avaliação (integração, banco descart
     assert.equal(s.organizations, 0);
     assert.equal(s.users, 0);
     assert.equal(s.audit_events, 0);
+  });
+
+  it('recuperação Master troca a senha, revoga sessões, audita sem PII e bloqueia login verificado antes do reset', async () => {
+    const db = await freshDb('reset-master');
+    assert.equal(await runInitialMasterBootstrap(input(db)), 'created');
+    const logs: string[] = [];
+    const logSink = new Writable({ write(chunk, _enc, cb) { logs.push(String(chunk)); cb(); } });
+    const pool = new pg.Pool({ ...appConnection(db.database), max: 4 });
+    const app = buildApp(apiConfig(db.database), pool, latestMigrationVersion(), await hashPassword('senha-dummy-reset'), logSink);
+    const login = (password: string) => app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { origin: PUBLIC_ORIGIN, 'content-type': 'application/json' },
+      payload: JSON.stringify({ orgSlug: BOOTSTRAP_ORG_SLUG, email: EMAIL, password }),
+    });
+    try {
+      assert.equal((await login(PASSWORD)).statusCode, 200);
+      assert.equal((await login(PASSWORD)).statusCode, 200);
+      const newPassword = `nova-senha-sintetica-${TAG}-${randomBytes(12).toString('hex')}`;
+      const reset = await resetExistingMasterPassword({
+        confirm: RESET_MASTER_CONFIRM_VALUE,
+        operatorRef: `op-${TAG}`,
+        readEmail: () => EMAIL,
+        readPassword: () => newPassword,
+        db,
+      });
+      assert.deepEqual(reset, { state: 'reset', sessionsRevoked: 2 });
+
+      const c = await superClient(db.database);
+      try {
+        const user = (await c.query<{ id: string; organization_id: string; password_hash: string; credential_version: number }>(
+          'SELECT id, organization_id, password_hash, credential_version FROM public.users WHERE email_norm = $1', [EMAIL],
+        )).rows[0];
+        assert.equal(user.credential_version, 2);
+        assert.match(user.password_hash, /^\$argon2id\$/);
+        assert.equal(await verifyPassword(PASSWORD, user.password_hash), false);
+        assert.equal(await verifyPassword(newPassword, user.password_hash), true);
+        assert.equal((await c.query('SELECT count(*)::int AS n FROM public.sessions WHERE revoked_at IS NULL')).rows[0].n, 0);
+        const auditRow = (await c.query<{ action: string; actor_user_id: string | null; detail: string; object_id: string }>(
+          `SELECT action, actor_user_id, detail::text AS detail, object_id::text AS object_id
+             FROM public.audit_events WHERE action = 'master_password_reset'`,
+        )).rows[0];
+        assert.equal(auditRow.action, 'master_password_reset');
+        assert.equal(auditRow.actor_user_id, null);
+        assert.equal(auditRow.object_id, (await c.query('SELECT id::text FROM public.users WHERE email_norm = $1', [EMAIL])).rows[0].id);
+        assert.deepEqual(JSON.parse(auditRow.detail), { by: `op-${TAG}`, reason: 'break_glass', count: 2 });
+
+        // Simula uma autenticação antiga que terminou de verificar a senha antes do reset.
+        const stale = await c.query<{ created: boolean }>(
+          'SELECT public.session_create_if_current($1, $2, 1, $3, 3600, NULL) AS created',
+          [user.organization_id, user.id, randomBytes(32).toString('hex')],
+        );
+        assert.equal(stale.rows[0].created, false);
+      } finally {
+        await c.end();
+      }
+
+      assert.equal((await login(PASSWORD)).statusCode, 401);
+      assert.equal((await login(newPassword)).statusCode, 200);
+      const output = logs.join('');
+      assert.ok(!output.includes(newPassword));
+      assert.ok(!output.includes(EMAIL));
+    } finally {
+      await app.close();
+      await pool.end();
+    }
+  });
+
+  it('login migra hash scrypt legado para Argon2id sem encerrar a sessão nem mudar a versão da credencial', async () => {
+    const db = await freshDb('legacy-migration');
+    assert.equal(await runInitialMasterBootstrap(input(db)), 'created');
+    const salt = randomBytes(16);
+    const hash = await legacyScrypt(PASSWORD, salt, 32, { N: 16384, r: 8, p: 1 });
+    const legacyHash = `scrypt$16384$8$1$${salt.toString('base64')}$${hash.toString('base64')}`;
+    const setup = await superClient(db.database);
+    try {
+      await setup.query('UPDATE public.users SET password_hash = $1 WHERE email_norm = $2', [legacyHash, EMAIL]);
+    } finally {
+      await setup.end();
+    }
+
+    const pool = new pg.Pool({ ...appConnection(db.database), max: 4 });
+    const app = buildApp(apiConfig(db.database), pool, latestMigrationVersion(), await hashPassword('dummy-legacy-migration'), new Writable({ write(_chunk, _enc, cb) { cb(); } }));
+    try {
+      const result = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        headers: { origin: PUBLIC_ORIGIN, 'content-type': 'application/json' },
+        payload: JSON.stringify({ orgSlug: BOOTSTRAP_ORG_SLUG, email: EMAIL, password: PASSWORD }),
+      });
+      assert.equal(result.statusCode, 200);
+      const c = await superClient(db.database);
+      try {
+        const user = (await c.query<{ password_hash: string; credential_version: number }>(
+          'SELECT password_hash, credential_version FROM public.users WHERE email_norm = $1', [EMAIL],
+        )).rows[0];
+        assert.match(user.password_hash, /^\$argon2id\$/);
+        assert.equal(await verifyPassword(PASSWORD, user.password_hash), true);
+        assert.equal(user.credential_version, 1);
+        assert.equal((await c.query('SELECT count(*)::int AS n FROM public.sessions WHERE revoked_at IS NULL')).rows[0].n, 1);
+      } finally {
+        await c.end();
+      }
+    } finally {
+      await app.close();
+      await pool.end();
+    }
   });
 
   it('schema sem migrações: falha sem criar tabelas nem contas', async () => {

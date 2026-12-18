@@ -10,7 +10,7 @@ const CANARY_ORIGIN = 'canario-origem-5a1d9e';
 const SYNTHETIC_DB_SECRET = 'segredo-sintetico-config-3b7c';
 
 // Chave sintética de 32 bytes (64 hexadecimais) para o limite de login. Não é segredo real.
-const SYNTHETIC_THROTTLE_KEY = '0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0';
+const SYNTHETIC_THROTTLE_KEY = 'ab'.repeat(32);
 
 let dir = '';
 let secretFile = '';
@@ -121,6 +121,27 @@ test('produção: recusa origem malformada, não canônica ou com espaços', () 
 test('produção: PUBLIC_ORIGIN vazia ou ausente continua recusada', () => {
   assert.throws(() => loadAppConfig(env('production', '')), /PUBLIC_ORIGIN/);
   assert.throws(() => loadAppConfig(env('production', undefined)), /PUBLIC_ORIGIN/);
+});
+
+test('modo customer recusa canal simulado mesmo em NODE_ENV=development', () => {
+  const candidate = {
+    ...env('development', 'http://127.0.0.1:18080'),
+    DOCTORSALE_DEPLOYMENT_MODE: 'customer',
+    SIMULATED_CHANNEL: '1',
+  };
+  assert.throws(
+    () => loadAppConfig(candidate),
+    (err: Error) => err.message === 'Canal simulado não pode ser habilitado no modo customer',
+  );
+});
+
+test('evaluation em desenvolvimento continua permitindo canal simulado', () => {
+  const candidate = {
+    ...env('development', 'http://127.0.0.1:18080'),
+    DOCTORSALE_DEPLOYMENT_MODE: 'evaluation',
+    SIMULATED_CHANNEL: '1',
+  };
+  assert.equal(loadAppConfig(candidate).simulatedChannel, true);
 });
 
 test('desenvolvimento: preserva HTTP de loopback e HTTPS', () => {

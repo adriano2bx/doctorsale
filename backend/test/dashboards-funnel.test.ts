@@ -11,6 +11,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import type { AppConfig } from '../src/config.js';
 import { latestMigrationVersion } from '../src/migrations.js';
+import { PERMISSION_CATALOG } from '../src/permissions.js';
 import { hashPassword } from '../src/security.js';
 import { funnelBands } from '../src/dashboards.js';
 
@@ -110,6 +111,7 @@ describe('DSB-07/08: funil de oportunidades por faixas de 10%', () => {
   let equipeGroupId = '';
   const agent: Record<'a1' | 'a2' | 'a3' | 'a4', string> = { a1: '', a2: '', a3: '', a4: '' };
   const actors: Record<string, Actor> = {};
+  const originalValueViewGrantability = PERMISSION_CATALOG['flow.value.view'].grantable;
 
   async function login(slug: string, email: string): Promise<string> {
     const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { orgSlug: slug, email, password: PASSWORD } });
@@ -201,6 +203,8 @@ describe('DSB-07/08: funil de oportunidades por faixas de 10%', () => {
   }
 
   before(async () => {
+    // Exercita o cálculo monetário atrás do gate; o teste E2E cobre o bloqueio efetivo.
+    PERMISSION_CATALOG['flow.value.view'].grantable = true;
     if (!process.env.DATABASE_URL || !process.env.DATABASE_APP_URL) {
       throw new Error('DATABASE_URL e DATABASE_APP_URL devem estar definidas');
     }
@@ -252,14 +256,15 @@ describe('DSB-07/08: funil de oportunidades por faixas de 10%', () => {
     defOtherTenant = await definition(orgB, 'opportunity', `Funil Sintético B ${stamp}`);
     const bOpen100 = await stage(defOtherTenant, orgB, 'open', 100, 1);
 
-    const profMine = await customProfile(orgA, 'Funil mine', ['dashboard.view', 'flow.view', 'flow.value.view']);
-    const profGlobal = await customProfile(orgA, 'Funil global', ['dashboard.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
-    const profGlobalNoValue = await customProfile(orgA, 'Funil global sem valor', ['dashboard.view', 'flow.view', 'flow.view_global']);
-    const profGroup = await customProfile(orgA, 'Funil grupo', ['dashboard.view', 'flow.view', 'flow.view_group', 'flow.value.view']);
+    const profMine = await customProfile(orgA, 'Funil mine', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.value.view']);
+    const profGlobal = await customProfile(orgA, 'Funil equipe ampla', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_group', 'flow.value.view']);
+    const profGlobalNoValue = await customProfile(orgA, 'Funil equipe ampla sem valor', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_group']);
+    const profGroup = await customProfile(orgA, 'Funil grupo', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_group', 'flow.value.view']);
+    const profLegacyGlobal = await customProfile(orgA, 'Funil concessão global legada', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_global']);
     const profNoDash = await customProfile(orgA, 'Funil sem dashboard', ['flow.view', 'flow.view_global', 'flow.value.view']);
-    const profNoFlow = await customProfile(orgA, 'Funil sem flow', ['dashboard.view']);
-    const profB = await customProfile(orgB, 'Funil B global', ['dashboard.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
-    const profSaude = await customProfile(orgS, 'Funil saúde', ['dashboard.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
+    const profNoFlow = await customProfile(orgA, 'Funil sem flow', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view']);
+    const profB = await customProfile(orgB, 'Funil B global', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
+    const profSaude = await customProfile(orgS, 'Funil saúde', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
 
     actors.mine = await makeUser(orgA, slugA, profMine, 'a1');
     agent.a1 = actors.mine.userId;
@@ -269,6 +274,7 @@ describe('DSB-07/08: funil de oportunidades por faixas de 10%', () => {
     actors.global = await makeUser(orgA, slugA, profGlobal, 'global');
     actors.globalNoValue = await makeUser(orgA, slugA, profGlobalNoValue, 'globalsv');
     actors.group = await makeUser(orgA, slugA, profGroup, 'group');
+    actors.legacyGlobal = await makeUser(orgA, slugA, profLegacyGlobal, 'legacyglobal');
     actors.noDash = await makeUser(orgA, slugA, profNoDash, 'nodash');
     actors.noFlow = await makeUser(orgA, slugA, profNoFlow, 'noflow');
     actors.tenantB = await makeUser(orgB, slugB, profB, 'tenantb');
@@ -280,6 +286,11 @@ describe('DSB-07/08: funil de oportunidades por faixas de 10%', () => {
     )).rows[0].id;
     await admin.query('INSERT INTO group_members(organization_id, group_id, user_id) VALUES($1, $2, $3), ($1, $2, $4)',
       [orgA, equipeGroupId, actors.group.userId, agent.a3]);
+    const equipeWideGroupId = (await admin.query(
+      'INSERT INTO access_groups(organization_id, name, is_equipe, active) VALUES($1, $2, true, true) RETURNING id', [orgA, `Equipe Ampla Funil ${stamp}`],
+    )).rows[0].id;
+    await admin.query('INSERT INTO group_members(organization_id, group_id, user_id) SELECT $1, $2, members.user_id FROM unnest($3::uuid[]) AS members(user_id)',
+      [orgA, equipeWideGroupId, [agent.a1, agent.a2, agent.a3, agent.a4, actors.global.userId, actors.globalNoValue.userId]]);
 
     const reasonLoss = await closeReason(orgA, 'loss', `Perda sintética ${stamp}`);
     const reasonCancel = await closeReason(orgA, 'cancel', `Cancelamento sintético ${stamp}`);
@@ -315,6 +326,7 @@ describe('DSB-07/08: funil de oportunidades por faixas de 10%', () => {
     if (app) await app.close();
     if (pool) await pool.end();
     if (admin) await admin.end();
+    PERMISSION_CATALOG['flow.value.view'].grantable = originalValueViewGrantability;
   });
 
   describe('autorização e gates', () => {
@@ -332,6 +344,12 @@ describe('DSB-07/08: funil de oportunidades por faixas de 10%', () => {
 
     it('sem flow.view responde 403', async () => {
       assert.equal((await get(actors.noFlow, FUNNEL())).statusCode, 403);
+    });
+
+    it('flow.view_global legado não amplia o funil além de Minhas', async () => {
+      const data = await body(actors.legacyGlobal, FUNNEL());
+      assert.ok(data.bands.every((band) => band.count === 0));
+      assert.deepEqual(data.legend, { lost: { count: 0 }, cancelled: { count: 0 } });
     });
 
     it('mode=value sem flow.value.view responde 403 (não devolve valores parciais)', async () => {
@@ -352,7 +370,7 @@ describe('DSB-07/08: funil de oportunidades por faixas de 10%', () => {
     });
   });
 
-  describe('faixas, legenda e consolidação (visão global)', () => {
+  describe('faixas, legenda e consolidação (equipe ampla)', () => {
     it('faixas de 10% com contagem consolidada de todos os funis', async () => {
       const data = await body(actors.global, FUNNEL());
       assert.equal(data.mode, 'count');
@@ -432,7 +450,7 @@ describe('DSB-07/08: funil de oportunidades por faixas de 10%', () => {
     });
   });
 
-  describe('visibilidade mine / group / global', () => {
+  describe('visibilidade mine / group / equipe ampla', () => {
     it('mine: só oportunidades do próprio responsável ou atribuídas diretamente', async () => {
       // A1: X10 (1.000), X40 com valor (2.000) e Y25 atribuída diretamente (10.000).
       const data = await body(actors.mine, FUNNEL());
@@ -454,7 +472,7 @@ describe('DSB-07/08: funil de oportunidades por faixas de 10%', () => {
       assert.deepEqual(data.legend, { lost: { count: 0 }, cancelled: { count: 0 } });
     });
 
-    it('global: todas as oportunidades da organização, sem vazamento de outro tenant', async () => {
+    it('equipe ampla: oportunidades de seus membros, sem vazamento de outro tenant', async () => {
       const data = await body(actors.global, FUNNEL());
       assert.equal(data.bands[0].count, 8);
     });

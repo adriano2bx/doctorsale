@@ -15,8 +15,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { audit } from './audit.js';
+import { contactVisibilitySql, loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 import { HttpError, withTenant } from './db.js';
-import type { Permission } from './permissions.js';
+import type { ContactView, Permission } from './permissions.js';
 import type { Principal } from './app.js';
 
 interface Deps {
@@ -91,7 +92,7 @@ export function searchLikePattern(q: string): string {
  *
  * `patternRef` é o placeholder do padrão já escapado (searchLikePattern). Nenhum valor do usuário entra no SQL.
  */
-export function searchClause(patternRef: string, canReadContacts: boolean): string {
+export function searchClause(patternRef: string, canReadContacts: boolean, contactView: ContactView): string {
   const like = `ILIKE ${patternRef} ESCAPE '\\'`;
   const parts = [
     `i.subject ${like}`,
@@ -104,7 +105,8 @@ export function searchClause(patternRef: string, canReadContacts: boolean): stri
   ];
   if (canReadContacts) {
     parts.push(`EXISTS (SELECT 1 FROM public.contacts c
-              WHERE c.organization_id = i.organization_id AND c.email_norm = lower(i.counterpart_address) AND c.full_name ${like}
+              WHERE c.organization_id = i.organization_id AND ${contactVisibilitySql('c', contactView, 1, 2)}
+                AND c.email_norm = lower(i.counterpart_address) AND c.full_name ${like}
                 AND NOT EXISTS (SELECT 1 FROM public.contacts d
                                 WHERE d.organization_id = c.organization_id AND d.email_norm = c.email_norm AND d.id <> c.id))`);
   }
@@ -115,6 +117,24 @@ export function searchClause(patternRef: string, canReadContacts: boolean): stri
 function needMailbox(p: Principal, perm: Permission, need: Deps['need']): void {
   need(p, perm);
   if (p.conversationView === 'none') throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+}
+
+async function lockAndReloadMailboxAccess(c: pg.PoolClient, p: Principal, permission: Permission, need: Deps['need']): Promise<Principal> {
+  await lockUserAccessForWrite(c, p.orgId);
+  const access = await loadUserAccess(c, p.userId);
+  if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+  if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+  const current: Principal = {
+    ...p,
+    profile: { ...p.profile, isMaster: access.isMaster },
+    conversationView: access.conversationView,
+    permissions: access.permissions,
+    channelIds: access.channels.map((channel) => channel.id),
+    queueIds: access.queues.map((queue) => queue.id),
+    scope: { channels: access.channels, queues: access.queues },
+  };
+  needMailbox(current, permission, need);
+  return current;
 }
 
 /** Cláusula de dono: a caixa do item precisa pertencer ao usuário autenticado, ativa, na mesma organização. */
@@ -129,9 +149,12 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
   app.get('/api/email/close-reasons', async (req) => {
     const p = await requireAuth(req);
     needMailbox(p, 'conv.view', need);
-    const rows = await withTenant(pool, p.orgId, async (c) => (await c.query<{ id: string; name: string }>(
-      'SELECT id, name FROM public.email_close_reasons WHERE active AND organization_id = $1 ORDER BY name',
-      [p.orgId])).rows);
+    const rows = await withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadMailboxAccess(c, p, 'conv.view', need);
+      return (await c.query<{ id: string; name: string }>(
+        'SELECT id, name FROM public.email_close_reasons WHERE active AND organization_id = $1 ORDER BY name',
+        [current.orgId])).rows;
+    });
     return { items: rows };
   });
 
@@ -139,9 +162,12 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
   app.get('/api/email/tags', async (req) => {
     const p = await requireAuth(req);
     needMailbox(p, 'conv.view', need);
-    const rows = await withTenant(pool, p.orgId, async (c) => (await c.query<{ id: string; name: string }>(
-      `SELECT id, name FROM public.tags
-       WHERE organization_id = $1 AND tag_type = 'email' AND active ORDER BY name`, [p.orgId])).rows);
+    const rows = await withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadMailboxAccess(c, p, 'conv.view', need);
+      return (await c.query<{ id: string; name: string }>(
+        `SELECT id, name FROM public.tags
+         WHERE organization_id = $1 AND tag_type = 'email' AND active ORDER BY name`, [current.orgId])).rows;
+    });
     return { items: rows };
   });
 
@@ -166,18 +192,19 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
     const readSql = view === 'recebidos' && read === 'nao_lidos' ? ' AND i.read_at IS NULL'
       : view === 'recebidos' && read === 'lidos' ? ' AND i.read_at IS NOT NULL' : '';
     const tagSql = tagId ? ' AND EXISTS (SELECT 1 FROM public.email_item_tags it WHERE it.item_id = i.id AND it.tag_id = $3::uuid)' : '';
-    const params: unknown[] = [p.orgId, p.userId];
-    if (tagId) params.push(tagId);
     // Busca (EML-15 / MK-83): aplicada antes de LIMIT e das contagens. O padrão vai como parâmetro, nunca concatenado.
     const q = parseSearchQuery(queryScalar(query, 'q'));
-    const canReadContacts = p.permissions.has('contact.read');
-    if (q !== null) params.push(searchLikePattern(q));
-    const searchWhere = q !== null ? ` AND ${searchClause(`$${params.length}`, canReadContacts)}` : '';
-    // Contagens usam o mesmo filtro de busca (parâmetro $3); tag e visão não entram nas contagens, como antes.
-    const countSearchWhere = q !== null ? ` AND ${searchClause('$3', canReadContacts)}` : '';
-    const countParams = q !== null ? [p.orgId, p.userId, searchLikePattern(q)] : [p.orgId, p.userId];
 
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadMailboxAccess(c, p, 'conv.view', need);
+      const params: unknown[] = [current.orgId, current.userId];
+      if (tagId) params.push(tagId);
+      const canReadContacts = current.permissions.has('contact.read');
+      if (q !== null) params.push(searchLikePattern(q));
+      const searchWhere = q !== null ? ` AND ${searchClause(`$${params.length}`, canReadContacts, current.contactView)}` : '';
+      // Contagens usam o mesmo filtro de busca (parâmetro $3); tag e visão não entram nas contagens, como antes.
+      const countSearchWhere = q !== null ? ` AND ${searchClause('$3', canReadContacts, current.contactView)}` : '';
+      const countParams = q !== null ? [current.orgId, current.userId, searchLikePattern(q)] : [current.orgId, current.userId];
       const rows = (await c.query(
         `SELECT i.id, i.direction, i.subject, i.counterpart_address, i.occurred_at, i.read_at, i.state, i.closed_at, i.version,
                 r.id AS reason_id, r.name AS reason_name,
@@ -216,6 +243,7 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
     needMailbox(p, 'conv.view', need);
     const id = uuidParam((req.params as Record<string, string>).id);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadMailboxAccess(c, p, 'conv.view', need);
       const row = (await c.query(
         `SELECT i.id, i.direction, i.subject, i.counterpart_address, i.body_text, i.occurred_at, i.read_at, i.state,
                 i.closed_at, i.version, r.id AS reason_id, r.name AS reason_name,
@@ -226,7 +254,7 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
          JOIN public.email_accounts a ON a.id = i.account_id AND a.organization_id = i.organization_id
          LEFT JOIN public.email_close_reasons r ON r.id = i.close_reason_id AND r.organization_id = i.organization_id
          WHERE i.id = $1 AND i.organization_id = $2 AND ${ownerSql('$3::uuid', '$2::uuid')}`,
-        [id, p.orgId, p.userId])).rows[0];
+        [id, current.orgId, current.userId])).rows[0];
       if (!row) notFound();
       return { ...listItem(row), body: row.body_text };
     });
@@ -240,6 +268,7 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
     const body = (req.body ?? {}) as Record<string, unknown>;
     if (typeof body.read !== 'boolean') bad('Informe read como verdadeiro ou falso');
     return withTenant(pool, p.orgId, async (c) => {
+      await lockAndReloadMailboxAccess(c, p, 'conv.view', need);
       const row = (await c.query<{ direction: string; state: string }>(
         `SELECT i.direction, i.state FROM public.email_items i
          JOIN public.email_accounts a ON a.id = i.account_id AND a.organization_id = i.organization_id
@@ -271,11 +300,12 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
     const expectedVersion = body.version === undefined ? null : (body.version as number);
 
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndReloadMailboxAccess(c, p, 'conv.close', need);
       const item = (await c.query<{ direction: string; state: string; version: number }>(
         `SELECT i.direction, i.state, i.version FROM public.email_items i
          JOIN public.email_accounts a ON a.id = i.account_id AND a.organization_id = i.organization_id
          WHERE i.id = $1 AND i.organization_id = $2 AND ${ownerSql('$3::uuid', '$2::uuid')}
-         FOR UPDATE OF i`, [id, p.orgId, p.userId])).rows[0];
+         FOR UPDATE OF i`, [id, p.orgId, current.userId])).rows[0];
       if (!item) notFound();
       if (item.direction !== 'recebido' || item.state !== 'aberto') {
         throw new HttpError(409, 'email_item_not_open', 'Só e-mails recebidos e abertos podem ser encerrados');
@@ -294,14 +324,14 @@ export function registerEmailQueueRoutes(app: FastifyInstance, deps: Deps): void
       const upd = await c.query<{ version: number }>(
         `UPDATE public.email_items SET state = 'encerrado', close_reason_id = $3, closed_at = now(),
                 closed_by_user_id = $4, version = version + 1
-         WHERE id = $1 AND organization_id = $2 RETURNING version`, [id, p.orgId, reasonId, p.userId]);
+         WHERE id = $1 AND organization_id = $2 RETURNING version`, [id, p.orgId, reasonId, current.userId]);
       await c.query(
         `INSERT INTO public.email_item_tags (organization_id, item_id, tag_id, applied_by_user_id)
-         VALUES ($1, $2, $3, $4)`, [p.orgId, id, tagId, p.userId]);
+         VALUES ($1, $2, $3, $4)`, [p.orgId, id, tagId, current.userId]);
       await c.query(
         `INSERT INTO public.email_item_events (organization_id, item_id, kind, actor_user_id, close_reason_id, tag_id)
-         VALUES ($1, $2, 'encerrado', $3, $4, $5)`, [p.orgId, id, p.userId, reasonId, tagId]);
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'email_item_closed', objectType: 'email_item', objectId: id,
+         VALUES ($1, $2, 'encerrado', $3, $4, $5)`, [p.orgId, id, current.userId, reasonId, tagId]);
+      await audit(c, { orgId: p.orgId, actorId: current.userId, action: 'email_item_closed', objectType: 'email_item', objectId: id,
         detail: { reasonId } });
       return { id, state: 'encerrado', version: upd.rows[0].version, closeReason: { id: reasonId }, tagId };
     });
@@ -338,11 +368,12 @@ export interface EmailFixtureInput {
 }
 
 /**
- * Entrada sintética para teste local. Recusa produção. Só deve ser chamada por scripts de teste com papel de migração.
+ * Entrada sintética para teste local. Recusa produção e modo customer. Só deve ser chamada por scripts de teste com papel de migração.
  * Não há rota HTTP que chame esta função.
  */
 export async function insertEmailFixture(db: pg.ClientBase | pg.Pool, input: EmailFixtureInput, env: NodeJS.ProcessEnv = process.env): Promise<string> {
   if (env.NODE_ENV === 'production') throw new Error('Fixture de e-mail não pode executar em produção');
+  if (env.DOCTORSALE_DEPLOYMENT_MODE === 'customer') throw new Error('Fixture de e-mail não pode executar no modo customer');
   const account = await db.query<{ id: string }>(
     `INSERT INTO public.email_accounts (organization_id, owner_user_id, address)
      VALUES ($1, $2, $3)

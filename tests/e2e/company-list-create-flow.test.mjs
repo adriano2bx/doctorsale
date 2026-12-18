@@ -62,12 +62,12 @@ const FLOW_CONFIG = {
 function newState(me) {
   return {
     me, companies: clone(COMPANIES), listCalls: 0, opened: [], timelineCalls: 0,
-    configCalls: 0, configResponses: [], flowPosts: [], flowResponses: [], flowGate: null, releaseFlow: null,
+    configCalls: 0, configResponses: [], flowPosts: [], flowResponses: [], flowGate: null, releaseFlow: null, companyFlowQueries: [],
   };
 }
 
 function makeMock(s) {
-  return async ({ method, path: p, body }) => {
+  return async ({ method, path: p, query, body }) => {
     if (method === 'GET' && p === '/api/me') return ok(s.me);
     if (method === 'GET' && p === '/api/contact-qualification-options') return ok(OPTIONS);
     if (method === 'GET' && p === '/api/contact-assignment-options') return ok({ items: [] });
@@ -92,6 +92,12 @@ function makeMock(s) {
       s.configCalls++;
       const next = s.configResponses.shift();
       return next ?? ok(clone(FLOW_CONFIG));
+    }
+    if (method === 'GET' && p === '/api/flows') {
+      s.companyFlowQueries.push(query);
+      const items = [{ id: 'flow-empresa-sintetico', kind: 'process', title: 'Processo Sintético da Empresa', status: 'open', definition: { name: 'Processo Sintético' }, stage: { name: 'Em atendimento' }, responsible: { name: 'Agente Sintético' }, pendingChecklistItems: 0 }];
+      if (new URLSearchParams(query).get('limit') === '40') items.push({ ...items[0], id: 'flow-empresa-sintetico-2', title: 'Oportunidade Sintética da Empresa', kind: 'opportunity' });
+      return ok({ items, hasMore: new URLSearchParams(query).get('limit') === '20' });
     }
     if (method === 'POST' && p === '/api/flows') {
       s.flowPosts.push(clone(body));
@@ -301,6 +307,22 @@ test('CTT-01 empresas: sem contact.read, flow.view ou flow.create o botão fica 
     await page.waitFor('[...document.querySelectorAll(".card-view h2")].some((h) => h.textContent.includes("Empresa Sintética Alfa"))', { label: 'cadastro aberto por Ver card completo' });
     assert.deepEqual(s.opened, [K.ALFA], 'Ver card completo faz o GET do cadastro, como antes');
   }
+});
+
+test('CTT-19 empresas: ficha mostra Flows vinculados e a consulta inclui companyId e escopo de visibilidade', async () => {
+  const s = newState(meFor(FULL));
+  const page = await openEmpresas(s);
+  await clickVerCard(page, 'Alfa');
+  await page.waitFor('document.querySelector("[aria-label=\\"Flows da empresa\\"] .contact-flow-list li")', { label: 'Flow sintético associado listado' });
+  assert.ok((await page.evaluate('document.querySelector("[aria-label=\\"Flows da empresa\\"]").textContent')).includes('Processo Sintético da Empresa'));
+  assert.equal(s.companyFlowQueries.length, 1);
+  const params = new URLSearchParams(s.companyFlowQueries[0]);
+  assert.equal(params.get('companyId'), K.ALFA);
+  assert.equal(params.get('scope'), 'mine');
+  await page.click('button', 'Carregar mais Flows');
+  await page.waitFor('document.querySelectorAll("[aria-label=\\"Flows da empresa\\"] .contact-flow-list li").length === 2', { label: 'próxima página de Flows carregada' });
+  assert.equal(new URLSearchParams(s.companyFlowQueries[1]).get('limit'), '40');
+  await page.cdp.close();
 });
 
 test('CTT-01 empresas: modo Cards tem o mesmo Criar Flow; Ver card completo continua no cartão; mobile 390×844 captura a lista e o diálogo', async () => {

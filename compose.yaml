@@ -134,7 +134,13 @@ volumes:
 networks:
   backend:
     internal: true
-  edge: {}
+    ipam:
+      config:
+        - subnet: ${DOCTORSALE_QA_BACKEND_SUBNET:-10.254.182.0/24}
+  edge:
+    ipam:
+      config:
+        - subnet: ${DOCTORSALE_QA_EDGE_SUBNET:-10.254.183.0/24}
 
 secrets:
   postgres_password:

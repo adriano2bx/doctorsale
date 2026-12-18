@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 // Perda de escopo com conversa atribuída: só roda com um container descartável explicitamente identificado.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,24 +35,25 @@ test('perder a fila ou o canal remove a conversa atribuída do agente', { skip: 
   const master = await login(ORG_A, EMAIL.master);
   const agente = await login(ORG_A, EMAIL.agenteA);
   const entrada = queueId(master.me, 'Entrada');
-  const phone = syntheticPhone();
-  const inb = await call('POST', '/api/channels/simulated/inbound', { cookie: master.cookie, body: { queueId: entrada, body: 'Escopo', newContact: { fullName: 'Escopo Sintético', phone } } });
-  assert.equal(inb.status, 201);
-  const id = inb.data.conversationId;
-  assert.equal((await call('POST', `/api/conversations/${id}/accept`, { cookie: agente.cookie, body: {} })).status, 200);
-  assert.equal((await call('GET', `/api/conversations/${id}`, { cookie: agente.cookie })).status, 200);
-
   const email = EMAIL.agenteA;
+  let conversationId;
   try {
+    const phone = syntheticPhone();
+    const inb = await call('POST', '/api/channels/simulated/inbound', { cookie: master.cookie, body: { queueId: entrada, body: 'Escopo', newContact: { fullName: `Escopo Sintético ${randomUUID()}`, phone } } });
+    assert.equal(inb.status, 201, inb.raw);
+    conversationId = inb.data.conversationId;
+    assert.equal((await call('POST', `/api/conversations/${conversationId}/accept`, { cookie: agente.cookie, body: {} })).status, 200);
+    assert.equal((await call('GET', `/api/conversations/${conversationId}`, { cookie: agente.cookie })).status, 200);
+
     psql(container, `DELETE FROM user_queues USING users u WHERE user_queues.user_id = u.id AND u.email_norm = '${email}'`);
-    assert.equal((await call('GET', `/api/conversations/${id}`, { cookie: agente.cookie })).status, 404, 'perda de fila');
+    assert.equal((await call('GET', `/api/conversations/${conversationId}`, { cookie: agente.cookie })).status, 404, 'perda de fila');
     psql(container, `INSERT INTO user_queues (organization_id, user_id, queue_id)
           SELECT u.organization_id, u.id, q.id FROM users u JOIN queues q ON q.organization_id = u.organization_id
           WHERE u.email_norm = '${email}' AND q.name = 'Entrada'`);
-    assert.equal((await call('GET', `/api/conversations/${id}`, { cookie: agente.cookie })).status, 200, 'escopo restabelecido');
+    assert.equal((await call('GET', `/api/conversations/${conversationId}`, { cookie: agente.cookie })).status, 200, 'escopo restabelecido');
 
     psql(container, `DELETE FROM user_channels USING users u WHERE user_channels.user_id = u.id AND u.email_norm = '${email}'`);
-    assert.equal((await call('GET', `/api/conversations/${id}`, { cookie: agente.cookie })).status, 404, 'perda de canal');
+    assert.equal((await call('GET', `/api/conversations/${conversationId}`, { cookie: agente.cookie })).status, 404, 'perda de canal');
   } finally {
     psql(container, `INSERT INTO user_channels (organization_id, user_id, channel_id)
           SELECT u.organization_id, u.id, ch.id FROM users u JOIN channels ch ON ch.organization_id = u.organization_id
@@ -59,5 +61,17 @@ test('perder a fila ou o canal remove a conversa atribuída do agente', { skip: 
     psql(container, `INSERT INTO user_queues (organization_id, user_id, queue_id)
           SELECT u.organization_id, u.id, q.id FROM users u JOIN queues q ON q.organization_id = u.organization_id
           WHERE u.email_norm = '${email}' AND q.name = 'Entrada' ON CONFLICT DO NOTHING`);
+    if (conversationId) {
+      const current = await call('GET', `/api/conversations/${conversationId}`, { cookie: master.cookie });
+      if (current.status === 200 && current.data.status !== 'encerrada') {
+        const reasons = await call('GET', '/api/close-reasons', { cookie: master.cookie });
+        assert.equal(reasons.status, 200, reasons.raw);
+        assert.ok(reasons.data.items.length, 'fixture deve oferecer motivo sintético para encerrar a conversa de QA');
+        const closed = await call('POST', `/api/conversations/${conversationId}/close`, { cookie: agente.cookie, body: {
+          reasonId: reasons.data.items[0].id, expectedVersion: current.data.version,
+        } });
+        assert.equal(closed.status, 200, closed.raw);
+      }
+    }
   }
 });

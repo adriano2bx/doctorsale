@@ -55,10 +55,11 @@ test('PostgreSQL: runtime grants negam acesso direto e alteração da configura�
 
 test('PostgreSQL: chave curta e lote inválido são recusados', { skip: !app }, async () => {
   await assert.rejects(app!.query('SELECT * FROM public.login_throttle_reserve($1,$2)', [Buffer.alloc(31), randomUUID()]), { code: '22023' });
+  await assert.rejects(app!.query('SELECT public.login_throttle_mark_known($1,$2)', [Buffer.alloc(31), randomUUID()]), { code: '22023' });
   await assert.rejects(app!.query('SELECT public.login_throttle_sweep($1)', [1001]), { code: '22023' });
 });
 
-test('PostgreSQL: teto exato sob criação concorrente por duas conexões', { skip: !app || !appSecond || !migrator }, async () => {
+test('PostgreSQL: reserva sob concorrência e substituição de chave de conta não confirmada', { skip: !app || !appSecond || !migrator }, async () => {
   try {
     await migrator!.query('DELETE FROM public.login_throttle_keys');
     await migrator!.query('UPDATE public.login_throttle_meta SET key_count=0 WHERE id=1');
@@ -66,14 +67,33 @@ test('PostgreSQL: teto exato sob criação concorrente por duas conexões', { sk
     const outcomes = await Promise.all(Array.from({ length: 12 }, (_, i) => {
       const k = Buffer.alloc(32); k.writeInt32BE(i, 28);
       return (i % 2 ? appSecond! : app!).query<{ r_outcome: string }>(
-        'SELECT r_outcome FROM public.login_throttle_reserve($1,$2)', [k, randomUUID()]).then(r => r.rows[0].r_outcome);
+        'SELECT r_outcome FROM public.login_throttle_reserve($1,$2)', [k, randomUUID()]).then(r => ({ key: k, outcome: r.rows[0].r_outcome }));
     }));
-    assert.equal(outcomes.filter(x => x === 'allowed').length, 2);
-    assert.equal(outcomes.filter(x => x === 'saturated').length, 10);
+    assert.equal(outcomes.filter(x => x.outcome === 'allowed').length, 2);
+    assert.equal(outcomes.filter(x => x.outcome === 'saturated').length, 10);
+    const accepted = outcomes.filter(x => x.outcome === 'allowed');
+    const known = accepted[0]; const unknown = accepted[1];
+    const knownAttempt = randomUUID();
+    // Substitui a lease concorrente por uma explícita para marcar a conta conhecida.
+    await migrator!.query('UPDATE public.login_throttle_keys SET lease_attempt=$2,lease_until=clock_timestamp()+interval \'1 minute\' WHERE key_digest=$1', [known.key, knownAttempt]);
+    assert.equal((await app!.query('SELECT public.login_throttle_mark_known($1,$2) AS known', [known.key, knownAttempt])).rows[0].known, true);
+    await app!.query('SELECT public.login_throttle_fail($1,$2)', [known.key, knownAttempt]);
+    const unknownAttempt = randomUUID();
+    await migrator!.query('UPDATE public.login_throttle_keys SET lease_attempt=$2,lease_until=clock_timestamp()+interval \'1 minute\' WHERE key_digest=$1', [unknown.key, unknownAttempt]);
+    await appSecond!.query('SELECT public.login_throttle_fail($1,$2)', [unknown.key, unknownAttempt]);
+
+    const replacement = Buffer.alloc(32); replacement.writeInt32BE(100, 28);
+    const replaced = await app!.query<{ r_outcome: string }>(
+      'SELECT r_outcome FROM public.login_throttle_reserve($1,$2)', [replacement, randomUUID()]);
+    assert.equal(replaced.rows[0].r_outcome, 'allowed', 'chave não confirmada pode ser substituída no teto');
     const meta = await migrator!.query<{ key_count: number }>('SELECT key_count FROM public.login_throttle_meta WHERE id=1');
     const lines = await migrator!.query<{ n: number }>('SELECT count(*)::int n FROM public.login_throttle_keys');
+    const retainedKnown = await migrator!.query<{ known_account: boolean }>('SELECT known_account FROM public.login_throttle_keys WHERE key_digest=$1', [known.key]);
+    const discardedUnknown = await migrator!.query('SELECT 1 FROM public.login_throttle_keys WHERE key_digest=$1', [unknown.key]);
     assert.equal(meta.rows[0].key_count, 2);
     assert.equal(lines.rows[0].n, 2);
+    assert.equal(retainedKnown.rows[0]?.known_account, true, 'chave de conta existente não pode ser removida');
+    assert.equal(discardedUnknown.rowCount, 0, 'chave de identidade não confirmada deve ser removida');
   } finally {
     await migrator!.query('UPDATE public.login_throttle_config SET max_keys=10000 WHERE id=1');
     await migrator!.query('DELETE FROM public.login_throttle_keys');

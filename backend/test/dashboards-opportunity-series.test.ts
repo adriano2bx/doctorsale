@@ -168,11 +168,12 @@ describe('DSB-03: Dashboard Business · série de oportunidades por bucket UTC',
       'INSERT INTO access_groups(organization_id, name, is_equipe, active) VALUES($1, $2, true, true) RETURNING id', [orgA, `Equipe série ${d}`],
     )).rows[0].id;
 
-    const mineP = await customProfile(orgA, 'Série mine', ['dashboard.view', 'flow.view', 'flow.value.view']);
-    const globalP = await customProfile(orgA, 'Série global', ['dashboard.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
-    const groupP = await customProfile(orgA, 'Série grupo', ['dashboard.view', 'flow.view', 'flow.view_group', 'flow.value.view']);
+    const mineP = await customProfile(orgA, 'Série mine', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.value.view']);
+    const globalP = await customProfile(orgA, 'Série equipe ampla', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_group', 'flow.value.view']);
+    const legacyGlobalP = await customProfile(orgA, 'Série concessão global legada', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_global']);
+    const groupP = await customProfile(orgA, 'Série grupo', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_group', 'flow.value.view']);
     const noDashP = await customProfile(orgA, 'Série sem dashboard', ['flow.view', 'flow.view_global']);
-    const noFlowP = await customProfile(orgA, 'Série sem flow', ['dashboard.view']);
+    const noFlowP = await customProfile(orgA, 'Série sem flow', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view']);
 
     // A1 e A2 têm sessão própria (visão Minhas); A3 e A4 são responsáveis sem sessão usada nas asserções.
     actors.mine = await makeUser(orgA, slugA, mineP, 'a1');
@@ -182,12 +183,18 @@ describe('DSB-03: Dashboard Business · série de oportunidades por bucket UTC',
     agent.a3 = (await makeUser(orgA, slugA, mineP, 'a3')).userId;
     agent.a4 = (await makeUser(orgA, slugA, mineP, 'a4')).userId;
     actors.global = await makeUser(orgA, slugA, globalP, 'global');
+    actors.legacyGlobal = await makeUser(orgA, slugA, legacyGlobalP, 'legacyglobal');
     actors.group = await makeUser(orgA, slugA, groupP, 'group');
     actors.noDash = await makeUser(orgA, slugA, noDashP, 'nodash');
     actors.noFlow = await makeUser(orgA, slugA, noFlowP, 'noflow');
 
     await admin.query('INSERT INTO group_members(organization_id, group_id, user_id) VALUES($1, $2, $3), ($1, $2, $4)',
       [orgA, equipeGroupId, actors.group.userId, agent.a3]);
+    const equipeWideGroupId = (await admin.query(
+      'INSERT INTO access_groups(organization_id, name, is_equipe, active) VALUES($1, $2, true, true) RETURNING id', [orgA, `Equipe Ampla Série ${d}`],
+    )).rows[0].id;
+    await admin.query('INSERT INTO group_members(organization_id, group_id, user_id) SELECT $1, $2, members.user_id FROM unnest($3::uuid[]) AS members(user_id)',
+      [orgA, equipeWideGroupId, [agent.a1, agent.a2, agent.a3, agent.a4, actors.global.userId]]);
 
     const f = (o: Omit<Spec, 'orgId' | 'definitionId' | 'stageId'>) => {
       const stageId = o.status === 'won' ? stWon : o.status === 'lost' ? stLost : o.status === 'cancelled' ? stCancelled : stOpen;
@@ -212,7 +219,7 @@ describe('DSB-03: Dashboard Business · série de oportunidades por bucket UTC',
     await f({ title: 'O6', status: 'open', responsible: agent.a1, createdAt: TO, valueCents: 1 });
     // O7: criada em 05/12, ganha exatamente em TO (exclusivo): não conta como ganha. Responsável A1.
     await f({ title: 'O7', status: 'won', responsible: agent.a1, createdAt: '2026-12-05T10:00:00.000Z', closedAt: TO, valueCents: 0 });
-    // O8: criada e ganha em 10/12, responsável A4: só o escopo global enxerga.
+    // O8: criada e ganha em 10/12, responsável A4: visível à equipe ampla sintética.
     await f({ title: 'O8', status: 'won', responsible: agent.a4, createdAt: '2026-12-10T08:00:00.000Z', closedAt: '2026-12-10T12:00:00.000Z', valueCents: 77700 });
     // O9: criada em 03/12 10:00, ganha em 03/12 15:00. Responsável A3, atribuída ao grupo Equipe.
     const o9 = await f({ title: 'O9', status: 'won', responsible: agent.a3, createdAt: '2026-12-03T10:00:00.000Z', closedAt: '2026-12-03T15:00:00.000Z', valueCents: 10000000 });
@@ -224,7 +231,7 @@ describe('DSB-03: Dashboard Business · série de oportunidades por bucket UTC',
     defOppB = await definition(orgB, 'opportunity', `Funil série B ${d}`);
     await stage(defOppB, orgB, 'opportunity', 'open', 1);
     stWonB = await stage(defOppB, orgB, 'opportunity', 'won', 2);
-    const profileB = await customProfile(orgB, 'Série B global', ['dashboard.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
+    const profileB = await customProfile(orgB, 'Série B global', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
     actors.tenantB = await makeUser(orgB, slugB, profileB, 'tenantb');
     await flow({ orgId: orgB, definitionId: defOppB, stageId: stWonB, title: 'Oportunidade Tenant B', status: 'won', responsible: actors.tenantB.userId, createdAt: '2026-12-02T10:00:00.000Z', closedAt: '2026-12-02T11:00:00.000Z', valueCents: 99999999999 });
   }
@@ -258,7 +265,7 @@ describe('DSB-03: Dashboard Business · série de oportunidades por bucket UTC',
     orgB = await makeOrg(slugB, 'negocios');
     orgS = await makeOrg(slugS, 'saude');
     await seed();
-    const profileS = await customProfile(orgS, 'Série saúde', ['dashboard.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
+    const profileS = await customProfile(orgS, 'Série saúde', ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'flow.view', 'flow.view_global', 'flow.value.view']);
     actors.saude = await makeUser(orgS, slugS, profileS, 'saude');
   });
 
@@ -329,7 +336,12 @@ describe('DSB-03: Dashboard Business · série de oportunidades por bucket UTC',
   });
 
   describe('visibilidade Flows e tenant', () => {
-    it('global (flow.view_global): geradas e ganhas do mês; O6 e O7 ficam fora, processos e tenant B não entram', async () => {
+    it('flow.view_global legado não amplia a série além de Minhas', async () => {
+      const body = await ok(actors.legacyGlobal, MONTH);
+      assert.equal(body.buckets.reduce((sum, bucket) => sum + bucket.generated + bucket.won, 0), 0);
+    });
+
+    it('equipe ampla: geradas e ganhas do mês; O6 e O7 ficam fora, processos e tenant B não entram', async () => {
       const body = await ok(actors.global, MONTH);
       assert.equal(body.buckets.length, 1);
       assert.deepEqual(pairs(body.buckets), [[7, 3]]);

@@ -11,6 +11,7 @@ import { HttpError, withTenant } from './db.js';
 import { audit } from './audit.js';
 import type { Permission } from './permissions.js';
 import type { Principal } from './app.js';
+import { loadUserAccess, lockUserAccessForWrite } from './access-scope.js';
 
 export interface CompanyDeps {
   pool: pg.Pool;
@@ -80,15 +81,35 @@ function mapRow(r: CatalogRow): CatalogRow {
 export function registerCompanyRoutes(app: FastifyInstance, deps: CompanyDeps): void {
   const { pool, requireAuth, need } = deps;
 
+  async function lockAndLoadAccess(c: pg.PoolClient, p: Principal, required: readonly Permission[]): Promise<Principal> {
+    await lockUserAccessForWrite(c, p.orgId);
+    const access = await loadUserAccess(c, p.userId);
+    if (!access?.userActive) throw new HttpError(401, 'unauthenticated', 'Sessão inválida');
+    if (!access.profileActive) throw new HttpError(403, 'forbidden', 'Permissão insuficiente');
+    const current: Principal = {
+      ...p,
+      profile: { id: access.profileId, name: access.profileName, isMaster: access.isMaster },
+      permissions: access.permissions,
+      conversationView: access.conversationView,
+      contactView: access.contactView,
+      channelIds: access.channels.map((x) => x.id),
+      queueIds: access.queues.map((x) => x.id),
+      scope: { channels: access.channels, queues: access.queues },
+    };
+    for (const permission of required) need(current, permission);
+    return current;
+  }
+
   app.get('/api/company', async (req) => {
     const p = await requireAuth(req);
     need(p, 'org.view');
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadAccess(c, p, ['org.view']);
       const org = (await c.query<{ name: string; org_type: string }>(
-        'SELECT name, org_type FROM public.organizations WHERE id = $1', [p.orgId])).rows[0];
+        'SELECT name, org_type FROM public.organizations WHERE id = $1', [current.orgId])).rows[0];
       if (!org) throw new HttpError(404, 'not_found', 'Organização não encontrada');
       return {
-        id: p.orgId,
+        id: current.orgId,
         name: org.name,
         orgType: org.org_type,
         orgTypeLabel: ORG_TYPE_LABEL[org.org_type] ?? org.org_type,
@@ -102,13 +123,14 @@ export function registerCompanyRoutes(app: FastifyInstance, deps: CompanyDeps): 
     need(p, 'org.manage');
     const input = companyInput((req.body ?? {}) as Record<string, unknown>);
     return withTenant(pool, p.orgId, async (c) => {
+      const current = await lockAndLoadAccess(c, p, ['org.manage']);
       const row = (await c.query<{ name: string; org_type: string }>(
-        'UPDATE public.organizations SET name = $2 WHERE id = $1 RETURNING name, org_type', [p.orgId, input.name])).rows[0];
+        'UPDATE public.organizations SET name = $2 WHERE id = $1 RETURNING name, org_type', [current.orgId, input.name])).rows[0];
       if (!row) throw new HttpError(404, 'not_found', 'Organização não encontrada');
-      await audit(c, { orgId: p.orgId, actorId: p.userId, action: 'organization_updated', objectType: 'organization',
-        objectId: p.orgId, detail: { fields: 'name' } });
+      await audit(c, { orgId: current.orgId, actorId: current.userId, action: 'organization_updated', objectType: 'organization',
+        objectId: current.orgId, detail: { fields: 'name' } });
       return {
-        id: p.orgId,
+        id: current.orgId,
         name: row.name,
         orgType: row.org_type,
         orgTypeLabel: ORG_TYPE_LABEL[row.org_type] ?? row.org_type,
@@ -125,6 +147,7 @@ export function registerCompanyRoutes(app: FastifyInstance, deps: CompanyDeps): 
       const p = await requireAuth(req);
       need(p, 'org.view');
       return withTenant(pool, p.orgId, async (c) => {
+        await lockAndLoadAccess(c, p, ['org.view']);
         const rows = (await c.query<CatalogRow>(
           `SELECT id, name, active FROM ${r.table} ORDER BY lower(name)`)).rows;
         return { items: rows.map(mapRow) };
@@ -137,10 +160,11 @@ export function registerCompanyRoutes(app: FastifyInstance, deps: CompanyDeps): 
       const input = catalogCreateInput((req.body ?? {}) as Record<string, unknown>);
       try {
         const row = await withTenant(pool, p.orgId, async (c) => {
+          const current = await lockAndLoadAccess(c, p, ['org.manage']);
           const created = (await c.query<CatalogRow>(
             `INSERT INTO ${r.table} (organization_id, name, active) VALUES ($1, $2, true) RETURNING id, name, active`,
-            [p.orgId, input.name])).rows[0];
-          await audit(c, { orgId: p.orgId, actorId: p.userId, action: `${r.auditPrefix}_created`, objectType: r.objectType,
+            [current.orgId, input.name])).rows[0];
+          await audit(c, { orgId: current.orgId, actorId: current.userId, action: `${r.auditPrefix}_created`, objectType: r.objectType,
             objectId: created.id, detail: { active: true } });
           return mapRow(created);
         });
@@ -157,12 +181,13 @@ export function registerCompanyRoutes(app: FastifyInstance, deps: CompanyDeps): 
       const input = catalogUpdateInput((req.body ?? {}) as Record<string, unknown>);
       try {
         return await withTenant(pool, p.orgId, async (c) => {
+          const current = await lockAndLoadAccess(c, p, ['org.manage']);
           // RLS restringe a linha à organização; id de outra organização resulta em 404.
           const row = (await c.query<CatalogRow>(
             `UPDATE ${r.table} SET name = $2, active = $3, updated_at = now() WHERE id = $1 RETURNING id, name, active`,
             [id, input.name, input.active])).rows[0];
           if (!row) throw new HttpError(404, 'not_found', `${capitalize(r.singular)} não encontrado(a)`);
-          await audit(c, { orgId: p.orgId, actorId: p.userId, action: `${r.auditPrefix}_updated`, objectType: r.objectType,
+          await audit(c, { orgId: current.orgId, actorId: current.userId, action: `${r.auditPrefix}_updated`, objectType: r.objectType,
             objectId: id, detail: { active: input.active } });
           return mapRow(row);
         });

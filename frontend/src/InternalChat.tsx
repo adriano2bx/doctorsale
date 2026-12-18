@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ApiError, api } from './api';
+import { isEvaluationBuild } from './deployment-mode';
 import './internal-chat.css';
 
 /*
@@ -355,7 +356,9 @@ export function InternalChat({ me, onSessionExpired }: InternalChatProps) {
       <header className="ic-head">
         <h2 id="ic-title" className="ic-title">Chat interno</h2>
         <p className="ic-notice">
-          Ambiente local com dados sintéticos. Não registre dados de pacientes ou clientes nesta conversa.
+          {isEvaluationBuild
+            ? 'Ambiente de avaliação com dados sintéticos. Não registre dados de pacientes ou clientes nesta conversa.'
+            : 'Chat interno da organização. Evite compartilhar dados pessoais ou de saúde desnecessários nesta conversa.'}
         </p>
       </header>
 

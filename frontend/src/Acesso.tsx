@@ -5,15 +5,16 @@ import { ApiError, api, can, type Me } from './api';
  * Configurações › Usuários e Acesso (REC §9 item 2; REC §11; PROP C-01, C-02, C-12, C-14, C-15).
  * Abas como na referência: Perfis de acesso (GAP), Grupos (Equipe = visão "Do meu grupo") e Usuários.
  * Sucesso só aparece depois da resposta do servidor; falhas mostram a mensagem do servidor.
- * Não há prévia "O que este usuário vê" nem convite por e-mail nesta fatia.
+ * A prévia "O que este usuário vê" permanece fora desta fatia. Convites geram links de uso único para o operador compartilhar por canal próprio.
  */
 
 interface Catalog {
-  permissions: Array<{ key: string; module: string; label: string }>;
+  permissions: Array<{ key: string; module: string; label: string; grantable?: boolean; masterOnly?: boolean; availabilityNote?: string }>;
   conversationViews: Array<{ key: string; label: string }>;
+  contactViews: Array<{ key: string; label: string }>;
 }
 interface Profile {
-  id: string; name: string; isMaster: boolean; active: boolean; conversationView: string;
+  id: string; name: string; isMaster: boolean; active: boolean; conversationView: string; contactView: string;
   permissions: string[]; usersCount: number;
 }
 interface Group {
@@ -24,6 +25,22 @@ interface AccessUser {
   id: string; name: string; status: string;
   profile: { id: string; name: string; isMaster: boolean };
   groupIds: string[]; channelIds: string[]; queueIds: string[]; isSelf: boolean;
+}
+interface VisibilityPreview {
+  user: { id: string; name: string; status: string; profile: string; profileActive: boolean; isMaster: boolean };
+  effective: boolean;
+  permissions: Array<{ key: string; module: string; label: string }>;
+  unavailablePermissions: string[];
+  channels: { all: boolean; items: Array<{ id: string; name: string }> };
+  queues: { all: boolean; items: Array<{ id: string; name: string; channelName: string | null }> };
+  conversations: { canView: boolean; view: string; viewLabel: string; teamGroups: string[]; rules: string[] };
+  contacts: { canView: boolean; scope: string; view: string; rules: string[]; sensitiveData: boolean; sensitiveFields: string[] };
+  email: { canViewOwnLocalMailbox: boolean; canViewOtherUsers: boolean; externalChannelConnected: boolean; note: string };
+  contentLoaded: false;
+}
+interface Invitation {
+  id: string; email: string; fullName: string; profile: { id: string; name: string };
+  createdAt: string; expiresAt: string; status: 'pending' | 'accepted' | 'revoked' | 'expired';
 }
 interface Resources {
   channels: Array<{ id: string; name: string }>;
@@ -69,6 +86,7 @@ export function Acesso({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [users, setUsers] = useState<AccessUser[]>([]);
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [resources, setResources] = useState<Resources | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -76,18 +94,20 @@ export function Acesso({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
 
   const load = async () => {
     try {
-      const [c, pr, g, u, r] = await Promise.all([
+      const [c, pr, g, u, r, inv] = await Promise.all([
         api<Catalog>('GET', '/api/access/catalog'),
         api<{ items: Profile[] }>('GET', '/api/access/profiles'),
         api<{ items: Group[] }>('GET', '/api/access/groups'),
         api<{ items: AccessUser[] }>('GET', '/api/access/users'),
         api<Resources>('GET', '/api/access/resources'),
+        api<{ items: Invitation[] }>('GET', '/api/access/invitations'),
       ]);
       setCatalog(c);
       setProfiles(pr.items);
       setGroups(g.items);
       setUsers(u.items);
       setResources(r);
+      setInvitations(inv.items);
       setLoadError(null);
     } catch (err) {
       setLoadError(errText(err));
@@ -118,7 +138,7 @@ export function Acesso({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
         <div>
           <h2>Usuários e Acesso</h2>
           <p className="muted small">
-            O perfil define <b>o que</b> o usuário pode fazer e o nível de visão de conversas. Canais, filas e grupos definem <b>onde</b>.
+            O perfil define <b>o que</b> o usuário pode fazer e a visão de cada módulo. Canais, filas e grupos definem <b>onde</b>.
           </p>
         </div>
       </header>
@@ -147,7 +167,7 @@ export function Acesso({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
               reload={load} report={report} />
           )}
           {tab === 'usuarios' && (
-            <UsersTab me={me} users={users} profiles={profiles} groups={groups} resources={resources} canManage={canManage}
+            <UsersTab me={me} users={users} invitations={invitations} profiles={profiles} groups={groups} resources={resources} canManage={canManage}
               reload={load} report={report} onSelfChanged={onMeChanged} />
           )}
         </>
@@ -158,10 +178,10 @@ export function Acesso({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
 
 /* ---------- Perfis de acesso (GAP) ---------- */
 
-interface ProfileDraft { id: string | null; name: string; conversationView: string; active: boolean; permissions: string[]; isMaster: boolean; usersCount: number }
+interface ProfileDraft { id: string | null; name: string; conversationView: string; contactView: string; active: boolean; permissions: string[]; isMaster: boolean; usersCount: number }
 
 function blankDraft(): ProfileDraft {
-  return { id: null, name: '', conversationView: 'scope', active: true, permissions: [], isMaster: false, usersCount: 0 };
+  return { id: null, name: '', conversationView: 'scope', contactView: 'none', active: true, permissions: [], isMaster: false, usersCount: 0 };
 }
 
 function ProfilesTab({ me, catalog, profiles, canManage, reload, report }: {
@@ -175,12 +195,12 @@ function ProfilesTab({ me, catalog, profiles, canManage, reload, report }: {
     return acc;
   }, {});
 
-  const open = (p: Profile) => setDraft({ id: p.id, name: p.name, conversationView: p.conversationView, active: p.active, permissions: p.permissions, isMaster: p.isMaster, usersCount: p.usersCount });
+  const open = (p: Profile) => setDraft({ id: p.id, name: p.name, conversationView: p.conversationView, contactView: p.contactView, active: p.active, permissions: p.permissions, isMaster: p.isMaster, usersCount: p.usersCount });
 
   const save = async () => {
     if (!draft) return;
     setBusy(true);
-    const body = { name: draft.name, conversationView: draft.conversationView, active: draft.active, permissions: draft.permissions };
+    const body = { name: draft.name, conversationView: draft.conversationView, contactView: draft.contactView, active: draft.active, permissions: draft.permissions };
     try {
       if (draft.id) await api('PUT', `/api/access/profiles/${draft.id}`, body);
       else await api('POST', '/api/access/profiles', body);
@@ -221,7 +241,7 @@ function ProfilesTab({ me, catalog, profiles, canManage, reload, report }: {
             <li key={p.id}>
               <button className={draft?.id === p.id ? 'acc-item active' : 'acc-item'} onClick={() => open(p)}>
                 <span className="acc-item-name">{p.name}{p.isMaster && <span className="badge">Fixo</span>}{!p.active && <span className="badge warn">Inativo</span>}</span>
-                <small className="muted">{p.usersCount} usuário(s) · visão: {catalog.conversationViews.find((v) => v.key === p.conversationView)?.label}</small>
+                <small className="muted">{p.usersCount} usuário(s) · conversas: {catalog.conversationViews.find((v) => v.key === p.conversationView)?.label} · contatos: {catalog.contactViews.find((v) => v.key === p.contactView)?.label}</small>
               </button>
             </li>
           ))}
@@ -248,6 +268,19 @@ function ProfilesTab({ me, catalog, profiles, canManage, reload, report }: {
               </div>
               <p className="muted small">“Do meu grupo” depende de grupo marcado como Equipe. “Todos” vale dentro dos canais e filas do escopo, salvo as exceções abaixo.</p>
             </fieldset>
+            <fieldset className="acc-fs" disabled={readOnly}>
+              <legend className="lbl">Visão de Contatos e Empresas</legend>
+              <div className="acc-radios">
+                {catalog.contactViews.map((v) => (
+                  <label key={v.key} className="acc-check">
+                    <input type="radio" name="contactView" checked={draft.contactView === v.key}
+                      onChange={() => setDraft({ ...draft, contactView: v.key })} />
+                    <span>{v.label}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="muted small">“Só os meus” considera a atribuição de responsável. “Do meu grupo” inclui responsáveis de grupos Equipe ativos. Contatos sem responsável só aparecem para “Todos”.</p>
+            </fieldset>
             <label className="acc-check">
               <input type="checkbox" checked={draft.active} disabled={readOnly} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} />
               <span>Perfil ativo (inativo não concede permissões)</span>
@@ -258,8 +291,10 @@ function ProfilesTab({ me, catalog, profiles, canManage, reload, report }: {
                 <div className="acc-checks">
                   {perms.map((p) => (
                     <label key={p.key} className="acc-check">
-                      <input type="checkbox" checked={draft.permissions.includes(p.key)} onChange={() => setDraft({ ...draft, permissions: toggle(draft.permissions, p.key) })} />
+                      <input type="checkbox" checked={draft.permissions.includes(p.key)} disabled={p.grantable === false || p.masterOnly === true}
+                        onChange={() => setDraft({ ...draft, permissions: toggle(draft.permissions, p.key) })} />
                       <span>{p.label}</span>
+                      {p.availabilityNote && <small className="muted">{p.availabilityNote}</small>}
                     </label>
                   ))}
                 </div>
@@ -374,18 +409,24 @@ function GroupsTab({ groups, users, resources, canManage, reload, report }: {
 
 /* ---------- Usuários: perfil, status e vínculos ---------- */
 
-interface UserDraft { profileId: string; status: string; groupIds: string[]; channelIds: string[]; queueIds: string[] }
+interface UserDraft { profileId: string; status: string; groupIds: string[]; channelIds: string[]; queueIds: string[]; flowReplacementUserId: string }
 
-function UsersTab({ me, users, profiles, groups, resources, canManage, reload, report, onSelfChanged }: {
-  me: Me; users: AccessUser[]; profiles: Profile[]; groups: Group[]; resources: Resources; canManage: boolean;
+function UsersTab({ me, users, invitations, profiles, groups, resources, canManage, reload, report, onSelfChanged }: {
+  me: Me; users: AccessUser[]; invitations: Invitation[]; profiles: Profile[]; groups: Group[]; resources: Resources; canManage: boolean;
   reload: () => Promise<void>; report: Report; onSelfChanged: () => Promise<void>;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, UserDraft>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [revokeBusyId, setRevokeBusyId] = useState<string | null>(null);
+  const [visibilityPreview, setVisibilityPreview] = useState<VisibilityPreview | null>(null);
+  const [previewBusyId, setPreviewBusyId] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<{ userId: string; message: string } | null>(null);
+  const [inviteDraft, setInviteDraft] = useState({ fullName: '', email: '', profileId: '' });
+  const [issuedInviteLink, setIssuedInviteLink] = useState<string | null>(null);
 
   useEffect(() => {
-    setDrafts(Object.fromEntries(users.map((u) => [u.id, { profileId: u.profile.id, status: u.status, groupIds: u.groupIds, channelIds: u.channelIds, queueIds: u.queueIds }])));
+    setDrafts(Object.fromEntries(users.map((u) => [u.id, { profileId: u.profile.id, status: u.status, groupIds: u.groupIds, channelIds: u.channelIds, queueIds: u.queueIds, flowReplacementUserId: '' }])));
   }, [users]);
 
   const isMasterActor = me.user.profile.isMaster;
@@ -394,6 +435,9 @@ function UsersTab({ me, users, profiles, groups, resources, canManage, reload, r
   const save = async (u: AccessUser) => {
     const d = drafts[u.id];
     if (!d) return;
+    if (u.status === 'ativo' && d.status === 'inativo' && !window.confirm(
+      'Inativar este usuário? Conversas em atendimento e pendências voltarão à fila original. Flows e tarefas abertos serão encaminhados ao usuário escolhido, quando houver.'
+    )) return;
     setBusyId(u.id);
     try {
       await api('PUT', `/api/access/users/${u.id}`, d);
@@ -410,9 +454,110 @@ function UsersTab({ me, users, profiles, groups, resources, canManage, reload, r
     }
   };
 
+  const revokeSessions = async (u: AccessUser) => {
+    if (u.isSelf || !window.confirm(`Derrubar todas as sessões ativas de ${u.name} nesta organização? A pessoa precisará entrar novamente.`)) return;
+    setRevokeBusyId(u.id);
+    try {
+      const result = await api<{ revokedCount: number }>('POST', `/api/access/users/${u.id}/revoke-sessions`);
+      report(true, result.revokedCount === 0
+        ? `Nenhuma sessão ativa de ${u.name} foi encontrada.`
+        : `${result.revokedCount} sessão(ões) de ${u.name} encerrada(s).`);
+    } catch (err) {
+      report(false, errText(err));
+    } finally {
+      setRevokeBusyId(null);
+    }
+  };
+
+  const toggleVisibilityPreview = async (u: AccessUser) => {
+    if (visibilityPreview?.user.id === u.id) {
+      setVisibilityPreview(null);
+      setPreviewError(null);
+      return;
+    }
+    setPreviewBusyId(u.id);
+    setVisibilityPreview(null);
+    setPreviewError(null);
+    try {
+      const preview = await api<VisibilityPreview>('GET', `/api/access/users/${u.id}/visibility-preview`);
+      setVisibilityPreview(preview);
+    } catch (err) {
+      setPreviewError({ userId: u.id, message: errText(err) });
+    } finally {
+      setPreviewBusyId(null);
+    }
+  };
+
+  const createInvitation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const result = await api<{ token: string }>('POST', '/api/access/invitations', inviteDraft);
+      setIssuedInviteLink(`${window.location.origin}/convite#${result.token}`);
+      setInviteDraft({ fullName: '', email: '', profileId: '' });
+      report(true, 'Convite criado. Copie o link agora e envie exclusivamente ao endereço informado por canal corporativo aprovado. O sistema não envia e-mail.');
+      await reload();
+    } catch (err) {
+      report(false, errText(err));
+    }
+  };
+
+  const revokeInvitation = async (invitation: Invitation) => {
+    if (invitation.status !== 'pending' || !window.confirm(`Revogar o convite para ${invitation.email}? O link deixará de funcionar.`)) return;
+    try {
+      await api('POST', `/api/access/invitations/${invitation.id}/revoke`);
+      setIssuedInviteLink(null);
+      report(true, 'Convite revogado.');
+      await reload();
+    } catch (err) {
+      report(false, errText(err));
+    }
+  };
+
   return (
     <section className="card" aria-label="Usuários e vínculos">
-      <p className="muted small">Cadastro de usuário e convite por e-mail não fazem parte desta fatia. Aqui se altera o perfil, o status e os vínculos dos usuários já cadastrados.</p>
+      <p className="muted small">Convites criam contas individuais após a pessoa definir a própria senha. O link é de uso único, expira em 24 horas e aceita até cinco tentativas de ativação. O sistema não envia e-mail: envie o link exclusivamente ao endereço informado, por canal corporativo aprovado, após confirmar a identidade.</p>
+      {canManage && (
+        <section className="card" aria-label="Convidar usuário">
+          <h3>Convidar usuário</h3>
+          <form className="acc-form" onSubmit={(e) => void createInvitation(e)}>
+            <label className="fld">Nome completo
+              <input value={inviteDraft.fullName} onChange={(e) => setInviteDraft({ ...inviteDraft, fullName: e.target.value })} minLength={3} maxLength={120} required />
+            </label>
+            <label className="fld">E-mail da conta
+              <input type="email" autoComplete="email" value={inviteDraft.email} onChange={(e) => setInviteDraft({ ...inviteDraft, email: e.target.value })} maxLength={254} required />
+            </label>
+            <label className="fld">Perfil inicial
+              <select value={inviteDraft.profileId} onChange={(e) => setInviteDraft({ ...inviteDraft, profileId: e.target.value })} required>
+                <option value="">Selecione um perfil ativo</option>
+                {profiles.filter((profile) => profile.active && !profile.isMaster).map((profile) => (
+                  <option key={profile.id} value={profile.id}>{profile.name}</option>
+                ))}
+              </select>
+            </label>
+            <div className="acc-actions"><button className="primary" disabled={!inviteDraft.fullName.trim() || !inviteDraft.email || !inviteDraft.profileId}>Criar convite</button></div>
+          </form>
+          {issuedInviteLink && (
+            <div className="notice" role="status">
+              <label className="fld">Link de uso único (copie agora; não será mostrado novamente)
+                <input readOnly value={issuedInviteLink} onFocus={(e) => e.currentTarget.select()} aria-label="Link de convite de uso único" />
+              </label>
+              <button type="button" className="ghost" onClick={() => void navigator.clipboard?.writeText(issuedInviteLink).then(() => report(true, 'Link copiado.'))}>Copiar link</button>
+            </div>
+          )}
+          <h4>Convites recentes</h4>
+          <ul className="plain acc-users">
+            {invitations.map((invitation) => (
+              <li className="acc-user" key={invitation.id}>
+                <div className="acc-user-head">
+                  <div><strong>{invitation.fullName}</strong><div className="small muted">{invitation.email} · {invitation.profile.name} · {invitation.status}</div></div>
+                  {canManage && invitation.status === 'pending' && <button className="ghost" onClick={() => void revokeInvitation(invitation)}>Revogar</button>}
+                </div>
+              </li>
+            ))}
+            {invitations.length === 0 && <li className="muted small">Nenhum convite registrado.</li>}
+          </ul>
+        </section>
+      )}
       <ul className="plain acc-users">
         {users.map((u) => {
           const d = drafts[u.id];
@@ -426,8 +571,46 @@ function UsersTab({ me, users, profiles, groups, resources, canManage, reload, r
                   <strong>{u.name}</strong>{u.isSelf && <span className="badge">Você</span>}
                   <div className="small muted">Perfil: {u.profile.name} · {u.status === 'ativo' ? 'Ativo' : 'Inativo'}</div>
                 </div>
-                <button className="ghost" aria-expanded={open} onClick={() => setOpenId(open ? null : u.id)}>{open ? 'Fechar' : 'Vínculos'}</button>
+                <div className="acc-actions">
+                  <button type="button" className="ghost" aria-expanded={visibilityPreview?.user.id === u.id}
+                    disabled={previewBusyId === u.id} onClick={() => void toggleVisibilityPreview(u)}>
+                    {previewBusyId === u.id ? 'Calculando…' : visibilityPreview?.user.id === u.id ? 'Fechar prévia' : 'Prévia de acesso'}
+                  </button>
+                  <button type="button" className="ghost" aria-expanded={open} onClick={() => setOpenId(open ? null : u.id)}>{open ? 'Fechar vínculos' : 'Vínculos'}</button>
+                </div>
               </div>
+              {previewError?.userId === u.id && previewBusyId === null && !visibilityPreview && (
+                <p className="notice error" role="alert">{previewError.message}</p>
+              )}
+              {visibilityPreview?.user.id === u.id && (
+                <section className="notice" aria-label={`Prévia de acesso de ${u.name}`}>
+                  <h4>O que {u.isSelf ? 'você' : u.name} vê</h4>
+                  {!visibilityPreview.effective && <p role="status">Acesso efetivo desativado: usuário ou perfil inativo.</p>}
+                  <p><strong>Conversas:</strong> {visibilityPreview.conversations.canView
+                    ? `${visibilityPreview.conversations.viewLabel}; no escopo de canais e filas abaixo.` : 'sem acesso'}.</p>
+                  {visibilityPreview.conversations.teamGroups.length > 0 && <p><strong>Equipes:</strong> {visibilityPreview.conversations.teamGroups.join(', ')}.</p>}
+                  {visibilityPreview.conversations.canView && <ul className="small">
+                    {visibilityPreview.conversations.rules.map((rule) => <li key={rule}>{rule}</li>)}
+                  </ul>}
+                  <p><strong>Canais:</strong> {visibilityPreview.channels.all ? 'todos da organização' : visibilityPreview.channels.items.map((x) => x.name).join(', ') || 'nenhum'}.</p>
+                  <p><strong>Filas:</strong> {visibilityPreview.queues.all ? 'todas dentro do escopo de canais' : visibilityPreview.queues.items.map((x) => x.name).join(', ') || 'nenhuma'}.</p>
+                  <p><strong>Contatos e Empresas:</strong> {visibilityPreview.contacts.canView
+                    ? `${visibilityPreview.contacts.scope}; dados sensíveis ${visibilityPreview.contacts.sensitiveData ? 'visíveis' : 'ocultos'}` : 'sem acesso'}.</p>
+                  {visibilityPreview.contacts.rules.length > 0 && <ul className="small">
+                    {visibilityPreview.contacts.rules.map((rule) => <li key={rule}>{rule}</li>)}
+                  </ul>}
+                  {visibilityPreview.contacts.sensitiveFields.length > 0 && <p className="small">Dados sensíveis: {visibilityPreview.contacts.sensitiveFields.join(', ')}.</p>}
+                  <p><strong>E-mail:</strong> {visibilityPreview.email.canViewOwnLocalMailbox ? 'somente caixa local própria' : 'sem acesso à caixa local própria'}; caixas de outras pessoas indisponíveis.</p>
+                  <details>
+                    <summary>Permissões efetivas ({visibilityPreview.permissions.length})</summary>
+                    {visibilityPreview.permissions.length > 0
+                      ? <ul className="small">{visibilityPreview.permissions.map((perm) => <li key={perm.key}>{perm.module}: {perm.label}</li>)}</ul>
+                      : <p className="small muted">Nenhuma permissão efetiva.</p>}
+                  </details>
+                  {visibilityPreview.unavailablePermissions.length > 0 && <p className="small muted">Há {visibilityPreview.unavailablePermissions.length} permissão(ões) legada(s) sem ação disponível; não são consideradas efetivas.</p>}
+                  <p className="small muted">Prévia calculada pelo servidor a partir do perfil e dos vínculos atuais. Nenhuma sessão é trocada e nenhum conteúdo de conversa, contato ou e-mail é aberto.</p>
+                </section>
+              )}
               {open && d && (
                 <div className="acc-user-body">
                   {masterLocked && <p className="notice" role="status">Só o Master altera o perfil Master e os vínculos de quem o possui.</p>}
@@ -444,6 +627,18 @@ function UsersTab({ me, users, profiles, groups, resources, canManage, reload, r
                       <option value="inativo">Inativo</option>
                     </select>
                   </label>
+                  {u.status === 'ativo' && d.status === 'inativo' && (
+                    <label className="fld">Destino de Flows e tarefas abertas
+                      <select value={d.flowReplacementUserId} disabled={!editable}
+                        onChange={(e) => setDrafts({ ...drafts, [u.id]: { ...d, flowReplacementUserId: e.target.value } })}>
+                        <option value="">Escolha se houver trabalho aberto</option>
+                        {users.filter((candidate) => candidate.id !== u.id && candidate.status === 'ativo'
+                          && profiles.some((profile) => profile.id === candidate.profile.id && profile.active && profile.permissions.includes('flow.view')))
+                          .map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+                      </select>
+                      <small className="muted">O servidor exige destino ativo com acesso a Flows somente quando há itens abertos.</small>
+                    </label>
+                  )}
                   <CheckList label="Grupos" disabled={!editable} selected={d.groupIds}
                     options={groups.map((g) => ({ id: g.id, name: g.name, hint: g.isEquipe ? 'Equipe' : undefined }))}
                     onChange={(ids) => setDrafts({ ...drafts, [u.id]: { ...d, groupIds: ids } })} />
@@ -458,6 +653,15 @@ function UsersTab({ me, users, profiles, groups, resources, canManage, reload, r
                         {busyId === u.id ? 'Salvando…' : 'Salvar vínculos'}
                       </button>
                       {u.isSelf && <small className="muted">Alterar o próprio perfil ou status pode reduzir seu acesso imediatamente.</small>}
+                    </div>
+                  )}
+                  {canManage && !u.isSelf && !masterLocked && (
+                    <div className="acc-actions">
+                      <button className="ghost" disabled={revokeBusyId === u.id}
+                        onClick={() => void revokeSessions(u)}>
+                        {revokeBusyId === u.id ? 'Encerrando sessões…' : 'Derrubar sessões'}
+                      </button>
+                      <small className="muted">Encerra as sessões desta pessoa somente nesta organização.</small>
                     </div>
                   )}
                 </div>

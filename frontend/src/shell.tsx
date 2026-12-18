@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { can, type Me } from './api';
+import { isEvaluationBuild } from './deployment-mode';
 
 /*
  * Estrutura de 3 zonas observada na referência visual (menu lateral, área de trabalho e painel contextual).
@@ -54,7 +55,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'produtos', label: 'Produtos e Serviços', icon: 'box', implemented: true },
   { key: 'listas', label: 'Listas Inteligentes', icon: 'spark', implemented: true, requires: 'lst.view' },
   { key: 'flows', label: 'Flows', icon: 'flows', implemented: true, requires: 'flow.view' },
-  { key: 'tasks', label: 'Minhas Tarefas', icon: 'checks', implemented: true, requires: 'flow.view' },
+  { key: 'tasks', label: 'Minhas Tarefas', icon: 'checks', implemented: true },
   { key: 'emails', label: 'Meus E-mails', icon: 'mail', implemented: true, requires: 'conv.view' },
   { key: 'agenda', label: 'Agenda de Serviços', icon: 'cal', implemented: false },
   { key: 'disparos', label: 'Central de Disparos', icon: 'mega', implemented: true, requires: 'dsp.view' },
@@ -170,7 +171,7 @@ export function Sidebar({ active, onSelect, collapsed, onToggle, chat, can, orgT
         </button>
       </div>
       <nav className="nav-list" aria-label="Módulos">
-        {MODULES.filter((m) => m.key !== 'dashboards' || orgType === 'negocios' && can('dashboard.view')).map((m) => {
+        {MODULES.filter((m) => m.key !== 'dashboards' || orgType === 'negocios' && can('dashboard.view') && ['dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view'].some((permission) => can(permission))).map((m) => {
           const isActive = m.key === active;
           const blocked = !!m.requires && !can(m.requires);
           const cls = ['nav', isActive ? 'active' : '', m.implemented ? '' : 'soon'].filter(Boolean).join(' ');
@@ -219,7 +220,7 @@ export function Sidebar({ active, onSelect, collapsed, onToggle, chat, can, orgT
           </button>
         </div>
       )}
-      <div className="sb-foot"><span>Navegação demonstrativa · dados fictícios</span></div>
+      {isEvaluationBuild && <div className="sb-foot"><span>Navegação demonstrativa · dados fictícios</span></div>}
     </aside>
   );
 }
@@ -234,10 +235,7 @@ export function ModuleInProgress({ module }: { module: ModuleDef }) {
       <p>
         {agendaValidation
           ? 'Minhas agendas (FLW-20) está em validação. Agenda de Serviços não está disponível nesta versão; nenhum dado ou ação de agenda é carregado.'
-          : 'Este módulo aparece na navegação de referência, mas ainda não tem tela funcional no MVP local. Não há dados carregados, ações disponíveis nem comportamento de backend nesta área.'}
-      </p>
-      <p className="muted small">
-        Esta navegação não promove requisitos: eles continuam como estão em <code>docs/product</code>.
+          : 'Este módulo ainda não está disponível nesta versão. Nenhum dado é exibido nem alterado nesta seção.'}
       </p>
     </section>
   );

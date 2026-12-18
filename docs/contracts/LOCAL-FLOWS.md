@@ -53,9 +53,9 @@ Escritas usam transação com `app.org_id` (`withTenant`) e bloqueio `FOR UPDATE
 
 | Método e rota | Permissão | Corpo | Resposta |
 |---|---|---|---|
-| `GET /api/flows/config` | `flow.view` | — | `definitions[]` (com etapas, checklist e atribuições por id) e `closeReasons[]`. |
+| `GET /api/flows/config` | `flow.view` | — | `definitions[]` (com etapas, checklist, atribuições por id e `defaultResponsibleUserId`/`defaultResponsibleName`) e `closeReasons[]`. |
 | `POST /api/flow-definitions` | `flow.config.manage` | `kind` (`opportunity`\|`process`), `name` (3–80) | 201. **Nasce inativa** (rascunho). |
-| `PATCH /api/flow-definitions/:id` | `flow.config.manage` | `name?`, `active?` | Ativar exige estados obrigatórios e percentuais válidos. |
+| `PATCH /api/flow-definitions/:id` | `flow.config.manage` | `name?`, `active?`, `defaultResponsibleUserId?` (UUID de usuário ativo no tenant ou `null` para limpar) | Só modelos de processo aceitam responsável padrão. Ativar exige estados obrigatórios e percentuais válidos. Alterar o padrão afeta apenas novos flows; existentes não são reatribuídos. |
 | `POST /api/flow-definitions/:id/stages` | `flow.config.manage` | `name` (3–80), `percent` (inteiro 0–100), `role?` (padrão `open`), `position?` (1–1000) | 201. Papel precisa ser válido para o tipo do modelo. |
 | `PATCH /api/flow-definitions/:id/stages/:stageId` | `flow.config.manage` | `name?`, `percent?`, `position?`, `active?`, `userIds?` (≤50), `groupIds?` (≤50) | Substitui atribuições da etapa; usuários e grupos precisam estar ativos e no tenant. |
 | `POST /api/flow-definitions/:id/stages/:stageId/checklist-items` | `flow.config.manage` | `label` (3–120) | 201. Somente em etapa aberta. Sem responsável nem prazo por item. |
@@ -79,7 +79,7 @@ Escritas usam transação com `app.org_id` (`withTenant`) e bloqueio `FOR UPDATE
 
 | Método e rota | Permissão adicional | Notas |
 |---|---|---|
-| `GET /api/flows` | `flow.view`; mais `contact.read` quando `contactId` é informado | Filtros: `kind`, `definitionId`, `stageId`, `status`, `tagId`, `contactId`, `scope`. `contactId` é UUID do contato no tenant; combinação de filtros é AND. A consulta continua sujeita ao escopo de visibilidade do Flow e nunca amplia acesso por filtrar um contato. `limit` 1–100 (padrão 50). Resposta com `hasMore`. |
+| `GET /api/flows` | `flow.view`; mais `contact.read` quando `contactId` ou `companyId` é informado | Filtros: `kind`, `definitionId`, `stageId`, `status`, `tagId`, `contactId`, `companyId`, `scope`. IDs são UUIDs do tenant; combinação de filtros é AND. A consulta continua sujeita ao escopo de visibilidade do Flow e nunca amplia acesso por filtrar contato ou empresa. `limit` 1–100 (padrão 50). Resposta com `hasMore`. |
 | `GET /api/flows/summary` | `flow.view` | Contagens por etapa (`count`, `late`). `valueCents` por etapa **somente** com `flow.value.view`. `scope` como na listagem. |
 | `POST /api/flows` | `flow.create` | Nasce em `responsibleUserId` (padrão: ator), na etapa aberta de menor posição. Atribuir a outro ou a grupo: `flow.assign`. `valueCents`: `flow.value.view` e somente oportunidade. `contactId`/`companyId`: `contact.read` e tenant. 201. |
 | `GET /api/flows/:id` | `flow.view` | Card completo: checklist da etapa atual, atribuições (apenas ids), observação (somente leitura), tags. |
@@ -87,8 +87,8 @@ Escritas usam transação com `app.org_id` (`withTenant`) e bloqueio `FOR UPDATE
 | `PUT /api/flows/:id/assignment` | `flow.assign` | `responsibleUserId`, `userIds` (≤50), `groupIds` (≤50), `expectedVersion`. Destinos ativos e do tenant. |
 | `PUT /api/flows/:id/tags` | `flow.edit` | `tagIds` (≤20). Somente tags do tipo `flow`, ativas, do tenant. Criação de tags continua no catálogo existente. |
 | `POST /api/flows/:id/move` | `flow.move`; **`flow.close`** para destino terminal | `stageId`, `closeReasonId?`, `closeWithPending?`, `expectedVersion`. Ver §6 e §7. |
-| `POST /api/flows/:id/checklist/:itemId/complete` | `flow.move` | `note?` (1–500). Somente item ativo da etapa atual. 409 se já concluído. |
-| `POST /api/flows/:id/checklist/:itemId/reopen` | `flow.move` | Limpa observação e autor. 409 se não concluído. |
+| `POST /api/flows/:id/checklist/:itemId/complete` | Sessão autenticada + atribuição D-02 atual | `note?` (1–500). Só permite alterar o item ativo da etapa atual que está atribuído ao ator; não concede visão ou movimentação do flow. 409 se já concluído. |
+| `POST /api/flows/:id/checklist/:itemId/reopen` | Sessão autenticada + atribuição D-02 atual | Só permite reabrir o item atual atribuído ao ator. Limpa observação e autor. 409 se não concluído. |
 | `GET /api/flows/:id/timeline` | `flow.view` | `limit` 1–100 (padrão 50), ordem do mais recente. Ver §8. |
 
 - Atualizações e movimentações exigem `expectedVersion`. Divergência: 409 `version_conflict`.
@@ -137,10 +137,12 @@ Escritas usam transação com `app.org_id` (`withTenant`) e bloqueio `FOR UPDATE
 
 | Método e rota | Permissão | Corpo e regras |
 |---|---|---|
-| `GET /api/flow-tasks` | `flow.view` | `assignment` (`assigned`\|`created`, padrão `assigned`); `status` (`open`\|`done`\|`all`, padrão `open`); `bucket` (`all`\|`overdue`\|`today`\|`week`\|`next_week`\|`month`\|`later`, padrão `all`); `limit` 1–100 (padrão 50). Ordem: vencimento crescente. |
+| `GET /api/flow-tasks` | Sessão autenticada; tarefas normais exigem `flow.view` | `assignment` (`assigned`\|`created`, padrão `assigned`); `status` (`open`\|`done`\|`all`, padrão `open`); `bucket` (`all`\|`overdue`\|`today`\|`week`\|`next_week`\|`month`\|`later`, padrão `all`); `limit` 1–100 (padrão 50). Sem `flow.view`, retorna somente itens de checklist atribuídos ao ator. Itens D-02 aparecem em `assigned` + `all`, sem data individual, e usam os endpoints de checklist para concluir/reabrir. |
 | `POST /api/flow-tasks` | `flow.task.manage`; `flow.task.assign` se `assigneeUserId` ≠ ator | `title` (3–120), `activityType` (11 tipos da FLW-09 por rótulo), `dueAt` (ISO 8601 **com fuso**), `details?` (1–1000), `flowId?` (flow visível), `assigneeUserId?` (ativo, do tenant). 201. Sem contato próprio. |
 | `POST /api/flow-tasks/:id/complete` | `flow.task.manage` | Criador ou atribuído. `note?` (1–500). 409 `already_done`. Tarefa ligada a flow gera `task_completed`. |
 | `POST /api/flow-tasks/:id/reopen` | `flow.task.manage` | Criador ou atribuído. 409 `not_done`. Gera `task_reopened`. |
+| `GET /api/flow-checklist-notifications` | Sessão autenticada | Até 50 notificações do próprio destinatário; título do flow é ocultado quando a visão do usuário não alcança esse flow. |
+| `POST /api/flow-checklist-notifications/:id/read` | Sessão autenticada | Marca como lida a notificação do próprio destinatário. |
 
 - **Classificação por janela, em UTC** (não há fuso configurado na organização nesta fatia). Limites calculados no momento da consulta, com semana iniciando na segunda-feira:
   - `overdue`: vencimento antes de hoje (00:00 UTC);
@@ -227,9 +229,9 @@ Fora de escopo, ausentes ou gated, sem simulação de sucesso:
 - **Requisição, orçamento e integrações:** fora desta fatia.
 - **CONV-10 / conta nomeada:** responsável fixo do gerente de contas não existe; `flow.assign` e permissão `contact.manager.edit` não são aplicadas aqui.
 - **CONV-31 (aviso de duplicidade) e CONV-32/33/34 (criação por motivo, requisição ou Copilot):** ausentes.
-- **FLW-17:** tarefa vinda de checklist não atualiza item (checklist não gera tarefas nesta fatia).
-- **D-02, atribuição por etapa:** usuários e grupos da etapa são **gravados** na configuração, mas **ainda não** alimentam visibilidade, notificação ou Minhas tarefas. Ao entrar na etapa, não há atribuição automática a flows existentes.
-- **FLW-19, responsável padrão do modelo:** não implementado.
+- **FLW-17:** itens de checklist atribuídos aparecem em Minhas Tarefas como itens virtuais e concluem/reabrem pelo endpoint do checklist, atualizando estado e timeline (`flows.ts`, consulta `GET /api/flow-tasks` e rotas `/api/flows/:id/checklist/:itemId/*`; `Flows.tsx`). A execução técnica local tem cobertura em `backend/test/flows.test.ts` e `docs/qa/FLW-D02-CHECKLIST-ASSIGNMENT-QA-20261213.md`. FLW-17 permanece PARCIAL até aceite visual/funcional do cliente no módulo completo.
+- **D-02, atribuição por etapa:** a configuração da etapa materializa destinatários por item (responsável atual do flow, usuários atribuídos à etapa e membros ativos dos grupos atribuídos). A lista Minhas tarefas e as notificações internas usam essa associação. O destinatário atribuído pode ver/concluir o item mesmo quando a visão geral não alcança o flow; nesse caso, o título é ocultado. Checklist não ganha prazo individual: prazo e alerta continuam no nível do flow/etapa. A troca de etapa, mudança de responsável, edição de atribuições/checklist e mudança de membros ou status de grupo atualizam a associação; a migration 0080 preenche flows já abertos.
+- **FLW-19, responsável padrão do modelo:** configurável apenas em modelos de processo; criação sem responsável explícito herda o padrão. Alterar/limpar o padrão não reatribui flows existentes. A API valida usuário ativo no mesmo tenant; se o padrão se tornar inativo, criação falha com 409 até a configuração ser corrigida.
 - **Atraso (FLW-03/07):** `late` = flow aberto com previsão de fechamento no passado (UTC). Não há prazo por etapa nem alerta por etapa.
 - **Movimentação para trás em processo:** qualquer etapa aberta do mesmo modelo é aceita; o "voltar uma etapa" da FLW-06 não é restringido.
 - **Reabertura de flow encerrado:** não implementada.
@@ -302,7 +304,7 @@ Ao mover oportunidade para Ganho, na **mesma transação** do fechamento, para c
 
 - Verificação: `backend/test/flows.test.ts` (matriz FLW-18: configuração, prévia read-only, revisão, sucesso, concorrência, sem contato, destino inativo, sem etapa, rollback, tenant cruzado, permissão, integridade no banco, desativação e auditoria) e `tests/e2e/flows-opportunity-won-automation.test.mjs` (API e Chrome real).
 - **Sem retroatividade:** ativar a regra não executa para oportunidades já ganhas.
-- **Responsável:** o processo herda o responsável da origem. Responsável padrão do modelo (FLW-19) não existe nesta fatia.
+- **Responsável:** o processo herda o responsável da origem. Responsável padrão do modelo aplica-se à criação manual de novos processos (FLW-19); esta automação mantém a herança do responsável da origem.
 - **`no_open_stage`:** a API não deixa um modelo ativo sem etapa aberta ativa; o código existe como defesa para configuração alterada fora da API.
 - **Execuções:** sem paginação por cursor (somente `limit`).
 - **Origens ausentes:** CONV-32, CONV-33, CONV-34 e demais automações.

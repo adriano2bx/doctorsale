@@ -1,5 +1,5 @@
-// P1-03 (parte implementável): respostas privadas da API pelo proxy do frontend não podem ser armazenadas em cache,
-// e os cabeçalhos de segurança já existentes precisam continuar presentes nessas mesmas respostas.
+// P1-03/HSTS: respostas privadas da API não podem ser armazenadas em cache, e os cabeçalhos de segurança
+// (incluindo HSTS) precisam continuar presentes em todas as respostas do proxy.
 // Roda no host, contra a porta pública (mesma origem do navegador), como os demais testes e2e.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,6 +13,7 @@ const EXISTING_HEADERS = {
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
   'referrer-policy': 'no-referrer',
+  'strict-transport-security': 'max-age=31536000',
 };
 
 /** Requisição direta para ler cabeçalhos de resposta (o helper call não os expõe). */

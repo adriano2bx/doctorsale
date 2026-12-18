@@ -117,7 +117,10 @@ function dayBucketLabel(timestamp: string, size: string): string {
 }
 
 export function Dashboards({ me }: { me: Me }) {
-  const [tab, setTab] = useState<Tab>('quick');
+  const quickPageAllowed = can(me, 'dashboard.quick.view');
+  const attendancePageAllowed = can(me, 'dashboard.attendance.view');
+  const salesPageAllowed = can(me, 'dashboard.sales.view');
+  const [tab, setTab] = useState<Tab>(() => quickPageAllowed ? 'quick' : attendancePageAllowed ? 'attendance' : 'sales');
   const [period, setPeriod] = useState<PeriodMode>('month');
   const [dates, setDates] = useState(defaultDates);
   const [draftDates, setDraftDates] = useState(defaultDates);
@@ -134,13 +137,14 @@ export function Dashboards({ me }: { me: Me }) {
   const [opportunitySeriesRevision, setOpportunitySeriesRevision] = useState(0);
   const range = useMemo(() => utcRange(period, dates), [period, dates]);
   const filters = useMemo(() => ({ queueId, channelId, agentId }), [queueId, channelId, agentId]);
-  const conversationAllowed = can(me, 'conv.view') && me.conversationView !== 'none';
-  const leadsAllowed = can(me, 'contact.read');
+  const conversationAllowed = can(me, 'conv.view') && me.conversationView !== 'none' && (quickPageAllowed || attendancePageAllowed);
+  const leadsAllowed = quickPageAllowed && can(me, 'contact.read');
   const [attendance, setAttendance] = useState<Load<Attendance>>({ status: 'loading' });
   const [series, setSeries] = useState<Load<Series>>({ status: 'loading' });
   const [conversion, setConversion] = useState<Load<Conversion>>({ status: 'loading' });
   const canReadAgentOptions = can(me, 'access.view');
-  const salesAllowed = can(me, 'flow.view');
+  const salesAllowed = can(me, 'flow.view') && (quickPageAllowed || salesPageAllowed);
+  const salesPageDataAllowed = can(me, 'flow.view') && salesPageAllowed;
   const salesValueAllowed = can(me, 'flow.value.view');
   const [sales, setSales] = useState<Load<SalesIndicators>>({ status: 'loading' });
   const [salesRanking, setSalesRanking] = useState<Load<SalesRankingPage>>({ status: 'loading' });
@@ -215,7 +219,7 @@ export function Dashboards({ me }: { me: Me }) {
 
   // DSB-02 (Visão rápida) e DSB-05 (aba Vendas) usam o mesmo indicador de oportunidades; ele carrega na Visão rápida e em Vendas.
   // Filtros de fila/canal/agente não se aplicam a Vendas (ver SALES_FILTER_NOTE), por isso não estão nas dependências.
-  const salesActive = tab === 'quick' || tab === 'sales';
+  const salesActive = (tab === 'quick' && quickPageAllowed) || (tab === 'sales' && salesPageAllowed);
   useEffect(() => {
     if (!salesActive) return;
     const salesError = 'Este perfil não tem acesso autorizado aos indicadores de vendas.';
@@ -233,10 +237,10 @@ export function Dashboards({ me }: { me: Me }) {
 
   // DSB-06: ranking de fechamentos só existe na aba Vendas.
   useEffect(() => {
-    if (tab !== 'sales') return;
+    if (tab !== 'sales' || !salesPageAllowed) return;
     const salesError = 'Este perfil não tem acesso autorizado aos indicadores de vendas.';
     const rangeError = 'Informe um período válido: a data inicial deve ser anterior ou igual à final.';
-    if (!salesAllowed) { setSalesRanking({ status: 'error', message: salesError }); return; }
+    if (!salesPageDataAllowed) { setSalesRanking({ status: 'error', message: salesError }); return; }
     if (!range) { setSalesRanking({ status: 'error', message: rangeError }); return; }
     let current = true;
     setSalesRanking({ status: 'loading' });
@@ -244,12 +248,12 @@ export function Dashboards({ me }: { me: Me }) {
       .then((data) => { if (current) setSalesRanking({ status: 'success', data }); })
       .catch((error) => { if (current) setSalesRanking({ status: 'error', message: errorMessage(error) }); });
     return () => { current = false; };
-  }, [tab, range?.from, range?.to, salesAllowed, rankingRevision]);
+  }, [tab, range?.from, range?.to, salesPageDataAllowed, salesPageAllowed, rankingRevision]);
 
   // DSB-03: série de oportunidades só existe na Visão rápida (Evolutivas). Sem flow.view não há chamada nem contagem.
   // Depende de bucketSize (diferente dos indicadores de Vendas) e tem nova tentativa própria.
   useEffect(() => {
-    if (tab !== 'quick') return;
+    if (tab !== 'quick' || !quickPageAllowed) return;
     const deniedMessage = 'Este perfil não tem acesso autorizado aos indicadores de vendas.';
     const rangeError = 'Informe um período válido: a data inicial deve ser anterior ou igual à final.';
     if (!salesAllowed) { setOpportunitySeries({ status: 'error', message: deniedMessage }); return; }
@@ -261,15 +265,15 @@ export function Dashboards({ me }: { me: Me }) {
       .then((data) => { if (current) setOpportunitySeries({ status: 'success', data }); })
       .catch((error) => { if (current) setOpportunitySeries({ status: 'error', message: seriesErrorMessage(error) }); });
     return () => { current = false; };
-  }, [tab, range?.from, range?.to, bucketSize, salesAllowed, opportunitySeriesRevision]);
+  }, [tab, range?.from, range?.to, bucketSize, salesAllowed, quickPageAllowed, opportunitySeriesRevision]);
 
   // DSB-07/08: funil só existe na aba Vendas. Sem flow.view não há chamada; mode=value só é pedido com flow.value.view.
   const funnelMeasure: FunnelMode = salesValueAllowed && funnelMode === 'value' ? 'value' : 'count';
   useEffect(() => {
-    if (tab !== 'sales') return;
+    if (tab !== 'sales' || !salesPageAllowed) return;
     const deniedMessage = 'Este perfil não tem acesso autorizado aos indicadores de vendas.';
     const rangeError = 'Informe um período válido: a data inicial deve ser anterior ou igual à final.';
-    if (!salesAllowed) { setFunnel({ status: 'error', message: deniedMessage }); return; }
+    if (!salesPageDataAllowed) { setFunnel({ status: 'error', message: deniedMessage }); return; }
     if (!range) { setFunnel({ status: 'error', message: rangeError }); return; }
     let current = true;
     setFunnel({ status: 'loading' });
@@ -279,7 +283,7 @@ export function Dashboards({ me }: { me: Me }) {
       .then((data) => { if (current) { setFunnel({ status: 'success', data }); setFunnelOptions(data.funnels); } })
       .catch((error) => { if (current) setFunnel({ status: 'error', message: errorMessage(error) }); });
     return () => { current = false; };
-  }, [tab, range?.from, range?.to, salesAllowed, funnelMeasure, funnelDefinitionId, funnelRevision]);
+  }, [tab, range?.from, range?.to, salesPageDataAllowed, salesPageAllowed, funnelMeasure, funnelDefinitionId, funnelRevision]);
 
   const applyPreset = (next: PeriodMode) => { invalidate(); setPeriod(next); if (next === 'custom') setDraftDates(dates); };
   const applyCustom = (event: React.FormEvent) => { event.preventDefault(); invalidate(); setDates(draftDates); setPeriod('custom'); };
@@ -314,12 +318,12 @@ export function Dashboards({ me }: { me: Me }) {
     </div>}
     <p className="dashboard-range">Período: {range ? `${range.from.slice(0, 10)} a ${new Date(Date.parse(range.to) - 86400000).toISOString().slice(0, 10)}` : 'inválido'} · início inclusivo e fim exclusivo · horários UTC. Comparação: período anterior de mesma duração.</p>
     <nav className="dashboard-tabs" aria-label="Seções do dashboard">
-      <button type="button" className={tab === 'quick' ? 'active' : ''} aria-current={tab === 'quick' ? 'page' : undefined} onClick={() => setTab('quick')}>Visão rápida</button>
-      <button type="button" className={tab === 'attendance' ? 'active' : ''} aria-current={tab === 'attendance' ? 'page' : undefined} onClick={() => setTab('attendance')}>Atendimento</button>
-      {salesAllowed && <button type="button" className={tab === 'sales' ? 'active' : ''} aria-current={tab === 'sales' ? 'page' : undefined} onClick={() => setTab('sales')}>Vendas</button>}
+      {quickPageAllowed && <button type="button" className={tab === 'quick' ? 'active' : ''} aria-current={tab === 'quick' ? 'page' : undefined} onClick={() => setTab('quick')}>Visão rápida</button>}
+      {attendancePageAllowed && <button type="button" className={tab === 'attendance' ? 'active' : ''} aria-current={tab === 'attendance' ? 'page' : undefined} onClick={() => setTab('attendance')}>Atendimento</button>}
+      {salesPageAllowed && <button type="button" className={tab === 'sales' ? 'active' : ''} aria-current={tab === 'sales' ? 'page' : undefined} onClick={() => setTab('sales')}>Vendas</button>}
     </nav>
 
-    {tab === 'quick' ? <>
+    {tab === 'quick' && quickPageAllowed ? <>
       <section className="dashboard-section" aria-labelledby="dashboard-attendance-title">
         <div className="dashboard-section-title"><span aria-hidden="true">◷</span><h2 id="dashboard-attendance-title">Atendimento</h2></div>
         {attendance.status === 'loading' ? <Loading label="Carregando indicadores de atendimento" /> : attendance.status === 'error' ? <ErrorState message={attendance.message} retry={reload} /> : <div className="dashboard-metrics">
@@ -352,7 +356,7 @@ export function Dashboards({ me }: { me: Me }) {
         {/* DSB-03: bloco independente, com carregamento, erro e nova tentativa próprios. Não depende da série de Atendimento. */}
         <OpportunitySeriesBlock series={opportunitySeries} salesAllowed={salesAllowed} bucketSize={bucketSize} retry={retryOpportunitySeries} />
       </section>
-    </> : tab === 'attendance' ? <section className="dashboard-section" aria-labelledby="dashboard-ranking-title">
+    </> : tab === 'attendance' && attendancePageAllowed ? <section className="dashboard-section" aria-labelledby="dashboard-ranking-title">
       <div className="dashboard-section-title"><span aria-hidden="true">▤</span><h2 id="dashboard-ranking-title">Atendimento</h2></div>
       {attendance.status === 'loading' ? <Loading label="Carregando rankings de atendimento" /> : attendance.status === 'error' ? <ErrorState message={attendance.message} retry={reload} /> : <div className="dashboard-ranking-grid">
         <Ranking title="Agentes de atendimento" rows={attendance.data.byAgent.map((x) => ({ id: x.agentId, name: x.agentName, count: x.count }))} onSeeAll={(el) => openRanking({ endpoint: 'attendance', kind: 'agents' }, 'Agentes de atendimento', el)} />

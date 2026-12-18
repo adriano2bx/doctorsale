@@ -56,7 +56,10 @@ interface ConfigStage {
   id: string; name: string; position: number; percent: number; role: Role; active: boolean;
   checklist: ChecklistDef[]; assignments: { userIds: string[]; groupIds: string[] };
 }
-interface ConfigDefinition { id: string; kind: Kind; name: string; active: boolean; stages: ConfigStage[] }
+interface ConfigDefinition {
+  id: string; kind: Kind; name: string; active: boolean; stages: ConfigStage[];
+  defaultResponsibleUserId?: string | null; defaultResponsibleName?: string | null; defaultResponsibleActive?: boolean | null;
+}
 interface CloseReason { id: string; kind: 'loss' | 'cancel'; name: string; active: boolean }
 interface FlowConfig { definitions: ConfigDefinition[]; closeReasons: CloseReason[] }
 interface TimelineEvent {
@@ -94,6 +97,7 @@ const EVENT_LABEL: Record<string, string> = {
   task_reopened: 'Tarefa reaberta',
   automation_run: 'Automação entre flows',
   conversation_started: 'Conversa iniciada a partir do flow',
+  created_from_conversation: 'Flow criado a partir da conversa',
 };
 const FIELD_LABEL: Record<string, string> = {
   title: 'título', contact: 'contato', company: 'empresa', value: 'valor', expectedCloseOn: 'previsão de fechamento',
@@ -126,7 +130,7 @@ const ERROR_MESSAGE: Record<string, string> = {
 
 const messageOf = (e: unknown, fallback: string): string => {
   if (e instanceof ApiError) return ERROR_MESSAGE[e.code] ?? (e.status === 400 ? e.message : fallback);
-  if (e instanceof TypeError) return 'Não foi possível falar com a API local. Verifique se o serviço está ativo e tente de novo.';
+  if (e instanceof TypeError) return 'Não foi possível conectar à API. Verifique se o serviço está ativo e tente de novo.';
   return fallback;
 };
 const brl = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -169,7 +173,7 @@ function allowedScopes(me: Me): Scope[] {
   return out;
 }
 
-export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlowOpened = () => {} }: {
+export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlowOpened = () => {}, onOpenConversation }: {
   me: Me; taskOnly?: boolean; initialFlowId?: string | null; onInitialFlowOpened?: () => void; onOpenConversation?: (conversationId: string) => void;
 }) {
   const canView = can(me, 'flow.view');
@@ -230,7 +234,7 @@ export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlo
       .catch(() => setCatalogNotice('Catálogo indisponível no momento: usuários.'));
   }, [canView, me, taskOnly]);
 
-  if (!canView) {
+  if (!canView && !taskOnly) {
     return (
       <section className="card fl-denied" aria-labelledby="fl-denied-title">
         <span className="badge warn">Sem permissão</span>
@@ -276,7 +280,7 @@ export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlo
   ) : selectedId ? (
     <FlowDetail
       key={selectedId} me={me} flowId={selectedId} config={config} users={users} groups={groups} tags={tags}
-      onChanged={bump} onClose={() => setSelectedId(null)}
+      onChanged={bump} onClose={() => setSelectedId(null)} onOpenConversation={onOpenConversation}
     />
   ) : (
     <div className="fl-empty-side">
@@ -586,9 +590,9 @@ function FlowBoard({ f, config, refreshTick, selectedId, onSelect, canValue }: {
 
 // ---------- Detalhe ----------
 
-function FlowDetail({ me, flowId, config, users, groups, tags, onChanged, onClose }: {
+function FlowDetail({ me, flowId, config, users, groups, tags, onChanged, onClose, onOpenConversation }: {
   me: Me; flowId: string; config: FlowConfig | null; users: Option[]; groups: Option[]; tags: Option[];
-  onChanged: () => void; onClose: () => void;
+  onChanged: () => void; onClose: () => void; onOpenConversation?: (conversationId: string) => void;
 }) {
   const [card, setCard] = useState<FlowCard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -733,7 +737,7 @@ function FlowDetail({ me, flowId, config, users, groups, tags, onChanged, onClos
         onSave={(tagIds) => run(() => api('PUT', `/api/flows/${card.id}/tags`, { tagIds }), 'Tags salvas.')}
       />
 
-      <FlowTimeline flowId={card.id} tick={tick} />
+      <FlowTimeline flowId={card.id} tick={tick} onOpenConversation={onOpenConversation} canOpenConversation={can(me, 'conv.view')} />
     </article>
   );
 }
@@ -1028,7 +1032,7 @@ function TagSection({ card, tags, canEdit, busy, onSave }: {
 }
 
 const TIMELINE_STEPS = [25, 50, 100];
-function FlowTimeline({ flowId, tick }: { flowId: string; tick: number }) {
+function FlowTimeline({ flowId, tick, onOpenConversation, canOpenConversation }: { flowId: string; tick: number; onOpenConversation?: (conversationId: string) => void; canOpenConversation: boolean }) {
   const [page, setPage] = useState({ flowId, limit: TIMELINE_STEPS[0] });
   const [items, setItems] = useState<TimelineEvent[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -1063,7 +1067,8 @@ function FlowTimeline({ flowId, tick }: { flowId: string; tick: number }) {
               <strong>{EVENT_LABEL[ev.eventType] ?? 'Evento'}</strong>
               {ev.status && <span className="badge">{STATUS_LABEL[ev.status as Status] ?? ev.status}</span>}
               {ev.origin === 'automation' && ev.eventType === 'created' && <span className="muted small">Iniciado por automação entre flows</span>}
-              {ev.eventType === 'conversation_started' && <span className="muted small">Protocolo registrado em Minhas Conversas</span>}
+              {(ev.eventType === 'conversation_started' || ev.eventType === 'created_from_conversation') && <span className="muted small">{ev.eventType === 'conversation_started' ? 'Protocolo registrado em Minhas Conversas' : 'Protocolo associado a este Flow'}
+                {ev.conversationId && onOpenConversation && canOpenConversation && <> · <button type="button" className="link-button" onClick={() => onOpenConversation(ev.conversationId!)}>Abrir conversa</button></>}</span>}
               {ev.eventType === 'automation_run' && (
                 <span className="muted small">{ev.automationOutcome === 'created'
                   ? 'Processo iniciado'
@@ -1106,7 +1111,7 @@ function FlowCreate({ me, config, users, initialKind, onCreated, onCancel }: {
   const [companyTerm, setCompanyTerm] = useState('');
   const [companyResults, setCompanyResults] = useState<Array<{ id: string; name: string }>>([]);
   const [companyId, setCompanyId] = useState('');
-  const [responsible, setResponsible] = useState(me.user.id);
+  const [responsible, setResponsible] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -1114,11 +1119,19 @@ function FlowCreate({ me, config, users, initialKind, onCreated, onCancel }: {
   const chosen = defs.find((d) => d.id === definitionId) ?? defs[0];
   const showValue = canValue && kind === 'opportunity';
   const options = users.some((u) => u.id === me.user.id) ? users : [{ id: me.user.id, name: me.user.name }, ...users];
+  const defaultResponsible = kind === 'process' ? chosen?.defaultResponsibleUserId ?? null : null;
+  const responsibleOptions = defaultResponsible && !options.some((u) => u.id === defaultResponsible)
+    ? [...options, { id: defaultResponsible, name: `${chosen?.defaultResponsibleName ?? 'Responsável padrão'}${chosen?.defaultResponsibleActive === false ? ' (inativo)' : ''}` }]
+    : options;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (!chosen) return setError('Escolha um modelo ativo para este tipo.');
+    if (kind === 'process' && chosen.defaultResponsibleUserId && chosen.defaultResponsibleUserId !== me.user.id
+      && !can(me, 'flow.assign')) {
+      return setError('Este modelo define outra pessoa como responsável. A atribuição automática está indisponível enquanto flow.assign continuar como proposta; remova o padrão do modelo para criar o flow com você como responsável.');
+    }
     const parsed = showValue ? parseBrl(value) : null;
     if (parsed === 'invalid') return setError('Valor inválido. Use reais, por exemplo 1500,00.');
     setBusy(true);
@@ -1132,7 +1145,8 @@ function FlowCreate({ me, config, users, initialKind, onCreated, onCancel }: {
         expectedCloseOn: close || null,
         observations: obs.trim() || null,
         ...(showValue ? { valueCents: parsed } : {}),
-        ...(canAssign && responsible !== me.user.id ? { responsibleUserId: responsible } : {}),
+        ...(canAssign && responsible && responsible !== (kind === 'process' ? chosen.defaultResponsibleUserId ?? null : null)
+          ? { responsibleUserId: responsible } : {}),
       });
       onCreated(created.id);
     } catch (err) {
@@ -1151,13 +1165,13 @@ function FlowCreate({ me, config, users, initialKind, onCreated, onCancel }: {
       {!can(me, 'flow.create') && <p className="notice error" role="alert">Sem permissão para criar flows (flow.create).</p>}
       <form className="fl-form" onSubmit={submit}>
         <label>Tipo
-          <select value={kind} onChange={(e) => { setKind(e.target.value as Kind); setDefinitionId(''); }}>
+          <select value={kind} onChange={(e) => { setKind(e.target.value as Kind); setDefinitionId(''); setResponsible(''); }}>
             <option value="opportunity">Oportunidade</option>
             <option value="process">Processo</option>
           </select>
         </label>
         <label>Modelo
-          <select value={chosen?.id ?? ''} onChange={(e) => setDefinitionId(e.target.value)} disabled={defs.length === 0}>
+          <select value={chosen?.id ?? ''} onChange={(e) => { setDefinitionId(e.target.value); setResponsible(''); }} disabled={defs.length === 0}>
             {defs.length === 0 && <option value="">Nenhum modelo ativo deste tipo</option>}
             {defs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
@@ -1191,12 +1205,14 @@ function FlowCreate({ me, config, users, initialKind, onCreated, onCancel }: {
         </label>
         {canAssign ? (
           <label>Responsável
-            <select value={responsible} onChange={(e) => setResponsible(e.target.value)}>
-              {options.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            <select value={responsible || defaultResponsible || me.user.id} onChange={(e) => setResponsible(e.target.value)}>
+              {responsibleOptions.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </select>
           </label>
         ) : (
-          <p className="muted small fl-note">O flow nasce com você como responsável. Atribuir a outra pessoa exige flow.assign.</p>
+          <p className="muted small fl-note">{kind === 'process' && chosen?.defaultResponsibleUserId
+            ? `Responsável padrão do modelo: ${chosen.defaultResponsibleName ?? 'usuário configurado'}.`
+            : 'O flow nasce com você como responsável.'} Atribuir manualmente a outra pessoa exige flow.assign.</p>
         )}
         {error && <p className="error small" role="alert">{error}</p>}
         <div className="row">
@@ -1211,7 +1227,7 @@ function FlowCreate({ me, config, users, initialKind, onCreated, onCancel }: {
 
 // Tarefas internas da fatia FLW-15–17. Atividades por canal seguem indisponíveis.
 function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
-  type Task = { id: string; title: string; activityType: string; dueAt: string; status: 'open'|'done'; bucket: string; flowId: string|null; flowTitle: string|null };
+  type Task = { id: string; title: string; activityType: string; dueAt: string|null; status: 'open'|'done'; bucket: string; flowId: string|null; flowTitle: string|null; checklistItemId?: string|null };
   type TaskView = 'cards' | 'list' | 'calendar';
   const [items, setItems] = useState<Task[]>([]);
   const [limit, setLimit] = useState(25);
@@ -1248,7 +1264,11 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
   };
   const change = async (task:Task, action:'complete'|'reopen') => {
     setBusy(true); setError(''); setNotice('');
-    try { await api('POST',`/api/flow-tasks/${task.id}/${action}`,{}); setNotice(action==='complete'?'Tarefa concluída.':'Tarefa reaberta.'); await load(); }
+    try {
+      if (task.checklistItemId && task.flowId) await api('POST', `/api/flows/${task.flowId}/checklist/${task.checklistItemId}/${action}`, {});
+      else await api('POST',`/api/flow-tasks/${task.id}/${action}`,{});
+      setNotice(action==='complete'?'Tarefa concluída.':'Tarefa reaberta.'); await load();
+    }
     catch(e) { setError(messageOf(e,'Não foi possível atualizar tarefa.')); }
     finally { setBusy(false); }
   };
@@ -1260,22 +1280,25 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
   const daysInMonth = new Date(Date.UTC(monthYear, monthIndex + 1, 0)).getUTCDate();
   const monthLabel = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(calendarMonth);
   const monthTasks = items.filter((task) => {
+    if (!task.dueAt) return false;
     const date = new Date(task.dueAt);
     return date.getUTCFullYear() === monthYear && date.getUTCMonth() === monthIndex;
   });
   const tasksByDay = new Map<number, Task[]>();
   for (const task of monthTasks) {
+    if (!task.dueAt) continue;
     const day = new Date(task.dueAt).getUTCDate();
     tasksByDay.set(day, [...(tasksByDay.get(day) ?? []), task]);
   }
   const calendarRowCount = Math.ceil((firstWeekday + daysInMonth) / 7);
   const utcTime = (iso: string) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(iso));
-  const actionButton = (task: Task) => (
-    <button type="button" className="ghost" disabled={busy || !can(me, 'flow.task.manage')} title={can(me, 'flow.task.manage') ? undefined : 'Exige a permissão de gestão de tarefas'} onClick={() => void change(task, task.status === 'done' ? 'reopen' : 'complete')}>
+  const actionButton = (task: Task) => {
+    const allowed = canActOnTask(me, task);
+    return <button type="button" className="ghost" disabled={busy || !allowed} title={allowed ? undefined : 'Exige a permissão de gestão de tarefas'} onClick={() => void change(task, task.status === 'done' ? 'reopen' : 'complete')}>
       {task.status === 'done' ? 'Reabrir' : 'Concluir'}
-    </button>
-  );
-  const taskMeta = (task: Task) => `${task.activityType} · ${fmtDateTime(task.dueAt)}${task.flowTitle ? ` · ${task.flowTitle}` : ''}`;
+    </button>;
+  };
+  const taskMeta = (task: Task) => `${task.activityType} · ${task.dueAt ? fmtDateTime(task.dueAt) : 'Sem prazo individual'}${task.flowTitle ? ` · ${task.flowTitle}` : ''}`;
   const taskStatus = (task: Task) => task.status === 'done' ? 'Concluída' : (bucketLabel[task.bucket] ?? 'Em aberto');
   const calendarCells = Array.from({ length: calendarRowCount * 7 }, (_, cell) => {
     const day = cell - firstWeekday + 1;
@@ -1293,7 +1316,7 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
   });
   return <section className="fl-panel" aria-labelledby="fl-tasks-title"><div className="fl-panel-head"><h2 id="fl-tasks-title">Tarefas internas</h2><span className="muted small">Classificação de vencimento em UTC.</span></div>
     {error&&<p className="notice error" role="alert">{error}<button className="ghost" onClick={()=>void load()}>Tentar novamente</button></p>}{notice&&<p className="notice ok" role="status">{notice}</p>}
-    {!can(me,'flow.task.manage')&&<p className="notice" role="status">Visualização somente leitura: a lista traz as tarefas permitidas pela sua visão. Criar, concluir e reabrir tarefas exige a permissão de gestão de tarefas.</p>}
+    {!can(me,'flow.task.manage')&&<p className="notice" role="status">Suas tarefas pessoais estão em modo de leitura. Itens de checklist atribuídos a você podem ser concluídos sem acesso ao restante do flow.</p>}
     {can(me,'flow.task.manage')&&<form className="fl-form fl-form-inline" onSubmit={create}><label>Título<input minLength={3} maxLength={120} required value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Tipo<select value={activity} onChange={e=>setActivity(e.target.value)}>{activityTypes.map(t=><option key={t}>{t}</option>)}</select></label><label>Prazo (data e hora local)<input required type="datetime-local" value={dueAt} onChange={e=>setDueAt(e.target.value)}/></label><label>Flow ID opcional<input value={flowId} onChange={e=>setFlowId(e.target.value)} aria-describedby="fl-task-flow-help"/></label><span id="fl-task-flow-help" className="muted small">Vincule um flow visível; IDs inexistentes ou fora do escopo são recusados.</span>{can(me,'flow.task.assign')&&users.length>0?<label>Atribuir a<select value={assignee} onChange={e=>setAssignee(e.target.value)}>{users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>:can(me,'flow.task.assign')&&<p className="muted small">Atribuição a outra pessoa indisponível: a lista exige contact.read.</p>}<button className="primary" disabled={busy||title.trim().length<3||!dueAt}>Criar tarefa</button></form>}
     <div className="fl-filters"><label>Lista<select value={assignment} onChange={e=>{setAssignment(e.target.value as 'assigned'|'created');setLimit(25)}}><option value="assigned">Atribuídas a mim</option><option value="created">Criadas por mim</option></select></label><label>Status<select value={status} onChange={e=>{setStatus(e.target.value as typeof status);setLimit(25)}}><option value="open">Abertas</option><option value="done">Concluídas</option><option value="all">Todas</option></select></label><label>Janela UTC<select value={bucket} onChange={e=>{setBucket(e.target.value);setLimit(25)}}>{[['all','Todas'],['overdue','Atrasadas'],['today','Hoje'],['week','Esta semana'],['next_week','Próxima semana'],['month','Este mês'],['later','Mais tarde']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
     <div className="fl-task-views" role="group" aria-label="Modo de visualização das tarefas">
@@ -1305,7 +1328,7 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
     {loading ? <p role="status" className="muted">Carregando tarefas…</p> : items.length === 0 ? <p className="muted">Nenhuma tarefa encontrada.</p> : view === 'cards' ? (
       <ul className="fl-task-cards">{items.map((task) => <li key={task.id}><article><div className="fl-task-card-head"><strong>{task.title}</strong><span className="badge">{taskStatus(task)}</span></div><p className="muted small">{taskMeta(task)}</p>{actionButton(task)}</article></li>)}</ul>
     ) : view === 'list' ? (
-      <ul className="fl-task-list">{items.map((task) => <li key={task.id}><div><strong>{task.title}</strong><span className="muted small">{task.activityType} · {fmtDateTime(task.dueAt)}</span></div><span className="muted small">{task.flowTitle ?? 'Tarefa sem flow vinculado'}</span><span className="badge">{taskStatus(task)}</span>{actionButton(task)}</li>)}</ul>
+      <ul className="fl-task-list">{items.map((task) => <li key={task.id}><div><strong>{task.title}</strong><span className="muted small">{task.activityType} · {task.dueAt ? fmtDateTime(task.dueAt) : 'Sem prazo individual'}</span></div><span className="muted small">{task.flowTitle ?? 'Tarefa sem flow vinculado'}</span><span className="badge">{taskStatus(task)}</span>{actionButton(task)}</li>)}</ul>
     ) : (
       <section className="fl-calendar-wrap" aria-label={`Calendário de tarefas · ${monthLabel} UTC`}>
         <div className="fl-calendar-head"><button type="button" className="ghost" aria-label="Mês anterior" onClick={() => setCalendarMonth((current) => new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() - 1, 1)))}>‹</button><h3>{monthLabel} · UTC</h3><button type="button" className="ghost" aria-label="Próximo mês" onClick={() => setCalendarMonth((current) => new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + 1, 1)))}>›</button></div>
@@ -1313,13 +1336,18 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
         <div className="fl-calendar-scroll" tabIndex={0} aria-label="Calendário mensal, use rolagem horizontal se necessário"><table className="fl-calendar"><caption className="sr-only">Prazos das tarefas em UTC para {monthLabel}</caption><thead><tr>{['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day) => <th key={day} scope="col">{day}</th>)}</tr></thead><tbody>{Array.from({ length: calendarRowCount }, (_, row) => <tr key={row}>{calendarCells.slice(row * 7, row * 7 + 7)}</tr>)}</tbody></table></div>
         {monthTasks.length === 0 ? <p className="muted small">Nenhuma tarefa deste mês entre os resultados carregados. Use os filtros ou carregue mais tarefas.</p> : <>
           <h4 className="fl-calendar-tasks-title">Tarefas com prazo em {monthLabel} · {monthTasks.length}</h4>
-          <ul className="fl-task-cards">{monthTasks.map((task) => <li key={task.id}><article><div className="fl-task-card-head"><strong>{task.title}</strong><span className="badge">{taskStatus(task)}</span></div><p className="muted small">{utcTime(task.dueAt)} UTC · {task.activityType}{task.flowTitle ? ` · ${task.flowTitle}` : ''}</p>{actionButton(task)}</article></li>)}</ul>
+          <ul className="fl-task-cards">{monthTasks.map((task) => <li key={task.id}><article><div className="fl-task-card-head"><strong>{task.title}</strong><span className="badge">{taskStatus(task)}</span></div><p className="muted small">{utcTime(task.dueAt!)} UTC · {task.activityType}{task.flowTitle ? ` · ${task.flowTitle}` : ''}</p>{actionButton(task)}</article></li>)}</ul>
         </>}
       </section>
     )}
     {hasMore&&limit<100&&<button className="ghost fl-more" disabled={loading} onClick={()=>setLimit(v=>Math.min(100,v+25))}>Carregar mais tarefas</button>}{hasMore&&limit===100&&<p className="muted small">Há mais resultados; a API não oferece cursor além do limite 100.</p>}
-    <p className="muted small">Atividades por canal, envio externo, reunião e tarefas personalizadas não estão disponíveis nesta fatia.</p>
+    <p className="muted small">Atividades por canal, envio externo, reunião e tarefas personalizadas ainda não estão disponíveis nesta versão.</p>
   </section>;
+}
+
+/** Checklist actions require current assignment, enforced by the API under a flow row lock. */
+export function canActOnTask(me: Me, task: { checklistItemId?: string | null }): boolean {
+  return task.checklistItemId ? true : can(me, 'flow.task.manage');
 }
 
 function FlowConfigPanel({ config, reload, users, groups }: { config: FlowConfig | null; reload: () => Promise<void>; users: Option[]; groups: Option[] }) {
@@ -1376,6 +1404,11 @@ function FlowConfigPanel({ config, reload, users, groups }: { config: FlowConfig
           {config.definitions.map((d) => (
             <DefinitionRow key={d.id} def={d} busy={busy} selected={d.id === selectedDef} onSelect={() => setSelectedDef(d.id)}
               onRename={(name) => save(() => api('PATCH', `/api/flow-definitions/${d.id}`, { name }), 'Nome do modelo salvo.')}
+              users={users}
+              onDefaultResponsibleChange={(userId) => save(
+                () => api('PATCH', `/api/flow-definitions/${d.id}`, { defaultResponsibleUserId: userId || null }),
+                userId ? 'Responsável padrão do processo salvo.' : 'Responsável padrão removido.',
+              )}
               onToggle={() => save(() => api('PATCH', `/api/flow-definitions/${d.id}`, { active: !d.active }), d.active ? 'Modelo inativado.' : 'Modelo ativado.')} />
           ))}
         </ul>
@@ -1390,9 +1423,10 @@ function FlowConfigPanel({ config, reload, users, groups }: { config: FlowConfig
   );
 }
 
-function DefinitionRow({ def, busy, selected, onSelect, onRename, onToggle }: {
+function DefinitionRow({ def, busy, selected, onSelect, onRename, onToggle, users, onDefaultResponsibleChange }: {
   def: ConfigDefinition; busy: boolean; selected: boolean; onSelect: () => void;
   onRename: (name: string) => Promise<void>; onToggle: () => Promise<void>;
+  users: Option[]; onDefaultResponsibleChange: (userId: string) => Promise<void>;
 }) {
   const [name, setName] = useState(def.name);
   useEffect(() => setName(def.name), [def.name]);
@@ -1401,6 +1435,17 @@ function DefinitionRow({ def, busy, selected, onSelect, onRename, onToggle }: {
       <label className="fl-cfg-name">Nome do modelo
         <input value={name} minLength={3} maxLength={80} onChange={(e) => setName(e.target.value)} aria-label={`Nome do modelo ${def.name}`} />
       </label>
+      {def.kind === 'process' && <label>Responsável padrão do processo
+        <select value={def.defaultResponsibleUserId ?? ''} disabled={busy} onChange={(e) => void onDefaultResponsibleChange(e.target.value)}>
+          <option value="">Sem padrão (responsável de quem cria)</option>
+          {def.defaultResponsibleUserId && !users.some((u) => u.id === def.defaultResponsibleUserId) && (
+            <option value={def.defaultResponsibleUserId} disabled>
+              {def.defaultResponsibleName ?? 'Usuário configurado'}{def.defaultResponsibleActive === false ? ' (inativo)' : ' (indisponível)'}
+            </option>
+          )}
+          {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+        </select>
+      </label>}
       <span className="muted small">{KIND_LABEL[def.kind]} · {def.active ? 'Ativo' : 'Inativo ou rascunho'} · {def.stages.length} etapa(s)</span>
       <div className="row">
         <button disabled={busy || name.trim().length < 3 || name.trim() === def.name} onClick={() => void onRename(name.trim())}>Salvar nome</button>

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent as ReactFormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ApiError, api, can, type Me } from './api';
+import { isEvaluationBuild } from './deployment-mode';
 import { ScopeInfo } from './shell';
+import { ProfessionalTags } from './ProfessionalTags';
 import { PendentesPanel, PendencyBar, SendToPendingControl, type PendencyInfo } from './ConvPendentes';
 
 type View = 'entrada' | 'minhas' | 'encerrados' | 'pendentes';
@@ -24,6 +26,7 @@ interface ListItem {
   assignedTo: string | null;
   updatedAt: string;
   queueCloseReason?: QueueCloseReason | null;
+  tags?: Array<{ id:string; name:string; color:string }>;
 }
 
 interface Detail {
@@ -36,6 +39,8 @@ interface Detail {
   assignedTo: string | null;
   assignedToMe: boolean;
   closeReason: { id: string; name: string } | null;
+  conversionTag?: { id: string; name: string; color: string } | null;
+  tags?: Array<{ id:string; name:string; color:string }>;
   queueCloseReason: QueueCloseReason | null;
   // FLW-12: origem do flow. flowTitle só vem com flow visível ao ator; sem ele, a origem aparece sem título.
   origin?: { type: 'flow'; flowId: string | null; flowTitle: string | null } | null;
@@ -61,6 +66,11 @@ function fmt(iso: string) {
 export function Atendimento({ me, initialConversationId=null, onInitialConversationOpened=()=>{}, onOpenFlow }: { me: Me; initialConversationId?:string|null; onInitialConversationOpened?:()=>void; onOpenFlow?: (flowId: string) => void }) {
   const [view, setView] = useState<View>('entrada');
   const [items, setItems] = useState<ListItem[]>([]);
+  const [bulkIds, setBulkIds] = useState<string[]>([]);
+  const [bulkCloseOpen, setBulkCloseOpen] = useState(false);
+  const [bulkQueueId, setBulkQueueId] = useState('');
+  const [tagFilter, setTagFilter] = useState('');
+  const [availableConversationTags, setAvailableConversationTags] = useState<Array<{id:string;name:string;color:string}>>([]);
   const [selected, setSelected] = useState<string | null>(initialConversationId);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -79,15 +89,24 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
 
   useEffect(()=>{if(initialConversationId){setSelected(initialConversationId);onInitialConversationOpened()}},[initialConversationId,onInitialConversationOpened]);
 
+  useEffect(() => {
+    api<{items:Array<{id:string;name:string;color:string}>}>('GET','/api/conversation-tags')
+      .then((r) => setAvailableConversationTags(r.items))
+      .catch(() => setAvailableConversationTags([]));
+  }, []);
+
   const load = useCallback(() => {
     // A aba Pendentes carrega a própria lista (PendentesPanel).
     if (view === 'pendentes') return;
-    api<{ items: ListItem[] }>('GET', `/api/conversations?view=${view}`)
+    api<{ items: ListItem[] }>('GET', `/api/conversations?view=${view}${tagFilter ? `&tagId=${encodeURIComponent(tagFilter)}` : ''}`)
       .then((r) => setItems(r.items))
       .catch((e) => setMessage({ kind: 'error', text: e instanceof ApiError ? e.message : 'Falha ao carregar a fila.' }));
-  }, [view]);
+  }, [view, tagFilter]);
 
   useEffect(() => { load(); }, [load, refresh]);
+  useEffect(() => { setBulkIds([]); setBulkQueueId(''); }, [view, items]);
+  const bulkQueues = Array.from(new Map(items.map((it) => [it.queue.id,it.queue.name])).entries());
+  const visibleItems = view === 'entrada' && bulkQueueId ? items.filter((it) => it.queue.id === bulkQueueId) : items;
 
   // CONV-39: encerramento sem aceitar, pela Entrada. Sucesso só com resposta 200; 404/409 fecham o modal com erro e atualizam a fila.
   const [closingInQueue, setClosingInQueue] = useState<ListItem | null>(null);
@@ -126,7 +145,7 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
               onClick={() => { setView(v); setSelected(null); }}>{VIEW_LABEL[v]}</button>
           ))}
         </div>
-        {can(me, 'conv.simulate') && me.features.simulatedChannel && (
+        {isEvaluationBuild && can(me, 'conv.simulate') && me.features.simulatedChannel && (
           <div className="q-extra">
             <SimulatedInbound me={me} onDone={(id, text) => { setMessage({ kind: 'ok', text }); setView('entrada'); setSelected(null); setRefresh((n) => n + 1); return id; }} />
           </div>
@@ -135,10 +154,26 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
         {view === 'pendentes' ? (
           <PendentesPanel selected={selected} refresh={refresh} onSelect={(id) => setSelected(id)} />
         ) : (
+        <>
+        {availableConversationTags.length > 0 && <div className="q-extra">
+          <label>Filtrar por tag da conversa<select aria-label="Filtrar por tag da conversa" value={tagFilter} onChange={(e)=>setTagFilter(e.target.value)}>
+            <option value="">Todas as tags</option>{availableConversationTags.map((tag)=><option key={tag.id} value={tag.id}>{tag.name}</option>)}
+          </select></label>
+        </div>}
+        {view === 'entrada' && can(me, 'conv.close.bulk') && items.length > 0 && <div className="q-extra">
+          <label>Fila para encerramento em lote<select value={bulkQueueId} onChange={(e) => {setBulkQueueId(e.target.value);setBulkIds([]);}}><option value="">Todas (escolha uma fila para selecionar)</option>{bulkQueues.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+          <label><input type="checkbox" aria-label="Selecionar todas as conversas carregadas da fila" checked={visibleItems.length > 0 && bulkIds.length === visibleItems.length}
+            onChange={(e) => setBulkIds(e.target.checked ? visibleItems.slice(0, 100).map((x) => x.id) : [])} disabled={!bulkQueueId} /> Selecionar todas as {Math.min(visibleItems.length,100)} carregadas</label>
+          <button type="button" className="q-close" disabled={!bulkIds.length} onClick={() => setBulkCloseOpen(true)}>Encerrar selecionadas ({bulkIds.length})</button>
+          <small>Escolha uma fila. Até 100 conversas carregadas; o encerramento em lote não envia mensagem.</small>
+        </div>}
         <ul className="q-list">
-          {items.length === 0 && <li className="muted empty">Nenhuma conversa nesta visão.</li>}
-          {items.map((it) => (
+          {visibleItems.length === 0 && <li className="muted empty">Nenhuma conversa nesta visão.</li>}
+          {visibleItems.map((it) => (
             <li key={it.id} className="q-item">
+              {view === 'entrada' && can(me, 'conv.close.bulk') && <label className="bulk-select"><input type="checkbox" aria-label={`Selecionar conversa de ${it.contact.name}`}
+                checked={bulkIds.includes(it.id)}
+                onChange={(e) => setBulkIds((prev) => e.target.checked ? [...prev,it.id].slice(0,100) : prev.filter((x) => x !== it.id))} disabled={!bulkQueueId || it.queue.id!==bulkQueueId || (bulkIds.length>=100&&!bulkIds.includes(it.id))} /></label>}
               <button className={selected === it.id ? 'qc on' : 'qc'} onClick={() => setSelected(it.id)} aria-pressed={selected === it.id}>
                 <span className="av" aria-hidden="true">{initials(it.contact.name)}</span>
                 <span className="qc-mid">
@@ -161,6 +196,7 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
             </li>
           ))}
         </ul>
+        </>
         )}
       </section>
       {selected ? (
@@ -179,6 +215,9 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
         </>
       )}
       {closingInQueue && <CloseInQueueModal item={closingInQueue} onCancel={() => setClosingInQueue(null)} onDone={closeInQueueDone} />}
+      {bulkCloseOpen && <BulkCloseModal items={items.filter((it) => bulkIds.includes(it.id))} onCancel={() => setBulkCloseOpen(false)} onDone={(count) => {
+        setBulkCloseOpen(false); setBulkIds([]); setMessage({kind:'ok',text:`${count} conversas encerradas. Nenhuma mensagem foi enviada aos contatos.`}); setRefresh((n)=>n+1);
+      }} />}
     </div>
   );
 }
@@ -246,9 +285,13 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
   const [replyToMessage, setReplyToMessage] = useState<Detail['messages'][number] | null>(null);
   const [simulatedReplyTo, setSimulatedReplyTo] = useState('');
   const [closing, setClosing] = useState(false);
+  const [tagOptions, setTagOptions] = useState<Array<{id:string;name:string;color:string}>>([]);
+  const [editTagIds, setEditTagIds] = useState<string[]>([]);
+  const [savingTags, setSavingTags] = useState(false);
   // CONV-12: aviso de sucesso das ações de pendentes (texto curto, sem observação).
   const [notice, setNotice] = useState<string | null>(null);
   const [quickRepliesOpen, setQuickRepliesOpen] = useState(false);
+  const [flowCreateOpen, setFlowCreateOpen] = useState(false);
   const [companyAnchor, setCompanyAnchor] = useState<HTMLElement | null>(null);
   const [companySearch, setCompanySearch] = useState('');
   const openCompanyReplies = (element: HTMLElement, query = '') => { setCompanyAnchor(element); setCompanySearch(query); };
@@ -260,6 +303,17 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
   }, [id]);
 
   useEffect(() => { load(); }, [load, refresh]);
+
+  useEffect(() => {
+    if (!can(me, 'conv.tag.apply')) return;
+    api<{items:Array<{id:string;name:string;color:string}>}>('GET','/api/conversation-tags')
+      .then((r) => setTagOptions(r.items))
+      .catch(() => setTagOptions([]));
+  }, [me]);
+
+  useEffect(() => {
+    setEditTagIds((detail?.tags ?? []).map((tag) => tag.id));
+  }, [detail?.id, detail?.version]);
 
   // Realça a mensagem pedida pela busca do histórico uma única vez por clique (nonce), depois que a conversa carregou.
   // CONV-37 G1: se o alvo está fora das 200 mensagens carregadas, pede uma janela ao redor dele (uma vez por clique).
@@ -340,6 +394,10 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
             <div className="ch-id">
               <h3 title={detail.contact.name}>{detail.contact.name}</h3>
               <span className="muted small">{detail.contact.phoneMasked} · {detail.queue.name} · {detail.channel.name}</span>
+              {!!detail.tags?.length && <span className="conversation-tag-badges" aria-label="Tags da conversa">
+                {detail.tags.map((tag)=><span key={tag.id} className="tag-badge" style={{borderColor:tag.color,color:tag.color}}>{tag.name}</span>)}
+              </span>}
+              <ProfessionalTags contactId={detail.contact.id} me={me} compact />
             </div>
             <span className={`status ${detail.status}`}>{statusLabel(detail.status)}</span>
           </div>
@@ -356,8 +414,22 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
           <div className="ch-r2">
             {detail.queueCloseReason
               ? <p className="muted small">Motivo de encerramento: {detail.queueCloseReason.label} (encerrada na Entrada, sem aceitar)</p>
-              : detail.closeReason ? <p className="muted small">Motivo de encerramento: {detail.closeReason.name}</p> : <span />}
+              : detail.closeReason ? <><p className="muted small">Motivo de encerramento: {detail.closeReason.name}</p>{detail.conversionTag && <p className="muted small">Tag de conversão: <span style={{ color: detail.conversionTag.color }}>{detail.conversionTag.name}</span></p>}</> : <span />}
             <div className="ch-acts">
+              {can(me, 'flow.create') && can(me, 'contact.read') && <button type="button" className="secondary-action" onClick={() => setFlowCreateOpen(true)}>Criar Flow</button>}
+              {can(me,'conv.tag.apply') && detail.status !== 'encerrada' && <details className="conversation-tag-editor">
+                <summary>🏷 Tags da conversa</summary>
+                {tagOptions.length === 0 ? <p className="muted small">Nenhuma tag de conversa ativa foi configurada.</p> : <div className="conversation-tag-options">
+                  {tagOptions.map((tag)=><label key={tag.id}><input type="checkbox" checked={editTagIds.includes(tag.id)} disabled={savingTags}
+                    onChange={(e)=>setEditTagIds((old)=>e.target.checked?[...old,tag.id]:old.filter((id)=>id!==tag.id))} />
+                    <span style={{color:tag.color}}>{tag.name}</span></label>)}
+                </div>}
+                {tagOptions.length > 0 && <button type="button" className="secondary-action" disabled={savingTags}
+                  onClick={async()=>{setSavingTags(true);try{await api('PUT',`/api/conversations/${id}/tags`,{tagIds:editTagIds,expectedVersion:detail.version});setNotice('Tags da conversa atualizadas.');await load();onChanged();}catch(e){setError(e instanceof ApiError?e.message:'Não foi possível atualizar as tags.');}finally{setSavingTags(false);}}}>
+                  {savingTags?'Salvando…':'Salvar tags'}
+                </button>}
+              </details>}
+              {can(me, 'conv.personal_quick_replies.manage') && (!open || !can(me, 'conv.message')) && <button type="button" className="secondary-action" onClick={() => setQuickRepliesOpen(true)}>Gerenciar minhas respostas rápidas</button>}
               {open && can(me, 'conv.close') && <button className="danger" onClick={() => setClosing(true)}>Encerrar atendimento</button>}
               {open && can(me, 'conv.transfer') && (
                 <SendToPendingControl id={id} queueName={detail.queue.name} onDone={(text) => { setNotice(text); onChanged(); }} />
@@ -378,6 +450,9 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
         )}
         {error && <p className="error cv-note" role="alert">{error}</p>}
         {notice && <p className="muted cv-note" role="status">{notice}</p>}
+        {flowCreateOpen && <FlowFromConversation conversationId={id} contactName={detail.contact.name}
+          onClose={() => setFlowCreateOpen(false)} onCreated={(flowId) => { setFlowCreateOpen(false); setNotice('Flow criado e vinculado a esta conversa.'); onChanged(); if (can(me, 'flow.view')) onOpenFlow?.(flowId); }}
+          onOpenExisting={(flowId) => { setFlowCreateOpen(false); onOpenFlow?.(flowId); }} />}
         {focusNote && <p className="muted cv-note" role="status">{focusNote}</p>}
         <div className="msgs" aria-live="polite" ref={msgsRef}>
           {detail.messages.map((m) => (
@@ -388,7 +463,7 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
                 {m.direction === 'saida' ? (m.authorName ?? 'Agente') : 'Contato'} · {fmt(m.createdAt)}
                 {m.direction === 'saida' && m.deliveryStatus && <span className={`delivery-status ${m.deliveryStatus}`} title={Object.entries({ Enviada:m.deliveryTimes?.sentAt, Entregue:m.deliveryTimes?.deliveredAt, Lida:m.deliveryTimes?.readAt, Falha:m.deliveryTimes?.failedAt }).filter(([,v])=>v).map(([k,v])=>`${k}: ${fmt(String(v))}`).join(' · ')} aria-label={`Status: ${{sent:'enviada',delivered:'entregue',read:'lida',failed:'falha'}[m.deliveryStatus]}`}>{m.deliveryStatus==='failed'?'⚠':m.deliveryStatus==='sent'?'✓':'✓✓'}</span>}
                 {m.direction === 'saida' && m.deliveryStatus === 'failed' && open && <button type="button" className="retry-message" onClick={()=>void retryMessage(m.id)}>Reenviar</button>}
-                {m.direction === 'saida' && open && me.features.simulatedChannel && can(me,'conv.simulate') && <details className="delivery-simulator"><summary>Simular status</summary><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'delivered')}}>Entregue</button><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'read')}}>Lida</button><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'failed')}}>Falha</button></details>}
+                {m.direction === 'saida' && open && isEvaluationBuild && me.features.simulatedChannel && can(me,'conv.simulate') && <details className="delivery-simulator"><summary>Simular status</summary><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'delivered')}}>Entregue</button><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'read')}}>Lida</button><button type="button" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');void simulateDelivery(m.id,'failed')}}>Falha</button></details>}
               </div>
             </div>
           ))}
@@ -397,14 +472,14 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
           <form className="composer composer-wrap" onSubmit={(e) => { e.preventDefault(); const t = draft.trim(); if (!t) return; void (async()=>{setError(null);try{await api('POST', `/api/conversations/${id}/messages`, { body:t, ...(replyToMessage?{replyToMessageId:replyToMessage.id}:{}) });setDraft('');setReplyToMessage(null);await load();onChanged()}catch(e){setError(e instanceof ApiError?e.message:'Não foi possível enviar a mensagem.')}})(); }}>
             {replyToMessage && <div className="composer-reply-context"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 17-5-5 5-5M4 12h10a6 6 0 0 1 6 6v1" /></svg><div><b>Respondendo: {replyToMessage.authorName ?? (replyToMessage.direction === 'entrada' ? 'Contato' : 'Agente')}</b><span>{replyToMessage.body}</span></div><button type="button" className="ghost" aria-label="Cancelar resposta" onClick={() => setReplyToMessage(null)}>×</button></div>}
             <button type="button" className="ghost quick-reply-trigger" aria-label="Respostas rápidas da empresa" title="Respostas rápidas" onClick={(e) => openCompanyReplies(e.currentTarget)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 10-13h-7l1-7Z" /></svg></button>
-            <button type="button" className="ghost quick-reply-trigger" aria-label="Minhas respostas rápidas" title="Minhas respostas rápidas" onClick={() => setQuickRepliesOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A2.5 2.5 0 0 1 8.5 2h10A2.5 2.5 0 0 1 21 4.5V22l-7-4-7 4V4.5Z" /><path d="M3 5v17l3-1.7" /></svg></button>
+            {can(me, 'conv.personal_quick_replies.manage') && <button type="button" className="ghost quick-reply-trigger" aria-label="Minhas respostas rápidas" title="Minhas respostas rápidas" onClick={() => setQuickRepliesOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A2.5 2.5 0 0 1 8.5 2h10A2.5 2.5 0 0 1 21 4.5V22l-7-4-7 4V4.5Z" /><path d="M3 5v17l3-1.7" /></svg></button>}
             <input value={draft} onChange={(e) => { const value=e.target.value; setDraft(value); if(value.startsWith('/')) openCompanyReplies(e.currentTarget,value.slice(1)); }} placeholder="Escreva a resposta" aria-label="Mensagem" maxLength={2000} />
             <button className="primary">Enviar</button>
           </form>
         ) : (
           <p className="muted small cv-note">{detail.status === 'fila' ? 'Aceite a conversa para responder.' : 'Somente leitura.'}</p>
         )}
-        {open && me.features.simulatedChannel && can(me, 'conv.simulate') && (
+        {open && isEvaluationBuild && me.features.simulatedChannel && can(me, 'conv.simulate') && (
           <form className="composer sim-reply" onSubmit={(e) => { e.preventDefault(); const t = reply.trim(); if (!t) return; void (async()=>{setError(null);try{await api('POST', `/api/conversations/${id}/simulated-reply`, { body:t, ...(simulatedReplyTo?{replyToMessageId:simulatedReplyTo}:{}) });setReply('');setSimulatedReplyTo('');await load();onChanged()}catch(e){setError(e instanceof ApiError?e.message:'Não foi possível simular a resposta.')}})(); }}>
             <select value={simulatedReplyTo} onChange={e=>setSimulatedReplyTo(e.target.value)} aria-label="Mensagem marcada pelo contato"><option value="">Sem citação</option>{detail.messages.map(m=><option key={m.id} value={m.id}>Responder: {m.body.slice(0,70)}</option>)}</select>
             <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Simular resposta do contato (canal local)" aria-label="Resposta simulada do contato" maxLength={2000} />
@@ -425,16 +500,19 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
         <div className="dt-b">
           {dtab === 'info' && <ContatoResumo contactId={detail.contact.id} />}
           {dtab === 'req' && <RequisicaoPanel conversationId={id} editable={open} me={me} onChanged={onChanged} />}
-          {dtab === 'hist' && <Historico conversationId={id} contactId={detail.contact.id} onOpenMatch={onOpenMatch} onOpenConversation={onOpenConversation} />}
+          {dtab === 'hist' && <Historico conversationId={id} contactId={detail.contact.id} canOpenFlow={can(me,'flow.view')} onOpenFlow={onOpenFlow} onOpenMatch={onOpenMatch} onOpenConversation={onOpenConversation} />}
         </div>
       </section>
 
       {closing && (
         <CloseModal
+          conversationId={id}
+          expectedVersion={detail.version}
           onCancel={() => setClosing(false)}
-          onConfirm={async (reasonId) => {
+          onConfirm={async (reasonId, conversionTagId, expectedVersion, flowPlan) => {
             try {
-              await api('POST', `/api/conversations/${id}/close`, { reasonId });
+              const { conversionFlowPlan, ...reasonFlowPlan } = flowPlan ?? {};
+              await api('POST', `/api/conversations/${id}/close`, { reasonId, conversionTagId, expectedVersion, ...(Object.keys(reasonFlowPlan).length ? {flowPlan: reasonFlowPlan} : {}), ...(conversionFlowPlan ? {conversionFlowPlan} : {}) });
               setClosing(false);
               onChanged();
               load();
@@ -444,7 +522,7 @@ function Conversation({ id, me, refresh, onChanged, focus, onOpenMatch, onOpenCo
           }}
         />
       )}
-      {quickRepliesOpen && <PersonalQuickReplies onClose={() => setQuickRepliesOpen(false)} onInsert={(body) => { setDraft(body); setQuickRepliesOpen(false); }} />}
+      {quickRepliesOpen && <PersonalQuickReplies allowInsert={open && can(me, 'conv.message')} onClose={() => setQuickRepliesOpen(false)} onInsert={(body) => { setDraft(body); setQuickRepliesOpen(false); }} />}
       {companyAnchor && <CompanyQuickReplies conversationId={id} me={me} anchor={companyAnchor} initialSearch={companySearch} onClose={() => setCompanyAnchor(null)} onInsert={(body) => { setDraft(body); setCompanyAnchor(null); }} />}
     </>
   );
@@ -466,7 +544,7 @@ function CompanyQuickReplies({ conversationId, me, anchor, initialSearch, onClos
   return <div className="quick-pop-layer"><section ref={popRef} className="company-quick-pop" role="dialog" aria-label="Respostas rápidas da empresa" style={{...position,width:340}}><header className="quick-pop-head"><b>Respostas rápidas</b><button type="button" className="ghost" onClick={onClose} aria-label="Fechar">×</button></header><label className="qr-search">Buscar<input autoFocus value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar resposta…" /></label>{error&&<p className="notice error" role="alert">{error}</p>}{filtered.length===0?<p className="muted quick-empty">{items.length?'Nenhuma resposta encontrada.':'Nenhuma resposta disponível para esta fila.'}</p>:<ul className="company-quick-list">{filtered.map(item=><li key={item.id}><button type="button" className="company-quick-item" onClick={()=>insert(item.body)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 10-13h-7l1-7Z" /></svg><span>{item.body}</span></button></li>)}</ul>}{can(me,'access.manage')&&<details className="quick-manage"><summary>Gerenciar respostas da empresa</summary><form className="qr-editor" onSubmit={e=>void save(e)}><label>Fila<select value={queueId||me.scope.queues[0]?.id||''} onChange={e=>setQueueId(e.target.value)} required>{me.scope.queues.map(q=><option key={q.id} value={q.id}>{q.name}</option>)}</select></label><label>Nome<input value={name} onChange={e=>setName(e.target.value)} maxLength={80} required /></label><label>Texto<textarea value={body} onChange={e=>setBody(e.target.value)} maxLength={2000} rows={2} required /></label><button className="primary" disabled={busy||me.scope.queues.length===0}>Criar resposta</button></form><ul className="qr-list">{managed.map(item=><li key={item.id} className="qr-item"><div className="qr-copy"><b>{item.name}</b><p>{item.queueName} · {item.active?'Ativa':'Inativa'}</p></div><button type="button" className="secondary-action" disabled={busy} onClick={()=>void toggle(item)}>{item.active?'Inativar':'Reativar'}</button></li>)}</ul></details>}<p className="muted small quick-token-note">{'{nome}'} é preenchido ao inserir. {'{protocolo}'} permanece no texto para revisão manual.</p></section></div>;
 }
 
-function PersonalQuickReplies({ onClose, onInsert }: { onClose: () => void; onInsert: (body: string) => void }) {
+function PersonalQuickReplies({ allowInsert, onClose, onInsert }: { allowInsert: boolean; onClose: () => void; onInsert: (body: string) => void }) {
   const [items, setItems] = useState<PersonalQuickReply[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -508,7 +586,7 @@ function PersonalQuickReplies({ onClose, onInsert }: { onClose: () => void; onIn
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section className="card qr-modal" role="dialog" aria-modal="true" aria-labelledby="quick-replies-title">
-        <header className="row qr-head"><div><h3 id="quick-replies-title">Minhas respostas rápidas</h3><p className="muted small">Só você pode ver e editar suas respostas. Inserir coloca o texto no campo para você revisar antes de enviar.</p></div><button type="button" className="ghost" onClick={onClose} aria-label="Fechar">×</button></header>
+        <header className="row qr-head"><div><h3 id="quick-replies-title">Minhas respostas rápidas</h3><p className="muted small">Só você pode ver e editar suas respostas.{allowInsert ? ' Inserir coloca o texto no campo para você revisar antes de enviar.' : ''}</p></div><button type="button" className="ghost" onClick={onClose} aria-label="Fechar">×</button></header>
         <form className="qr-editor" onSubmit={(e) => void save(e)}>
           <label>Nome da resposta<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} /></label>
           <label>Texto<textarea value={body} onChange={(e) => setBody(e.target.value)} required maxLength={2000} rows={3} /></label>
@@ -517,7 +595,7 @@ function PersonalQuickReplies({ onClose, onInsert }: { onClose: () => void; onIn
         {error && <p className="notice error" role="alert">{error}</p>}{notice && <p className="notice ok" role="status">{notice}</p>}
         <h4>Suas respostas</h4>
         {!loaded ? <p className="muted">Carregando…</p> : items.length === 0 ? <p className="muted">Você ainda não criou respostas rápidas.</p> : (
-          <ul className="qr-list">{items.map((item) => <li key={item.id} className="qr-item"><div className="qr-copy"><b>{item.name}</b><p>{item.body}</p></div><div className="qr-actions"><button type="button" className="secondary-action" onClick={() => onInsert(item.body)}>Inserir</button><button type="button" className="ghost" onClick={() => edit(item)}>Editar</button>{deletingId === item.id ? <><button type="button" className="danger" disabled={busy} onClick={() => void remove(item.id)}>Confirmar exclusão</button><button type="button" className="ghost" onClick={() => setDeletingId(null)}>Cancelar</button></> : <button type="button" className="ghost" onClick={() => setDeletingId(item.id)}>Excluir</button>}</div></li>)}</ul>
+          <ul className="qr-list">{items.map((item) => <li key={item.id} className="qr-item"><div className="qr-copy"><b>{item.name}</b><p>{item.body}</p></div><div className="qr-actions">{allowInsert && <button type="button" className="secondary-action" onClick={() => onInsert(item.body)}>Inserir</button>}<button type="button" className="ghost" onClick={() => edit(item)}>Editar</button>{deletingId === item.id ? <><button type="button" className="danger" disabled={busy} onClick={() => void remove(item.id)}>Confirmar exclusão</button><button type="button" className="ghost" onClick={() => setDeletingId(null)}>Cancelar</button></> : <button type="button" className="ghost" onClick={() => setDeletingId(item.id)}>Excluir</button>}</div></li>)}</ul>
         )}
       </section>
     </div>
@@ -530,12 +608,14 @@ function TransferControl({ id, onDone }: { id: string; onDone: () => void }) {
   const [targets, setTargets] = useState<{ users: Array<{ id: string; name: string }>; queues: Array<{ id: string; name: string }> } | null>(null);
   const [kind, setKind] = useState<'user' | 'queue'>('user');
   const [value, setValue] = useState('');
+  const [observation, setObservation] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const openPanel = async () => {
     setPanel(true);
     setErr(null);
+    setObservation('');
     try {
       setTargets(await api('GET', `/api/conversations/${id}/transfer-targets`));
     } catch (e) {
@@ -547,7 +627,7 @@ function TransferControl({ id, onDone }: { id: string; onDone: () => void }) {
     setBusy(true);
     setErr(null);
     try {
-      await api('POST', `/api/conversations/${id}/transfer`, kind === 'user' ? { to: 'user', userId: value } : { to: 'queue', queueId: value });
+      await api('POST', `/api/conversations/${id}/transfer`, kind === 'user' ? { to: 'user', userId: value, observation } : { to: 'queue', queueId: value, observation });
       setPanel(false);
       onDone();
     } catch (e) {
@@ -571,11 +651,15 @@ function TransferControl({ id, onDone }: { id: string; onDone: () => void }) {
           {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
       </label>
+      <label className="fld">Observação (opcional)
+        <textarea value={observation} maxLength={500} onChange={(e) => setObservation(e.target.value)} rows={3} />
+      </label>
+      <span className="muted small">{observation.length}/500 caracteres</span>
       {targets && options.length === 0 && <p className="muted small">Nenhum destino elegível para esta conversa.</p>}
       {err && <p className="error" role="alert">{err}</p>}
       <div className="tr-actions">
         <button className="primary" disabled={busy || !value} onClick={() => void submit()}>{busy ? 'Transferindo…' : 'Confirmar transferência'}</button>
-        <button className="ghost" onClick={() => setPanel(false)}>Cancelar</button>
+        <button className="ghost" onClick={() => { setPanel(false); setObservation(''); }}>Cancelar</button>
       </div>
     </div>
   );
@@ -585,16 +669,33 @@ function statusLabel(s: string) {
   return s === 'fila' ? 'Na fila' : s === 'em_atendimento' ? 'Em atendimento' : s === 'pendente' ? 'Pendente' : 'Encerrada';
 }
 
-function CloseModal({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: (reasonId: string) => void }) {
+function CloseModal({ conversationId, expectedVersion, onCancel, onConfirm }: { conversationId:string; expectedVersion:number; onCancel: () => void; onConfirm: (reasonId: string, conversionTagId: string | null, expectedVersion:number, flowPlan?:Record<string,unknown>) => void }) {
   const [reasons, setReasons] = useState<Array<{ id: string; name: string }>>([]);
+  const [tags, setTags] = useState<Array<{ id: string; name: string; color: string }>>([]);
   const [reasonId, setReasonId] = useState('');
+  const [conversionTagId, setConversionTagId] = useState('');
+  const [preview,setPreview]=useState<{version:number;flow:null|{ruleRevision:number;allowSkip:boolean;definition:{name:string};stageId:string;stageName:string;responsibleUserId:string;responsibleName:string};conversionFlow:null|{ruleId:string;ruleRevision:number;definition:{name:string;kind:string};targetStageName:string;candidateCount:number;candidate:null|{version:number;stageName:string}}}|null>(null);
+  const [previewLoading,setPreviewLoading]=useState(false);
+  const [flowTitle,setFlowTitle]=useState(''); const [skipFlow,setSkipFlow]=useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    api<{ items: Array<{ id: string; name: string }> }>('GET', '/api/close-reasons').then((r) => setReasons(r.items));
+    api<{ items: Array<{ id: string; name: string }> }>('GET', '/api/close-reasons').then((r) => setReasons(r.items))
+      .catch((e) => setErr(e instanceof ApiError ? e.message : 'Não foi possível carregar os motivos.'));
+    api<{ items: Array<{ id: string; name: string; color: string }> }>('GET', '/api/conversation-conversion-tags').then((r) => setTags(r.items))
+      .catch(() => setErr('Não foi possível carregar as tags de conversão. Você ainda pode encerrar sem tag.'));
   }, []);
+  useEffect(()=>{
+    setPreview(null);setSkipFlow(false);
+    if(!reasonId)return;
+    setPreviewLoading(true);
+    api<typeof preview>('GET',`/api/conversations/${conversationId}/close-flow-preview?reasonId=${encodeURIComponent(reasonId)}${conversionTagId?`&conversionTagId=${encodeURIComponent(conversionTagId)}`:''}`).then((r)=>{
+      setPreview(r);
+      if(r?.flow)setFlowTitle(r.flow.definition.name);
+    }).catch(e=>setErr(e instanceof ApiError?e.message:'Não foi possível carregar a prévia do Flow.')).finally(()=>setPreviewLoading(false));
+  },[reasonId,conversionTagId,conversationId]);
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="close-title">
-      <form className="card modal" onSubmit={(e) => { e.preventDefault(); if (!reasonId) { setErr('Escolha o motivo para encerrar.'); return; } onConfirm(reasonId); }}>
+      <form className="card modal" onSubmit={(e) => { e.preventDefault(); if (!reasonId) { setErr('Escolha o motivo para encerrar.'); return; } const flowPlan:Record<string,unknown>={...(preview?.flow?{ruleRevision:preview.flow.ruleRevision,skip:skipFlow,title:flowTitle}:{}),...(preview?.conversionFlow?{conversionFlowPlan:{ruleRevision:preview.conversionFlow.ruleRevision,flowVersion:preview.conversionFlow.candidate?.version??null}}:{})}; onConfirm(reasonId, conversionTagId || null,preview?.version??expectedVersion,Object.keys(flowPlan).length?flowPlan:undefined); }}>
         <h3 id="close-title">Encerrar atendimento</h3>
         <label>Motivo de encerramento (obrigatório)
           <select value={reasonId} onChange={(e) => setReasonId(e.target.value)} required>
@@ -602,14 +703,62 @@ function CloseModal({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: 
             {reasons.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </label>
+        {preview?.flow && <fieldset><legend>Flow de {preview.flow.definition.name}</legend>
+          <label>Título<input minLength={3} maxLength={120} value={flowTitle} onChange={e=>setFlowTitle(e.target.value)} disabled={skipFlow}/></label>
+          <p>Etapa definida na regra: {preview.flow.stageName}</p>
+          <p>Responsável definido na regra: {preview.flow.responsibleName}</p>
+          {preview.flow.allowSkip&&<label><input type="checkbox" checked={skipFlow} onChange={e=>setSkipFlow(e.target.checked)}/> Encerrar sem criar Flow</label>}
+        </fieldset>}
+        <label>Tag de conversão (opcional)
+          <select value={conversionTagId} onChange={(e) => setConversionTagId(e.target.value)}>
+            <option value="">Sem tag</option>
+            {tags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
+          </select>
+        </label>
+        {preview?.conversionFlow && <p className="notice" role="status">{preview.conversionFlow.candidateCount===0
+          ? `A tag será aplicada. Nenhum Flow aberto de ${preview.conversionFlow.definition.name} foi encontrado para movimentar.`
+          : preview.conversionFlow.candidateCount===1
+            ? `A tag movimentará o Flow de ${preview.conversionFlow.definition.name}: ${preview.conversionFlow.candidate?.stageName} → ${preview.conversionFlow.targetStageName}.`
+            : `Há mais de um Flow aberto de ${preview.conversionFlow.definition.name}. Resolva a duplicidade antes de encerrar com esta tag.`}</p>}
         {err && <p className="error" role="alert">{err}</p>}
         <div className="row end">
           <button type="button" className="ghost" onClick={onCancel}>Cancelar</button>
-          <button className="danger">Encerrar</button>
+          <button className="danger" disabled={previewLoading || (!!reasonId && !preview) || (preview?.conversionFlow?.candidateCount??0)>1}>{previewLoading?'Carregando…':'Encerrar'}</button>
         </div>
       </form>
     </div>
   );
+}
+
+function BulkCloseModal({ items, onCancel, onDone }: { items: ListItem[]; onCancel: () => void; onDone: (count: number) => void }) {
+  const [reasons,setReasons]=useState<Array<{id:string;name:string}>>([]);
+  const [tags,setTags]=useState<Array<{id:string;name:string;color:string}>>([]);
+  const [reasonId,setReasonId]=useState('');
+  const [conversionTagId,setConversionTagId]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState<string|null>(null);
+  useEffect(()=>{
+    api<{items:Array<{id:string;name:string}>}>('GET','/api/close-reasons').then(r=>setReasons(r.items)).catch(e=>setError(e instanceof ApiError?e.message:'Falha ao carregar motivos.'));
+    api<{items:Array<{id:string;name:string;color:string}>}>('GET','/api/conversation-conversion-tags').then(r=>setTags(r.items)).catch(()=>{});
+  },[]);
+  const queue=items[0]?.queue.id;
+  const submit=async(e:ReactFormEvent<HTMLFormElement>)=>{
+    e.preventDefault(); if(busy||!reasonId||!queue||items.length<1||items.length>100)return;
+    if(items.some(it=>it.queue.id!==queue)){setError('Selecione conversas de uma única fila.');return;}
+    setBusy(true);setError(null);
+    try{
+      const result=await api<{count:number}>('POST','/api/conversations/close-bulk',{queueId:queue,reasonId,conversionTagId:conversionTagId||null,items:items.map(it=>({id:it.id,version:it.version}))});
+      onDone(result.count);
+    }catch(e){setError(e instanceof ApiError?e.message:'Falha ao encerrar as conversas.');setBusy(false);}
+  };
+  return <div className="modal-backdrop" role="presentation"><form className="card modal" role="dialog" aria-modal="true" aria-labelledby="bulk-close-title" onSubmit={(e)=>void submit(e)}>
+    <h3 id="bulk-close-title">Encerrar {items.length} conversas?</h3>
+    <p>As conversas serão encerradas juntas, com o mesmo motivo{items.length?' e tag opcional':''}. Nenhuma mensagem será enviada aos contatos.</p>
+    <label>Motivo de encerramento (obrigatório)<select value={reasonId} onChange={e=>setReasonId(e.target.value)} required disabled={busy}><option value="">Selecione…</option>{reasons.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+    <label>Tag de conversão (opcional)<select value={conversionTagId} onChange={e=>setConversionTagId(e.target.value)} disabled={busy}><option value="">Sem tag</option>{tags.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+    {error&&<p className="error" role="alert">{error}</p>}
+    <div className="row end"><button type="button" className="ghost" disabled={busy} onClick={onCancel}>Cancelar</button><button className="danger" disabled={busy||!reasonId}>{busy?'Encerrando…':`Confirmar encerramento de ${items.length}`}</button></div>
+  </form></div>;
 }
 
 // CONV-39: motivo obrigatório; a conversa sai da Entrada sem ser atribuída ao ator; nenhuma mensagem é enviada.
@@ -791,9 +940,18 @@ function replaceItem(d: { convenio: string; plano: string; items: Array<{ descri
 }
 
 function ContatoResumo({ contactId }: { contactId: string }) {
-  const [c, setC] = useState<Record<string, unknown> | null>(null);
-  useEffect(() => { api<Record<string, unknown>>('GET', `/api/contacts/${contactId}`).then(setC); }, [contactId]);
-  if (!c) return <p className="muted">Carregando…</p>;
+  const [state, setState] = useState<{ status: 'loading' } | { status: 'ready'; contact: Record<string, unknown> } | { status: 'unavailable' }>({ status: 'loading' });
+  useEffect(() => {
+    let active = true;
+    setState({ status: 'loading' });
+    api<Record<string, unknown>>('GET', `/api/contacts/${contactId}`)
+      .then((contact) => { if (active) setState({ status: 'ready', contact }); })
+      .catch(() => { if (active) setState({ status: 'unavailable' }); });
+    return () => { active = false; };
+  }, [contactId]);
+  if (state.status === 'loading') return <p className="muted" role="status">Carregando…</p>;
+  if (state.status === 'unavailable') return <p className="muted" role="status">Não foi possível carregar os dados do contato.</p>;
+  const c = state.contact;
   return (
     <dl className="kv">
       <dt>Nome</dt><dd>{String(c.fullName)}</dd>
@@ -886,22 +1044,33 @@ function HistoricoBusca({ contactId, onOpenMatch }: { contactId: string; onOpenM
   );
 }
 
-function Historico({ conversationId, contactId, onOpenMatch, onOpenConversation }: { conversationId: string; contactId: string; onOpenMatch: (conversationId: string, messageId: string) => void; onOpenConversation: (conversationId: string) => void }) {
-  const [tl, setTl] = useState<Array<{ kind: string; label: string; actorName: string | null; createdAt: string }>>([]);
+function Historico({ conversationId, contactId, canOpenFlow, onOpenFlow, onOpenMatch, onOpenConversation }: { conversationId: string; contactId: string; canOpenFlow: boolean; onOpenFlow?: (flowId: string) => void; onOpenMatch: (conversationId: string, messageId: string) => void; onOpenConversation: (conversationId: string) => void }) {
+  const [tl, setTl] = useState<Array<{ kind: string; label: string; flowId?: string | null; observation?: string | null; actorName: string | null; createdAt: string }>>([]);
   const [hist, setHist] = useState<Array<{ id: string | null; status: string | null; openedAt: string; queueName: string | null; channelName?: string | null; assignedName?: string | null; transferred?: boolean; label?: string }>>([]);
+  const [timelineUnavailable, setTimelineUnavailable] = useState(false);
+  const [historyUnavailable, setHistoryUnavailable] = useState(false);
   useEffect(() => {
-    api<{ items: typeof tl }>('GET', `/api/conversations/${conversationId}/timeline`).then((r) => setTl(r.items));
-    api<{ items: typeof hist }>('GET', `/api/contacts/${contactId}/history`).then((r) => setHist(r.items));
+    let active = true;
+    setTl([]); setHist([]); setTimelineUnavailable(false); setHistoryUnavailable(false);
+    api<{ items: typeof tl }>('GET', `/api/conversations/${conversationId}/timeline`)
+      .then((r) => { if (active) setTl(r.items); })
+      .catch(() => { if (active) setTimelineUnavailable(true); });
+    api<{ items: typeof hist }>('GET', `/api/contacts/${contactId}/history`)
+      .then((r) => { if (active) setHist(r.items); })
+      .catch(() => { if (active) setHistoryUnavailable(true); });
+    return () => { active = false; };
   }, [conversationId, contactId]);
   return (
     <div className="hist">
       <h4>Linha do tempo deste atendimento</h4>
+      {timelineUnavailable && <p className="notice error" role="alert">Não foi possível carregar a linha do tempo deste atendimento.</p>}
       <ol className="timeline">
-        {tl.map((e, i) => <li key={i}><span>{e.label}</span> <span className="muted small">{e.actorName ?? ''} · {fmt(e.createdAt)}</span></li>)}
+        {tl.map((e, i) => <li key={i}><span>{e.label}</span>{e.flowId && onOpenFlow && canOpenFlow && <> · <button type="button" className="link-button" onClick={() => onOpenFlow(e.flowId!)}>Abrir Flow</button></>}{e.observation&&<p className="muted">Observação: {e.observation}</p>} <span className="muted small">{e.actorName ?? ''} · {fmt(e.createdAt)}</span></li>)}
       </ol>
       <h4>Buscar no histórico</h4>
       <HistoricoBusca contactId={contactId} onOpenMatch={onOpenMatch} />
       <h4>Atendimentos visíveis deste contato</h4>
+      {historyUnavailable && <p className="notice error" role="alert">Não foi possível carregar os atendimentos deste contato.</p>}
       <ul className="plain">
         {hist.map((h, i) => h.transferred
           ? <li key={`t${i}`}>{fmt(h.openedAt)} · {h.label}</li>
@@ -913,4 +1082,69 @@ function Historico({ conversationId, contactId, onOpenMatch, onOpenConversation 
       </ul>
     </div>
   );
+}
+
+function FlowFromConversation({ conversationId, contactName, onClose, onCreated, onOpenExisting }: {
+  conversationId: string; contactName: string; onClose: () => void; onCreated: (flowId: string) => void; onOpenExisting: (flowId: string) => void;
+}) {
+  type Stage = { id: string; name: string; role: string; active: boolean; position: number };
+  type Definition = { id: string; kind: 'opportunity' | 'process'; name: string; stages: Stage[] };
+  const [definitions, setDefinitions] = useState<Definition[]>([]);
+  const [definitionId, setDefinitionId] = useState('');
+  const [stageId, setStageId] = useState('');
+  const [title, setTitle] = useState(`Flow · ${contactName}`);
+  const [value, setValue] = useState('');
+  const [date, setDate] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [duplicateId, setDuplicateId] = useState('');
+  useEffect(() => {
+    api<{definitions: Definition[]}>('GET', '/api/flows/create-options')
+      .then((data) => {
+        const active = data.definitions.filter((d) => d.stages.some((s) => s.active && s.role === 'open'));
+        setDefinitions(active);
+        const first = active[0];
+        if (first) { setDefinitionId(first.id); setStageId(first.stages.filter((s) => s.active && s.role === 'open').sort((a,b)=>a.position-b.position)[0]?.id ?? ''); }
+      })
+      .catch((e) => setError(e instanceof ApiError ? e.message : 'Não foi possível carregar os funis.'));
+  }, []);
+  const definition = definitions.find((d) => d.id === definitionId);
+  const stages = (definition?.stages ?? []).filter((s) => s.active && s.role === 'open');
+  const chooseDefinition = (id: string) => {
+    setDefinitionId(id);
+    const next = definitions.find((d) => d.id === id);
+    setStageId(next?.stages.filter((s) => s.active && s.role === 'open').sort((a,b)=>a.position-b.position)[0]?.id ?? '');
+  };
+  const submit = async (e: ReactFormEvent) => {
+    e.preventDefault(); setBusy(true); setError(''); setDuplicateId('');
+    try {
+      const result = await api<{id:string}>('POST', '/api/flows', {
+        kind: definition?.kind, definitionId, stageId, title, conversationId,
+        ...(value.trim() && definition?.kind === 'opportunity' ? {valueCents: Math.round(Number(value) * 100)} : {}),
+        ...(date ? {expectedCloseOn: date} : {}),
+      });
+      onCreated(result.id);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'duplicate_flow' && typeof e.details?.existingFlowId === 'string') {
+        setDuplicateId(e.details.existingFlowId);
+        setError('Já existe um Flow aberto deste contato neste funil.');
+      } else setError(e instanceof ApiError ? e.message : 'Não foi possível criar o Flow.');
+    } finally { setBusy(false); }
+  };
+  return <div className="modal-backdrop" role="presentation"><form className="card modal" role="dialog" aria-modal="true" aria-labelledby="conversation-flow-title" onSubmit={(e)=>void submit(e)}>
+    <h2 id="conversation-flow-title">Criar Flow para {contactName}</h2>
+    <label>Tipo e funil<select required value={definitionId} onChange={(e)=>chooseDefinition(e.target.value)}>
+      <option value="">Selecione um funil</option>{definitions.map((d)=><option key={d.id} value={d.id}>{d.kind === 'opportunity' ? 'Oportunidade' : 'Processo'} · {d.name}</option>)}
+    </select></label>
+    <label>Etapa<select required value={stageId} onChange={(e)=>setStageId(e.target.value)} disabled={!stages.length}>
+      {stages.map((s)=><option key={s.id} value={s.id}>{s.name}</option>)}
+    </select></label>
+    <label>Título<input required minLength={3} maxLength={120} value={title} onChange={(e)=>setTitle(e.target.value)} /></label>
+    {definition?.kind === 'opportunity' && <label>Valor previsto (R$)<input type="number" min="0" step="0.01" value={value} onChange={(e)=>setValue(e.target.value)} /></label>}
+    <label>Data prevista<input type="date" value={date} onChange={(e)=>setDate(e.target.value)} /></label>
+    <p className="muted small">O Flow será vinculado ao contato, à empresa e a esta conversa. Em conta nomeada, o gerente será responsável.</p>
+    {error && <p className="notice error" role="alert">{error} {duplicateId && <button type="button" className="link-button" onClick={()=>onOpenExisting(duplicateId)}>Abrir Flow existente</button>}</p>}
+    {!definitions.length && !error && <p className="muted">Nenhum funil ativo com etapa aberta está configurado.</p>}
+    <div className="modal-actions"><button type="button" className="secondary-action" onClick={onClose} disabled={busy}>Cancelar</button><button className="primary" disabled={busy||!definitions.length||!definitionId||!stageId}>{busy?'Criando…':'Criar Flow'}</button></div>
+  </form></div>;
 }

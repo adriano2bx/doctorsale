@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ApiError, api, can, type Me } from './api';
+import { ApiError, api, authFetch, can, type Me } from './api';
 import { Icon } from './shell';
 import { optionChoices, type ContactOptionData, type ContactOptionLists } from './contactOptions';
 import { Empresas } from './Empresas';
 import { ContactActivities } from './ContactActivities';
+import { CrmDocuments } from './CrmDocuments';
 import { ContactTimeline } from './ContactTimeline';
+import { ProfessionalTags } from './ProfessionalTags';
 import './relatedFlow.css';
 
 interface SearchItem { id: string; fullName: string; phoneMasked: string; status?: string; origin?: string | null; relationship?: string; category?: string; firstContact?: boolean; firstContactAt?: string | null; accountManagerName?:string|null; companyName?: string | null; convenio?: string | null }
@@ -47,8 +49,64 @@ const initialsOf = (name: string) => {
   const text = (parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '');
   return text.toUpperCase() || '?';
 };
+
+function ContactPhotoControl({ contactId, fullName, canWrite }: { contactId: string; fullName: string; canWrite: boolean }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    let objectUrl: string | null = null;
+    setPhotoUrl(null);
+    void authFetch(`/api/contacts/${contactId}/photo`).then(async (response) => {
+      if (response.status === 404) return;
+      if (!response.ok) throw new Error('Foto indisponível.');
+      const blob = await response.blob();
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(blob.type)) throw new Error('Formato de foto inválido.');
+      objectUrl = URL.createObjectURL(blob);
+      if (live) setPhotoUrl(objectUrl);
+    }).catch(() => { if (live) setPhotoUrl(null); });
+    return () => { live = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [contactId, version]);
+  const upload = async (file?: File) => {
+    if (!file) return;
+    setError('');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError('Escolha uma foto PNG, JPEG ou WebP de até 5 MiB.');
+      if (inputRef.current) inputRef.current.value = '';
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await authFetch(`/api/contacts/${contactId}/photo`, { method: 'PUT', headers: { 'content-type': file.type }, body: file });
+      if (!response.ok) throw new Error('Não foi possível salvar a foto.');
+      setVersion((value) => value + 1);
+    } catch { setError('Não foi possível salvar a foto. Tente novamente.'); }
+    finally { setBusy(false); if (inputRef.current) inputRef.current.value = ''; }
+  };
+  const remove = async () => {
+    setBusy(true); setError('');
+    try {
+      const response = await authFetch(`/api/contacts/${contactId}/photo`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: '{}' });
+      if (!response.ok) throw new Error('Não foi possível remover a foto.');
+      setVersion((value) => value + 1);
+    } catch { setError('Não foi possível remover a foto. Tente novamente.'); }
+    finally { setBusy(false); }
+  };
+  return <div className="contact-photo-control">
+    <span className="contact-drawer-photo" aria-hidden="true">{photoUrl ? <img src={photoUrl} alt="" /> : initialsOf(fullName)}</span>
+    {canWrite && <div className="contact-photo-actions">
+      <input ref={inputRef} className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Selecionar foto do contato" disabled={busy} onChange={(event) => void upload(event.currentTarget.files?.[0])} />
+      <button type="button" className="ghost" disabled={busy} onClick={() => inputRef.current?.click()}>{photoUrl ? 'Trocar foto' : 'Adicionar foto'}</button>
+      {photoUrl && <button type="button" className="ghost" disabled={busy} onClick={() => void remove()}>Remover</button>}
+    </div>}
+    {error && <span className="error small" role="alert">{error}</span>}
+  </div>;
+}
 // Lista (CTT-01) e Cards (CTT-02) recebem os mesmos resultados; convênio só aparece quando showConvenio é verdadeiro.
-function ContactTable({ items, selectedId, showConvenio, sort, onSort, onOpen, canCreateFlow, flowBusy, onCreateFlow }: { items: SearchItem[]; selectedId: string | null; showConvenio: boolean; sort: SortState; onSort: (key: SortKey) => void; onOpen: (id: string) => void; canCreateFlow: boolean; flowBusy: boolean; onCreateFlow: (item: SearchItem, opener: HTMLElement) => void }) {
+function ContactTable({ items, selectedId, showConvenio, sort, onSort, onOpen, canCreateFlow, flowBusy, onCreateFlow, canSelect, selectedIds, onToggle }: { items: SearchItem[]; selectedId: string | null; showConvenio: boolean; sort: SortState; onSort: (key: SortKey) => void; onOpen: (id: string) => void; canCreateFlow: boolean; flowBusy: boolean; onCreateFlow: (item: SearchItem, opener: HTMLElement) => void; canSelect:boolean; selectedIds:Set<string>; onToggle:(id:string)=>void }) {
   const cell = (label: string, value: ReactNode, title?: string) => <td data-label={label}><span className="ct-cell" title={title}>{value}</span></td>;
   const head = (key: SortKey, label: string) => {
     const active = sort.key === key;
@@ -64,6 +122,7 @@ function ContactTable({ items, selectedId, showConvenio, sort, onSort, onOpen, c
         <caption className="sr-only">Contatos encontrados</caption>
         <thead>
           <tr>
+            {canSelect && <th scope="col"><span className="sr-only">Selecionar</span></th>}
             {head('name', 'Nome completo')}<th scope="col">Celular</th>{head('status', 'Status')}{head('origin', 'Origem')}
             {head('relationship', 'Relacionamento')}{head('accountManager', 'Gerente de conta')}{head('company', 'Empresa')}
             {showConvenio && head('convenio', 'Convênio')}
@@ -76,6 +135,7 @@ function ContactTable({ items, selectedId, showConvenio, sort, onSort, onOpen, c
             const selected = selectedId === i.id;
             return (
               <tr key={i.id} className={selected ? 'selected' : undefined}>
+                {canSelect && <td data-label="Selecionar"><input type="checkbox" aria-label={`Selecionar ${i.fullName}`} checked={selectedIds.has(i.id)} disabled={selectedIds.size>=100&&!selectedIds.has(i.id)} onChange={()=>onToggle(i.id)}/></td>}
                 <td data-label="Nome completo">
                   <button type="button" className="item-main ct-name" aria-current={selected ? 'true' : undefined} title="Abrir cadastro completo" onClick={() => onOpen(i.id)}>
                     <span className="ct-cell"><strong>{i.fullName}</strong>{i.firstContact && <span className="first-contact-badge" title={`Primeiro contato em ${i.firstContactAt ? new Date(i.firstContactAt).toLocaleString('pt-BR') : 'data registrada'}`}>★ 1º contato</span>}</span>
@@ -90,9 +150,9 @@ function ContactTable({ items, selectedId, showConvenio, sort, onSort, onOpen, c
                 {showConvenio && cell('Convênio', i.convenio || '—')}
                 <td data-label="Ações" className="ct-actions-cell">
                   <div className="ct-action-group">
-                    <button type="button" className="ct-action-icon" disabled aria-label="Ligar (indisponível)" title="Indisponível no MVP local: ligações ainda não estão integradas.">📞</button>
-                    <button type="button" className="ct-action-icon" disabled aria-label="Enviar e-mail (indisponível)" title="Indisponível no MVP local: envio de e-mail ainda não está integrado.">✉️</button>
-                    <button type="button" className="ct-action-icon" disabled aria-label="Iniciar conversa (indisponível)" title="Indisponível no MVP local: iniciar conversa ainda não está implementado.">💬</button>
+                    <button type="button" className="ct-action-icon" disabled aria-label="Ligar (indisponível)" title="Indisponível nesta versão: ligações ainda não estão integradas.">📞</button>
+                    <button type="button" className="ct-action-icon" disabled aria-label="Enviar e-mail (indisponível)" title="Indisponível nesta versão: envio de e-mail ainda não está integrado.">✉️</button>
+                    <button type="button" className="ct-action-icon" disabled aria-label="Iniciar conversa (indisponível)" title="Indisponível nesta versão: iniciar conversa ainda não está implementado.">💬</button>
                     <button type="button" className="ct-action-icon" disabled={!canCreateFlow || flowBusy} aria-label={canCreateFlow ? 'Criar Flow' : 'Criar Flow (indisponível)'} title={canCreateFlow ? 'Criar oportunidade ou processo associado a este contato' : 'Requer contact.read, flow.view e flow.create.'} onClick={(e) => onCreateFlow(i, e.currentTarget)}>⚙️</button>
                   </div>
                 </td>
@@ -108,13 +168,14 @@ function ContactTable({ items, selectedId, showConvenio, sort, onSort, onOpen, c
   );
 }
 
-function ContactCards({ items, selectedId, showConvenio, onOpen }: { items: SearchItem[]; selectedId: string | null; showConvenio: boolean; onOpen: (id: string) => void }) {
+function ContactCards({ items, selectedId, showConvenio, onOpen, canSelect, selectedIds, onToggle }: { items: SearchItem[]; selectedId: string | null; showConvenio: boolean; onOpen: (id: string) => void; canSelect:boolean; selectedIds:Set<string>; onToggle:(id:string)=>void }) {
   return (
     <ul className="ct-cards" aria-label="Contatos encontrados">
       {items.map((i) => {
         const selected = selectedId === i.id;
         return (
           <li key={i.id} className={selected ? 'ct-card selected' : 'ct-card'}>
+            {canSelect && <label className="ct-card-select"><input type="checkbox" aria-label={`Selecionar ${i.fullName}`} checked={selectedIds.has(i.id)} disabled={selectedIds.size>=100&&!selectedIds.has(i.id)} onChange={()=>onToggle(i.id)}/> Selecionar</label>}
             <button type="button" className="item-main ct-card-main" aria-current={selected ? 'true' : undefined} onClick={() => onOpen(i.id)}>
               <span className="ct-card-head">
                 <span className="ct-avatar" aria-hidden="true">{initialsOf(i.fullName)}</span>
@@ -135,14 +196,67 @@ function ContactCards({ items, selectedId, showConvenio, onOpen }: { items: Sear
     </ul>
   );
 }
+
+function ContactOperations({me,filters,searchTerm,selectedIds,onChanged}:{me:Me;filters:Record<string,string>;searchTerm:string;selectedIds:string[];onChanged:()=>void}) {
+  const canImport=can(me,'contact.write')&&can(me,'contact.import');
+  const canExport=can(me,'contact.read')&&can(me,'contact.export');
+  const canBulk=can(me,'contact.read')&&can(me,'contact.bulk.manage');
+  const canAssign=canBulk&&can(me,'contact.manager.edit');
+  const canApplyTag=canAssign&&can(me,'contact.sensitive.read');
+  const canManageLists=canBulk&&can(me,'lst.view')&&can(me,'lst.edit');
+  const fileRef=useRef<HTMLInputElement>(null);
+  const [managers,setManagers]=useState<Array<{id:string;name:string}>>([]);
+  const [tags,setTags]=useState<Array<{id:string;name:string}>>([]);
+  const [lists,setLists]=useState<Array<{id:string;name:string}>>([]);
+  const [managerId,setManagerId]=useState(''); const [tagId,setTagId]=useState('');
+  const [listId,setListId]=useState('');
+  const [preview,setPreview]=useState<{csv:string;count:number;name:string}|null>(null);
+  const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
+  useEffect(()=>{let live=true;
+    if(canAssign)void api<{items:Array<{id:string;name:string}>}>('GET','/api/account-manager-options').then(r=>{if(live)setManagers(r.items)}).catch(()=>{if(live)setError('Não foi possível carregar os gerentes ativos.')});
+    if(canApplyTag)void api<{items:Array<{id:string;name:string}>}>('GET','/api/contact-tags').then(r=>{if(live)setTags(r.items)}).catch(()=>{if(live)setError('Não foi possível carregar as tags disponíveis.')});
+    if(canManageLists)void api<{items:Array<{id:string;name:string}>}>('GET','/api/lst/lists?status=draft&limit=50&offset=0').then(r=>{if(live)setLists(r.items)}).catch(()=>{if(live)setError('Não foi possível carregar os rascunhos de listas.')});
+    return()=>{live=false};
+  },[canAssign,canApplyTag,canManageLists]);
+  const downloadCsv=(csv:Blob|string,name:string)=>{const url=URL.createObjectURL(typeof csv==='string'?new Blob([csv],{type:'text/csv;charset=utf-8'}):csv);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000)};
+  const exportContacts=async()=>{setBusy(true);setError('');setNotice('');try{const body:Record<string,unknown>={};for(const key of ['status','origin','relationship','category','convenio'])if(filters[key])body[key]=filters[key];if(filters.firstContact==='true')body.firstContact=true;if(searchTerm.length>=3)body.search=searchTerm;
+    const response=await authFetch('/api/contacts/export.csv',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!response.ok){const data=await response.json().catch(()=>null);throw new Error(data?.error?.message||'Falha ao exportar contatos.');}
+    downloadCsv(await response.blob(),'doctorsale-contatos.csv');setNotice('Exportação concluída. O arquivo contém somente campos básicos de contato.');
+  }catch(e){setError(e instanceof Error?e.message:'Falha ao exportar contatos.')}finally{setBusy(false)}};
+  const previewFile=async(file?:File)=>{if(!file)return;setError('');setNotice('');setPreview(null);if(file.size>1024*1024){setError('O CSV deve ter até 1 MiB.');return;}setBusy(true);
+    try{const csv=await file.text();const response=await authFetch('/api/contacts/import.csv?preview=true',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({csv})});const data=await response.json().catch(()=>null);if(!response.ok)throw new Error(data?.error?.message||'Não foi possível validar o CSV.');setPreview({csv,count:data.count,name:file.name});}
+    catch(e){setError(e instanceof Error?e.message:'Não foi possível validar o CSV.')}finally{setBusy(false);if(fileRef.current)fileRef.current.value='';}};
+  const commitImport=async()=>{if(!preview)return;setBusy(true);setError('');setNotice('');try{const result=await api<{count:number}>('POST','/api/contacts/import.csv',{csv:preview.csv});setNotice(`${result.count} contatos importados.`);setPreview(null);onChanged();}
+    catch(e){setError(e instanceof ApiError?e.message:'Não foi possível importar os contatos.')}finally{setBusy(false)}};
+  const bulk=async(action:'assign_manager'|'apply_tag'|'add_to_list'|'remove_from_list')=>{if(!selectedIds.length)return;setBusy(true);setError('');setNotice('');try{const body=action==='assign_manager'?{contactIds:selectedIds,action,accountManagerId:managerId||null}:action==='apply_tag'?{contactIds:selectedIds,action,tagId}:{contactIds:selectedIds,action,listId};const r=await api<{count:number}>('POST','/api/contacts/bulk',body);setNotice(`${r.count} contatos atualizados.`);onChanged();}
+    catch(e){setError(e instanceof ApiError?e.message:'Não foi possível aplicar a ação em lote.')}finally{setBusy(false)}};
+  if(!canImport&&!canExport&&!canBulk)return null;
+  return <section className="ct-operations" aria-label="Importação, exportação e ações em lote">
+    <h3>Operações de contatos</h3>
+    <div className="ct-operations-actions">
+      {canImport&&<><input ref={fileRef} className="sr-only" type="file" accept=".csv,text/csv" aria-label="Selecionar arquivo CSV de contatos" disabled={busy} onChange={e=>void previewFile(e.currentTarget.files?.[0])}/><button className="ghost" type="button" disabled={busy} onClick={()=>fileRef.current?.click()}>{busy&&!preview?'Validando…':'Importar CSV'}</button><button className="ghost" type="button" disabled={busy} onClick={()=>downloadCsv('\uFEFFNome,Celular,E-mail,Tipo de e-mail,Origem,Relacionamento,Categoria\r\n','doctorsale-modelo-contatos.csv')}>Baixar modelo CSV</button></>}
+      {canExport&&<button className="ghost" type="button" disabled={busy} onClick={()=>void exportContacts()}>{busy?'Processando…':'Exportar contatos'}</button>}
+      {canBulk&&<span className="muted small">{selectedIds.length} selecionado(s) · selecione até 100 por ação</span>}
+    </div>
+    {canBulk&&selectedIds.length>0&&<div className="ct-operations-actions" aria-label="Ações para contatos selecionados">
+      {canAssign&&<><label>Gerente<select aria-label="Gerente para atribuição em lote" value={managerId} onChange={e=>setManagerId(e.target.value)}><option value="">Sem gerente</option>{managers.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><button className="ghost" type="button" disabled={busy} onClick={()=>void bulk('assign_manager')}>Atribuir gerente</button></>}
+      {canApplyTag&&<><label>Tag<select aria-label="Tag para aplicação em lote" value={tagId} onChange={e=>setTagId(e.target.value)}><option value="">Selecione</option>{tags.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><button className="ghost" type="button" disabled={busy||!tagId} onClick={()=>void bulk('apply_tag')}>Aplicar tag</button></>}
+      {canManageLists&&<><label>Lista inteligente (rascunho)<select aria-label="Rascunho de lista inteligente" value={listId} onChange={e=>setListId(e.target.value)}><option value="">Selecione</option>{lists.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><button className="ghost" type="button" disabled={busy||!listId} onClick={()=>void bulk('add_to_list')}>Adicionar à lista</button><button className="ghost" type="button" disabled={busy||!listId} onClick={()=>void bulk('remove_from_list')}>Remover da lista</button><span className="muted small">Só rascunhos; contatos manuais complementam os filtros, mas consentimento promocional, status ativo e janela local continuam obrigatórios na simulação.</span></>}
+    </div>}
+    {preview&&<div className="notice" role="status"><p>Prévia validada: {preview.count} contatos em {preview.name}. Nenhuma alteração foi feita ainda.</p><p>Importação apenas cria contatos e não aceita dados de Saúde, CPF, nascimento ou observações.</p><button className="primary" type="button" disabled={busy} onClick={()=>void commitImport()}>Confirmar importação</button><button className="ghost" type="button" disabled={busy} onClick={()=>setPreview(null)}>Cancelar</button></div>}
+    {error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="notice ok" role="status">{notice}</p>}
+  </section>;
+}
 interface ContactTag { id: string; name: string; color: string; active: boolean }
 interface StatusHistoryItem { previousStatus: string | null; newStatus: string; reason: string; actorName: string; createdAt: string }
 interface FirstContactHistoryItem { kind: 'registered'|'second_interaction_removed'|'manually_removed'; occurredAt: string; actorName: string | null }
 interface SimilarContactItem {contactId?:string;fullName?:string;phoneMasked?:string;reasons:string[]}
+type SocialProfileValues = { whatsapp: string|null; linkedin: string|null; facebook: string|null; instagram: string|null; telegram: string|null; tiktok: string|null };
 interface Card {
   id: string; fullName: string; phone: string; email: string | null; emailType: 'Individual'|'Coletivo';
   birthDate: string | null;
   accountManager: {id:string;name:string}|null;
+  preferredQueue: {id:string;name:string}|null;
   status: string; origin: string | null; relationship: string; category: string;
   firstContact: boolean; firstContactAt: string | null;
   marketingConsent: { status: 'granted'|'revoked'|'not_recorded'; channel: 'whatsapp'|'chatbot'|'manual'|null; recordedAt: string|null };
@@ -150,6 +264,7 @@ interface Card {
   health: { sex: string | null; age: number | null } | null;
   contactTags: ContactTag[]; contactTagsHidden: boolean;
   professional:{activity:string|null;companyId:string|null;companyName:string|null;jobTitle:string|null;workMobile:string|null;workPhone:string|null;workEmail:string|null};
+  socialProfiles: SocialProfileValues;
 }
 const consentChannelLabel = (channel: string | null) => channel === 'whatsapp' ? 'WhatsApp' : channel === 'chatbot' ? 'Chatbot' : channel === 'manual' ? 'Registro manual' : '';
 const emptyProfessional={activity:'',companyId:'',jobTitle:'',workMobile:'',workPhone:'',workEmail:''};
@@ -160,6 +275,9 @@ const changeFieldLabels: Record<string, string> = {
   category: 'Categoria', observations: 'Observações', cpf: 'CPF', convenio: 'Convênio', plano: 'Plano', sex: 'Sexo',
   professionalActivity: 'Atividade profissional', companyId: 'Empresa profissional', jobTitle: 'Cargo',
   workMobile: 'Celular corporativo', workPhone: 'Telefone corporativo', workEmail: 'E-mail corporativo',
+  'social.whatsapp': 'Link do WhatsApp', 'social.linkedin': 'Link do LinkedIn', 'social.facebook': 'Link do Facebook',
+  'social.instagram': 'Link do Instagram', 'social.telegram': 'Link do Telegram', 'social.tiktok': 'Link do TikTok',
+  preferredQueue: 'Fila preferencial',
 };
 const changeFieldLabel = (field: string) => Object.prototype.hasOwnProperty.call(changeFieldLabels, field) ? changeFieldLabels[field] : 'Outro campo do cadastro';
 interface ContactChangeHistoryItem { fields: string[]; actorName: string; createdAt: string }
@@ -190,6 +308,15 @@ function HistoryBody<T>({ h, empty, render }: { h: HistoryState<T>; empty: strin
   if (h.error) return <p className="notice error" role="alert">{h.error} <button type="button" className="ghost" onClick={h.reload}>Tentar novamente</button></p>;
   if (!h.items.length) return <p className="muted small">{empty}</p>;
   return render(h.items);
+}
+
+function nativeContactActionUrls(card: Pick<Card, 'phone' | 'email'>): { phone: string | null; email: string | null } {
+  const phoneDigits = card.phone.replace(/\D/g, '');
+  const email = card.email?.trim() ?? '';
+  const safeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ? encodeURIComponent(email).replace(/%40/gi, '@')
+    : null;
+  return { phone: phoneDigits ? `tel:${phoneDigits}` : null, email: safeEmail ? `mailto:${safeEmail}` : null };
 }
 
 function ContactChangeHistory({ contactId, me, refreshKey }: { contactId: string; me: Me; refreshKey: number }) {
@@ -228,6 +355,7 @@ function ContactChangeHistory({ contactId, me, refreshKey }: { contactId: string
 export function Contatos({ me, onOpenConversation=()=>{} }: { me: Me; onOpenConversation?:(id:string)=>void }) {
   const [q, setQ] = useState('');
   const [items, setItems] = useState<SearchItem[] | null>(null);
+  const [selectedContactIds,setSelectedContactIds]=useState<Set<string>>(()=>new Set());
   const [card, setCard] = useState<Card | null>(null);
   const [creating, setCreating] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -318,6 +446,9 @@ export function Contatos({ me, onOpenConversation=()=>{} }: { me: Me; onOpenConv
   const canSensitive = can(me, 'contact.sensitive.read');
   const canCreate = can(me, 'contact.write');
   const canRead = can(me, 'contact.read');
+  const canSelectContacts=canRead&&can(me,'contact.bulk.manage');
+  const toggleContactSelection=(id:string)=>setSelectedContactIds(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else if(next.size<100)next.add(id);return next});
+  useEffect(()=>{setSelectedContactIds(new Set())},[q,filters.status,filters.origin,filters.relationship,filters.category,filters.convenio,filters.firstContact]);
   const canCreateFlow = canRead && can(me, 'flow.view') && can(me, 'flow.create');
   const showConvenio = canSensitive && me.org.orgType === 'saude';
   const openCreateFlow = async (target: FlowTarget, opener?: HTMLElement | null) => {
@@ -483,6 +614,7 @@ export function Contatos({ me, onOpenConversation=()=>{} }: { me: Me; onOpenConv
           </div>
           {optionsError && <section className="notice error" role="alert"><p>{optionsError}</p><p>Cadastro e edição ficam indisponíveis até as listas carregarem.</p><button type="button" className="ghost" onClick={() => setOptionsAttempt((a) => a + 1)}>Tentar novamente</button></section>}
           {canCreate && <button className="ghost" disabled={!optionData} title={optionData ? undefined : 'Indisponível até as listas de opções carregarem'} onClick={() => { if (!confirmDiscard()) return; rememberFocus(); setCreating(true); setCard(null); setError(null); setDetailError(null); setNotice(null); }}>+ Novo contato</button>}
+          <ContactOperations me={me} filters={filters} searchTerm={q} selectedIds={[...selectedContactIds]} onChanged={()=>{setSelectedContactIds(new Set());setSearchRev(x=>x+1)}} />
           {error && <p className="error" role="alert">{error}</p>}
           {flowNotice && <p className="notice ok" role="status">{flowNotice}</p>}
           {searching &&  <p className="muted small" role="status">Buscando contatos…</p>}
@@ -502,8 +634,8 @@ export function Contatos({ me, onOpenConversation=()=>{} }: { me: Me; onOpenConv
                 </div>
               </div>
               {items.length === 0 ? <p className="muted empty">Nenhum contato encontrado.</p>
-                : view === 'list' ? <ContactTable items={items} selectedId={card?.id ?? null} showConvenio={showConvenio} sort={sort} onSort={toggleSort} onOpen={openFromList} canCreateFlow={canCreateFlow} flowBusy={flowDialog || flowLoading || flowSaving} onCreateFlow={(item, opener) => void openCreateFlow({ kind: 'contact', id: item.id, fullName: item.fullName, source: 'list' }, opener)} />
-                : <ContactCards items={items} selectedId={card?.id ?? null} showConvenio={showConvenio} onOpen={openFromList} />}
+                : view === 'list' ? <ContactTable items={items} selectedId={card?.id ?? null} showConvenio={showConvenio} sort={sort} onSort={toggleSort} onOpen={openFromList} canCreateFlow={canCreateFlow} flowBusy={flowDialog || flowLoading || flowSaving} onCreateFlow={(item, opener) => void openCreateFlow({ kind: 'contact', id: item.id, fullName: item.fullName, source: 'list' }, opener)} canSelect={canSelectContacts} selectedIds={selectedContactIds} onToggle={toggleContactSelection} />
+                : <ContactCards items={items} selectedId={card?.id ?? null} showConvenio={showConvenio} onOpen={openFromList} canSelect={canSelectContacts} selectedIds={selectedContactIds} onToggle={toggleContactSelection} />}
               {nextCursor && (
                 <div className="ct-page-more">
                   <button ref={moreRef} type="button" className="ghost" aria-disabled={loadingMore || undefined} onClick={loadMore}>Carregar mais contatos</button>
@@ -520,7 +652,7 @@ export function Contatos({ me, onOpenConversation=()=>{} }: { me: Me; onOpenConv
           <aside className="contact-drawer" role="dialog" aria-labelledby="contact-drawer-title" aria-busy={guard.busy || undefined}>
             <header className="contact-drawer-h">
               <div className="contact-drawer-top">
-                <span className="contact-drawer-photo" aria-hidden="true">{card && !creating ? initialsOf(card.fullName) : '+'}</span>
+                {card && !creating ? <ContactPhotoControl contactId={card.id} fullName={card.fullName} canWrite={canCreate} /> : <span className="contact-drawer-photo" aria-hidden="true">+</span>}
                 <div className="contact-drawer-title">
                   {card && !creating && <div><span className={`consent-badge${card.marketingConsent.status==='granted'?' granted':''}`}>{card.marketingConsent.status==='granted'?'Consentimento registrado':card.marketingConsent.status==='revoked'?'Consentimento revogado':'Sem consentimento'}</span></div>}
                   {card && !creating && <span className="contact-drawer-kicker">NOME DO CONTATO</span>}
@@ -536,10 +668,20 @@ export function Contatos({ me, onOpenConversation=()=>{} }: { me: Me; onOpenConv
                 <button type="button" className="contact-drawer-x" aria-label="Fechar cadastro" title={guard.busy || flowSaving ? 'Aguarde a gravação terminar' : 'Fechar'} disabled={guard.busy || flowSaving} onClick={closeDrawer}>×</button>
               </div>
               {card && !creating && <div className="contact-drawer-actions" role="group" aria-label="Ações do contato">
-                <button type="button" disabled title="Indisponível no MVP local: iniciar conversa pelo cadastro ainda não está implementado.">Iniciar conversa</button>
-                <button type="button" disabled title="Indisponível no MVP local: ligações ainda não estão integradas.">Ligar</button>
+                <button type="button" disabled title="Indisponível nesta versão: iniciar conversa pelo cadastro ainda não está implementado.">Iniciar conversa</button>
+                {(() => {
+                  const nativeActions = nativeContactActionUrls(card);
+                  return <>
+                    {nativeActions.phone
+                      ? <a className="secondary-action" href={nativeActions.phone} aria-label="Ligar para o contato" title="Abre o discador do dispositivo; nenhuma ligação é iniciada automaticamente.">Ligar</a>
+                      : <button type="button" disabled title="Este cadastro não tem telefone válido.">Ligar</button>}
+                    {nativeActions.email
+                      ? <a className="secondary-action" href={nativeActions.email} aria-label="Enviar e-mail ao contato" title="Abre um rascunho no aplicativo de e-mail; a mensagem não é enviada automaticamente.">Enviar e-mail</a>
+                      : <button type="button" disabled title="Este cadastro não tem e-mail individual ou coletivo válido.">Enviar e-mail</button>}
+                  </>;
+                })()}
                 {canCreateFlow && <button type="button" className="secondary-action" disabled={flowLoading || flowSaving || guard.busy} onClick={(e) => void openCreateFlow({ kind: 'contact', id: card.id, fullName: card.fullName, source: 'drawer' }, e.currentTarget)} title="Criar oportunidade ou processo associado a este contato">Criar flow</button>}
-                <p className="contact-drawer-unavail">Conversa e ligação continuam indisponíveis sem integração de canal ou telefonia.{!canCreateFlow ? ' Criar flow requer acesso a Contatos e as permissões de visualização e criação de Flows.' : ''}</p>
+                <p className="contact-drawer-unavail">Iniciar conversa continua indisponível sem integração de canal. Telefone e e-mail abrem somente os aplicativos nativos do dispositivo; não enviam nem iniciam ações automaticamente.{!canCreateFlow ? ' Criar flow requer acesso a Contatos e as permissões de visualização e criação de Flows.' : ''}</p>
               </div>}
             </header>
         <div className="contact-drawer-b">
@@ -585,7 +727,7 @@ export function Contatos({ me, onOpenConversation=()=>{} }: { me: Me; onOpenConv
 }
 
 function NewContact({ me, inlineCompany, lists, defaults, canOpenDuplicate, onCreated, onOpenDuplicate, onGuard }: { me: Me; inlineCompany: InlineCompany; lists:ContactOptionLists; defaults:ContactOptionData['defaults']; canOpenDuplicate: boolean; onCreated: (c: Card) => void; onOpenDuplicate: (id: string) => void; onGuard?: (g: FormGuard) => void }) {
-  const [f, setF] = useState({ fullName: '', phone: '', email: '', emailType: 'Individual', birthDate: '', accountManagerId: '', cpf: '', convenio: '', plano: '', sex: '', observations: '', origin: '', relationship: defaults.relationship, category: defaults.category });
+  const [f, setF] = useState({ fullName: '', phone: '', email: '', emailType: 'Individual', birthDate: '', accountManagerId: '', preferredQueueId:'', cpf: '', convenio: '', plano: '', sex: '', observations: '', origin: '', relationship: defaults.relationship, category: defaults.category, whatsapp:'', linkedin:'', facebook:'', instagram:'', telegram:'', tiktok:'' });
   const [professional,setProfessional]=useState({...emptyProfessional});
   const [touched,setTouched]=useState(false);
   const [saving,setSaving]=useState(false);
@@ -596,9 +738,12 @@ function NewContact({ me, inlineCompany, lists, defaults, canOpenDuplicate, onCr
   const [duplicate, setDuplicate] = useState<{ id: string; name: string } | null>(null);
   const [similar,setSimilar]=useState<SimilarContactItem[]|null>(null);
   const [managers,setManagers]=useState<Array<{id:string;name:string}>>([]);
+  const [preferredQueues,setPreferredQueues]=useState<Array<{id:string;name:string}>>([]);
   const canSensitive = can(me, 'contact.sensitive.read');
   const canRead = can(me, 'contact.read');
-  useEffect(()=>{if(!canRead)return;let live=true;api<{items:Array<{id:string;name:string}>}>('GET','/api/contact-assignment-options').then(x=>{if(live)setManagers(x.items)}).catch(e=>{if(live)setErr(e instanceof ApiError?e.message:'Gerentes indisponíveis.')});return()=>{live=false}},[canRead]);
+  const canAssignManager = can(me, 'contact.manager.edit');
+  useEffect(()=>{if(!canAssignManager)return;let live=true;api<{items:Array<{id:string;name:string}>}>('GET','/api/account-manager-options').then(x=>{if(live)setManagers(x.items)}).catch(e=>{if(live)setErr(e instanceof ApiError?e.message:'Gerentes indisponíveis.')});return()=>{live=false}},[canAssignManager]);
+  useEffect(()=>{if(!can(me,'contact.write'))return;let live=true;api<{items:Array<{id:string;name:string}>}>('GET','/api/contact-preferred-queue-options').then(x=>{if(live)setPreferredQueues(x.items)}).catch(e=>{if(live)setErr(e instanceof ApiError?e.message:'Filas indisponíveis.')});return()=>{live=false}},[me]);
   const updateField = (key: keyof typeof f, value: string) => {
     setTouched(true);
     setF((current) => ({ ...current, [key]: value }));
@@ -613,10 +758,11 @@ function NewContact({ me, inlineCompany, lists, defaults, canOpenDuplicate, onCr
     setDuplicate(null);
     setSaving(true);
     try {
-      const body: Record<string, unknown> = { fullName: f.fullName, phone: f.phone, email: f.email || undefined, emailType: f.emailType, birthDate: f.birthDate || null, origin: f.origin || null, relationship: f.relationship, category: f.category, ...(canRead?{accountManagerId:f.accountManagerId||null}:{}) };
+      const body: Record<string, unknown> = { fullName: f.fullName, phone: f.phone, email: f.email || undefined, emailType: f.emailType, origin: f.origin || null, relationship: f.relationship, category: f.category, preferredQueueId:f.preferredQueueId||null, ...(canAssignManager?{accountManagerId:f.accountManagerId||null}:{}) };
+      for (const key of ['whatsapp','linkedin','facebook','instagram','telegram','tiktok'] as const) body[key] = f[key] || null;
       Object.assign(body,professional);
       if (canSensitive) {
-        Object.assign(body, { cpf: f.cpf || undefined, observations: f.observations || undefined });
+        Object.assign(body, { birthDate: f.birthDate || null, cpf: f.cpf || undefined, observations: f.observations || undefined });
         if (me.org.orgType === 'saude') Object.assign(body, { convenio: f.convenio || undefined, plano: f.plano || undefined, sex: f.sex || undefined });
       }
       if(!confirmSimilar){
@@ -642,16 +788,25 @@ function NewContact({ me, inlineCompany, lists, defaults, canOpenDuplicate, onCr
   const submit = (e:React.FormEvent) => {e.preventDefault();void save(false)};
   return (
     <form className="contact-form" onSubmit={submit}>
-      <h3>Novo contato (dados sintéticos)</h3>
+      <h3>Novo contato</h3>
       <label>Nome completo<input value={f.fullName} onChange={(e) => updateField('fullName', e.target.value)} minLength={3} required /></label>
       <label>Telefone<input value={f.phone} onChange={(e) => updateField('phone', e.target.value)} required /></label>
       <label>E-mail<input type="email" value={f.email} onChange={(e) => updateField('email', e.target.value)} /></label>
       <label>Tipo de e-mail<select value={f.emailType} onChange={e=>updateField('emailType',e.target.value)}><option>Individual</option><option>Coletivo</option></select></label>
-      <label>Data de nascimento<input type="date" value={f.birthDate} onChange={e=>updateField('birthDate',e.target.value)} /></label>
-      {canRead&&<label>Gerente de contas<select value={f.accountManagerId} onChange={e=>updateField('accountManagerId',e.target.value)}><option value="">Não atribuído</option>{managers.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
+      {canSensitive ? <label>Data de nascimento<input type="date" value={f.birthDate} onChange={e=>updateField('birthDate',e.target.value)} /></label> : <p className="muted">Data de nascimento: restrita ao perfil com permissão sensível.</p>}
+      {canAssignManager&&<label>Gerente de contas<select value={f.accountManagerId} onChange={e=>updateField('accountManagerId',e.target.value)}><option value="">Não atribuído</option>{managers.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
+      <label>Fila preferencial<select value={f.preferredQueueId} onChange={e=>updateField('preferredQueueId',e.target.value)}><option value="">Usar fila padrão do canal</option>{preferredQueues.map(q=><option key={q.id} value={q.id}>{q.name}</option>)}</select></label>
       <label>Origem<select value={f.origin} onChange={e=>updateField('origin',e.target.value)}><option value="">Não informada</option>{lists.origin.filter(x=>x.active).map(x=><option key={x.id} value={x.name}>{x.name}</option>)}</select></label>
       <label>Relacionamento<select value={f.relationship} onChange={e=>updateField('relationship',e.target.value)}>{lists.relationship.filter(x=>x.active).map(x=><option key={x.id} value={x.name}>{x.name}</option>)}</select></label>
       <label>Categoria<select value={f.category} onChange={e=>updateField('category',e.target.value)}>{lists.category.filter(x=>x.active).map(x=><option key={x.id} value={x.name}>{x.name}</option>)}</select></label>
+      <fieldset className="contact-professional"><legend>Links sociais (informados manualmente)</legend><p className="muted small">Informar um link não confirma que o contato está ativo nesse canal. Confirme antes de usar para contato.</p>
+        <label>WhatsApp<input type="url" maxLength={254} value={f.whatsapp} onChange={e=>updateField('whatsapp',e.target.value)} placeholder="https://wa.me/..." /></label>
+        <label>LinkedIn<input type="url" maxLength={254} value={f.linkedin} onChange={e=>updateField('linkedin',e.target.value)} placeholder="https://www.linkedin.com/in/..." /></label>
+        <label>Facebook<input type="url" maxLength={254} value={f.facebook} onChange={e=>updateField('facebook',e.target.value)} placeholder="https://www.facebook.com/..." /></label>
+        <label>Instagram<input type="url" maxLength={254} value={f.instagram} onChange={e=>updateField('instagram',e.target.value)} placeholder="https://www.instagram.com/..." /></label>
+        <label>Telegram<input type="url" maxLength={254} value={f.telegram} onChange={e=>updateField('telegram',e.target.value)} placeholder="https://t.me/..." /></label>
+        <label>TikTok<input type="url" maxLength={254} value={f.tiktok} onChange={e=>updateField('tiktok',e.target.value)} placeholder="https://www.tiktok.com/@..." /></label>
+      </fieldset>
       <ProfessionalFields value={professional} canRead={canRead} inlineCompany={inlineCompany} savingContact={saving} onChange={setProfessional} onBusy={setCompanyBusy} />
       {canSensitive ? (
         <>
@@ -814,10 +969,11 @@ function ProfessionalFields({ value, initialCompanyName, focusCompany, canRead, 
 }
 
 // Valores do formulário de edição derivados do cadastro salvo. CPF nunca vem do cadastro: começa vazio e só é enviado se digitado.
-const cardForm = (card: Card) => ({ fullName: card.fullName, phone: card.phone, email: card.email ?? '', emailType: card.emailType, birthDate: card.birthDate ?? '', convenio: card.convenio ?? '', plano: card.plano ?? '', sex: card.health?.sex ?? '', observations: card.observations ?? '', cpf: '', status: card.status, statusReason: '', origin: card.origin ?? '', relationship: card.relationship, category: card.category });
+const cardForm = (card: Card) => ({ fullName: card.fullName, phone: card.phone, email: card.email ?? '', emailType: card.emailType, birthDate: card.birthDate ?? '', preferredQueueId:card.preferredQueue?.id??'', convenio: card.convenio ?? '', plano: card.plano ?? '', sex: card.health?.sex ?? '', observations: card.observations ?? '', cpf: '', status: card.status, statusReason: '', origin: card.origin ?? '', relationship: card.relationship, category: card.category,
+  whatsapp:card.socialProfiles?.whatsapp??'',linkedin:card.socialProfiles?.linkedin??'',facebook:card.socialProfiles?.facebook??'',instagram:card.socialProfiles?.instagram??'',telegram:card.socialProfiles?.telegram??'',tiktok:card.socialProfiles?.tiktok??'' });
 const cardProfessional = (card: Card) => ({ activity: card.professional?.activity ?? '', companyId: card.professional?.companyId ?? '', jobTitle: card.professional?.jobTitle ?? '', workMobile: card.professional?.workMobile ?? '', workPhone: card.professional?.workPhone ?? '', workEmail: card.professional?.workEmail ?? '' });
 
-function CardView({ card, me, inlineCompany, lists, flowRefreshKey, onSaved, onOpenCompany, onOpenConversation, onGuard, footerSlot, onClose }: { card: Card; me: Me; inlineCompany: InlineCompany; lists:ContactOptionLists|null; flowRefreshKey: number; onSaved: (c: Card, kind?: 'contact'|'tags'|'first'|'consent') => void; onOpenCompany:(id:string)=>void; onOpenConversation:(id:string)=>void; onGuard?: (g: FormGuard) => void; footerSlot?: HTMLElement|null; onClose: () => void }) {
+function CardView({ card, me, inlineCompany, lists, flowRefreshKey, onSaved, onOpenCompany, onOpenConversation, onGuard, footerSlot, onClose }: { card: Card; me: Me; inlineCompany: InlineCompany; lists:ContactOptionLists|null; flowRefreshKey: number; onSaved: (c: Card, kind?: 'contact'|'tags'|'first'|'consent'|'manager') => void; onOpenCompany:(id:string)=>void; onOpenConversation:(id:string)=>void; onGuard?: (g: FormGuard) => void; footerSlot?: HTMLElement|null; onClose: () => void }) {
   const [editing, setEditing] = useState(false);
   const [focusCompany, setFocusCompany] = useState(false);
   const [f, setF] = useState(() => cardForm(card));
@@ -835,14 +991,22 @@ function CardView({ card, me, inlineCompany, lists, flowRefreshKey, onSaved, onO
   const [consentError, setConsentError] = useState('');
   const [consentChannel, setConsentChannel] = useState<'whatsapp'|'chatbot'|'manual'>('manual');
   const [saving,setSaving]=useState(false);
+  const [preferredQueues,setPreferredQueues]=useState<Array<{id:string;name:string}>>([]);
+  const [managerOptions,setManagerOptions]=useState<Array<{id:string;name:string}>>([]);
+  const [managerChoice,setManagerChoice]=useState(card.accountManager?.id??'');
+  const [managerBusy,setManagerBusy]=useState(false);
   const [sealBusy,setSealBusy]=useState(false);
   const [companyBusy,setCompanyBusy]=useState(false);
   const dirty=editing&&(JSON.stringify(f)!==JSON.stringify(cardForm(card))||JSON.stringify(professional)!==JSON.stringify(cardProfessional(card)));
-  const busy=saving||sealBusy||companyBusy||tagsBusy||consentBusy;
+  const busy=saving||sealBusy||companyBusy||tagsBusy||consentBusy||managerBusy;
   useEffect(()=>{onGuard?.({dirty,busy})},[dirty,busy]);
   const [historyVersion, setHistoryVersion] = useState(0);
   const canWrite = can(me, 'contact.write');
+  const canEditManager = can(me, 'contact.manager.edit');
   const canSensitive = can(me, 'contact.sensitive.read');
+  useEffect(()=>{if(!canEditManager)return;let live=true;api<{items:Array<{id:string;name:string}>}>('GET','/api/account-manager-options').then(x=>{if(live)setManagerOptions(x.items)}).catch(e=>{if(live)setErr(e instanceof ApiError?e.message:'Gerentes indisponíveis.')});return()=>{live=false}},[canEditManager,card.id]);
+  const saveManager=async()=>{setManagerBusy(true);setErr(null);try{const result=await api<{id:string;accountManagerId:string|null}>('PATCH',`/api/contacts/${card.id}/account-manager`,{accountManagerId:managerChoice||null});const accountManager=managerOptions.find(x=>x.id===result.accountManagerId)??null;onSaved({...card,accountManager},'manager')}catch(e){setErr(e instanceof ApiError?e.message:'Não foi possível alterar o gerente.')}finally{setManagerBusy(false)}};
+  useEffect(()=>{if(!canWrite)return;let live=true;api<{items:Array<{id:string;name:string}>}>('GET','/api/contact-preferred-queue-options').then(x=>{if(live)setPreferredQueues(x.items)}).catch(e=>{if(live)setErr(e instanceof ApiError?e.message:'Filas indisponíveis.')});return()=>{live=false}},[canWrite,card.id]);
   const statusHist = useHistory<StatusHistoryItem>(`/api/contacts/${card.id}/status-history`, card.status, 'Histórico de status indisponível.');
   const firstContactHist = useHistory<FirstContactHistoryItem>(`/api/contacts/${card.id}/first-contact-history`, String(card.firstContact), 'Histórico de primeiro contato indisponível.');
   const consentHist = useHistory<{eventType:'granted'|'revoked';channel:string|null;occurredAt:string;actorName:string}>(`/api/contacts/${card.id}/marketing-consent/history`, JSON.stringify(card.marketingConsent), 'Histórico de consentimento indisponível.');
@@ -895,10 +1059,13 @@ function CardView({ card, me, inlineCompany, lists, flowRefreshKey, onSaved, onO
     setErr(null);
     setSaving(true);
     try {
-      const body: Record<string, unknown> = { fullName: f.fullName, phone: f.phone, email: f.email || null, emailType: f.emailType, birthDate: f.birthDate || null, status: f.status, origin: f.origin || null, relationship: f.relationship, category: f.category };
+      const body: Record<string, unknown> = { fullName: f.fullName, phone: f.phone, email: f.email || null, emailType: f.emailType, status: f.status, origin: f.origin || null, relationship: f.relationship, category: f.category };
+      if (f.preferredQueueId !== (card.preferredQueue?.id ?? '')) body.preferredQueueId = f.preferredQueueId || null;
+      for (const key of ['whatsapp','linkedin','facebook','instagram','telegram','tiktok'] as const) body[key] = f[key] || null;
       Object.assign(body,professional);
       if (f.status !== card.status) body.statusReason = f.statusReason;
       if (canSensitive) {
+        body.birthDate = f.birthDate || null;
         if (me.org.orgType === 'saude') {
           body.convenio = f.convenio || null;
           body.plano = f.plano || null;
@@ -940,9 +1107,9 @@ function CardView({ card, me, inlineCompany, lists, flowRefreshKey, onSaved, onO
             ) : (
               <div className="kv-f"><dt>CPF</dt><dd>{card.cpf ?? '—'}</dd></div>
             )}
-            <div className="kv-f"><dt>Data de nascimento</dt><dd>{card.birthDate ? new Date(`${card.birthDate}T00:00:00`).toLocaleDateString('pt-BR') : '—'}</dd></div>
-            <div className="kv-f"><dt>Gerente de contas</dt><dd>{card.accountManager?.name ?? '—'}</dd></div>
-            <div className="kv-f"><dt>Fila preferencial</dt><dd className="muted contact-unavailable-field" aria-disabled="true">Indisponível no MVP local. A compatibilidade entre fila preferencial e canal aguarda decisão.</dd></div>
+            <div className="kv-f"><dt>Data de nascimento</dt><dd>{card.sensitiveHidden ? <span className="muted">Restrita ao perfil com permissão sensível</span> : card.birthDate ? new Date(`${card.birthDate}T00:00:00`).toLocaleDateString('pt-BR') : '—'}</dd></div>
+            <div className="kv-f"><dt>Gerente de contas</dt><dd>{canEditManager?<><select aria-label="Gerente de contas" value={managerChoice} onChange={e=>setManagerChoice(e.target.value)}><option value="">Não atribuído</option>{managerOptions.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select>{managerChoice!==(card.accountManager?.id??'')&&<button type="button" className="ghost" disabled={managerBusy} onClick={()=>void saveManager()}>{managerBusy?'Salvando…':'Salvar gerente'}</button>}</>:card.accountManager?.name ?? '—'}</dd></div>
+            <div className="kv-f"><dt>Fila preferencial</dt><dd>{card.preferredQueue?.name ?? 'Fila padrão do canal'}</dd></div>
             <div className="kv-f kv-wide"><dt>Observações</dt><dd className="contact-observations">{card.sensitiveHidden ? <span className="muted">Restritas ao perfil com permissão sensível</span> : card.observations ?? '—'}</dd></div>
           </dl>
         </section>
@@ -991,13 +1158,17 @@ function CardView({ card, me, inlineCompany, lists, flowRefreshKey, onSaved, onO
         </section>
         <section id="s-pro" className="dsec" aria-labelledby="s-pro-t">
           <h3 id="s-pro-t" className="h-sec">Profissional</h3>
+          <ProfessionalTags contactId={card.id} me={me} />
           <dl className="kv">
             <div className="kv-f"><dt>Atividade profissional</dt><dd>{card.professional?.activity??'—'}</dd></div><div className="kv-f"><dt>Empresa</dt><dd>{card.professional?.companyName??'—'}{card.professional?.companyId&&<button type="button" className="ghost inline-action" onClick={()=>onOpenCompany(card.professional.companyId!)}>Ver card</button>}{!card.professional?.companyId && canWrite && lists && <button type="button" className="ghost inline-action" onClick={() => startEdit(true)}>Informar ou cadastrar empresa</button>}</dd></div><div className="kv-f"><dt>Cargo</dt><dd>{card.professional?.jobTitle??'—'}</dd></div><div className="kv-f"><dt>Celular corporativo</dt><dd>{card.professional?.workMobile??'—'}</dd></div><div className="kv-f"><dt>Telefone corporativo</dt><dd>{card.professional?.workPhone??'—'}</dd></div><div className="kv-f"><dt>E-mail corporativo</dt><dd>{card.professional?.workEmail??'—'}</dd></div>
           </dl>
         </section>
         <section id="s-red" className="dsec" aria-labelledby="s-red-t">
           <h3 id="s-red-t" className="h-sec">Redes sociais</h3>
-          {unavailable('Indisponível no MVP local: redes sociais e canais do contato ainda não são carregados nesta versão.')}
+          <p className="muted small">Links informados manualmente. Eles não confirmam que a conta ou o canal está ativo; o preenchimento automático e a validação de canal ainda não estão disponíveis.</p>
+          <dl className="kv">
+            {([['whatsapp','WhatsApp'],['linkedin','LinkedIn'],['facebook','Facebook'],['instagram','Instagram'],['telegram','Telegram'],['tiktok','TikTok']] as const).map(([key,label])=><div className="kv-f" key={key}><dt>{label}</dt><dd>{card.socialProfiles?.[key] ? <a href={card.socialProfiles[key]!} target="_blank" rel="noopener noreferrer">Abrir perfil</a> : '—'}</dd></div>)}
+          </dl>
         </section>
         <section id="s-flw" className="dsec" aria-labelledby="s-flw-t">
           <h3 id="s-flw-t" className="h-sec">Flows</h3>
@@ -1011,10 +1182,10 @@ function CardView({ card, me, inlineCompany, lists, flowRefreshKey, onSaved, onO
         </section>
         <section id="s-doc" className="dsec" aria-labelledby="s-doc-t">
           <h3 id="s-doc-t" className="h-sec">Documentos</h3>
-          {unavailable('Indisponível no MVP local: documentos do contato ainda não são carregados nesta versão.')}
+          <CrmDocuments ownerType="contact" ownerId={card.id} me={me} />
         </section>
         {footerSlot && createPortal(<footer className="contact-drawer-f">
-          <button type="button" className="danger" disabled title="Exclusão de contato não está disponível no MVP local.">Excluir contato</button>
+          <button type="button" className="danger" disabled title="Exclusão de contato ainda não está disponível nesta versão.">Excluir contato</button>
           <button type="button" className="ghost" onClick={onClose}>Cancelar</button>
           <button type="button" className="secondary-action" disabled={!canWrite || !lists} title={!canWrite ? 'Sem permissão para editar o contato.' : lists ? undefined : 'Indisponível até as listas de opções carregarem'} onClick={() => startEdit()}>Editar contato</button>
           <button type="button" className="primary" disabled>Salvar alterações</button>
@@ -1029,13 +1200,22 @@ function CardView({ card, me, inlineCompany, lists, flowRefreshKey, onSaved, onO
       <label>Telefone<input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} required /></label>
       <label>E-mail<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
       <label>Tipo de e-mail<select value={f.emailType} onChange={e=>setF({...f,emailType:e.target.value as Card['emailType']})}><option>Individual</option><option>Coletivo</option></select></label>
-      <label>Data de nascimento<input type="date" value={f.birthDate} onChange={e=>setF({...f,birthDate:e.target.value})} /></label>
+      {canSensitive ? <label>Data de nascimento<input type="date" value={f.birthDate} onChange={e=>setF({...f,birthDate:e.target.value})} /></label> : <p className="muted">Data de nascimento: restrita ao perfil com permissão sensível.</p>}
       <label>Gerente de contas<input value={card.accountManager?.name??'Não atribuído'} readOnly aria-readonly="true" /></label>
+      <label>Fila preferencial<select value={f.preferredQueueId} onChange={e=>setF({...f,preferredQueueId:e.target.value})}><option value="">Usar fila padrão do canal</option>{card.preferredQueue && !preferredQueues.some(q=>q.id===card.preferredQueue!.id) && <option value={card.preferredQueue.id}>{card.preferredQueue.name} · indisponível para alteração</option>}{preferredQueues.map(q=><option key={q.id} value={q.id}>{q.name}</option>)}</select></label>
       <label>Status<select value={f.status} onChange={e=>setF({...f,status:e.target.value})}>{optionChoices(lists.status,f.status).map(x=><option key={x.id} value={x.name}>{x.name}{!x.active?' · inativo':''}</option>)}</select></label>
       {f.status!==card.status&&<label>Motivo da mudança de status<input value={f.statusReason} onChange={e=>setF({...f,statusReason:e.target.value})} minLength={3} maxLength={240} required /></label>}
       <label>Origem<select value={f.origin} onChange={e=>setF({...f,origin:e.target.value})}><option value="">Não informada</option>{optionChoices(lists.origin,f.origin).map(x=><option key={x.id} value={x.name}>{x.name}{!x.active?' · inativa':''}</option>)}</select></label>
       <label>Relacionamento<select value={f.relationship} onChange={e=>setF({...f,relationship:e.target.value})}>{optionChoices(lists.relationship,f.relationship).map(x=><option key={x.id} value={x.name}>{x.name}{!x.active?' · inativo':''}</option>)}</select></label>
       <label>Categoria<select value={f.category} onChange={e=>setF({...f,category:e.target.value})}>{optionChoices(lists.category,f.category).map(x=><option key={x.id} value={x.name}>{x.name}{!x.active?' · inativa':''}</option>)}</select></label>
+      <fieldset className="contact-professional"><legend>Links sociais (informados manualmente)</legend><p className="muted small">Informar um link não confirma que o contato está ativo nesse canal. Confirme antes de usar para contato.</p>
+        <label>WhatsApp<input type="url" maxLength={254} value={f.whatsapp} onChange={e=>setF({...f,whatsapp:e.target.value})} placeholder="https://wa.me/..." /></label>
+        <label>LinkedIn<input type="url" maxLength={254} value={f.linkedin} onChange={e=>setF({...f,linkedin:e.target.value})} placeholder="https://www.linkedin.com/in/..." /></label>
+        <label>Facebook<input type="url" maxLength={254} value={f.facebook} onChange={e=>setF({...f,facebook:e.target.value})} placeholder="https://www.facebook.com/..." /></label>
+        <label>Instagram<input type="url" maxLength={254} value={f.instagram} onChange={e=>setF({...f,instagram:e.target.value})} placeholder="https://www.instagram.com/..." /></label>
+        <label>Telegram<input type="url" maxLength={254} value={f.telegram} onChange={e=>setF({...f,telegram:e.target.value})} placeholder="https://t.me/..." /></label>
+        <label>TikTok<input type="url" maxLength={254} value={f.tiktok} onChange={e=>setF({...f,tiktok:e.target.value})} placeholder="https://www.tiktok.com/@..." /></label>
+      </fieldset>
       <ProfessionalFields value={professional} initialCompanyName={card.professional?.companyName} focusCompany={focusCompany} canRead={can(me,'contact.read')} inlineCompany={inlineCompany} savingContact={saving} onChange={setProfessional} onBusy={setCompanyBusy} />
       {canSensitive && (
         <>
@@ -1051,7 +1231,7 @@ function CardView({ card, me, inlineCompany, lists, flowRefreshKey, onSaved, onO
       )}
       {err && <p className="error" role="alert">{err}</p>}
       {footerSlot && createPortal(<footer className="contact-drawer-f">
-        <button type="button" className="danger" disabled title="Exclusão de contato não está disponível no MVP local.">Excluir contato</button>
+        <button type="button" className="danger" disabled title="Exclusão de contato ainda não está disponível nesta versão.">Excluir contato</button>
         <button type="button" className="ghost" disabled={saving || companyBusy} onClick={cancelEdit}>Cancelar</button>
         <button type="button" className="secondary-action" disabled>Editando</button>
         <button type="submit" className="primary" form="contact-edit-form" disabled={saving || companyBusy}>Salvar alterações</button>

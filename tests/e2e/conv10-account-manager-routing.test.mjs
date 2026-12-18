@@ -1,8 +1,7 @@
 // CONV-10 (regra local): gerente de contas no roteamento da entrada simulada, pela API real.
 // Fonte da regra: docs/architecture/DECISIONS-DELEGATED-2026-12-08.md (BL-03/CONV-09/10) e
-// docs/product/recursos-e-configuracoes.md (CONV-10). Escopo desta fatia: somente gerente disponível e elegível
-// recebe a conversa; qualquer critério não cumprido segue a distribuição atual (CONV-08). Offline/pausado com
-// contingência (supervisor, fila, mensagem) continua fora: depende de BL-03.
+// docs/product/recursos-e-configuracoes.md (CONV-10). Gerente disponível e elegível recebe a conversa; gerente
+// ativo offline/pausado aguarda na fila compatível conforme BL-03. Outros casos não elegíveis seguem CONV-08.
 //
 // Independência: o teste cria duas organizações sintéticas com sufixo aleatório (tenant A e tenant B), usuários com
 // senha gerada nesta execução, canais, filas e grupos próprios. Não lê o seed principal nem SECRETS_DIR. Ao final,
@@ -23,12 +22,14 @@
 //     node --test --test-concurrency=1 tests/e2e/conv10-account-manager-routing.test.mjs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const BASE = process.env.BASE_URL ?? '';
 const testDbContainer = process.env.DOCTORSALE_TEST_DB_CONTAINER;
+const testApiContainer = process.env.DOCTORSALE_TEST_API_CONTAINER;
+const qaProject = process.env.DOCTORSALE_E2E_QA_PROJECT;
 const BACKEND_DIR = fileURLToPath(new URL('../../backend/', import.meta.url));
 const TAG = randomUUID().slice(0, 8);
 const SLUG_A = `conv10-a-${TAG}`;
@@ -42,15 +43,26 @@ function verifyDisposableEnvironment() {
   assert.match(baseUrl.port, /^\d+$/, 'BASE_URL precisa declarar a porta');
   assert.notEqual(baseUrl.port, '18080', 'a porta 18080 pertence ao Compose principal e não pode ser usada neste teste');
   assert.ok(testDbContainer, 'defina DOCTORSALE_TEST_DB_CONTAINER para um Postgres de teste descartável');
-  assert.match(testDbContainer, /^doctorsale-test-[a-z0-9-]+$/, 'o nome do container deve começar com doctorsale-test-');
+  if (!qaProject) assert.match(testDbContainer, /^doctorsale-test-[a-z0-9-]+$/, 'o nome do container deve começar com doctorsale-test-');
   const [container] = JSON.parse(execFileSync('docker', ['inspect', testDbContainer], { encoding: 'utf8' }));
   assert.equal(container.State?.Running, true, 'o Postgres de teste precisa estar em execução');
-  assert.equal(container.Config?.Labels?.['com.doctorsale.test'], 'true', 'o container precisa ter o rótulo com.doctorsale.test=true');
-  assert.ok(Object.hasOwn(container.HostConfig?.Tmpfs ?? {}, '/var/lib/postgresql/data'), 'os dados do Postgres precisam ficar em tmpfs');
-  const mounts = container.Mounts ?? [];
-  assert.equal(mounts.some((m) => m.Type === 'volume'), false, 'o Postgres de teste não pode usar volumes persistentes');
-  assert.equal(mounts.every((m) => m.Type === 'bind' && (m.Destination === '/run/secrets' || m.Destination.startsWith('/run/secrets/')) && m.RW === false), true,
-    'só são permitidos secrets em bind mount somente leitura');
+  if (qaProject) {
+    assert.match(qaProject, /^doctorsale-[a-z0-9-]+$/, 'projeto QA explícito inválido');
+    assert.equal(container.Config?.Labels?.['com.docker.compose.project'], qaProject, 'DB precisa pertencer exatamente ao projeto QA indicado');
+    assert.equal(container.Config?.Labels?.['com.docker.compose.service'], 'db', 'container QA precisa ser o serviço db');
+    assert.ok(testApiContainer, 'no projeto QA também indique o container api para hash sintético');
+    const [api] = JSON.parse(execFileSync('docker', ['inspect', testApiContainer], { encoding: 'utf8' }));
+    assert.equal(api.State?.Running, true, 'API QA precisa estar em execução');
+    assert.equal(api.Config?.Labels?.['com.docker.compose.project'], qaProject, 'API precisa pertencer exatamente ao mesmo projeto QA');
+    assert.equal(api.Config?.Labels?.['com.docker.compose.service'], 'api', 'container API QA inválido');
+  } else {
+    assert.equal(container.Config?.Labels?.['com.doctorsale.test'], 'true', 'o container precisa ter o rótulo com.doctorsale.test=true');
+    assert.ok(Object.hasOwn(container.HostConfig?.Tmpfs ?? {}, '/var/lib/postgresql/data'), 'os dados do Postgres precisam ficar em tmpfs');
+    const mounts = container.Mounts ?? [];
+    assert.equal(mounts.some((m) => m.Type === 'volume'), false, 'o Postgres de teste não pode usar volumes persistentes');
+    assert.equal(mounts.every((m) => m.Type === 'bind' && (m.Destination === '/run/secrets' || m.Destination.startsWith('/run/secrets/')) && m.RW === false), true,
+      'só são permitidos secrets em bind mount somente leitura');
+  }
 }
 verifyDisposableEnvironment();
 
@@ -59,12 +71,44 @@ function psql(sql) {
   return execFileSync('docker', ['exec', '-i', testDbContainer, 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'doctorsale', '-tAc', sql],
     { encoding: 'utf8' }).trim();
 }
+function holdRevocation(sql) {
+  const child = spawn('docker', ['exec', '-i', testDbContainer, 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'doctorsale', '-At']);
+  let output = '';
+  let error = '';
+  const ready = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('revogação sintética não confirmou o lock')), 5000);
+    child.stdout.on('data', (chunk) => {
+      output += chunk.toString();
+      if (output.includes('REVOCATION_LOCK_HELD')) { clearTimeout(timer); resolve(); }
+    });
+    child.stderr.on('data', (chunk) => { error += chunk.toString(); });
+    child.on('error', reject);
+  });
+  const done = new Promise((resolve, reject) => child.on('close', (code) => {
+    if (code === 0) resolve();
+    else reject(new Error(`revogação sintética falhou (${code}): ${error.slice(0, 300)}`));
+  }));
+  child.stdin.write(`BEGIN; ${sql}; SELECT 'REVOCATION_LOCK_HELD';\n`);
+  let released = false;
+  return { ready, done, release: () => { if (!released) { released = true; child.stdin.end('COMMIT;\n'); } } };
+}
+async function waitForAuthorizationLockWait() {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    const waiting = psql(`SELECT count(*) FROM pg_stat_activity
+      WHERE wait_event_type='Lock' AND query ILIKE '%pg_advisory_xact_lock_shared%'
+        AND query ILIKE '%doctorsale:access-users:%'`);
+    if (Number(waiting) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error('requisição da API não aguardou o lock compartilhado de autorização');
+}
 const lit = (v) => `'${String(v).replace(/'/g, "''")}'`;
 
 // Identidades sintéticas desta execução.
 const ids = {
   orgA: randomUUID(), orgB: randomUUID(),
-  chA: randomUUID(), chB: randomUUID(), entrada: randomUUID(), restrita: randomUUID(),
+  chA: randomUUID(), chB: randomUUID(), entrada: randomUUID(), preferencial: randomUUID(), restrita: randomUUID(),
   master: randomUUID(), agenteA: randomUUID(), agenteB: randomUUID(), semFila: randomUUID(), outro: randomUUID(),
   groupA: randomUUID(),
 };
@@ -78,6 +122,8 @@ const EMAIL = {
 
 // Hash de senha produzido pelo próprio código do backend (mesmo algoritmo do login).
 function hashPassword(pw) {
+  if (testApiContainer) return execFileSync('docker', ['exec', '-e', `CONV10_PW=${pw}`, testApiContainer, 'node', '--input-type=module', '-e',
+    "import('./dist/security.js').then((m) => m.hashPassword(process.env.CONV10_PW)).then((h) => process.stdout.write(h))"], { encoding: 'utf8' });
   return execFileSync('node', ['--import', 'tsx', '-e',
     "import('./src/security.ts').then((m) => m.hashPassword(process.env.CONV10_PW)).then((h) => process.stdout.write(h))"],
   { cwd: BACKEND_DIR, env: { ...process.env, CONV10_PW: pw }, encoding: 'utf8' });
@@ -122,6 +168,7 @@ function provision() {
       (${lit(ids.chB)}, ${lit(ids.orgA)}, 'Canal sintético B', 'simulado');
     INSERT INTO public.queues (id, organization_id, channel_id, name, kind) VALUES
       (${lit(ids.entrada)}, ${lit(ids.orgA)}, ${lit(ids.chA)}, 'Entrada', 'entrada'),
+      (${lit(ids.preferencial)}, ${lit(ids.orgA)}, ${lit(ids.chA)}, 'Preferencial', 'entrada'),
       (${lit(ids.restrita)}, ${lit(ids.orgA)}, ${lit(ids.chB)}, 'Retorno Restrito', 'restrita');
     INSERT INTO public.users (id, organization_id, email_norm, full_name, role, password_hash, profile_id) VALUES
       (${lit(ids.master)}, ${lit(ids.orgA)}, ${lit(EMAIL.master)}, 'Gerente sintético', 'master', ${hash}, ${profile(ids.orgA, 'Master')}),
@@ -137,6 +184,7 @@ function provision() {
       (${lit(ids.orgA)}, ${lit(ids.semFila)}, ${lit(ids.chA)});
     INSERT INTO public.user_queues (organization_id, user_id, queue_id) VALUES
       (${lit(ids.orgA)}, ${lit(ids.master)}, ${lit(ids.entrada)}),
+      (${lit(ids.orgA)}, ${lit(ids.master)}, ${lit(ids.preferencial)}),
       (${lit(ids.orgA)}, ${lit(ids.master)}, ${lit(ids.restrita)}),
       (${lit(ids.orgA)}, ${lit(ids.agenteA)}, ${lit(ids.entrada)}),
       (${lit(ids.orgA)}, ${lit(ids.agenteB)}, ${lit(ids.restrita)});
@@ -224,9 +272,10 @@ const distributionAuditOf = (convId) => psql(`SELECT coalesce(detail->>'distribu
 
 let cookies = {};
 
-async function createContact(cookie, name, accountManagerId) {
+async function createContact(cookie, name, accountManagerId, preferredQueueId) {
   const body = { fullName: name, phone: `00977${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}` };
   if (accountManagerId) body.accountManagerId = accountManagerId;
+  if (preferredQueueId) body.preferredQueueId = preferredQueueId;
   const r = await call('POST', '/api/contacts', { cookie, body });
   return { status: r.status, id: r.data?.id ?? r.data?.contact?.id ?? null, raw: r.raw };
 }
@@ -276,6 +325,89 @@ test('CONV-10 · gerente elegível e disponível recebe a conversa', async () =>
   assert.equal(distributionAuditOf(entry.conversationId), 'account_manager');
 });
 
+test('CONV-09 · fila preferencial compatível é salva e conserva conversa sem agentes elegíveis', async () => {
+  setAvailability(ids.master, 'offline');
+  const contact = await createContact(cookies.master, `Contato sintético ${randomUUID().slice(0, 8)}`, null, ids.preferencial);
+  assert.equal(contact.status, 201, `fila preferencial válida deve ser aceita (${contact.raw.slice(0, 160)})`);
+  const card = await call('GET', `/api/contacts/${contact.id}`, { cookie: cookies.master });
+  assert.equal(card.data?.preferredQueue?.id, ids.preferencial);
+  const entry = await enter(cookies.master, ids.entrada, contact.id);
+  assert.equal(entry.distributed, false);
+  assert.equal(assignedOf(entry.conversationId), '|fila');
+  assert.equal(psql(`SELECT queue_id::text FROM public.conversations WHERE id=${lit(entry.conversationId)}`), ids.preferencial);
+  setAvailability(ids.master, 'available');
+});
+
+test('CONV-09 · fila fora do escopo não aparece no catálogo nem pode ser atribuída por API', async () => {
+  const options = await call('GET', '/api/contact-preferred-queue-options', { cookie: cookies.agenteA });
+  assert.equal(options.status, 200);
+  assert.equal(options.data.items.some((q) => q.id === ids.preferencial), false);
+  const contact = await createContact(cookies.agenteA, `Contato sintético ${randomUUID().slice(0, 8)}`, null, ids.preferencial);
+  assert.equal(contact.status, 404, `fila sem escopo deve parecer inexistente (${contact.raw.slice(0, 160)})`);
+});
+
+test('CONV-09 · revogação direta de fila serializa com cadastro de fila preferencial', async () => {
+  psql(`INSERT INTO public.user_queues (organization_id,user_id,queue_id)
+        VALUES (${lit(ids.orgA)},${lit(ids.agenteA)},${lit(ids.preferencial)}) ON CONFLICT DO NOTHING`);
+  const name = `Corrida direta sintética ${randomUUID()}`;
+  const revocation = holdRevocation(`SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || ${lit(ids.orgA)}::text, 0)); DELETE FROM public.user_queues WHERE user_id=${lit(ids.agenteA)} AND queue_id=${lit(ids.preferencial)}`);
+  try {
+    await revocation.ready;
+    const request = createContact(cookies.agenteA, name, null, ids.preferencial);
+    await waitForAuthorizationLockWait();
+    revocation.release();
+    const response = await request;
+    await revocation.done;
+    assert.equal(response.status, 404, `fila revogada durante a requisição deve ser recusada (${response.raw.slice(0, 160)})`);
+    assert.equal(psql(`SELECT count(*) FROM public.contacts WHERE organization_id=${lit(ids.orgA)} AND full_name=${lit(name)}`), '0');
+  } finally {
+    revocation.release();
+    await revocation.done.catch(() => undefined);
+  }
+});
+
+test('CONV-09 · revogação por grupo serializa com cadastro de fila preferencial', async () => {
+  psql(`INSERT INTO public.group_queues (organization_id,group_id,queue_id)
+        VALUES (${lit(ids.orgA)},${lit(ids.groupA)},${lit(ids.preferencial)}) ON CONFLICT DO NOTHING`);
+  const name = `Corrida grupo sintética ${randomUUID()}`;
+  const revocation = holdRevocation(`SELECT pg_advisory_xact_lock(hashtextextended('doctorsale:access-users:' || ${lit(ids.orgA)}::text, 0)); SELECT id FROM public.access_groups WHERE id=${lit(ids.groupA)} FOR UPDATE; DELETE FROM public.group_queues WHERE group_id=${lit(ids.groupA)} AND queue_id=${lit(ids.preferencial)}`);
+  try {
+    await revocation.ready;
+    const request = createContact(cookies.agenteA, name, null, ids.preferencial);
+    await waitForAuthorizationLockWait();
+    revocation.release();
+    const response = await request;
+    await revocation.done;
+    assert.equal(response.status, 404, `fila removida do grupo durante a requisição deve ser recusada (${response.raw.slice(0, 160)})`);
+    assert.equal(psql(`SELECT count(*) FROM public.contacts WHERE organization_id=${lit(ids.orgA)} AND full_name=${lit(name)}`), '0');
+  } finally {
+    revocation.release();
+    await revocation.done.catch(() => undefined);
+  }
+});
+
+test('CONV-10 · gerente de conta offline deixa atendimento aguardando na fila padrão', async () => {
+  setAvailability(ids.master, 'offline');
+  const contact = await createContact(cookies.master, `Contato sintético ${randomUUID().slice(0, 8)}`, ids.master);
+  assert.equal(contact.status, 201);
+  const entry = await enter(cookies.master, ids.entrada, contact.id);
+  assert.equal(entry.distributed, false);
+  assert.equal(assignedOf(entry.conversationId), '|fila');
+  assert.equal(psql(`SELECT queue_id::text FROM public.conversations WHERE id=${lit(entry.conversationId)}`), ids.entrada);
+  setAvailability(ids.master, 'available');
+});
+
+test('CONV-10 · gerente de conta em pausa deixa atendimento aguardando na fila padrão', async () => {
+  setAvailability(ids.master, 'paused');
+  const contact = await createContact(cookies.master, `Contato sintético ${randomUUID().slice(0, 8)}`, ids.master);
+  assert.equal(contact.status, 201);
+  const entry = await enter(cookies.master, ids.entrada, contact.id);
+  assert.equal(entry.distributed, false);
+  assert.equal(assignedOf(entry.conversationId), '|fila');
+  assert.equal(psql(`SELECT queue_id::text FROM public.conversations WHERE id=${lit(entry.conversationId)}`), ids.entrada);
+  setAvailability(ids.master, 'available');
+});
+
 test('CONV-10 · sem gerente configurado, usa exatamente a distribuição atual', async () => {
   setAvailability(ids.master, 'available');
   const expected = currentDistributionOracle();
@@ -288,8 +420,6 @@ test('CONV-10 · sem gerente configurado, usa exatamente a distribuição atual'
 });
 
 const CASES = [
-  ['gerente offline', 'master', (id) => setAvailability(id, 'offline')],
-  ['gerente em pausa', 'master', (id) => setAvailability(id, 'paused')],
   ['gerente sem acesso ao canal e à fila (fora do grupo, sem vínculo ao canal A)', 'agenteB', (id) => setAvailability(id, 'available')],
   ['gerente sem grupo de distribuição habilitado', 'semFila', (id) => setAvailability(id, 'available')],
 ];

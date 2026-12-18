@@ -1,17 +1,26 @@
 // EML-14: alertar sobre possíveis cadastros duplicados sem mesclar automaticamente.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {call,login,EMAIL,ORG_A,ORG_B,syntheticPhone,syntheticCpf} from './helpers.mjs';
+import {randomBytes} from 'node:crypto';
+import {call,login,EMAIL,ORG_A,ORG_B,syntheticPhone} from './helpers.mjs';
+
+function uniqueInvalidCpf() {
+ const base=`9${Array.from(randomBytes(8),b=>String(b%10)).join('')}`;
+ const digit=(value,firstWeight)=>{const sum=[...value].reduce((total,n,index)=>total+Number(n)*(firstWeight-index),0);const mod=(sum*10)%11;return String(mod===10?0:mod);};
+ const first=digit(base,10),second=digit(base+first,11);
+ return `${base}${(Number(first)+1)%10}${second}`; // Checksum deliberadamente inválido, sequência aleatória e sem prefixos de fixture.
+}
 
 test('similaridade compara nome, e-mail, celular e CPF, pede confirmação e respeita tenant',async()=>{
  const master=await login(ORG_A,EMAIL.master),other=await login(ORG_B,EMAIL.qaMaster);
- const phone=syntheticPhone(),cpf=syntheticCpf(),suffix=phone.slice(-5);
- const email=`mariana.q${suffix}@example.test`,name=`Mariana Ribeiro ${suffix}`;
- const saved=await call('POST','/api/contacts',{cookie:master.cookie,body:{fullName:name,phone,email,cpf}});assert.equal(saved.status,201);
+ const phone=syntheticPhone(),cpf=uniqueInvalidCpf(),suffix=randomBytes(16).toString('hex');
+ // Nome sem tokens estáticos compartilhados reduz colisões fuzzy com cadastros residuais do banco QA persistente.
+ const email=`qa.sim.${suffix}@example.test`,name=`QA${suffix}`;
+ const saved=await call('POST','/api/contacts',{cookie:master.cookie,body:{fullName:name,phone,email,cpf}});assert.equal(saved.status,201,JSON.stringify(saved.data));
  const nearbyPhone=`${phone.slice(0,-1)}${phone.endsWith('9')?'8':'9'}`;
  const nearbyCpf=`${cpf.slice(0,-1)}${cpf.endsWith('9')?'8':'9'}`;
- const nearbyEmail=`mariana.r${suffix}@example.test`;
- const nearbyName=name.replace('Ribeiro','Ribeira');
+ const nearbyEmail=`qa.simi.${suffix}@example.test`;
+ const nearbyName=`${name.slice(0,-1)}${name.endsWith('a')?'b':'a'}`;
  const body={fullName:nearbyName,phone:nearbyPhone,email:nearbyEmail,cpf:nearbyCpf,emailType:'Individual'};
  const preview=await call('POST','/api/contacts/similar',{cookie:master.cookie,body});assert.equal(preview.status,200);
  assert.equal(preview.data.items.length,1);
@@ -21,7 +30,7 @@ test('similaridade compara nome, e-mail, celular e CPF, pede confirmação e res
  const blocked=await call('POST','/api/contacts',{cookie:master.cookie,body});assert.equal(blocked.status,409);assert.equal(blocked.data.error.code,'similar_contact');
  const confirmed=await call('POST','/api/contacts',{cookie:master.cookie,body:{...body,confirmSimilar:true}});assert.equal(confirmed.status,201);
  const isolated=await call('POST','/api/contacts/similar',{cookie:other.cookie,body});assert.equal(isolated.status,200);assert.equal(isolated.data.items.length,0);
- const concurrentName=`Contato Concorrência Similar ${suffix}`;
+ const concurrentName=`CONCURRENT${randomBytes(16).toString('hex')}`;
  const concurrentBody=(n)=>({fullName:concurrentName,phone:syntheticPhone()});
  const simultaneous=await Promise.all([
   call('POST','/api/contacts',{cookie:master.cookie,body:concurrentBody(1)}),
@@ -32,7 +41,7 @@ test('similaridade compara nome, e-mail, celular e CPF, pede confirmação e res
 });
 
 test('entrada simulada pede confirmação ou vínculo ao detectar nome semelhante',async()=>{
- const master=await login(ORG_A,EMAIL.master),name=`Contato Correspondente ${syntheticPhone().slice(-5)}`;
+ const master=await login(ORG_A,EMAIL.master),name=`INBOUND${randomBytes(16).toString('hex')}`;
  const candidate=await call('POST','/api/contacts',{cookie:master.cookie,body:{fullName:name,phone:syntheticPhone()}});assert.equal(candidate.status,201);
  const queueId=master.me.scope.queues[0].id,newPhone=syntheticPhone();
  const inboundBody={queueId,body:'Mensagem sintética para checagem EML-14.',newContact:{fullName:name,phone:newPhone}};

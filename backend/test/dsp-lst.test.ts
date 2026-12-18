@@ -1,4 +1,4 @@
-import { randomUUID, randomBytes } from 'node:crypto';
+import { createHash, randomUUID, randomBytes } from 'node:crypto';
 /**
  * Testes focais LST/DSP (fatia local, sem provedor). Dados sintéticos apenas.
  * Requer DATABASE_APP_URL (papel doctorsale_app: RLS e grants ativos, usado pela aplicação) e DATABASE_URL
@@ -13,10 +13,11 @@ import type { AppConfig } from '../src/config.js';
 import { latestMigrationVersion } from '../src/migrations.js';
 import { hashPassword } from '../src/security.js';
 import { realSendBlockers, PROOF } from '../src/dsp-lst.js';
+import { enableImplementationPermissions } from './implementation-permission-gates.js';
 
 const PASSWORD = `senha-${randomBytes(12).toString('hex')}`;
 const cfg: AppConfig = {
-  env: 'development', port: 3000, publicOrigin: 'http://127.0.0.1:18090',
+  env: 'development', deploymentMode: 'evaluation', port: 3000, publicOrigin: 'http://127.0.0.1:18090',
   cookieSecure: false, sessionTtlHours: 8, simulatedChannel: false,
   loginThrottleKey: Buffer.alloc(32, 7),
   db: { host: 'db', port: 5432, database: 'doctorsale', user: 'postgres', password: 'qa-only' },
@@ -25,6 +26,7 @@ const cfg: AppConfig = {
 interface Actor { cookie: string; userId: string }
 
 describe('LST/DSP · autorização, tenant, transições e simulação sem envio', () => {
+  let restoreImplementationPermissions = () => {};
   let app: FastifyInstance;
   let pool: pg.Pool;
   let admin: pg.Pool;
@@ -69,10 +71,10 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
     return (await admin.query('SELECT id FROM access_profiles WHERE organization_id = $1 AND name = $2', [orgId, name])).rows[0].id;
   }
 
-  async function customProfile(orgId: string, name: string, perms: string[]): Promise<string> {
+  async function customProfile(orgId: string, name: string, perms: string[], contactView = 'none'): Promise<string> {
     const r = await admin.query(
-      `INSERT INTO access_profiles(organization_id, name, conversation_view) VALUES($1, $2, 'none') RETURNING id`,
-      [orgId, name],
+      `INSERT INTO access_profiles(organization_id, name, conversation_view, contact_view) VALUES($1, $2, 'none', $3) RETURNING id`,
+      [orgId, name, contactView],
     );
     for (const perm of perms) {
       await admin.query('INSERT INTO access_profile_permissions(organization_id, profile_id, permission) VALUES($1, $2, $3)', [orgId, r.rows[0].id, perm]);
@@ -86,7 +88,9 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
 
   async function createProduct(actor: Actor, name: string, valueCents: number): Promise<string> {
     const cat = await api(actor, 'POST', '/api/products/categories', { name: `Categoria ${name}`, description: 'sintética' });
+    assert.equal(cat.statusCode, 201, `criação da categoria de ${name}: ${cat.body}`);
     const fam = await api(actor, 'POST', '/api/products/families', { categoryId: cat.json().id, name: `Família ${name}`, description: 'sintética' });
+    assert.equal(fam.statusCode, 201, `criação da família de ${name}: ${fam.body}`);
     const res = await api(actor, 'POST', '/api/products', {
       type: 'service', categoryId: cat.json().id, familyId: fam.json().id, name, sku: `SVC${randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`, defaultValueCents: valueCents, capacityUnits: 10,
     });
@@ -122,6 +126,9 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
   }
 
   before(async () => {
+    restoreImplementationPermissions = enableImplementationPermissions(
+      'lst.edit', 'dsp.pause', 'dsp.end', 'dsp.report', 'dsp.approve_volume', 'dsp.recipients.view',
+    );
     if (!process.env.DATABASE_URL || !process.env.DATABASE_APP_URL) {
       throw new Error('DATABASE_URL e DATABASE_APP_URL devem estar definidas');
     }
@@ -134,6 +141,13 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
     orgB = await makeOrg(`lst-b-${stamp}`);
     const masterProfileA = await profileId(orgA, 'Master');
     const masterProfileB = await profileId(orgB, 'Master');
+    for (const profileId of [masterProfileA, masterProfileB]) {
+      await admin.query(
+        `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
+         VALUES($1, $2, 'lst.edit') ON CONFLICT DO NOTHING`,
+        [profileId === masterProfileA ? orgA : orgB, profileId],
+      );
+    }
     const viewerProfile = await customProfile(orgA, 'Consulta DSP', ['lst.view', 'dsp.view', 'contact.read']);
     const agenteProfile = await profileId(orgA, 'Agente');
 
@@ -169,6 +183,7 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
     if (app) await app.close();
     if (pool) await pool.end();
     if (admin) await admin.end();
+    restoreImplementationPermissions();
   });
 
   describe('autorização', () => {
@@ -190,13 +205,13 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       assert.equal((await api(viewerA, 'GET', `/api/dsp/campaigns/${crypto.randomUUID()}/recipients`)).statusCode, 403);
     });
 
-    it('Master recebe as permissões LST/DSP no perfil padrão', async () => {
+    it('fixture Master recebe as permissões de implementação somente para esta suíte', async () => {
       const n = await countRows(
         `SELECT count(*)::int AS n FROM access_profile_permissions ap JOIN access_profiles p ON p.id = ap.profile_id
           WHERE p.organization_id = $1 AND p.is_master AND (ap.permission LIKE 'lst.%' OR ap.permission LIKE 'dsp.%')`,
         [orgA],
       );
-      assert.equal(n, 11);
+      assert.equal(n, 12);
     });
   });
 
@@ -386,19 +401,52 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       assert.deepEqual(res.json().error.details.missing.sort(), ['channel', 'items', 'title', 'validUntil']);
     });
 
-    it('publica com snapshot privado; nenhum token é devolvido e só o hash fica guardado', async () => {
+    it('publica com snapshot privado; link só fica disponível após emissão explícita', async () => {
       const res = await api(masterA, 'POST', `/api/lst/lists/${listId}/publish`);
       assert.equal(res.statusCode, 201, res.body);
       assert.equal(res.json().list.status, 'published');
       const publication = res.json().publication;
       assert.equal('publicToken' in publication, false, 'publicToken não pode ser devolvido sem rota pública');
-      assert.match(publication.note, /Snapshot local privado/);
-      assert.match(publication.note, /Não há página pública/);
+      assert.match(publication.note, /Snapshot imutável registrado/);
       const snap = (await admin.query('SELECT payload::text AS payload, public_token_hash FROM lst_list_snapshots WHERE list_id = $1', [listId])).rows[0];
       assert.ok(snap);
       assert.match(snap.public_token_hash, /^[0-9a-f]{64}$/);
       assert.ok(!res.body.includes(snap.public_token_hash), 'o hash não pode aparecer na resposta');
       assert.ok(!snap.payload.includes('Lista publicável'), 'nome interno não pode estar no snapshot público');
+    });
+
+    it('emite token de uso único e entrega somente o snapshot público sem sessão', async () => {
+      assert.equal((await api(viewerA, 'POST', `/api/lst/lists/${listId}/public-link`)).statusCode, 403);
+      const issued = await api(masterA, 'POST', `/api/lst/lists/${listId}/public-link`);
+      assert.equal(issued.statusCode, 201, issued.body);
+      const token = issued.json().publicToken;
+      assert.match(token, /^[A-Za-z0-9_-]{43}$/);
+      assert.equal(issued.headers['cache-control'], 'no-store');
+      const saved = (await admin.query('SELECT token_hash FROM lst_list_public_links WHERE list_id = $1 AND revoked_at IS NULL', [listId])).rows[0];
+      assert.equal(saved.token_hash, createHash('sha256').update(token).digest('hex'));
+      assert.ok(!JSON.stringify(saved).includes(token), 'token bruto não pode persistir');
+
+      const missing = await app.inject({ method: 'GET', url: '/api/public/lst/offer' });
+      assert.equal(missing.statusCode, 404);
+      assert.equal(missing.headers['cache-control'], 'no-store, private');
+      const valid = await app.inject({ method: 'GET', url: '/api/public/lst/offer', headers: { authorization: `Bearer ${token}`, cookie: 'ds_session=ignored' } });
+      assert.equal(valid.statusCode, 200, valid.body);
+      assert.equal(valid.headers['referrer-policy'], 'no-referrer');
+      assert.equal(valid.headers['x-robots-tag'], 'noindex, nofollow');
+      const publicBody = valid.json().offer;
+      assert.equal(publicBody.title, 'Oferta sintética');
+      assert.equal(publicBody.items[0].name, 'Serviço sintético A');
+      for (const forbidden of ['id', 'organizationId', 'listId', 'audience', 'contacts', 'name']) assert.equal(forbidden in publicBody, false);
+    });
+
+    it('reemitir revoga o token anterior e a consulta pública não revela estado do token', async () => {
+      const first = await api(masterA, 'POST', `/api/lst/lists/${listId}/public-link`);
+      const second = await api(masterA, 'POST', `/api/lst/lists/${listId}/public-link`);
+      const oldRead = await app.inject({ method: 'GET', url: '/api/public/lst/offer', headers: { authorization: `Bearer ${first.json().publicToken}` } });
+      const newRead = await app.inject({ method: 'GET', url: '/api/public/lst/offer', headers: { authorization: `Bearer ${second.json().publicToken}` } });
+      assert.equal(oldRead.statusCode, 404);
+      assert.equal(newRead.statusCode, 200);
+      assert.equal((await countRows('SELECT count(*)::int AS n FROM lst_list_public_links WHERE list_id = $1 AND revoked_at IS NULL', [listId])), 1);
     });
 
     it('segunda publicação e edição de lista publicada respondem 409', async () => {
@@ -444,6 +492,8 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       const created = await api(masterA, 'POST', '/api/lst/lists', await fullListPayload('Lista transição', [productA]));
       const id = created.json().id;
       assert.equal((await api(masterA, 'POST', `/api/lst/lists/${id}/publish`)).statusCode, 201);
+      const publicToken = (await api(masterA, 'POST', `/api/lst/lists/${id}/public-link`)).json().publicToken;
+      assert.equal((await app.inject({ method: 'GET', url: '/api/public/lst/offer', headers: { authorization: `Bearer ${publicToken}` } })).statusCode, 200);
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
@@ -463,6 +513,7 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
         c2.release();
       }
       assert.equal((await api(masterA, 'GET', `/api/lst/lists/${id}`)).json().status, 'ended');
+      assert.equal((await app.inject({ method: 'GET', url: '/api/public/lst/offer', headers: { authorization: `Bearer ${publicToken}` } })).statusCode, 404);
     });
 
     it('duplicar cria rascunho com itens copiados e preserva a original', async () => {
@@ -534,7 +585,54 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
 
     it('prévia exige lst.view e contact.read (perfil sem lst.view recebe 403)', async () => {
       assert.equal((await api(viewerA, 'GET', `/api/lst/lists/${listId}/audience`)).statusCode, 200);
+      assert.equal((await api(viewerA, 'GET', `/api/lst/lists/${listId}/audience`)).json().matched, 0, 'contact_view=none não revela contagens do tenant');
       assert.equal((await api(agenteA, 'GET', `/api/lst/lists/${listId}/audience`)).statusCode, 403);
+    });
+
+    it('prévia e simulação limitam o público aos contatos visíveis ao gestor', async () => {
+      const stamp = `${Date.now().toString(36)}scope`;
+      const slug = `lst-${stamp}`;
+      const scopeOrg = await makeOrg(slug);
+      const scopeMasterProfile = await profileId(scopeOrg, 'Master');
+      await admin.query(
+        `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
+         VALUES($1, $2, 'lst.edit') ON CONFLICT DO NOTHING`, [scopeOrg, scopeMasterProfile],
+      );
+      const scopeMasterEmail = `master-${stamp}@test.local`;
+      const scopeMasterId = await makeUser(scopeOrg, scopeMasterProfile, 'master', scopeMasterEmail);
+      const scopeMaster: Actor = { cookie: await login(slug, scopeMasterEmail), userId: scopeMasterId };
+      const managerProfile = await customProfile(scopeOrg, `Gestor de escopo ${stamp}`, ['lst.view', 'contact.read', 'dsp.launch'], 'mine');
+      const managerEmail = `gestor-${stamp}@test.local`;
+      const managerId = await makeUser(scopeOrg, managerProfile, 'consulta', managerEmail);
+      const scopedManager: Actor = { cookie: await login(slug, managerEmail), userId: managerId };
+      const scopedProductId = await createProduct(scopeMaster, `Serviço de escopo ${stamp}`, 12000);
+      const visibleContactId = await createContact(scopeMaster, 'Alvo visível sintético', '41977778888', 'alvo.visivel@example.test');
+      const hiddenContactId = await createContact(scopeMaster, 'Alvo externo sintético', '51988889999', 'alvo.externo@example.test');
+      await admin.query('UPDATE contacts SET account_manager_id = $2 WHERE organization_id = $1 AND id = $3', [scopeOrg, managerId, visibleContactId]);
+      await admin.query('UPDATE contacts SET account_manager_id = $2 WHERE organization_id = $1 AND id = $3', [scopeOrg, scopeMasterId, hiddenContactId]);
+      await grantConsent(scopeMaster, visibleContactId);
+      await grantConsent(scopeMaster, hiddenContactId);
+
+      const created = await api(scopeMaster, 'POST', '/api/lst/lists', await fullListPayload('Lista com escopo sintético', [scopedProductId], { audience: { statuses: ['Ativo'] } }));
+      assert.equal(created.statusCode, 201, created.body);
+      const scopedListId = created.json().id as string;
+      assert.equal((await api(scopeMaster, 'POST', `/api/lst/lists/${scopedListId}/publish`)).statusCode, 201);
+
+      const preview = await api(scopedManager, 'GET', `/api/lst/lists/${scopedListId}/audience`);
+      assert.equal(preview.statusCode, 200, preview.body);
+      assert.equal(preview.json().matched, 1);
+      assert.equal(preview.json().localCandidates, 1);
+      assert.doesNotMatch(preview.body, /Alvo visível sintético|Alvo externo sintético|41977778888|51988889999/);
+
+      const campaign = await api(scopeMaster, 'POST', '/api/dsp/campaigns', { listId: scopedListId, channel: 'whatsapp', name: 'Simulação com escopo sintético' });
+      assert.equal(campaign.statusCode, 201, campaign.body);
+      const campaignId = campaign.json().id as string;
+      const simulated = await api(scopedManager, 'POST', `/api/dsp/campaigns/${campaignId}/simulate`, { confirmNotSent: true });
+      assert.equal(simulated.statusCode, 200, simulated.body);
+      assert.equal(simulated.json().audienceSize, 1);
+      const candidateIds = (await admin.query('SELECT contact_id FROM dsp_campaign_candidates WHERE organization_id=$1 AND campaign_id=$2', [scopeOrg, campaignId])).rows.map((row) => row.contact_id);
+      assert.deepEqual(candidateIds, [visibleContactId]);
+      assert.ok(!candidateIds.includes(hiddenContactId));
     });
 
     it('bloqueios de envio real são constantes documentadas', () => {
@@ -543,6 +641,31 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
         'aprovacao_volume_nao_configurada', 'envio_externo_nao_configurado',
       ]);
       assert.equal(PROOF.localCandidateRule, 'local_only');
+    });
+  });
+
+  describe('CTT-27 · contatos manuais em rascunho de lista', () => {
+    it('complementa filtros sem contornar consentimento, status ativo ou imutabilidade após publicar', async () => {
+      const listRes=await api(masterA,'POST','/api/lst/lists',await fullListPayload('Lista manual sintética',[productA],{audience:{statuses:['Perdido']}}));
+      assert.equal(listRes.statusCode,201,listRes.body);const listId=listRes.json().id;
+      assert.equal((await api(masterA,'GET',`/api/lst/lists/${listId}/audience`)).json().matched,0);
+      const add=await api(masterA,'POST','/api/contacts/bulk',{contactIds:[consentedActiveContact,noConsentContact,consentedInactiveContact],action:'add_to_list',listId});
+      assert.equal(add.statusCode,200,add.body);assert.equal(add.json().count,3);
+      const list=await api(masterA,'GET',`/api/lst/lists/${listId}`);assert.equal(list.json().revision,2);
+      const audience=(await api(masterA,'GET',`/api/lst/lists/${listId}/audience`)).json();
+      assert.equal(audience.matched,3);assert.equal(audience.localCandidates,1);
+      assert.equal(audience.excluded.withoutPromotionalConsent,1);assert.equal(audience.excluded.inactiveOrLostStatus,1);
+      for(const forbidden of [consentedActiveContact,noConsentContact,consentedInactiveContact,'Alfa Teste','Bravo Teste','Charlie Teste','11911112222'])assert.ok(!JSON.stringify(audience).includes(forbidden));
+      const crossTenant=await api(masterB,'POST','/api/contacts/bulk',{contactIds:[consentedActiveContact],action:'add_to_list',listId});
+      assert.equal(crossTenant.statusCode,404);
+      const remove=await api(masterA,'POST','/api/contacts/bulk',{contactIds:[noConsentContact],action:'remove_from_list',listId});
+      assert.equal(remove.statusCode,200,remove.body);assert.equal(remove.json().count,1);
+      assert.equal((await api(masterA,'GET',`/api/lst/lists/${listId}`)).json().revision,3);
+      assert.equal((await api(masterA,'POST',`/api/lst/lists/${listId}/publish`)).statusCode,201);
+      const immutable=await api(masterA,'POST','/api/contacts/bulk',{contactIds:[noConsentContact],action:'add_to_list',listId});
+      assert.equal(immutable.statusCode,409);assert.equal(immutable.json().error.code,'list_not_draft');
+      const denied=await api(viewerA,'POST','/api/contacts/bulk',{contactIds:[consentedActiveContact],action:'add_to_list',listId});
+      assert.equal(denied.statusCode,403);
     });
   });
 
@@ -777,6 +900,58 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       assert.equal((await api(masterB, 'GET', `/api/dsp/campaigns/${campaignId}`)).statusCode, 404);
       assert.equal((await api(masterB, 'POST', `/api/dsp/campaigns/${simulatedId}/end`)).statusCode, 404);
       assert.equal((await api(masterB, 'GET', `/api/dsp/campaigns/${campaignId}/metrics`)).statusCode, 404);
+    });
+
+    it('modo customer bloqueia gravação e leitura de simulações locais', async () => {
+      const customerApp = await buildApp(
+        { ...cfg, deploymentMode: 'customer' }, pool, latestMigrationVersion(), await hashPassword('dummy-login-password'),
+      );
+      const customerApi = (method: string, url: string, payload?: unknown) => customerApp.inject({
+        method: method as any,
+        url,
+        cookies: { ds_session: masterA.cookie },
+        payload: payload as any,
+      });
+      try {
+        const listId = (await admin.query('SELECT list_id FROM dsp_campaigns WHERE id = $1', [launchedCampaignId])).rows[0].list_id as string;
+        const campaignsBefore = await countRows('SELECT count(*)::int AS n FROM dsp_campaigns WHERE organization_id = $1', [orgA]);
+        const candidatesBefore = await countRows('SELECT count(*)::int AS n FROM dsp_campaign_candidates WHERE organization_id = $1', [orgA]);
+        const eventsBefore = await countRows('SELECT count(*)::int AS n FROM dsp_campaign_events WHERE organization_id = $1', [orgA]);
+
+        const blockedLaunch = await customerApi('POST', '/api/dsp/launch', {
+          listId, channel: 'whatsapp', confirmNotSent: true, clientRequestId: crypto.randomUUID(),
+        });
+        assert.equal(blockedLaunch.statusCode, 409);
+        assert.equal(blockedLaunch.json().error.code, 'simulation_unavailable');
+        const blockedSimulation = await customerApi('POST', `/api/dsp/campaigns/${launchedCampaignId}/simulate`, { confirmNotSent: true });
+        assert.equal(blockedSimulation.statusCode, 409);
+        assert.equal(blockedSimulation.json().error.code, 'simulation_unavailable');
+
+        const audience = await customerApi('GET', `/api/lst/lists/${listId}/audience`);
+        assert.equal(audience.statusCode, 200);
+        assert.equal(audience.json().localCandidates, null);
+        assert.equal(audience.json().simulationBlockedBy, null);
+        assert.ok(!Object.hasOwn(audience.json().excluded, 'localCooldown7d'));
+        assert.ok(!audience.json().note.includes('simulação'));
+
+        const channelMetrics = await customerApi('GET', '/api/dsp/metrics/by-channel');
+        assert.equal(channelMetrics.statusCode, 409);
+        assert.equal(channelMetrics.json().error.code, 'provider_metrics_unavailable');
+        const campaignMetrics = await customerApi('GET', `/api/dsp/campaigns/${campaignId}/metrics`);
+        assert.equal(campaignMetrics.statusCode, 409);
+        assert.equal(campaignMetrics.json().error.code, 'provider_metrics_unavailable');
+
+        const list = await customerApi('GET', '/api/dsp/campaigns?bucket=active');
+        assert.equal(list.statusCode, 200);
+        assert.ok(list.json().items.every((campaign: { status: string }) => campaign.status !== 'simulated'));
+        const detail = await customerApi('GET', `/api/dsp/campaigns/${launchedCampaignId}`);
+        assert.equal(detail.statusCode, 404);
+        assert.equal(await countRows('SELECT count(*)::int AS n FROM dsp_campaigns WHERE organization_id = $1', [orgA]), campaignsBefore);
+        assert.equal(await countRows('SELECT count(*)::int AS n FROM dsp_campaign_candidates WHERE organization_id = $1', [orgA]), candidatesBefore);
+        assert.equal(await countRows('SELECT count(*)::int AS n FROM dsp_campaign_events WHERE organization_id = $1', [orgA]), eventsBefore);
+      } finally {
+        await customerApp.close();
+      }
     });
   });
 
@@ -1116,6 +1291,22 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       assert.equal((await api(masterA, 'GET', `/api/dsp/campaigns/${scheduledId}/metrics`)).statusCode, 200);
     });
 
+    it('DSP-02: agrega indicadores locais por canal, sem confundir simulação com envio e isolando tenant', async () => {
+      assert.equal((await api(viewerA, 'GET', '/api/dsp/metrics/by-channel')).statusCode, 403);
+      for (const actor of [masterA, masterB]) {
+        const response = await api(actor, 'GET', '/api/dsp/metrics/by-channel');
+        assert.equal(response.statusCode, 200);
+        const body = response.json();
+        assert.equal(body.scope, 'organization_all_time');
+        assert.equal(body.notSent, true);
+        assert.deepEqual(body.items.map((item: any) => item.channel), ['whatsapp', 'telegram', 'email']);
+        assert.ok(body.items.every((item: any) => [item.delivered, item.read, item.clicks, item.responses, item.conversions, item.failures, item.costCents].every((v: unknown) => v === null)));
+        const orgId = actor === masterA ? orgA : orgB;
+        const expected = Number((await admin.query("SELECT count(*)::int AS n FROM dsp_campaigns WHERE organization_id = $1 AND channel = 'whatsapp'", [orgId])).rows[0].n);
+        assert.equal(body.items[0].campaigns, expected);
+      }
+    });
+
     it('dsp.end: sem a permissão, encerrar responde 403 e a campanha permanece agendada', async () => {
       assert.equal((await api(pausaSemEncerrar, 'POST', `/api/dsp/campaigns/${scheduledId}/end`)).statusCode, 403);
       assert.equal((await admin.query('SELECT status FROM dsp_campaigns WHERE id = $1', [scheduledId])).rows[0].status, 'scheduled');
@@ -1207,7 +1398,12 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
       const slug = `lst-cc-${stamp}`;
       const orgId = await makeOrg(slug);
       const email = `master-${stamp}@test.local`;
-      await makeUser(orgId, await profileId(orgId, 'Master'), 'master', email);
+      const masterProfile = await profileId(orgId, 'Master');
+      await admin.query(
+        `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
+         VALUES($1, $2, 'lst.edit') ON CONFLICT DO NOTHING`, [orgId, masterProfile],
+      );
+      await makeUser(orgId, masterProfile, 'master', email);
       const master: Actor = { cookie: await login(slug, email), userId: '' };
       const productId = await createProduct(master, `Serviço ${tag}`, 9000);
       const contacts: string[] = [];
@@ -1544,6 +1740,9 @@ describe('LST/DSP · autorização, tenant, transições e simulação sem envio
 //   c1 Cliente / 10 a 20 funcionários / gerente m1;  c2 Parceiro / Acima de 200 funcionários / gerente m2;  c3 Cliente / sem porte / gerente m1.
 //   k1→c1 consentido · k2→c2 consentido · k3→c3 consentido · k4 sem empresa, consentido · k5→c1 sem consentimento · k6→c2 consentido e Inativo.
 describe('LST-05 · filtros de empresas no público', () => {
+  // Exercita a implementação atrás do gate de proposta. A negação real de produção
+  // permanece coberta por tests/e2e/proposal-permissions.test.mjs.
+  let restoreImplementationPermissions = () => {};
   let app5: FastifyInstance;
   let pool5: pg.Pool;
   let admin5: pg.Pool;
@@ -1615,6 +1814,12 @@ describe('LST-05 · filtros de empresas no público', () => {
     await admin5.query('SELECT public.access_create_default_profiles($1)', [orgId]);
     const masterEmail = `master-${slug}@test.local`;
     const masterId = await user5(orgId, await profile5(orgId, 'Master'), 'master', masterEmail);
+    const masterProfileId = await profile5(orgId, 'Master');
+    await admin5.query(
+      `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
+       VALUES($1, $2, 'lst.edit'), ($1, $2, 'dsp.recipients.view') ON CONFLICT DO NOTHING`,
+      [orgId, masterProfileId],
+    );
     const agenteProfile = await profile5(orgId, 'Agente');
     const m1 = await user5(orgId, agenteProfile, 'agente', `gerente-a-${slug}@test.local`);
     const m2 = await user5(orgId, agenteProfile, 'agente', `gerente-b-${slug}@test.local`);
@@ -1700,6 +1905,7 @@ describe('LST-05 · filtros de empresas no público', () => {
   let productS: string;
 
   before(async () => {
+    restoreImplementationPermissions = enableImplementationPermissions('lst.edit', 'dsp.end', 'dsp.recipients.view');
     if (!process.env.DATABASE_URL || !process.env.DATABASE_APP_URL) {
       throw new Error('DATABASE_URL e DATABASE_APP_URL devem estar definidas');
     }
@@ -1716,6 +1922,7 @@ describe('LST-05 · filtros de empresas no público', () => {
     if (app5) await app5.close();
     if (pool5) await pool5.end();
     if (admin5) await admin5.end();
+    restoreImplementationPermissions();
   });
 
   describe('contrato: persistência, validação e compatibilidade', () => {

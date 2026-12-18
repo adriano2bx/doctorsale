@@ -5,6 +5,7 @@ import { latestMigrationVersion } from './migrations.js';
 import { LoginThrottleStore } from './login-throttle.js';
 import { hashPassword } from './security.js';
 import { assertRuntimeDatabaseRole } from './db-checks.js';
+import { ClamAvScanner, S3CompatibleObjectStore } from './private-file-services.js';
 
 /** Recusa a inicialização com uma linha JSON de etapa e mensagem constante (sem segredos, sem valores de entrada). */
 function failStartup(stage: string, message: string): never {
@@ -24,6 +25,15 @@ let stage = 'runtime_role';
 try {
   // Papel efetivo do processo da API: deve ser doctorsale_app, sem superusuário nem BYPASSRLS. O migrator não passa por aqui.
   await assertRuntimeDatabaseRole(pool);
+  if (cfg.deploymentMode === 'customer') {
+    stage = 'deployment_mode';
+    const evaluationOrganization = await pool.query<{ present: boolean }>(
+      'SELECT public.doctorsale_has_evaluation_org() AS present',
+    );
+    if (evaluationOrganization.rows[0]?.present) {
+      throw new Error('Organização reservada de avaliação encontrada; inicialização customer recusada');
+    }
+  }
   // Recusa iniciar sem a configuração do limite de login no banco (migração 0041): nenhuma tentativa seria contada.
   stage = 'login_throttle';
   await new LoginThrottleStore(pool, cfg.loginThrottleKey).settings();
@@ -33,7 +43,16 @@ try {
 }
 
 const dummyHash = await hashPassword('equalizador-de-tempo-sem-uso');
-const app = buildApp(cfg, pool, latestMigrationVersion(), dummyHash);
+let objectStore: S3CompatibleObjectStore | undefined;
+let malwareScanner: ClamAvScanner | undefined;
+try {
+  if (cfg.privateObjectStorage) objectStore = new S3CompatibleObjectStore(cfg.privateObjectStorage);
+  if (cfg.malwareScanner) malwareScanner = new ClamAvScanner(cfg.malwareScanner);
+} catch {
+  await pool.end().catch(() => undefined);
+  failStartup('private_file_services', 'Configuração de armazenamento privado ou antimalware inválida');
+}
+const app = buildApp(cfg, pool, latestMigrationVersion(), dummyHash, undefined, { objectStore, malwareScanner });
 
 const shutdown = async (signal: string) => {
   console.log(JSON.stringify({ event: 'shutdown', signal }));

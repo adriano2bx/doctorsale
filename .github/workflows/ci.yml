@@ -1,0 +1,216 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'codex/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: Secret scanning
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+
+  backend:
+    name: Backend · Node 22 + PostgreSQL 16
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.16-alpine@sha256:5d522d0586817f1c679d9ae2c1952fc2989fefe65d48738982b48501c558f6ee
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-synthetic-password
+          POSTGRES_DB: doctorsale
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d doctorsale"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      postgres-bootstrap:
+        image: postgres:16.16-alpine@sha256:5d522d0586817f1c679d9ae2c1952fc2989fefe65d48738982b48501c558f6ee
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-bootstrap-password
+          POSTGRES_DB: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DOCTORSALE_BOOTSTRAP_TEST_PG_URL: postgres://postgres:ci-only-bootstrap-password@127.0.0.1:5433/postgres
+      DATABASE_URL: postgresql://postgres:ci-only-synthetic-password@127.0.0.1:5432/doctorsale
+      DATABASE_APP_URL: postgresql://doctorsale_app:ci-only-synthetic-app-password@127.0.0.1:5432/doctorsale
+      LOGIN_THROTTLE_TEST_DATABASE_URL: postgresql://doctorsale_app:ci-only-synthetic-app-password@127.0.0.1:5432/doctorsale
+      LOGIN_THROTTLE_TEST_MIGRATOR_URL: postgresql://doctorsale_migrator:ci-only-synthetic-migrator-password@127.0.0.1:5432/doctorsale
+      RUNTIME_CONFIG_TEST_ADMIN_URL: postgresql://postgres:ci-only-bootstrap-password@127.0.0.1:5433/postgres
+      RUNTIME_CONFIG_TEST_DISPOSABLE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install locked dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Audit production dependencies
+        working-directory: backend
+        run: npm audit --omit=dev --audit-level=high
+      - name: Typecheck and build
+        working-directory: backend
+        run: npm run typecheck && npm run build
+      - name: Initialize disposable integration database
+        working-directory: backend
+        run: |
+          set -eu
+          secrets_dir="$(mktemp -d)"
+          trap 'rm -rf "$secrets_dir"' EXIT
+          umask 077
+          printf '%s' 'ci-only-synthetic-password' > "$secrets_dir/postgres"
+          printf '%s' 'ci-only-synthetic-migrator-password' > "$secrets_dir/migrator"
+          printf '%s' 'ci-only-synthetic-app-password' > "$secrets_dir/app"
+          DB_HOST=127.0.0.1 DB_PORT=5432 DB_NAME=doctorsale DB_APP_USER=doctorsale_app \
+            POSTGRES_PASSWORD_FILE="$secrets_dir/postgres" \
+            DB_MIGRATOR_PASSWORD_FILE="$secrets_dir/migrator" \
+            DB_APP_PASSWORD_FILE="$secrets_dir/app" \
+            node dist/migrate.js
+      - name: Full backend regression with PostgreSQL
+        working-directory: backend
+        run: npm test
+
+  frontend:
+    name: Frontend · Node 22
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Audit production dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build evaluation frontend and verify evaluation guidance
+        working-directory: frontend
+        env:
+          VITE_DOCTORSALE_DEPLOYMENT_MODE: evaluation
+        run: |
+          npm run build -- --outDir dist-evaluation
+          DOCTORSALE_TEST_DIST=dist-evaluation DOCTORSALE_EXPECT_MODE=evaluation node --test ../tests/frontend/check-deployment-mode-build.mjs
+      - name: Build customer frontend and verify evaluation guidance is absent
+        working-directory: frontend
+        env:
+          VITE_DOCTORSALE_DEPLOYMENT_MODE: customer
+        run: |
+          npm run build -- --outDir dist-customer
+          DOCTORSALE_TEST_DIST=dist-customer DOCTORSALE_EXPECT_MODE=customer node --test ../tests/frontend/check-deployment-mode-build.mjs
+      - name: Frontend wiring regression
+        working-directory: frontend
+        run: node --test --test-concurrency=1 ../tests/frontend/*.test.mjs
+
+  compose:
+    name: EasyPanel Compose static guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Compose configuration
+        run: sh deploy/easypanel/validate-compose.sh
+      - name: Inventory permission references
+        run: node scripts/check-permission-references.mjs
+
+  containers:
+    name: Container builds with SBOM attestations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure Buildx OCI builder
+        run: docker buildx create --name doctorsale-ci --driver docker-container --use --bootstrap
+      - name: Build API OCI image and SBOM
+        run: docker buildx build --sbom=true --provenance=mode=min --output=type=oci,tar=false,dest=/tmp/doctorsale-api.oci ./backend
+      - name: Build web OCI image and SBOM
+        run: docker buildx build --build-arg DOCTORSALE_WEB_MODE=customer --sbom=true --provenance=mode=min --output=type=oci,tar=false,dest=/tmp/doctorsale-web.oci ./frontend
+      - name: Scan API OCI image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0, immutable release
+        with:
+          scan-type: image
+          input: /tmp/doctorsale-api.oci
+          version: v0.77.0
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: 'false'
+          exit-code: '1'
+      - name: Scan web OCI image for HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0, immutable release
+        with:
+          scan-type: image
+          input: /tmp/doctorsale-web.oci
+          version: v0.77.0
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: 'false'
+          exit-code: '1'
+      - name: Runtime smoke for web proxy security headers
+        run: |
+          set -eu
+          image=doctorsale-web-header-smoke:ci
+          container=doctorsale-web-header-smoke-ci
+          api_container=doctorsale-api-header-smoke-ci
+          network=doctorsale-header-smoke-ci
+          docker network create "$network" >/dev/null
+          docker buildx build --load --tag "$image" ./frontend
+          docker run --detach --rm --name "$api_container" --network "$network" --network-alias api --entrypoint /bin/sleep "$image" 60 >/dev/null
+          docker run --detach --rm --name "$container" --network "$network" --publish 127.0.0.1:18080:8080 "$image" >/dev/null
+          cleanup() {
+            docker stop "$container" "$api_container" >/dev/null 2>&1 || true
+            docker network rm "$network" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          ready=0
+          attempt=0
+          while [ "$attempt" -lt 20 ]; do
+            if curl --silent --fail http://127.0.0.1:18080/ >/dev/null; then ready=1; break; fi
+            attempt=$((attempt + 1))
+            sleep 1
+          done
+          [ "$ready" = 1 ]
+          BASE_URL=http://127.0.0.1:18080 node --test --test-concurrency=1 tests/e2e/nginx-proxy-header-smoke.test.mjs
+      - name: Confirm OCI outputs
+        run: test -s /tmp/doctorsale-api.oci/index.json && test -s /tmp/doctorsale-web.oci/index.json

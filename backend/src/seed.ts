@@ -15,7 +15,7 @@ const PROFILE_BY_ROLE: Record<string, string> = {
   master: 'Master',
   agente: 'Agente',
   consulta: 'Agente (consulta)',
-  supervisao: 'Supervisão',
+  supervisao: 'Supervisor',
 };
 
 interface OrgSpec {
@@ -119,6 +119,20 @@ async function applySpec(db: Db, spec: OrgSpec, password: string): Promise<void>
     }
   }
 
+  // A conta sintética de demonstração precisa cobrir jornadas positivas de dados sensíveis.
+  // Isto representa concessão explícita do Master no tenant de fixture; migrations mantêm o perfil
+  // Agente novo sem `contact.sensitive.read`, e a conta Agente (consulta) continua sem essa permissão.
+  if (spec.slug === 'clinica-demo') {
+    await db.query(
+      `INSERT INTO public.access_profile_permissions (organization_id, profile_id, permission)
+       SELECT $1, p.id, 'contact.sensitive.read'
+         FROM public.access_profiles p
+        WHERE p.organization_id = $1 AND p.canonical_profile_kind = 'agent'
+       ON CONFLICT (profile_id, permission) DO NOTHING`,
+      [org],
+    );
+  }
+
   const contactIds = new Map<string, string>();
   for (const c of spec.contacts) {
     const id = (await db.query<{ id: string }>(
@@ -179,8 +193,27 @@ async function ensureUsers(db: Db, spec: OrgSpec, password: string): Promise<num
   return added;
 }
 
+/** Preserve legacy full-contact visibility in these explicitly synthetic QA tenants only. */
+async function ensureFixtureContactViews(db: Db): Promise<void> {
+  await db.query(
+    `UPDATE public.access_profiles p
+        SET contact_view = 'all'
+       FROM public.organizations o
+      WHERE o.id = p.organization_id
+        AND o.slug = ANY($1::text[])
+        AND (p.is_master OR EXISTS (
+          SELECT 1 FROM public.access_profile_permissions pp
+           WHERE pp.profile_id = p.id AND pp.permission = 'contact.read'
+        ))`,
+    [[SPEC_A.slug, SPEC_B.slug]],
+  );
+}
+
 export async function seed(): Promise<'applied' | 'already_present'> {
   if (process.env.NODE_ENV === 'production') throw new Error('Seed recusado: NODE_ENV=production');
+  if (process.env.DOCTORSALE_DEPLOYMENT_MODE === 'customer') {
+    throw new Error('Seed recusado: DOCTORSALE_DEPLOYMENT_MODE=customer');
+  }
   if (process.env.DOCTORSALE_SEED !== '1') throw new Error('Seed recusado: defina DOCTORSALE_SEED=1 (somente ambiente local)');
 
   const password = readSecretFile(process.env.SEED_PASSWORD_FILE ?? '');
@@ -199,12 +232,14 @@ export async function seed(): Promise<'applied' | 'already_present'> {
     if (exists.rowCount) {
       await client.query('BEGIN');
       const added = (await ensureUsers(client, SPEC_A, password)) + (await ensureUsers(client, SPEC_B, password));
+      await ensureFixtureContactViews(client);
       await client.query('COMMIT');
       return added > 0 ? 'applied' : 'already_present';
     }
     await client.query('BEGIN');
     await applySpec(client, SPEC_A, password);
     await applySpec(client, SPEC_B, password);
+    await ensureFixtureContactViews(client);
     await client.query('COMMIT');
     return 'applied';
   } catch (err) {

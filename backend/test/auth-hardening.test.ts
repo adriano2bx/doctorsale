@@ -88,6 +88,7 @@ function fakePool(handler: Handler) {
         return { rows: [], rowCount: 1 };
       }
       if (sql.includes('login_throttle_renew')) return { rows: [{ ok: true }], rowCount: 1 };
+      if (sql.includes('login_throttle_mark_known')) return { rows: [{ known: true }], rowCount: 1 };
       const rows = await handler(sql, values);
       return { rows, rowCount: rows.length };
     },
@@ -127,11 +128,12 @@ before(async () => {
 /** Conta conhecida (existe em organização existente), com hash real. */
 function knownAccountHandler(): Handler {
   return (sql) => {
+    if (sql.includes('session_create_if_current')) return [{ created: true }];
     if (sql.includes('auth_find_user')) {
       return [{
         org_id: '11111111-1111-4111-8111-111111111111', org_name: 'Clínica Sintética', org_type: 'saude',
         user_id: '22222222-2222-4222-8222-222222222222', user_name: 'Usuário Sintético', user_role: 'agente',
-        user_status: 'ativo', password_hash: correctHash,
+        user_status: 'ativo', password_hash: correctHash, credential_version: 1,
       }];
     }
     return [];
@@ -186,6 +188,7 @@ test('DEF-02 regressão: senha errada de conta conhecida continua auditada, com 
       payload: loginBody(SLUG, 'conta.sintetica@qa.example.test', SENHA_AUTH_2),
     });
     assert.equal(res.statusCode, 401);
+    assert.ok(calls.some((c) => c.sql.includes('login_throttle_mark_known')), 'identidade existente deve ser protegida do descarte de chaves não confirmadas');
     const audits = auditInserts(calls);
     assert.equal(audits.length, 1);
     assert.equal(audits[0].values[0], '11111111-1111-4111-8111-111111111111', 'organização registrada');
@@ -215,10 +218,10 @@ test('DEF-02: resposta pública é igual para slug inexistente e senha errada', 
 // ---------- DEF-01: limite de tentativas na rota ----------
 
 test('DEF-01 regressão na rota: após cinco falhas, a sexta tentativa é recusada sem consultar o banco', async () => {
-  const { pool, calls } = fakePool(unknownHandler);
+  const { pool, calls } = fakePool(knownAccountHandler());
   const app = buildApp(CFG, pool, 'x', dummyHash, quiet());
   try {
-    const payload = loginBody(SLUG, 'limite.sintetico@qa.example.test', SENHA_AUTH_5);
+    const payload = loginBody(SLUG, 'conta.sintetica@qa.example.test', SENHA_AUTH_5);
     for (let i = 0; i < 5; i++) {
       const r = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin: ORIGIN }, payload });
       assert.equal(r.statusCode, 401);
@@ -313,6 +316,8 @@ test('DEF-03: logs registram método, rota parametrizada e status, e não contê
     assert.deepEqual(Object.keys(line).filter((k) => !['level', 'time', 'msg', 'pid', 'hostname', 'method', 'route', 'status'].includes(k)), []);
   }
   assert.ok(lines.some((l) => l.msg === 'internal_error' && l.route === '/api/auth/login' && l.errName === 'Error'));
+  assert.ok(lines.every((l) => !('errCode' in l) || /^[A-Z0-9]{2,10}$/.test(l.errCode)), 'código de erro logado deve ser curto e técnico');
+  assert.ok(lines.every((l) => !('errConstraint' in l) || /^[A-Za-z0-9_]{1,100}$/.test(l.errConstraint)), 'constraint logada deve ser só identificador técnico');
 
   // Nenhum canário, nenhuma stack e nenhuma URL com query string.
   for (const value of CANARY_VALUES) {
@@ -385,15 +390,59 @@ test('P1-01: cookie vazio (ds_session=) não gera Set-Cookie', async () => {
   }
 });
 
+test('P1-04: cookies de sessão duplicados são rejeitados e limpos sem resolver sessão', async () => {
+  const { pool, calls } = fakePool(unknownHandler);
+  const app = buildApp(CFG, pool, 'x', dummyHash, quiet());
+  try {
+    const r = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie: 'ds_session=primeiro; ds_session=segundo' } });
+    assert.equal(r.statusCode, 401);
+    assert.match(String(r.headers['set-cookie'] ?? ''), /^ds_session=;/);
+    assert.equal(calls.some((call) => call.sql.includes('session_resolve')), false);
+  } finally {
+    await app.close();
+  }
+});
+
+test('T-06: cookie seguro usa __Host-, Secure e Path=/ e é lido/expirado nesse nome', async () => {
+  const secureConfig: AppConfig = { ...CFG, env: 'production', publicOrigin: 'https://auth.example.test', cookieSecure: true };
+  const { pool } = fakePool(unknownHandler);
+  const app = buildApp(secureConfig, pool, 'x', dummyHash, quiet());
+  try {
+    const r = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie: '__Host-ds_session=token-sintetico-invalido' } });
+    assert.equal(r.statusCode, 401);
+    const setCookie = String(r.headers['set-cookie'] ?? '');
+    assert.match(setCookie, /^__Host-ds_session=;/);
+    assert.match(setCookie, /Path=\//);
+    assert.match(setCookie, /HttpOnly/);
+    assert.match(setCookie, /SameSite=Strict/);
+    assert.match(setCookie, /Max-Age=0/);
+    assert.match(setCookie, /Secure/);
+    assert.doesNotMatch(setCookie, /Domain=/i);
+  } finally { await app.close(); }
+});
+
+test('T-06: cookie sem prefixo de host não autentica em configuração segura', async () => {
+  const secureConfig: AppConfig = { ...CFG, env: 'production', publicOrigin: 'https://auth.example.test', cookieSecure: true };
+  const { pool, calls } = fakePool(unknownHandler);
+  const app = buildApp(secureConfig, pool, 'x', dummyHash, quiet());
+  try {
+    const r = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie: 'ds_session=token-antigo' } });
+    assert.equal(r.statusCode, 401);
+    assert.equal(r.headers['set-cookie'], undefined);
+    assert.equal(calls.some((call) => call.sql.includes('session_resolve')), false);
+  } finally { await app.close(); }
+});
+
 // ---------- P1-02: senha não é aparada no login ----------
 
 function accountWithHashHandler(hash: string): Handler {
   return (sql) => {
+    if (sql.includes('session_create_if_current')) return [{ created: true }];
     if (sql.includes('auth_find_user')) {
       return [{
         org_id: '11111111-1111-4111-8111-111111111111', org_name: 'Clínica Sintética', org_type: 'saude',
         user_id: '22222222-2222-4222-8222-222222222222', user_name: 'Usuário Sintético', user_role: 'agente',
-        user_status: 'ativo', password_hash: hash,
+        user_status: 'ativo', password_hash: hash, credential_version: 1,
       }];
     }
     return [];

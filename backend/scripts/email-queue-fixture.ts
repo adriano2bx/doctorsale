@@ -1,7 +1,7 @@
 /**
  * Fixture local de Meus E-mails (EML-01/06/07/08). Mecanismo exclusivo de teste em banco descartável.
  * Dados 100% sintéticos: endereços em .example.test, assuntos e corpos inventados. Nenhuma conexão externa.
- * Recusa NODE_ENV=production e exige DOCTORSALE_EMAIL_FIXTURE=1 (confirmação explícita de ambiente local).
+ * Recusa NODE_ENV=production e modo customer; exige DOCTORSALE_EMAIL_FIXTURE=1 (confirmação explícita de ambiente local).
  * Usa o papel de migração (dono das tabelas); o runtime nunca executa esta fixture.
  *
  * Uso: DOCTORSALE_EMAIL_FIXTURE=1 node --import tsx scripts/email-queue-fixture.ts
@@ -19,6 +19,7 @@ function required(name: string): string {
 
 export async function runEmailFixture(): Promise<Record<string, unknown>> {
   if (process.env.NODE_ENV === 'production') throw new Error('Fixture recusada em produção');
+  if (process.env.DOCTORSALE_DEPLOYMENT_MODE === 'customer') throw new Error('Fixture recusada no modo customer');
   if (process.env.DOCTORSALE_EMAIL_FIXTURE !== '1') throw new Error('Defina DOCTORSALE_EMAIL_FIXTURE=1 (somente ambiente local)');
 
   const client = new pg.Client({

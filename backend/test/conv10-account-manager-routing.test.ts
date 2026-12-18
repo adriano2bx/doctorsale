@@ -2,7 +2,7 @@
  * CONV-10 (regra local) · gerente de contas no roteamento da entrada simulada · PostgreSQL descartável.
  * Regra: gerente do contato só recebe a conversa se estiver ativo, online (available), no tenant, com acesso ao
  * canal e à fila, em grupo de distribuição habilitado, com conv.view/conv.message e dentro da capacidade.
- * Qualquer critério não cumprido → exatamente a distribuição atual (CONV-08), sem alteração.
+ * Gerente ativo sem presença disponível deixa a conversa na fila; demais casos não elegíveis usam CONV-08.
  *
  * Independência: o teste cria duas organizações sintéticas com sufixo aleatório (tenant A e tenant B), com perfis
  * padrão, canais, filas, usuários e contato próprios; não depende do seed principal nem de dados de demonstração.
@@ -309,6 +309,30 @@ describe('CONV-10 · gerente de contas no roteamento local (PostgreSQL descartá
     assert.equal(control.distribution, 'least_open');
   });
 
+  it('C-09 aplica teto global com exceção por usuário e deixa a distribuição ilimitada quando ambos são nulos', async () => {
+    await inTx(async (c) => {
+      await baseFixture(c, {});
+      await c.query('UPDATE public.organizations SET distribution_capacity=1 WHERE id=$1', [ids.org]);
+      await c.query('INSERT INTO public.user_conversation_capacities(organization_id,user_id,capacity) VALUES($1,$2,2)',
+        [ids.org, ids.users.agenteA]);
+
+      const first = await route(c, null);
+      const second = await route(c, null);
+      const capped = await route(c, null);
+      assert.equal(first.assigned, ids.users.agenteA, 'exceção individual 2 prevalece sobre teto global 1');
+      assert.equal(second.assigned, ids.users.agenteA, 'usuário permanece elegível até atingir sua exceção');
+      assert.equal(capped.assigned, null, 'ambos os agentes atingiram suas capacidades efetivas');
+      assert.equal(capped.status, 'fila');
+
+      await c.query('UPDATE public.organizations SET distribution_capacity=NULL WHERE id=$1', [ids.org]);
+      await c.query('DELETE FROM public.user_conversation_capacities WHERE organization_id=$1 AND user_id=$2', [ids.org, ids.users.agenteA]);
+      const unlimitedA = await route(c, null);
+      const unlimitedB = await route(c, null);
+      assert.ok(unlimitedA.assigned, 'sem limite global nem individual, continua distribuindo');
+      assert.ok(unlimitedB.assigned, 'a ausência do limite não bloqueia as atribuições seguintes');
+    });
+  });
+
   it('gerente elegível e disponível recebe a conversa, mesmo com mais carga que o outro agente', async () => {
     const out = await scenario({ manager: 'master' });
     assert.equal(out.result, ids.users.master);
@@ -318,9 +342,6 @@ describe('CONV-10 · gerente de contas no roteamento local (PostgreSQL descartá
   });
 
   const NOT_ELIGIBLE: Array<[string, Scenario]> = [
-    ['gerente offline', { manager: 'master', presence: { master: 'offline' } }],
-    ['gerente sem presença registrada', { manager: 'master', presence: { master: 'none' } }],
-    ['gerente em pausa', { manager: 'master', presence: { master: 'paused' } }],
     ['gerente sem acesso ao canal e à fila (grupo de outro canal)', { manager: 'agenteB' }],
     ['gerente sem grupo de distribuição habilitado', { manager: 'semFila' }],
     ['gerente sem conv.message no perfil', {
@@ -350,6 +371,18 @@ describe('CONV-10 · gerente de contas no roteamento local (PostgreSQL descartá
       },
     }],
   ];
+
+  for (const [label, presence] of [
+    ['offline', 'offline'], ['sem presença registrada', 'none'], ['em pausa', 'paused'],
+  ] as const) {
+    it(`gerente ativo ${label} mantém a conversa aguardando na fila`, async () => {
+      const out = await scenario({ manager: 'master', presence: { master: presence } });
+      assert.equal(out.result, null);
+      assert.equal(out.assigned, null);
+      assert.equal(out.status, 'fila');
+      assert.equal(out.distribution, null);
+    });
+  }
 
   for (const [label, base] of NOT_ELIGIBLE) {
     it(`não encaminha ao gerente e conserva a distribuição atual: ${label}`, async () => {

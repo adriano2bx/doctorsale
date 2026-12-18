@@ -87,11 +87,14 @@ describe('DSB-01/02/03/04: Dashboard Business · autorização, tenant, filtros,
   }
 
   async function grantPermission(orgId: string, profileId: string, permission: string): Promise<void> {
-    await admin.query(
+    const grants = permission === 'dashboard.view'
+      ? ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view']
+      : [permission];
+    for (const grant of grants) await admin.query(
       `INSERT INTO access_profile_permissions(organization_id, profile_id, permission)
        VALUES($1, $2, $3)
        ON CONFLICT (profile_id, permission) DO NOTHING`,
-      [orgId, profileId, permission],
+      [orgId, profileId, grant],
     );
   }
 

@@ -1,5 +1,6 @@
 // Utilitários de teste. Rodam no host, falam só com a porta pública (mesma origem do navegador).
 import { readFileSync } from 'node:fs';
+import { randomInt } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 export const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:18080';
@@ -50,7 +51,10 @@ export async function login(orgSlug, email, password = SEED_PASSWORD) {
   return { cookie: r.cookie, me: me.data };
 }
 
-export const uniqueDigits = (n) => String(Date.now() + Math.floor(Math.random() * 1e6)).slice(-n).padStart(n, '0');
-export const syntheticPhone = () => `00977${uniqueDigits(6)}`; // 11 dígitos, DDD fictício
-export const syntheticCpf = () => `0000000${uniqueDigits(4)}`; // 11 dígitos, inválido por desenho
+export const uniqueDigits = (n) => {
+  if (!Number.isInteger(n) || n < 1 || n > 12) throw new RangeError('comprimento de dígitos sintéticos inválido');
+  return String(randomInt(0, 10 ** n)).padStart(n, '0');
+};
+export const syntheticPhone = () => `00977${uniqueDigits(8)}`; // 13 dígitos sintéticos, sem formato de número real
+export const syntheticCpf = () => `000${uniqueDigits(8)}`; // 11 dígitos, inválido por desenho; baixa colisão entre testes
 export const queueId = (me, name) => me.scope.queues.find((q) => q.name === name)?.id;

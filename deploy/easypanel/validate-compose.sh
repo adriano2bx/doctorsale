@@ -78,10 +78,25 @@ ctx_root=$(cd "$(dirname "$file")/../.." 2>/dev/null && pwd)
 for d in backend frontend; do
   if [ -n "$ctx_root" ] && [ -f "$ctx_root/$d/Dockerfile" ]; then
     check "contexto de build $d/Dockerfile existe (relativo ao arquivo Compose)" 0
+    from_count=$(grep -Ec '^FROM ' "$ctx_root/$d/Dockerfile" || true)
+    pinned_from_count=$(grep -Ec '^FROM [^[:space:]]+@sha256:[0-9a-f]{64}([[:space:]]|$)' "$ctx_root/$d/Dockerfile" || true)
+    if grep -Eq '^# syntax=[^[:space:]]+@sha256:[0-9a-f]{64}$' "$ctx_root/$d/Dockerfile" && \
+       [ "$from_count" -gt 0 ] && [ "$from_count" -eq "$pinned_from_count" ]; then
+      check "frontend/backend $d fixa frontend e todas as imagens base por digest" 0
+    else
+      check "frontend/backend $d fixa frontend e todas as imagens base por digest" 1
+    fi
   else
     check "contexto de build $d/Dockerfile existe (relativo ao arquivo Compose)" 1
+    check "frontend/backend $d fixa frontend e todas as imagens base por digest" 1
   fi
 done
+
+if grep -Eq '^[[:space:]]+image: postgres:16\.16-alpine@sha256:5d522d0586817f1c679d9ae2c1952fc2989fefe65d48738982b48501c558f6ee$' "$file"; then
+  check "imagem PostgreSQL do Compose fixada por digest" 0
+else
+  check "imagem PostgreSQL do Compose fixada por digest" 1
+fi
 
 # 2. Valores sintéticos aleatórios (não são segredos; não são gravados em disco).
 if ! command -v openssl >/dev/null 2>&1; then
@@ -123,8 +138,29 @@ if [ "$st" -eq 0 ]; then
   if [ "$(printf '%s\n' "$rendered" | grep -c 'NODE_ENV: production')" -ge 2 ]; then check "NODE_ENV=production em migrate e api" 0; else check "NODE_ENV=production em migrate e api" 1; fi
   if printf '%s\n' "$rendered" | grep -Eq 'NODE_ENV: development'; then check "nenhum NODE_ENV=development renderizado" 1; else check "nenhum NODE_ENV=development renderizado" 0; fi
   if printf '%s\n' "$rendered" | grep -Eq 'pg_isready -h 127\.0\.0\.1 -p 5432'; then check "healthcheck do db renderizado com TCP local" 0; else check "healthcheck do db renderizado com TCP local" 1; fi
+  if printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_DEPLOYMENT_MODE: customer$' \
+    && printf '%s\n' "$rendered" | grep -Eq 'DOCTORSALE_WEB_MODE: customer$'; then
+    check "modo Customer fixo controla API e interface no deploy padrão" 0
+  else
+    check "modo Customer fixo controla API e interface no deploy padrão" 1
+  fi
 else
   check "renderizado: checagens pulada porque o caso feliz falhou" 1
+fi
+
+# 4b. Um override acidental para evaluation não deve mudar o Compose de produção EasyPanel.
+run $good_env COMPOSE_PROFILES=bootstrap,account-recovery DOCTORSALE_DEPLOYMENT_MODE=evaluation
+if [ "$st" -eq 0 ] \
+  && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_DEPLOYMENT_MODE: customer$' \
+  && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_WEB_MODE: customer$' \
+  && printf '%s\n' "$out" | grep -Eq 'DOCTORSALE_BOOTSTRAP_MODE: customer$' \
+  && [ "$(printf '%s\n' "$out" | grep -c 'image: doctorsale-easypanel-api:customer$')" -eq 4 ] \
+  && printf '%s\n' "$out" | grep -Eq 'image: doctorsale-easypanel-web:customer$' \
+  && ! printf '%s\n' "$out" | grep -Eq 'image: doctorsale-easypanel-(api|web):avaliacao$'; then
+  check "modo Customer fixo em API/bootstrap/web e imagens, mesmo com override evaluation" 0
+else
+  check "modo Customer fixo em API/bootstrap/web e imagens, mesmo com override evaluation" 1
+  detail "$out"
 fi
 
 # 5. Caso sem PUBLIC_ORIGIN: deve falhar, e a mensagem precisa citar a variável.
@@ -141,7 +177,7 @@ else
 fi
 
 # 6. Serviços, perfis e volumes do modelo. Usa apenas leituras do Compose (--services, --profiles, --volumes):
-#    não cria containers, redes nem volumes e não toca dados. Sem COMPOSE_PROFILES, bootstrap-admin não existe.
+#    não cria containers, redes nem volumes e não toca dados. Sem COMPOSE_PROFILES, os jobs one-shot não existem.
 list() { # $1 = opção de leitura do config; demais argumentos = variáveis extras de ambiente
   opt="$1"; shift
   lout=$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" "$@" \
@@ -156,6 +192,7 @@ if [ "$lst" -eq 0 ]; then
     if has_line "$s"; then check "serviço $s renderizado no deploy normal" 0; else check "serviço $s renderizado no deploy normal" 1; fi
   done
   if has_line bootstrap-admin; then check "bootstrap-admin ausente sem COMPOSE_PROFILES" 1; else check "bootstrap-admin ausente sem COMPOSE_PROFILES" 0; fi
+  if has_line reset-master-password; then check "reset-master-password ausente sem COMPOSE_PROFILES" 1; else check "reset-master-password ausente sem COMPOSE_PROFILES" 0; fi
 else
   check "listagem de serviços (config --services) sem erro" 1
   detail "$lout"
@@ -169,8 +206,16 @@ else
   detail "$lout"
 fi
 
+list --services COMPOSE_PROFILES=account-recovery $good_env
+if [ "$lst" -eq 0 ] && has_line reset-master-password; then
+  check "reset-master-password renderizado somente com COMPOSE_PROFILES=account-recovery" 0
+else
+  check "reset-master-password renderizado somente com COMPOSE_PROFILES=account-recovery" 1
+  detail "$lout"
+fi
+
 list --profiles $good_env
-if [ "$lst" -eq 0 ] && has_line bootstrap; then check "perfil bootstrap declarado" 0; else check "perfil bootstrap declarado" 1; fi
+if [ "$lst" -eq 0 ] && has_line bootstrap && has_line account-recovery; then check "perfis bootstrap e account-recovery declarados" 0; else check "perfis bootstrap e account-recovery declarados" 1; fi
 
 list --volumes $good_env
 if [ "$lst" -eq 0 ] && has_line pgdata && has_line product_files && [ "$(printf '%s\n' "$lout" | grep -c .)" -eq 2 ]; then
@@ -186,7 +231,7 @@ fi
 #    (c) nenhum serviço que não seja web participa de `edge`; `backend` é internal: true.
 #    Prova a renderização, não o alcance em tempo de execução nem o roteamento do EasyPanel.
 #    Usa COMPOSE_PROFILES=bootstrap para incluir bootstrap-admin, que também não pode entrar em edge.
-run $good_env COMPOSE_PROFILES=bootstrap
+run $good_env COMPOSE_PROFILES=bootstrap,account-recovery
 if [ "$st" -ne 0 ]; then
   check "topologia de rede: config renderizado sem erro" 1
   detail "$out"
@@ -203,6 +248,13 @@ else
   web_nets=$(svc_nets "$net_out" web)
 
   if [ "$api_nets" = "backend" ]; then check "(a) api conectada apenas à rede backend" 0; else check "(a) api conectada apenas à rede backend" 1; detail "redes da api: $(printf '%s' "$api_nets" | tr '\n' ' ')"; fi
+  recovery_nets=$(svc_nets "$net_out" reset-master-password)
+  if printf '%s\n' "$names" | grep -qx reset-master-password && [ "$recovery_nets" = "backend" ]; then
+    check "reset-master-password somente na rede backend" 0
+  else
+    check "reset-master-password somente na rede backend" 1
+    detail "redes do reset-master-password: $(printf '%s' "$recovery_nets" | tr '\n' ' ')"
+  fi
   if printf '%s\n' "$web_nets" | grep -qx edge && printf '%s\n' "$web_nets" | grep -qx backend && printf '%s\n' "$web_nets" | grep -qx easypanel; then
     check "(b) web conectado a edge, backend e easypanel" 0
   else
@@ -223,11 +275,21 @@ else
 
   if [ "$(net_internal "$net_out" backend)" = "yes" ]; then check "rede backend renderizada com internal: true" 0; else check "rede backend renderizada com internal: true" 1; fi
   if [ "$(net_external "$net_out" easypanel)" = "yes" ]; then check "rede easypanel externa no render" 0; else check "rede easypanel externa no render" 1; fi
-  if printf '%s\n' "$net_out" | grep -Fq 'hermes_doctorsale_web'; then check "alias do web corresponde ao destino do EasyPanel" 0; else check "alias do web corresponde ao destino do EasyPanel" 1; fi
+  if printf '%s\n' "$net_out" | grep -Fq 'hermes_doctorsale_web'; then check "alias padrão do web preserva o destino atual do EasyPanel" 0; else check "alias padrão do web preserva o destino atual do EasyPanel" 1; fi
+fi
+
+# A parallel EasyPanel project must be able to use a distinct overlay alias without
+# changing the existing project's routing. This is syntax-only; it does not touch Docker resources.
+run $good_env COMPOSE_PROFILES=bootstrap,account-recovery DOCTORSALE_EASYPANEL_WEB_ALIAS=doctorsale_candidate_web
+if [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -Fq 'doctorsale_candidate_web' && ! printf '%s\n' "$out" | grep -Fq 'hermes_doctorsale_web'; then
+  check "alias overlay pode ser exclusivo em implantação paralela" 0
+else
+  check "alias overlay pode ser exclusivo em implantação paralela" 1
+  detail "$out"
 fi
 
 unset syn_pg syn_mig syn_app syn_key good_env missing_origin_env out rendered lout lst opt
-unset net_out names api_nets web_nets edge_members
+unset net_out names api_nets web_nets recovery_nets edge_members
 if [ "$fail" -ne 0 ]; then
   echo "RESULTADO: falhou"
   exit 1

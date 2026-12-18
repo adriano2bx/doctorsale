@@ -1,30 +1,100 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ApiError, SESSION_EXPIRED_EVENT, api, can, type Me } from './api';
-import { Flows } from './Flows';
-import { Atendimento } from './Atendimento';
-import { Contatos } from './Contatos';
-import Products, { ProductStockSettingsPanel } from './Products';
-import { Acesso } from './Acesso';
-import { SobreEmpresa } from './SobreEmpresa';
-import { CanaisAtendimento } from './CanaisAtendimento';
-import { Tags } from './Tags';
-import { ContactQualificationSettings } from './ContactQualificationSettings';
-import { ActivityTypeSettings } from './ActivityTypeSettings';
 import { Icon, ModuleInProgress, Sidebar, moduleByKey, type IconName, type ModuleKey } from './shell';
 import { ActivityNotifications } from './ActivityNotifications';
-import { CentralDisparos, ListasInteligentes } from './Dispatches';
-import { InternalChat } from './InternalChat';
-import { Dashboards } from './Dashboards';
-import { MeusEmails } from './EmailQueue';
+import { isEvaluationBuild } from './deployment-mode';
 
-// Abaixo desta largura o menu inicia recolhido, para preservar a área de trabalho.
-const COLLAPSE_BELOW_PX = 1100;
+// Carrega cada módulo quando o usuário o abre; o shell e login ficam pequenos e rápidos no primeiro acesso.
+const Flows = lazy(() => import('./Flows').then((m) => ({ default: m.Flows })));
+const Atendimento = lazy(() => import('./Atendimento').then((m) => ({ default: m.Atendimento })));
+const Contatos = lazy(() => import('./Contatos').then((m) => ({ default: m.Contatos })));
+const Products = lazy(() => import('./Products'));
+const ProductStockSettingsPanel = lazy(() => import('./Products').then((m) => ({ default: m.ProductStockSettingsPanel })));
+const PaymentRulesSettingsPanel = lazy(() => import('./Products').then((m) => ({ default: m.PaymentRulesSettingsPanel })));
+const Acesso = lazy(() => import('./Acesso').then((m) => ({ default: m.Acesso })));
+const SobreEmpresa = lazy(() => import('./SobreEmpresa').then((m) => ({ default: m.SobreEmpresa })));
+const CanaisAtendimento = lazy(() => import('./CanaisAtendimento').then((m) => ({ default: m.CanaisAtendimento })));
+const Tags = lazy(() => import('./Tags').then((m) => ({ default: m.Tags })));
+const ContactQualificationSettings = lazy(() => import('./ContactQualificationSettings').then((m) => ({ default: m.ContactQualificationSettings })));
+const ActivityTypeSettings = lazy(() => import('./ActivityTypeSettings').then((m) => ({ default: m.ActivityTypeSettings })));
+const CloseReasonSettings = lazy(() => import('./CloseReasonSettings').then((m) => ({ default: m.CloseReasonSettings })));
+const RequisitionSettings = lazy(() => import('./RequisitionSettings').then((m) => ({ default: m.RequisitionSettings })));
+const CentralDisparos = lazy(() => import('./Dispatches').then((m) => ({ default: m.CentralDisparos })));
+const ListasInteligentes = lazy(() => import('./Dispatches').then((m) => ({ default: m.ListasInteligentes })));
+const InternalChat = lazy(() => import('./InternalChat').then((m) => ({ default: m.InternalChat })));
+const Dashboards = lazy(() => import('./Dashboards').then((m) => ({ default: m.Dashboards })));
+const MeusEmails = lazy(() => import('./EmailQueue').then((m) => ({ default: m.MeusEmails })));
 
-type LogoutDisposition = 'manter' | 'devolver_fila';
+// A navegação inicia compacta no viewport de referência; o usuário pode expandi-la pelo controle existente.
+const COLLAPSE_BELOW_PX = 1600;
+const appPathname = () => window.location.pathname.replace(/\/+$/, '') || '/';
+// O token no fragment não é enviado em requisições HTTP; removemos o fragmento do histórico ao carregar o app.
+const INVITATION_TOKEN = (() => {
+  if (typeof window === 'undefined' || appPathname() !== '/convite') return '';
+  const value = window.location.hash.slice(1);
+  window.history.replaceState(null, '', '/convite');
+  return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : '';
+})();
+// O bearer fica no fragmento (não enviado ao servidor ou referrer) e sai do histórico imediatamente.
+const PUBLIC_OFFER_TOKEN = (() => {
+  if (typeof window === 'undefined' || appPathname() !== '/oferta') return '';
+  const value = window.location.hash.slice(1);
+  window.history.replaceState(null, '', '/oferta');
+  return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : '';
+})();
+
+interface PublicOfferData {
+  title: string;
+  presentation: string | null;
+  validUntil: string;
+  channel: string;
+  items: Array<{ name: string; priceCents: number; discountPercent: number; offerPriceCents: number; specialCondition: string | null }>;
+  totalOfferCents: number;
+}
+
+function PublicOffer() {
+  const [offer, setOffer] = useState<PublicOfferData | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'robots'; meta.content = 'noindex,nofollow'; document.head.appendChild(meta);
+    document.title = 'Oferta';
+    if (!PUBLIC_OFFER_TOKEN) { setState('unavailable'); return () => meta.remove(); }
+    fetch('/api/public/lst/offer', {
+      method: 'GET', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+      headers: { Authorization: `Bearer ${PUBLIC_OFFER_TOKEN}` },
+    }).then(async (res) => {
+      if (!res.ok) throw new Error('unavailable');
+      const data = await res.json() as { offer?: PublicOfferData };
+      if (!data.offer || !Array.isArray(data.offer.items)) throw new Error('unavailable');
+      setOffer(data.offer); setState('ready');
+    }).catch(() => setState('unavailable'));
+    return () => meta.remove();
+  }, []);
+  const money = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  if (state === 'loading') return <main className="public-offer"><p role="status">Carregando oferta…</p></main>;
+  if (state !== 'ready' || !offer) return <main className="public-offer"><h1>Oferta indisponível</h1><p>Este link pode ter expirado ou sido encerrado.</p></main>;
+  return <main className="public-offer">
+    <article className="public-offer-card">
+      <p className="eyebrow">Oferta</p><h1>{offer.title}</h1>
+      {offer.presentation && <p>{offer.presentation}</p>}
+      <p className="muted">Válida até {offer.validUntil.split('-').reverse().join('/')}</p>
+      <ul className="public-offer-items">{offer.items.map((item, index) => <li key={`${item.name}-${index}`}>
+        <div><h2>{item.name}</h2>{item.specialCondition && <p>{item.specialCondition}</p>}
+          <p className="muted"><s>{money(item.priceCents)}</s> · {item.discountPercent}% de desconto</p></div>
+        <strong>{money(item.offerPriceCents)}</strong>
+      </li>)}</ul>
+      <div className="public-offer-total"><span>Total da oferta</span><strong>{money(offer.totalOfferCents)}</strong></div>
+      <p className="small muted">Esta página apresenta os itens e valores publicados. A contratação deve ser combinada diretamente com a empresa.</p>
+    </article>
+  </main>;
+}
+
+type LogoutDisposition = 'manter' | 'devolver_fila' | 'pendentes';
 interface LogoutChoice { openConversations: number; otherActiveSessions: number }
 
 // CONV-01: escolha obrigatória ao sair com conversas abertas. "Cancelar" mantém a sessão; Escape também cancela.
-// Não há opção de envio para pendentes (CONV-12 ainda não existe). O foco inicia em "Cancelar" e não sai do diálogo.
+// Enviar para pendentes cria pendências privadas "Do agente", sem observação ou envio externo.
 function LogoutDispositionDialog({ choice, error, busy, onCancel, onConfirm }: {
   choice: LogoutChoice;
   error: string | null;
@@ -82,6 +152,11 @@ function LogoutDispositionDialog({ choice, error, busy, onCancel, onConfirm }: {
             <b>Devolver à fila</b>
             <span className="muted small">As conversas voltam para a fila, sem responsável, e mantêm a fila de origem.</span>
           </button>
+          <button type="button" className="secondary-action" disabled={busy} onClick={() => onConfirm('pendentes')}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', gap: 2 }}>
+            <b>Enviar para pendentes</b>
+            <span className="muted small">Ficam em Pendentes, privadas para você retomar quando entrar novamente.</span>
+          </button>
         </div>
         {error && <p className="notice error" role="alert">{error}</p>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
@@ -122,6 +197,10 @@ export function App() {
   };
 
   useEffect(() => {
+    if (appPathname() === '/convite' || appPathname() === '/oferta') {
+      setChecked(true);
+      return;
+    }
     api<Me>('GET', '/api/me')
       .then(setMe)
       .catch(() => setMe(null))
@@ -137,6 +216,11 @@ export function App() {
   }, []);
 
   if (!checked) return <div className="center muted">Carregando…</div>;
+  if (appPathname() === '/oferta') return <PublicOffer />;
+  if (appPathname() === '/convite') return <InviteAccept onAccepted={(user) => {
+    window.history.replaceState(null, '', '/');
+    setMe(user);
+  }} />;
   if (!me) return <Login onLogin={setMe} />;
 
   // Recarrega a sessão no servidor: alterações de perfil e escopo aparecem sem novo login.
@@ -168,7 +252,7 @@ export function App() {
     }
   };
 
-  // Só 'manter' ou 'devolver_fila'. Falha antes do commit mantém a sessão e o diálogo, com erro visível.
+  // Falha antes do commit mantém a sessão e o diálogo, com erro visível.
   const confirmLogout = async (disposition: LogoutDisposition) => {
     setLogoutBusy(true);
     setLogoutChoiceError(null);
@@ -182,7 +266,11 @@ export function App() {
         endSession();
         return;
       }
-      setLogoutChoiceError('Não foi possível encerrar a sessão agora. Tente novamente.');
+      if (err instanceof ApiError && err.status === 403) {
+        setLogoutChoiceError('Seu perfil não permite enviar conversas para pendentes. A sessão e as conversas continuam ativas; escolha outro destino ou cancele.');
+      } else {
+        setLogoutChoiceError('Não foi possível encerrar a sessão agora. Tente novamente.');
+      }
     } finally {
       setLogoutBusy(false);
     }
@@ -202,7 +290,7 @@ export function App() {
     if (moduleKey === 'listas') return <ListasInteligentes me={me} />;
     if (moduleKey === 'disparos') return <CentralDisparos me={me} />;
     if (moduleKey === 'dashboards') {
-      if (me.org.orgType !== 'negocios' || !can(me, 'dashboard.view')) return null;
+      if (me.org.orgType !== 'negocios' || !can(me, 'dashboard.view') || !['dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view'].some((permission) => can(me, permission))) return null;
       return <Dashboards me={me} />;
     }
     // Flows trata a própria negação (flow.view ausente): mostra "Sem permissão" e não carrega dados.
@@ -230,7 +318,7 @@ export function App() {
       <div className="main">
         <header className="topbar">
           <span className="crumb">{chatVisible ? 'Chat interno' : current.label}</span>
-          <span className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</span>
+          {isEvaluationBuild && <span className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</span>}
           <div className="grow" />
           <span className="muted small org-name">{me.org.name}</span>
           <ActivityNotifications me={me} />
@@ -256,11 +344,13 @@ export function App() {
           />
         )}
         <main className="view" aria-label={chatVisible ? 'Chat interno' : current.label}>
-          {chatVisible ? (
-            <div className="chat-host">
-              <InternalChat me={me} onSessionExpired={endSession} />
-            </div>
-          ) : renderModule()}
+          <Suspense fallback={<div className="center muted" role="status">Carregando módulo…</div>}>
+            {chatVisible ? (
+              <div className="chat-host">
+                <InternalChat me={me} onSessionExpired={endSession} />
+              </div>
+            ) : renderModule()}
+          </Suspense>
         </main>
       </div>
     </div>
@@ -309,7 +399,7 @@ function AgentPresence() {
   </div>;
 }
 
-type ConfigSection = 'empresa' | 'acesso' | 'canais' | 'tags' | 'contactLists' | 'activityTypes' | 'produtosEstoque';
+type ConfigSection = 'empresa' | 'acesso' | 'canais' | 'tags' | 'contactLists' | 'activityTypes' | 'produtosEstoque' | 'paymentRules' | 'closeReasons' | 'requisicao';
 
 interface ConfigNavItem {
   id: string;
@@ -318,6 +408,7 @@ interface ConfigNavItem {
   section?: ConfigSection;
   progress: 'in-progress' | 'pending';
   stateLabel: string;
+  requires?: string;
 }
 
 const CONFIG_GROUPS: Array<{ label: string; items: ConfigNavItem[] }> = [
@@ -328,21 +419,23 @@ const CONFIG_GROUPS: Array<{ label: string; items: ConfigNavItem[] }> = [
   ] },
     { label: 'Canais e atendimento', items: [
     { id: 'canais', label: 'Canais', icon: 'mail', section: 'canais', progress: 'in-progress', stateLabel: 'Configuração local simulada; provedores externos desconectados' },
-    { id: 'atendimento', label: 'Atendimento', icon: 'msgs', progress: 'in-progress', stateLabel: 'Filas, distribuição e horários locais' },
+    { id: 'atendimento', label: 'Atendimento', icon: 'msgs', progress: 'in-progress', stateLabel: 'Filas, distribuição e horários da organização' },
+    { id: 'closeReasons', label: 'Motivos de encerramento', icon: 'msgs', section: 'closeReasons', progress: 'in-progress', stateLabel: 'Catálogo da organização' },
     { id: 'templates', label: 'Templates e mensagens', icon: 'mail', progress: 'pending', stateLabel: 'Em construção' },
-    { id: 'tags', label: 'Tags', icon: 'spark', section: 'tags', progress: 'in-progress', stateLabel: 'Catálogo local; aplicação por tipo pendente' },
+    { id: 'tags', label: 'Tags', icon: 'spark', section: 'tags', progress: 'in-progress', stateLabel: 'Catálogo da organização; aplicação por tipo pendente' },
   ] },
   { label: 'Cadastros', items: [
     { id: 'contactLists', label: 'Listas de contatos', icon: 'contact', section: 'contactLists', progress: 'in-progress', stateLabel: 'Listas por organização; prazo automático de status pendente' },
     { id: 'contatos', label: 'Contatos e Empresas', icon: 'contact', progress: 'pending', stateLabel: 'Em construção' },
-    { id: 'produtosEstoque', label: 'Produtos e Serviços', icon: 'box', section: 'produtosEstoque', progress: 'in-progress', stateLabel: 'Estoque e vagas configuráveis local; baixa automática por pedido e ERP pendente' },
-    { id: 'activityTypes', label: 'Atividades', icon: 'flows', section: 'activityTypes', progress: 'in-progress', stateLabel: 'Catálogo local; execução e agenda em construção' },
-    { id: 'requisicao', label: 'Requisição e Orçamento', icon: 'chart', progress: 'pending', stateLabel: 'Em construção' },
+    { id: 'produtosEstoque', label: 'Produtos e Serviços', icon: 'box', section: 'produtosEstoque', progress: 'in-progress', stateLabel: 'Estoque e vagas configuráveis; baixa automática por pedido e ERP pendentes' },
+    { id: 'paymentRules', label: 'Regras de pagamento', icon: 'box', section: 'paymentRules', requires: 'products.payment.manage', progress: 'in-progress', stateLabel: 'Regras internas; sem cobrança ou integração externa' },
+    { id: 'activityTypes', label: 'Atividades', icon: 'flows', section: 'activityTypes', progress: 'in-progress', stateLabel: 'Catálogo da organização; execução e agenda em construção' },
+    { id: 'requisicao', label: 'Requisição e Orçamento', icon: 'chart', section: 'requisicao', requires: 'flow.config.manage', progress: 'in-progress', stateLabel: 'Categorias cadastradas; criação e envio de orçamento pendentes' },
   ] },
   { label: 'Vendas e agenda', items: [
-    { id: 'flows', label: 'Flows', icon: 'flows', progress: 'in-progress', stateLabel: 'Parcial; interface local e lacunas documentadas' },
+    { id: 'flows', label: 'Flows', icon: 'flows', progress: 'in-progress', stateLabel: 'Parcial; lacunas documentadas' },
     { id: 'agendas', label: 'Agendas', icon: 'cal', progress: 'pending', stateLabel: 'Em construção' },
-    { id: 'disparos', label: 'Central de Disparos', icon: 'mega', progress: 'pending', stateLabel: 'Tela local disponível no menu principal; configurações de disparo pendentes' },
+    { id: 'disparos', label: 'Central de Disparos', icon: 'mega', progress: 'pending', stateLabel: 'Tela disponível no menu principal; configurações de disparo pendentes' },
   ] },
   { label: 'Avançado', items: [
     { id: 'copilot', label: 'Copilot e IA', icon: 'spark', progress: 'pending', stateLabel: 'Em construção' },
@@ -360,16 +453,21 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
         {CONFIG_GROUPS.map((group) => (
           <div className="cfg-group-wrap" key={group.label}>
             <h2 className="cfg-group">{group.label}</h2>
-            {group.items.map((item) => (
+            {group.items.filter((item) => item.id !== 'requisicao' || me.org.orgType === 'negocios').map((item) => {
+              const stateLabel = item.id === 'canais' && !isEvaluationBuild
+                ? 'Consulte o status dos provedores nesta seção'
+                : item.stateLabel;
+              return (
               <button key={item.id} className={section === item.section ? 'cfg-item active' : 'cfg-item'}
                 aria-current={section === item.section ? 'page' : undefined}
-                aria-label={`${item.label} · ${item.stateLabel}`} title={item.stateLabel}
-                disabled={!item.section} onClick={() => item.section && setSection(item.section)}>
+                aria-label={`${item.label} · ${stateLabel}`} title={stateLabel}
+                disabled={!item.section || (!!item.requires && !can(me, item.requires))} onClick={() => item.section && setSection(item.section)}>
                 <Icon name={item.icon} size={16} />
                 <span className="cfg-label">{item.label}</span>
                 <span className={`cfg-dot ${item.progress}`} aria-hidden="true" />
               </button>
-            ))}
+              );
+            })}
           </div>
         ))}
       </nav>
@@ -387,8 +485,52 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
         {section === 'tags' && <Tags me={me} />}
         {section === 'contactLists' && <ContactQualificationSettings me={me} />}
         {section === 'activityTypes' && <ActivityTypeSettings me={me} />}
+        {section === 'closeReasons' && <CloseReasonSettings me={me} />}
         {section === 'produtosEstoque' && <ProductStockSettingsPanel permissions={me.permissions} />}
+        {section === 'paymentRules' && <PaymentRulesSettingsPanel />}
+        {section === 'requisicao' && <RequisitionSettings me={me} />}
       </div>
+    </div>
+  );
+}
+
+function InviteAccept({ onAccepted }: { onAccepted: (me: Me) => void }) {
+  const token = INVITATION_TOKEN;
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(token ? null : 'Link de convite inválido. Solicite um novo convite ao administrador.');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!token) { setError('Link de convite inválido ou expirado.'); return; }
+    if (password.length < 16 || password.length > 200) { setError('A senha deve ter de 16 a 200 caracteres.'); return; }
+    if (password !== confirm) { setError('As senhas não coincidem.'); return; }
+    setBusy(true);
+    try {
+      const user = await api<Me>('POST', '/api/auth/invitations/redeem', { token, password });
+      setPassword(''); setConfirm(''); onAccepted(user);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível aceitar o convite. Tente novamente.');
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="login-wrap">
+      <form className="card login" onSubmit={(e) => void submit(e)}>
+        <div className="brand big">DoctorSale</div>
+        <h1>Aceitar convite</h1>
+        <p>Defina uma senha pessoal para ativar sua conta. Use uma senha exclusiva com pelo menos 16 caracteres.</p>
+        <label>Senha nova
+          <input type="password" autoComplete="new-password" minLength={16} maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </label>
+        <label>Confirme a senha
+          <input type="password" autoComplete="new-password" minLength={16} maxLength={200} value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+        </label>
+        {error && <p className="notice error" role="alert">{error}</p>}
+        <button className="primary" disabled={busy || !token}>{busy ? 'Ativando…' : 'Ativar conta'}</button>
+      </form>
     </div>
   );
 }
@@ -420,7 +562,7 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
     <div className="login-wrap">
       <form className="card login" onSubmit={submit}>
         <div className="brand big">DoctorSale</div>
-        <p className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</p>
+        {isEvaluationBuild && <p className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</p>}
         <label>Código da organização
           <input value={orgSlug} onChange={(e) => setOrgSlug(e.target.value)} autoComplete="organization" required />
         </label>
@@ -432,7 +574,7 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
-        <p className="muted small">Use somente dados fictícios nesta avaliação.</p>
+        {isEvaluationBuild && <p className="muted small">Use somente dados fictícios nesta avaliação.</p>}
       </form>
     </div>
   );

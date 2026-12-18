@@ -232,13 +232,13 @@ describe('CONV-39 / MK-29 · encerrar conversa na fila de entrada (API + Postgre
     await admin?.end();
   });
 
-  it('catálogo: conv.close_in_queue existe com rótulo; perfis padrão (Agente, Agente (consulta), Supervisão) não recebem a chave', async () => {
+  it('catálogo: conv.close_in_queue existe com rótulo; perfis padrão (Agente, Agente (consulta), Supervisor) não recebem a chave', async () => {
     assert.ok((PERMISSIONS as readonly string[]).includes('conv.close_in_queue'));
     assert.equal(PERMISSION_CATALOG['conv.close_in_queue'].module, 'Conversas e atendimento');
     assert.match(PERMISSION_CATALOG['conv.close_in_queue'].label, /Fila de Entrada/);
     const defaults = await count(
       `SELECT count(*) AS n FROM access_profile_permissions pp JOIN access_profiles ap ON ap.id = pp.profile_id
-       WHERE pp.permission = 'conv.close_in_queue' AND ap.organization_id = ANY($1::uuid[]) AND ap.name IN ('Agente', 'Agente (consulta)', 'Supervisão')`,
+       WHERE pp.permission = 'conv.close_in_queue' AND ap.organization_id = ANY($1::uuid[]) AND ap.name IN ('Agente', 'Agente (consulta)', 'Supervisor')`,
       [[orgA, orgB]]);
     assert.equal(defaults, 0, 'negação por padrão nos perfis padrão');
   });

@@ -28,8 +28,8 @@ const ME_BASE = {
     queues: [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Fila Sintética', channelId: '00000000-0000-4000-8000-0000000000c1' }],
   },
 };
-const PERMS_FULL = ['dashboard.view', 'conv.view', 'flow.view', 'flow.value.view'];
-const PERMS_NO_VALUE = ['dashboard.view', 'conv.view', 'flow.view'];
+const PERMS_FULL = ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'conv.view', 'flow.view', 'flow.value.view'];
+const PERMS_NO_VALUE = ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'conv.view', 'flow.view'];
 
 // Indicadores sintéticos (mesma forma de GET /api/dashboards/sales).
 function salesBody({ withValue = true, empty = false } = {}) {
@@ -261,7 +261,7 @@ test('sem flow.value.view: nenhum valor em R$ aparece; contagens e ordenação p
 });
 
 test('sem flow.view: a aba Vendas não aparece e nenhuma chamada de vendas é feita', async () => {
-  const state = newState({ permissions: ['dashboard.view', 'conv.view'] });
+  const state = newState({ permissions: ['dashboard.view', 'dashboard.quick.view', 'dashboard.attendance.view', 'dashboard.sales.view', 'conv.view'] });
   const page = await openPage(chrome, makeMock(state));
   await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await page.goto(`${dist.url}/`);

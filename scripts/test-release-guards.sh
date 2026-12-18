@@ -2,8 +2,9 @@
 # Testes negativos isolados dos guardas de QA. Não executa banco, Docker real, build, deploy nem rede.
 # - backend/scripts/init-qa-db.js: cada recusa deve sair com código 2 antes de qualquer conexão.
 #   Só o plano de QA_DB_DRY_RUN=1 com todas as variáveis válidas sai com código 0.
-# - scripts/verify-local.sh: cada recusa deve ocorrer antes de qualquer chamada ao Docker. Um "docker" falso,
-#   criado num diretório temporário, registra chamadas; nenhuma pode existir.
+# - scripts/verify-local.sh: validações estáticas recusam antes de qualquer chamada Docker; colisões consultam
+#   apenas metadados Docker e recusam antes de criar segredos, evidência, containers, redes ou alterar volumes.
+#   Um "docker" falso, criado num diretório temporário, registra as chamadas.
 # Uso: sh scripts/test-release-guards.sh
 # Temporários em diretório mktemp, removido ao final. Nada é gravado no repositório.
 set -u
@@ -57,7 +58,22 @@ mkdir -p "$WORK/bin"
 cat > "$WORK/bin/docker" <<'FAKE'
 #!/bin/sh
 echo "$*" >> "$DOCKER_CALLS_LOG"
-exit 99
+case "$1" in
+  info) exit 0 ;;
+  ps)
+    case "$*" in *"project=$DOCKER_MOCK_PROJECT"*) [ -n "$DOCKER_MOCK_PROJECT" ] && echo mock-container ;; esac
+    exit 0
+    ;;
+  volume)
+    if [ "$DOCKER_MOCK_VOLUME" = "1" ]; then echo "$DOCKER_MOCK_VOLUME_NAME"; fi
+    exit 0
+    ;;
+  network)
+    if [ "$DOCKER_MOCK_NETWORK" = "1" ]; then echo "$DOCKER_MOCK_NETWORK_NAME"; fi
+    exit 0
+    ;;
+  *) exit 99 ;;
+esac
 FAKE
 chmod 700 "$WORK/bin/docker"
 
@@ -65,7 +81,7 @@ refuse_case() { # $1 = descrição, demais = variáveis de ambiente para verify-
   desc="$1"; shift
   calls="$WORK/docker-calls.txt"; rm -f "$calls"
   out=$(env -i PATH="$WORK/bin:/usr/bin:/bin" DOCKER_CALLS_LOG="$calls" "$@" sh "$ROOT/scripts/verify-local.sh" 2>&1); st=$?
-  if [ "$st" -eq 2 ] && [ ! -f "$calls" ] && printf '%s' "$out" | grep -qF 'RECUSADO antes de qualquer comando Docker'; then
+  if [ "$st" -eq 2 ] && [ ! -f "$calls" ] && printf '%s' "$out" | grep -qF 'RECUSADO no preflight de isolamento'; then
     check "$desc" 0
   else
     check "$desc" 1; printf '%s\n' "$out" | sed 's/^/     | /'
@@ -80,6 +96,22 @@ refuse_case "verify-local: volume de arquivos com prefixo doctorsale-mvp é recu
 refuse_case "verify-local: volume de arquivos igual ao volume de banco de QA é recusado" \
   DOCTORSALE_QA_PGDATA_VOLUME=doctorsale-verify-x DOCTORSALE_QA_PRODUCT_FILES_VOLUME=doctorsale-verify-x
 refuse_case "verify-local: volume de arquivos com caractere inválido é recusado" DOCTORSALE_QA_PRODUCT_FILES_VOLUME='Bad Name'
+
+collision_case() { # $1 = descrição, $2 = valor fake do docker, $3 = variável fake, $4... = args verify-local
+  desc="$1"; value="$2"; mock_var="$3"; shift 3
+  calls="$WORK/docker-calls.txt"; rm -f "$calls"
+  out=$(env -i PATH="$WORK/bin:/usr/bin:/bin" DOCKER_CALLS_LOG="$calls" "$mock_var=$value" "$@" sh "$ROOT/scripts/verify-local.sh" 2>&1); st=$?
+  if [ "$st" -eq 2 ] && [ -s "$calls" ] && ! grep -q '^compose ' "$calls" && printf '%s' "$out" | grep -qF 'RECUSADO no preflight de isolamento'; then
+    check "$desc" 0
+  else
+    check "$desc" 1; printf '%s\n' "$out" | sed 's/^/     | /'
+    [ -f "$calls" ] && sed 's/^/     docker chamado: | /' "$calls"
+  fi
+}
+
+collision_case "verify-local: projeto com container existente é recusado no preflight" doctorsale-qa-existing DOCKER_MOCK_PROJECT DOCTORSALE_QA_PROJECT=doctorsale-qa-existing
+collision_case "verify-local: volume QA existente é recusado no preflight" doctorsale-qa-existing-pg DOCKER_MOCK_VOLUME_NAME DOCKER_MOCK_VOLUME=1 DOCTORSALE_QA_PGDATA_VOLUME=doctorsale-qa-existing-pg
+collision_case "verify-local: rede QA existente é recusada no preflight" doctorsale-qa-net_backend DOCKER_MOCK_NETWORK_NAME DOCKER_MOCK_NETWORK=1 DOCTORSALE_QA_PROJECT=doctorsale-qa-net
 
 echo
 if [ "$fails" -eq 0 ]; then echo "RESULTADO: todos os testes negativos passaram"; exit 0; fi

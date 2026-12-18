@@ -8,8 +8,10 @@ import { login, call, EMAIL, ORG_A, SEED_PASSWORD } from './helpers.mjs';
 import { launchChrome, openDirectPage } from './ui-harness.mjs';
 
 const BASE = process.env.BASE_URL;
-if (!BASE || !BASE.includes(':18395')) throw new Error('BASE_URL deve apontar ao projeto QA isolado na porta 18395');
-const OUT = fileURLToPath(new URL('../../artifacts/qa/products-files-local-20261209/', import.meta.url));
+if (!BASE) throw new Error('BASE_URL deve apontar a uma origem QA isolada');
+const OUT = process.env.PRODUCT_FILES_BROWSER_EVIDENCE_DIR
+  ? path.resolve(process.env.PRODUCT_FILES_BROWSER_EVIDENCE_DIR)
+  : fileURLToPath(new URL('../../artifacts/qa/products-files-local-20261209/', import.meta.url));
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=', 'base64');
 const validPath = path.join(OUT, 'synthetic-image.png');
 const invalidPath = path.join(OUT, 'mismatched-image.png');
@@ -63,9 +65,10 @@ test('PRD-05 browser: desktop/mobile, erro e retry, anexar, visualizar, baixar, 
   await page.click('button', 'Tentar novamente', { exact: true });
   await page.waitFor('!!document.querySelector(".prd-product-files") && document.body.textContent.includes("Nenhum arquivo anexado")', { label: 'retry carrega lista' });
 
-  await page.setFiles('input[type=file][aria-label="Selecionar PDF ou imagem"]', [invalidPath]);
+  const fileInput = 'input[type=file][accept*=".pptx"]';
+  await page.setFiles(fileInput, [invalidPath]);
   await page.waitFor('!!document.querySelector(".prd-banner-error[role=alert]")', { label: 'erro MIME visível' });
-  await page.setFiles('input[type=file][aria-label="Selecionar PDF ou imagem"]', [validPath]);
+  await page.setFiles(fileInput, [validPath]);
   await waitForFileRow(page);
   await page.waitFor('document.body.textContent.includes("image/png") && document.body.textContent.includes("MiB")', { label: 'tipo e tamanho' });
   await screenshot(page, 'products-files-desktop.png');
@@ -77,7 +80,7 @@ test('PRD-05 browser: desktop/mobile, erro e retry, anexar, visualizar, baixar, 
   await page.waitFor('document.body.textContent.includes("Nenhum arquivo anexado")', { label: 'remoção desktop' });
 
   await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  await page.setFiles('input[type=file][aria-label="Selecionar PDF ou imagem"]', [validPath]);
+  await page.setFiles(fileInput, [validPath]);
   await waitForFileRow(page);
   await screenshot(page, 'products-files-mobile.png');
   await page.click('button', 'Visualizar', { within: '.prd-file-row' });

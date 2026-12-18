@@ -1,15 +1,15 @@
-# Guia de instalação do DoctorSale no EasyPanel (pacote de avaliação)
+# Guia de instalação do DoctorSale no EasyPanel
 
-> **Escopo.** Este pacote instala a versão atualmente implementada do DoctorSale como *Compose Service* no EasyPanel, para **avaliação técnica**. Não é produção. Não há prontidão para dados reais de pacientes ou clientes, não há integração externa e o canal simulado fica desabilitado. Leia antes [`docs/readiness/2026-12-10-easypanel-package.md`](../../docs/readiness/2026-12-10-easypanel-package.md), que lista limites e bloqueios.
+> **Estado atual (2026-12-17).** O Compose versionado do EasyPanel define API, bootstrap e build web como `customer`, sem interpolar o modo a partir do Environment. Um override Compose gerado pelo painel ainda pode sobrescrever esses valores e precisa ser conferido antes do deploy. Avaliação sintética permanece nos fluxos locais/CI isolados. O código ainda não está aprovado para go-live nem para dados reais; o primeiro cliente continua **NÃO LIBERADO** até os gates em [`docs/readiness/2026-12-10-easypanel-package.md`](../../docs/readiness/2026-12-10-easypanel-package.md) e `docs/qa/PRODUCTION-READINESS-GAP-MAP.md` serem fechados e homologados. O operador deve reconstruir e ler de volta a imagem Customer publicada.
 >
-> **Uso restrito.** Esta configuração é somente para ambiente sintético de avaliação. Não a use com dados reais, não reaproveite segredos de outros ambientes e não rode seed em cada reinício. A única forma de criar a primeira conta é o bootstrap de avaliação da seção 9.1: uma conta `Master` em um tenant sintético, criada uma vez, com confirmação explícita e remoção posterior das variáveis.
+> O bootstrap `customer` é apenas um mecanismo técnico para criar uma organização com os campos explicitamente fornecidos; não confirma identidade, classificação, contrato, base legal, perfis ou autorização de go-live. Integrações externas e canal simulado ficam desabilitados. Nunca reutilize segredos de outro ambiente.
 >
 > **Este guia não cria nada.** Ele descreve os passos para o operador. Nenhum deploy, domínio ou certificado foi configurado por esta entrega.
 
 ## 1. Pré-requisitos (bloqueantes)
 
-1. **Versionamento.** O código e `deploy/easypanel/` estão no repositório privado `adriano2bx/doctorsale`, branch `main`. Selecione `main` no Git source do EasyPanel; para uma atualização reproduzível, registre o SHA que o painel implantou. O pacote e os dois Dockerfiles foram validados localmente a partir de um clone limpo do GitHub; isso não valida a integração do painel em sua instância.
-2. **Repositório com Git source.** O EasyPanel precisa ter acesso de leitura ao repositório privado (credencial configurada no próprio painel, não neste repositório).
+1. **Versionamento.** O repositório `adriano2bx/doctorsale` é público. Registre o SHA imutável que o painel buscará. A branch `main` e o candidato `codex/prod-readiness-local` não são releases aprovadas para cliente. **Ainda não há revisão/tag/SHA de release aprovado para go-live.** Consulte PR #1 e o read-back atual do GitHub antes de selecionar código; não copie SHAs históricos deste guia. Os Dockerfiles e os guardas Compose foram validados localmente/na CI; isso não valida a integração do painel nem autoriza a instalação de cliente.
+2. **Git source.** Como o repositório é público, use a URL pública sem credencial de escrita. Se o EasyPanel exigir autenticação, configure apenas uma credencial de leitura no próprio painel. Não use `main` ou uma branch candidata para cliente até haver aprovação de go-live e SHA de release registrado.
 3. **Domínio e TLS no EasyPanel.** Um domínio HTTPS com certificado emitido pelo painel. A origem publicada deve bater exatamente com `PUBLIC_ORIGIN` (seção 4).
 4. **Geração de segredos fora do repositório.** Ver seção 5.
 
@@ -17,7 +17,7 @@
 
 | Arquivo | Função |
 |---|---|
-| `deploy/easypanel/compose.yaml` | Compose para o EasyPanel: serviços `db`, `migrate`, `api`, `web` (e `bootstrap-admin`, só com o perfil `bootstrap`); volumes `pgdata` e `product_files`; redes `backend` (interna) e `edge`. |
+| `deploy/easypanel/compose.yaml` | Compose para o EasyPanel: serviços `db`, `migrate`, `api`, `web` (jobs `bootstrap-admin` e `reset-master-password` só em perfis explícitos); volumes `pgdata` e `product_files`; redes `backend` (interna) e `edge`. |
 | `deploy/easypanel/.env.example` | Modelo de nomes de variáveis, com valores vazios. Não contém segredos. |
 | `deploy/easypanel/validate-compose.sh` | Validação sintática com valores sintéticos gerados em memória. Não sobe nada. |
 | `deploy/easypanel/GUIA-EASYPANEL.md` | Este guia. |
@@ -28,14 +28,14 @@ O Compose de MVP local (`compose.yaml` na raiz) é um fluxo separado e não deve
 
 Os nomes de telas abaixo podem variar conforme a versão do EasyPanel. Estes passos **não foram executados nem verificados** no painel nesta entrega.
 
-1. Crie um projeto EasyPanel com nome exclusivo (por exemplo, `doctorsale-avaliacao`).
+1. Crie um projeto EasyPanel com nome exclusivo para o cliente. Não reutilize o projeto/volume PostgreSQL de avaliação.
 2. Crie um serviço do tipo **Compose** com origem **Git**:
-   - repositório privado `adriano2bx/doctorsale` e branch `main`;
+   - URL pública do repositório `https://github.com/adriano2bx/doctorsale.git` e o branch/SHA aprovado para a finalidade escolhida; a branch candidata ainda não é um release aprovado para go-live;
    - **Build Path: `/`** (raiz do repositório; no EasyPanel ele é a raiz do projeto Compose);
    - **Compose File: `deploy/easypanel/compose.yaml`** (caminho relativo ao Build Path);
    - os contextos de build são relativos ao arquivo Compose, não ao painel: `../../backend` (API e migração) resolve para `backend/` e `../../frontend` (web) para `frontend/`. Não altere esses caminhos.
    - O `validate-compose.sh` (seção 12) valida este arquivo e os contextos `../../backend` e `../../frontend`. Os Dockerfiles foram construídos a partir de um clone limpo do GitHub; o compose completo também foi iniciado localmente com valores sintéticos, incluindo migrations e bootstrap. Essas verificações **não** validam o Build Path, Compose File ou interpolação da sua instância EasyPanel. Confirme os dois campos e a entrega das variáveis antes de iniciar.
-3. Na aba de variáveis de ambiente do serviço, preencha os nomes e valores das seções 4 e 5 diretamente no painel. Não dependa de importar `deploy/easypanel/.env.example` (ver seção 4).
+3. Na aba de variáveis de ambiente do serviço, preencha os nomes e valores das seções 4 e 5 diretamente no painel. Não dependa de importar `deploy/easypanel/.env.example` (ver seção 4). Mantenha a avaliação existente intacta até validar o ambiente novo; o modo customer não apaga nem converte dados existentes.
 4. Não configure portas no painel: o Compose não publica porta alguma.
 5. Em **Domínios**, aponte o domínio para o serviço **`web`**, porta interna **`8080`**, com HTTPS. Nenhum outro serviço recebe domínio.
 6. Faça o primeiro deploy e acompanhe os logs do serviço `migrate` (seção 8).
@@ -49,9 +49,11 @@ Valores fixados no `compose.yaml` (não precisam ser preenchidos e não devem se
 | `NODE_ENV` (api, migrate, bootstrap-admin) | `production` | Cookies `Secure`, validação de origem HTTPS e recusa de seed. |
 | `SIMULATED_CHANNEL` (api) | `0` | Canal simulado desabilitado. O código recusa canal simulado em produção. |
 
-**Como preencher.** O `deploy/easypanel/.env.example` não é lido pelo Compose nem importado pelo EasyPanel neste pacote: ele serve apenas como lista de nomes. Preencha os valores na aba Environment do serviço e, nos segredos, na aba secreta. O comportamento real do painel quanto a isso não foi verificado.
+O Compose EasyPanel fixa `DOCTORSALE_DEPLOYMENT_MODE=customer` na API, `DOCTORSALE_BOOTSTRAP_MODE=customer` no bootstrap e `DOCTORSALE_WEB_MODE=customer` no build estático web. Um valor `DOCTORSALE_DEPLOYMENT_MODE=evaluation` adicionado apenas ao Environment não muda o Compose base. Confira o Compose mesclado e qualquer `docker-compose.override.yml` gerado pelo painel: os modos da API/bootstrap/web e as imagens devem permanecer `customer`. A API falha fechada se o banco contiver a organização sintética reservada `doctorsale-avaliacao`. O CI continua construindo Evaluation separadamente para QA; esse bundle não deve ser publicado pelo Compose EasyPanel. Customer não comprova prontidão, dados corretos ou integrações.
 
-**Interpolação `${…}` do Compose (não verificada no EasyPanel).** O Compose lê o `.env` do diretório do projeto. Por padrão, esse diretório é o do arquivo Compose, ou seja, `deploy/easypanel/.env`, e não a raiz do Build Path. Variável já presente no ambiente do processo do Compose tem precedência sobre o `.env`. Não sabemos se a aba Environment do EasyPanel entra nesse ambiente, nem onde a opção "Create .env file" grava o arquivo: a documentação pública consultada descreve gravação no Build Path, o que não verificamos no painel. Antes do primeiro deploy, confirme no painel real: (a) `PUBLIC_ORIGIN` chega à interpolação (se faltar, o Compose recusa com mensagem que cita a variável); (b) o serviço `bootstrap-admin` só aparece com `COMPOSE_PROFILES=bootstrap`. Se um `.env` for criado, ele contém segredos: o `.gitignore` ignora `.env` em qualquer diretório, mas o arquivo não deve ser copiado para outro lugar nem colado em chat.
+**Como preencher.** O `deploy/easypanel/.env.example` não é lido pelo Compose nem importado pelo EasyPanel neste pacote: ele serve apenas como lista de nomes. O Compose precisa receber as variáveis de interpolação no processo que executa `docker compose`; uma variável guardada em um cofre interno do painel não necessariamente chega a esse processo. As chaves declaradas em `secrets.*.environment` também dependem de a variável existir no ambiente do Compose. Portanto, não considere o valor salvo na UI como prova: valide a configuração renderizada e os logs de startup em projeto isolado antes de qualquer uso com cliente. Nunca copie os valores para logs, tickets ou chat.
+
+**Interpolação `${…}` do Compose (EasyPanel requer verificação explícita).** O Compose procura `.env` no diretório do projeto e usa variáveis já presentes no processo com precedência. Aqui, o caminho é determinado pela forma como o EasyPanel executa Compose; a opção "Create .env file" e a aba Environment não garantem, por si sós, que o arquivo fique no diretório efetivamente lido. Em tentativa de instalação neste projeto (2026-12-12), o painel inicialmente falhou em `PUBLIC_ORIGIN` ausente; em tentativa posterior passou da interpolação e iniciou builds. Isso comprova apenas que a variável chegou naquela execução, não que o painel a persistiu na localização correta para próximos deploys. Antes de qualquer deploy, confirme no projeto de avaliação isolado: (a) `docker compose config` resolve `PUBLIC_ORIGIN`; (b) os quatro segredos runtime e, quando usado, o segredo bootstrap estão disponíveis às chaves `secrets.*.environment`; (c) `bootstrap-admin` só aparece com `COMPOSE_PROFILES=bootstrap`. Se o EasyPanel gerar um `.env`, ele contém segredos: não copie, imprima ou anexe esse arquivo.
 
 Variáveis que você preenche:
 
@@ -62,6 +64,7 @@ Variáveis que você preenche:
 | `DOCTORSALE_DB_MIGRATOR_PASSWORD` | Sim | Senha do papel `doctorsale_migrator` (dono do schema). |
 | `DOCTORSALE_DB_APP_PASSWORD` | Sim | Senha do papel `doctorsale_app` (usado pela API). |
 | `DOCTORSALE_LOGIN_THROTTLE_KEY` | Sim | Chave HMAC do limite de login: exatamente 64 caracteres hexadecimais. |
+| `DOCTORSALE_DEPLOYMENT_MODE` | Não preencher | O Compose base define `customer` para API e bootstrap, sem interpolar essa variável. Confira o Compose mesclado/override do painel para garantir que continua `customer`. |
 
 Variáveis **que não existem neste pacote**: `SEED_PASSWORD`, `DOCTORSALE_SEED`, `SEED_PASSWORD_FILE`. O seed é recusado com `NODE_ENV=production` (seção 9).
 
@@ -70,11 +73,30 @@ Variáveis **do bootstrap da conta inicial** (seção 9.1). Só são usadas pelo
 | Variável | Onde preencher | Descrição |
 |---|---|---|
 | `DOCTORSALE_BOOTSTRAP_PASSWORD` | **Aba secreta** do serviço | Senha da conta Master inicial. Mínimo de 24 caracteres. Montada como `/run/secrets/initial_admin_password`. |
-| `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL` | Environment | E-mail de login da conta Master inicial. Use um endereço sintético. |
+| `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL` | Environment | E-mail de login do administrador inicial autorizado para o cliente. Não registre esse valor em arquivos versionados, logs ou prompts. |
+| `DOCTORSALE_BOOTSTRAP_ADMIN_NAME` | Environment | Nome real da pessoa administradora inicial. Obrigatório somente para um banco vazio em modo `customer`; nomes genéricos como `Master` ou `Administrador` são recusados. |
 | `DOCTORSALE_BOOTSTRAP_CONFIRM` | Environment | Deve ser exatamente `CREATE_INITIAL_MASTER`. |
+| `DOCTORSALE_BOOTSTRAP_ORG_SLUG` | Environment | Em modo `customer`, slug exclusivo, 3–40 caracteres minúsculos/números com hífens internos. O login usará esse código. |
+| `DOCTORSALE_BOOTSTRAP_ORG_NAME` | Environment | Em modo `customer`, nome de 3–120 caracteres. |
+| `DOCTORSALE_BOOTSTRAP_ORG_TYPE` | Environment | Em modo `customer`, exatamente `saude` ou `negocios`, conforme a classificação aprovada para o cliente. |
 | `COMPOSE_PROFILES` | Environment | Ative com `bootstrap` **somente** na primeira inicialização. Deixe vazio depois. |
 
 Se um segredo obrigatório estiver ausente, o Compose não recusa na renderização (ele aceita o valor vazio). A falha é **observável em tempo de execução**: o `db` ou o `migrate` param com `Segredo ausente: ...` no log, e a API não inicia. `PUBLIC_ORIGIN` ausente é recusado pelo Compose com mensagem explícita; isso foi verificado por `validate-compose.sh` com ambiente vazio, não no EasyPanel.
+
+### Falhas vistas durante a instalação no EasyPanel (2026-12-12)
+
+Use estas mensagens para localizar a etapa; não reutilize os valores apresentados na UI e não publique logs que possam conter configurações:
+
+| Sinal observado | O que demonstra | Verificação segura |
+|---|---|---|
+| `required variable PUBLIC_ORIGIN is missing a value` antes do build | A variável não chegou ao processo de interpolação do Compose. | Corrija a origem e confirme `docker compose config`/read-back do painel no projeto de avaliação. Salvar apenas na UI não comprova que o Compose leu o valor. |
+| `environment variable "DOCTORSALE_POSTGRES_PASSWORD" required by secret ... is not set` | A fonte `secrets.*.environment` não encontrou a variável no ambiente do Compose, ainda que o formulário visual possa exibi-la. | Confira, sem revelar o conteúdo, se as variáveis requeridas estão na fonte de ambiente lida pelo Compose; confirme os nomes com o secret correspondente e rode apenas em projeto descartável. |
+| `db` unhealthy junto com `Segredo ausente: DOCTORSALE_POSTGRES_PASSWORD` | O Postgres não chegou à inicialização normal; o healthcheck é consequência. | Corrija a entrega do segredo e leia o log novo do banco. Preserve volumes existentes; não remova nem reinicialize dados para tentar corrigir variável. |
+| `LOGIN_THROTTLE_KEY` exige 64 caracteres hexadecimais | A API recebeu chave em formato/tamanho incorreto. | Gere uma chave independente com `openssl rand -hex 32`; confirme somente comprimento e formato, sem imprimir a chave. |
+| `bootstrap_skipped` com `skipped_users_present` | A organização já tem usuário; o job não criou nem redefiniu a conta. | Não interprete como criação concluída. Não repita bootstrap nem use reset sem procedimento aprovado e controlado. |
+| Container `web` responde `/healthz` internamente, mas o domínio dá HTTP 502 | O Nginx interno está vivo; a rota externa do proxy ainda não alcança o serviço. No incidente observado, faltava o alias da rede externa usada pelo Traefik. | Verifique o domínio apontando para `web:8080` e a ligação/alias na rede de proxy. O healthcheck interno, sozinho, não valida TLS nem tráfego externo. |
+
+No read-back desta tentativa, `api` e `web` iniciaram e o healthcheck interno de `web` respondeu `200`, mas o navegador ainda mostrou HTTP 502. Não houve confirmação de login funcional nem de disponibilidade externa; esta tentativa não é aceite nem go-live.
 
 ## 5. Segredos
 
@@ -116,7 +138,7 @@ Nenhum `ports:` publicado. Topologia exata da rede, como o Compose renderiza:
 - `edge` (rede comum): **somente `web`**. Nenhum outro serviço entra em `edge`; o `validate-compose.sh` verifica isso.
 - `api` não participa de `edge`. Outro container na mesma rede de borda não consegue abrir conexão com a API, e a API não aparece na rede de entrada do domínio.
 - `web` faz proxy de `/api/` para `api:3000` pela rede `backend` e serve `/healthz`.
-- O proxy Traefik do EasyPanel nesta instalação usa a rede overlay `easypanel` e o destino `hermes_doctorsale_web:8080`. O `web` entra nessa rede com esse alias; `api` e `db` não entram. A rede overlay precisa existir e ser `attachable` antes do deploy. A ausência dessa ligação causou HTTP 502 no domínio apesar de `/healthz` responder dentro do container, confirmado no servidor em 2026-12-12. A ligação manual feita para diagnóstico não persiste quando o container é recriado; o Compose versionado mantém a ligação.
+- O proxy Traefik do EasyPanel nesta instalação usa a rede overlay `easypanel` e o destino `hermes_doctorsale_web:8080` no projeto atual. O `web` entra nessa rede com esse alias por padrão; `api` e `db` não entram. `DOCTORSALE_EASYPANEL_WEB_ALIAS` permite definir um alias exclusivo ao validar outro projeto em paralelo, evitando que o proxy resolva o serviço errado. A rede overlay precisa existir e ser `attachable` antes do deploy. A ausência dessa ligação causou HTTP 502 no domínio apesar de `/healthz` responder dentro do container, confirmado no servidor em 2026-12-12. A ligação manual feita para diagnóstico não persiste quando o container é recriado; o Compose versionado mantém a ligação.
 
 **Limites de alcance (não verificados no EasyPanel real).** A validação desta seção prova só a renderização do arquivo (nomes de rede, participação por serviço, ausência de `ports:`). Ela não prova: que o EasyPanel publica o domínio apenas no `web:8080`; que o proxy do EasyPanel não exige alcance direto à `api` pela rede `edge`; que a resolução de nomes `api` e `db` funciona em tempo de execução; e que os containers recebem os endereços esperados. Antes do primeiro deploy, confirme no painel: (a) o domínio aponta para `web`, porta `8080`; (b) o acesso público a `https://<domínio>/api/health/live` responde pelo `web` (proxy), e não por um caminho direto à API. Se o painel exigir outra topologia, a mudança precisa ser decidida no coordenador e refeita no `compose.yaml`, não aplicada só no painel. Domínio, TLS e painel não foram testados nesta entrega.
 
@@ -133,27 +155,29 @@ Verificação pelo domínio público, depois do deploy:
 
 1. `https://<domínio>/healthz` deve responder `ok`.
 2. `https://<domínio>/api/health/ready` deve responder `{"status":"ready","schema":"<última migração>"}`. Se responder `503` com `{"error":{"code":"unavailable","message":"Serviço indisponível"}}`, há uma de duas causas: o banco está indisponível (não conecta ou não responde em 3 s; verifique o serviço `db` e o log do `migrate`) ou o schema do banco não corresponde ao código (verifique se o `migrate` terminou com `migrate_ok`). A resposta é genérica por desenho e não informa qual das duas causas ocorreu.
-3. Login de avaliação: depois do bootstrap (seção 9.1), a conta Master inicial entra com o código de organização `doctorsale-avaliacao`, o e-mail e a senha definidos na aba secreta. Antes do bootstrap, não há usuário e o login é recusado.
+3. Login Customer: depois do bootstrap (seção 9.1), a conta Master inicial entra com o slug da organização informada pelo operador, e-mail e senha cadastrados. Antes do bootstrap, não há usuário e o login é recusado.
 
-## 9. Limites que afetam a avaliação
+## 9. Limites operacionais e de produção
 
 - **Sem seed de dados.** O seed existente (`backend/src/seed.ts`) continua recusando `NODE_ENV=production` e exige `DOCTORSALE_SEED=1`; este pacote não o executa e não carrega clientes, contatos, canais nem conversas de demonstração.
-- **Primeira conta por bootstrap, com risco de credencial Master.** A única forma de criar um usuário é o job de bootstrap da seção 9.1. Ele cria **uma** conta `Master` em **um** tenant sintético (`doctorsale-avaliacao`), somente em banco vazio. A senha inicial fica na aba secreta do EasyPanel e quem tiver acesso ao painel pode lê-la. A conta `Master` tem controle integral do tenant de avaliação. Por isso o procedimento exige confirmação, falha fechado e exige remover as variáveis depois. **Não há troca de senha pelo próprio usuário nem pela API nesta entrega**: qualquer rotação exige procedimento operacional separado, que não faz parte deste pacote.
-- **Limite da avaliação.** O tenant e a conta são sintéticos e servem só para avaliação técnica. Não cadastre dados reais de pacientes ou clientes. A conta criada pelo bootstrap não tem canal nem fila vinculados.
+- **Primeira conta por bootstrap, com risco de credencial Master.** O job da seção 9.1 cria **uma** conta `Master` em **uma** organização, somente em banco vazio. A senha inicial fica na aba secreta do EasyPanel e quem tiver acesso ao painel pode lê-la. A conta `Master` tem controle integral do tenant. O procedimento exige confirmação, falha fechado e remoção das variáveis depois. A seção 9.2 descreve recuperação break-glass local para uma conta existente; não há troca de senha pela interface/API nesta entrega.
+- **Evaluation não é implantável por este Compose.** O Compose EasyPanel fixa Customer em API, bootstrap e web. A organização/conta sintética pertence aos fluxos locais/CI isolados; não cadastre dados de clientes ou pacientes nesses ambientes de avaliação. A conta Customer criada aqui não tem canal nem fila vinculados.
 - **Sem integração externa.** Canais, IA, ERP, calendário, pagamentos e envio de e-mail não estão configurados e não são chamados.
 - **Sem prontidão de produção.** Hosting, TLS real, identidade, política de senha, backups validados, observabilidade e gates pendentes estão listados em `docs/readiness/2026-12-10-easypanel-package.md`.
 
-### 9.1 Conta Master inicial de avaliação (bootstrap)
+### 9.1 Conta Master inicial (bootstrap)
 
-Este procedimento cria a primeira conta para avaliação. Não há seed e não há outra forma de criar usuário neste pacote.
+Este procedimento cria a primeira conta. Em `customer`, use o nome real da pessoa autorizada; o pacote não inventa um nome de usuário. Não há seed e não há outra forma de criar usuário neste pacote.
 
-**O que o job cria, e só isso:** uma organização sintética `DoctorSale Avaliação Sintética` (tipo Saúde, código `doctorsale-avaliacao`); os quatro perfis padrão; um usuário `Master` ligado ao perfil Master canônico; um evento de auditoria `bootstrap_initial_master` sem e-mail, nome ou senha. Não cria contatos, pacientes, canais, filas ou conversas, não altera perfis existentes e não altera a matriz de permissões.
+**O que o job Customer cria, e só isso:** a organização informada explicitamente pelo operador e a primeira conta Customer. Cria também os nove perfis padrão e um evento de auditoria `bootstrap_initial_master` sem e-mail, nome ou senha. O usuário recebe exatamente o nome real informado pelo operador e ligado ao perfil Master canônico. O fluxo de criação do tenant sintético Evaluation não é usado por este Compose. Não cria contatos, pacientes, canais, filas ou conversas, não altera perfis existentes e não altera a matriz de permissões.
 
 **Regras do job (`backend/dist/bootstrap-admin.js`, serviço `bootstrap-admin`):**
 
 - Roda só com `COMPOSE_PROFILES=bootstrap`. Não é rota HTTP, não publica porta e a API não depende dele.
+- O Compose base fixa `DOCTORSALE_BOOTSTRAP_MODE=customer`; confira o Compose mesclado/override do painel antes do deploy. O job usa os dados da organização informados pelo operador; slug, nome e tipo válidos são obrigatórios, sem valores de cliente presumidos. O modo Evaluation permanece disponível no código para fluxos locais/CI isolados, fora deste pacote EasyPanel.
 - Exige `DOCTORSALE_BOOTSTRAP_CONFIRM=CREATE_INITIAL_MASTER`. Sem essa confirmação exata, não lê a senha e não conecta ao banco.
 - Lê e valida o e-mail e a senha **somente** no ramo de banco vazio, depois da confirmação, da conexão, do bloqueio, da verificação de schema e da contagem de usuários e organizações. Senha mínima de 24 caracteres, máxima de 200 (o mesmo limite do endpoint de login). Com usuário presente, nem o e-mail nem o arquivo da senha são lidos, e nenhum hash é calculado. A mensagem de erro nunca mostra o valor recebido.
+- Em um banco vazio `customer`, também lê `DOCTORSALE_BOOTSTRAP_ADMIN_NAME` somente após as verificações do banco. Exige de 2 a 120 caracteres e recusa nomes genéricos; com usuário existente, não lê esse campo. A avaliação mantém `Master` sintético.
 - Usa o papel `doctorsale_migrator`, com as mesmas variáveis de banco do `migrate`. Não usa superusuário nem o segredo da API.
 - Adquire um bloqueio consultivo não bloqueante. Se outra execução estiver em andamento, falha sem alterar nada.
 - Se **qualquer usuário já existir**, sai com código `0` e evento `bootstrap_skipped`. Não altera nada e não lê nem redefine a credencial existente.
@@ -164,20 +188,34 @@ Este procedimento cria a primeira conta para avaliação. Não há seed e não h
 
 1. Confirme que o serviço `migrate` terminou com código `0` (seção 8) e que o `db` está saudável.
 2. Na **aba secreta** do serviço, defina `DOCTORSALE_BOOTSTRAP_PASSWORD` com uma senha exclusiva de 24 a 200 caracteres, gerada fora do repositório (por exemplo, `openssl rand -base64 36`). Não cole a senha em chat nem em arquivo versionado.
-3. Na aba **Environment**, defina `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL` (endereço sintético), `DOCTORSALE_BOOTSTRAP_CONFIRM=CREATE_INITIAL_MASTER` e `COMPOSE_PROFILES=bootstrap`.
+3. Na aba **Environment**, defina `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL`, `DOCTORSALE_BOOTSTRAP_ADMIN_NAME` com o nome real do administrador autorizado, `DOCTORSALE_BOOTSTRAP_CONFIRM=CREATE_INITIAL_MASTER` e os campos `DOCTORSALE_BOOTSTRAP_ORG_*` conferidos com o cadastro/contrato aprovado. O Compose base define Customer para API/bootstrap/web; não defina um modo Evaluation neste projeto. Antes do deploy, confira o Compose mesclado do EasyPanel e seu override para assegurar que API, bootstrap, web e tags das imagens continuam Customer. Ative `COMPOSE_PROFILES=bootstrap` somente para essa execução.
 4. Faça o deploy. `db`, `migrate`, `api` e `web` sobem normalmente, e o job `bootstrap-admin` roda uma vez depois de `db` e `migrate`.
-5. **Verifique o job.** O log deve conter `{"event":"bootstrap_ok","state":"created","organization":"doctorsale-avaliacao"}` e o **código de saída deve ser `0`**. Se for `1`, leia a mensagem (ela não contém valores), corrija a causa e só então repita o deploy com o perfil ativo.
+5. **Verifique o job.** O log deve conter `{"event":"bootstrap_ok","state":"created"}` e o **código de saída deve ser `0`**. Se for `1`, leia a mensagem (ela não contém valores), corrija a causa e só então repita o deploy com o perfil ativo.
 6. **Desative o perfil:** remova `COMPOSE_PROFILES` da aba Environment (ou deixe-o vazio).
-7. **Remova as variáveis do bootstrap:** `DOCTORSALE_BOOTSTRAP_PASSWORD` (aba secreta), `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL` e `DOCTORSALE_BOOTSTRAP_CONFIRM` (Environment).
+7. **Remova as variáveis do bootstrap:** `DOCTORSALE_BOOTSTRAP_PASSWORD` (aba secreta), `DOCTORSALE_BOOTSTRAP_ADMIN_EMAIL`, `DOCTORSALE_BOOTSTRAP_ADMIN_NAME`, `DOCTORSALE_BOOTSTRAP_CONFIRM` e todos os `DOCTORSALE_BOOTSTRAP_ORG_*` (Environment). O Compose permanece fixado em Customer.
 8. **Container one-shot:** em Compose local, desligar `COMPOSE_PROFILES` e redeployar manteve o container `bootstrap-admin` parado com saída `0`; o Compose não o removeu automaticamente. Se o EasyPanel o mantiver listado, remova somente o container parado desse serviço pelo painel. Não remova o projeto nem os volumes. Se a interface não permitir remover um container isolado, deixá-lo parado não impede a operação normal.
 
 **Verificação local do fluxo publicado.** No clone limpo do commit `5f05a84`, a execução Compose com override temporário limitado a `127.0.0.1` confirmou `db`, `migrate`, `bootstrap-admin`, `api` e `web`: migrations concluídas, bootstrap saída `0`, health/readiness `200` e login sintético `200`. O perfil foi desativado e login/readiness continuaram `200`. Os containers, redes e volumes temporários foram removidos depois. Isso prova o Compose no Docker local, não a configuração do EasyPanel real.
 8. Faça um novo deploy normal. O job não deve aparecer nem rodar.
-9. Teste o login pelo domínio: código da organização `doctorsale-avaliacao`, o e-mail do passo 3 e a senha do passo 2.
+9. Teste o login pelo domínio usando o slug do modo escolhido, o e-mail do passo 3 e a senha do passo 2.
 
 O endpoint real `POST /api/auth/login` foi exercitado por teste focal com `buildApp`, banco PostgreSQL descartável, cookie Secure e senha de 200 caracteres (relatório r3 em `artifacts/qa/easypanel-package-20261210/bootstrap-report-20261210-r3.md`). Esse teste não abriu porta TCP e não substitui a validação no EasyPanel real.
 
 Se o job rodar de novo com a conta já criada, ele sai com código `0` e `bootstrap_skipped`, sem efeito. Por isso o passo 6 e o passo 7 são obrigatórios depois do sucesso, mesmo que o job seja inofensivo em reexecução.
+
+### 9.2 Recuperação break-glass de uma conta Master existente
+
+Este procedimento é uma ferramenta operacional de último recurso, não um fluxo de rotina nem uma troca de senha pela interface. O job `reset-master-password` fica ausente no deploy normal e só é renderizado com `COMPOSE_PROFILES=account-recovery`. Ele aceita somente uma conta `Master` ativa identificada por e-mail exato e inequívoco, incrementa a versão da credencial, revoga todas as sessões daquela conta e registra `master_password_reset` sem e-mail ou senha. O campo de auditoria `by` recebe o identificador do operador informado no painel; ele é uma referência declarada, não uma autenticação independente do operador. Senhas novas são armazenadas com Argon2id; hashes scrypt legados continuam verificáveis.
+
+**Não execute em produção sem janela autorizada, backup atual verificado e acesso aprovado ao EasyPanel.** Não executar este procedimento neste ambiente: a direção proibiu alterações no servidor. A ferramenta foi adicionada ao código e precisa chegar a uma versão revisada/publicada antes de estar disponível no painel.
+
+1. Em uma janela aprovada, confirme o backup e o procedimento de restauração, identifique a conta Master pelo canal seguro e gere uma senha exclusiva de 24 a 200 caracteres fora do repositório.
+2. Na aba secreta do serviço Compose, defina `DOCTORSALE_MASTER_RESET_PASSWORD`. Na aba Environment, defina `DOCTORSALE_MASTER_RESET_EMAIL` com o e-mail exato, `DOCTORSALE_MASTER_RESET_CONFIRM=RESET_MASTER_PASSWORD`, `DOCTORSALE_MASTER_RESET_OPERATOR` com o ID do operador/aprovador já registrado na mudança e `COMPOSE_PROFILES=account-recovery`.
+3. Execute o job one-shot `reset-master-password` e confira saída `master_password_reset_ok` e código 0. A execução não revela os valores secretos. Em qualquer falha, não repita às cegas: preserve o erro sanitizado, confirme se a transação foi revertida e investigue.
+4. Remova imediatamente `DOCTORSALE_MASTER_RESET_PASSWORD`, `DOCTORSALE_MASTER_RESET_EMAIL`, `DOCTORSALE_MASTER_RESET_CONFIRM`, `DOCTORSALE_MASTER_RESET_OPERATOR` e `COMPOSE_PROFILES`; volte ao deploy normal. Remova somente o container one-shot parado se o painel mantiver o job listado.
+5. Entre com a nova senha e confirme que as sessões anteriores foram encerradas. Guarde o registro de auditoria; não registre a senha nem o e-mail em ticket, chat ou log.
+
+O job não cria usuário, não muda permissões e não recupera uma conta ausente/inativa/ambígua. Se a pessoa perder acesso novamente, investigue o processo de identidade e operação em vez de reutilizar uma credencial compartilhada.
 
 **Saídas possíveis do job** (nenhuma exibe senha ou e-mail):
 
