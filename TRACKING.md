@@ -2889,4 +2889,5 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] Diagnóstico do bloqueio: `agent_presence:1` é estado operacional criado por login, não dado de negócio.
 - [x] A conversão agora aceita a tabela de presença e a redefine para offline ao revogar sessões, na mesma transação; a recusa para dados operacionais permanece ativa e não apaga registros.
 - [x] Guia EasyPanel atualizado para descrever a regra.
-- [ ] CI e read-back do GitHub pendentes. Nenhum teste local executado; nenhum servidor, banco, volume ou deploy alterado.
+- [x] PR #5 (`b9b8f12`) integrada à `main` em `29874bd75b93d7a9777ad743182bd933e7e7df91`; CI `50338995846` passou 5/5 jobs, incluindo backend/PostgreSQL, Compose, frontend, secret scan e build/scan OCI.
+- [ ] Usuário pode repetir o deploy único no mesmo EasyPanel; nenhum teste local foi executado e servidor, banco, volumes e deploy não foram alterados por esta tarefa.

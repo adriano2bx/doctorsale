@@ -2298,4 +2298,4 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - A tentativa EasyPanel falhou de forma fechada porque a guarda de dados encontrou uma linha `agent_presence:1`. Essa tabela contém disponibilidade operacional criada no login; não representa registro comercial do tenant.
 - Ajustei `promoteEvaluationTenant` para permitir esse estado de runtime e, dentro da mesma transação, revogar sessões e colocar os registros de presença offline, limpando pausa ativa. Nenhum registro de negócio é apagado nem a guarda de dados operacionais é removida.
-- Guia EasyPanel atualizado. Mudança em branch `fix/promotion-agent-presence`; validação local/testes não executados nesta rodada. CI e revisão remota pendentes. Nenhuma alteração no servidor, banco, volumes ou deploy.
+- Guia EasyPanel atualizado. PR #5 (`b9b8f12`) passou CI `50338995846` em 5/5 jobs e foi integrada à `main` no merge `29874bd75b93d7a9777ad743182bd933e7e7df91`. Testes locais não foram executados nesta rodada; backend/PostgreSQL, Compose, frontend, secret scan e build/scan OCI passaram no CI. Nenhuma alteração no servidor, banco, volumes ou deploy.
