@@ -2286,7 +2286,8 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - Direção confirmou que não haverá instalação, banco ou volumes separados. Foi implementada no serviço `migrate` uma conversão única e explicitamente confirmada da organização reservada, preservando o banco, o tipo organizacional, o hash de senha e os catálogos padrão; sessões antigas são revogadas.
 - A conversão recusa atomicamente múltiplas organizações/usuários, conflito de identidade ou qualquer registro operacional fora do bootstrap e catálogos de sistema. Não apaga registros automaticamente; a recusa lista somente tabelas e contagens para revisão.
-- Typecheck backend, 4 testes focais e guardas Compose passaram. Ainda não está na `main` nem publicada; deploy/read-back no EasyPanel permanece com o usuário. Nenhuma alteração no servidor, banco, projeto ou volumes.
+- Typecheck backend, 4 testes unitários focais, integração PostgreSQL e guardas Compose passaram. CI PR #3 `50335949752` passou 5/5 jobs, incluindo scan de imagens/SBOM. Merge `d9c0de7b0d4bcb352597ff09d560ebad859537eb` confirmado em `origin/main`.
+- A promoção ainda não foi executada no EasyPanel; o deploy e read-back permanecem com o usuário. Nenhuma alteração no servidor, banco, projeto ou volumes.
 
 ## Merge da candidata de prontidão na main · 2026-12-18
 

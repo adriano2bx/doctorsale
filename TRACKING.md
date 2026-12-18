@@ -2878,7 +2878,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## Conversão in-place do tenant antigo · 2026-12-18
 - [x] Implementado caminho opt-in no serviço `migrate`, mesma instalação/banco/volumes; preserva hash do Master e catálogos, atualiza identidade, revoga sessões e registra auditoria.
 - [x] Typecheck, 4 testes focais e guardas Compose passaram; `git diff --check` limpo.
-- [ ] PR/CI e merge pendentes. Conversão/deploy ainda não executados no EasyPanel; servidor e volumes intactos.
+- [x] PR #3 integrada em `main` no merge `d9c0de7b0d4bcb352597ff09d560ebad859537eb`; CI `50335949752` passou 5/5 jobs, incluindo PostgreSQL e scan OCI/SBOM.
+- [ ] Conversão/deploy ainda não executados no EasyPanel; servidor e volumes intactos.
 
 ## Merge na main · 2026-12-18
 - [x] PR #1 integrada; merge `93581024b218bd85fa3071cb85d5d001094e132b` confirmado em `origin/main`.
