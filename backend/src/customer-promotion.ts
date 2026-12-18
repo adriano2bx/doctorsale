@@ -141,8 +141,8 @@ export async function promoteEvaluationTenant(
     );
     await client.query(
       `INSERT INTO public.audit_events (organization_id, actor_user_id, action, object_type, object_id, detail)
-       VALUES ($1, $2, 'evaluation_tenant_promoted', 'organization', $1, $3::jsonb)`,
-      [orgId, users.rows[0].id, JSON.stringify({ revokedSessions: revoked.rowCount ?? 0 })],
+       VALUES ($1, $2, 'evaluation_tenant_promoted', 'organization', $4, $3::jsonb)`,
+      [orgId, users.rows[0].id, JSON.stringify({ revokedSessions: revoked.rowCount ?? 0 }), orgId],
     );
     await client.query('COMMIT');
     return { state: 'promoted', revokedSessions: revoked.rowCount ?? 0 };
