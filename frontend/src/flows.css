@@ -3,6 +3,8 @@
 .fl h1 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .fl-head { display: flex; align-items: flex-start; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
 .fl-head p { margin-top: 4px; }
+/* Título com ícone do shell, no mesmo padrão de page-header de Configurações, Disparos e Dashboards. */
+.fl-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .fl-head-actions { display: flex; gap: 8px; align-items: center; }
 .fl-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .fl-tabs .qt { border-color: var(--border); background: var(--surface); }
@@ -20,7 +22,7 @@
 .fl-empty-side { padding: 18px; display: flex; flex-direction: column; gap: 8px; }
 .fl-empty-side h2 { font-size: 15px; font-weight: 700; }
 .fl-denied { padding: 18px; display: flex; flex-direction: column; gap: 8px; max-width: 720px; }
-.fl-denied h2 { font-size: 18px; font-weight: 700; }
+.fl-denied h1, .fl-denied h2 { margin: 0; font-size: 18px; font-weight: 700; }
 .fl-panel, .fl-board-wrap { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .fl-panel-head { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
 .fl-panel-head h2 { font-size: 14px; font-weight: 700; }

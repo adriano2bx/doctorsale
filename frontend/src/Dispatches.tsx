@@ -709,7 +709,8 @@ export function ListasInteligentes({ me }: { me: Me }) {
         : 'Nenhum provedor de envio está conectado. Esta tela não envia mensagens nem publica ofertas externamente.'}</Notice>
       {flash && <Notice kind={flash.kind}>{flash.text}</Notice>}
 
-      <div className="dsp-layout">
+      {/* Sem lista aberta, a coluna da lista ganha largura e o painel de detalhe ocioso fica estreito (apresentação apenas). */}
+      <div className={!editing && !selectedId ? 'dsp-layout dsp-idle' : 'dsp-layout'}>
         <section className="card dsp-col" aria-labelledby="lists-title">
           <div className="dsp-bar">
             <h2 id="lists-title" className="dsp-h2">Listas</h2>
@@ -1352,7 +1353,7 @@ export function CentralDisparos({ me }: { me: Me }) {
         </section>
       )}
 
-      <div className="dsp-layout">
+      <div className={!editing && !selectedId ? 'dsp-layout dsp-idle' : 'dsp-layout'}>
         <section className="card dsp-col" aria-labelledby="camp-title">
           <div className="dsp-bar">
             <h2 id="camp-title" className="dsp-h2">Campanhas</h2>
@@ -1399,7 +1400,7 @@ export function CentralDisparos({ me }: { me: Me }) {
           {listError && <ErrorWithRetry message={listError} onRetry={() => void loadCampaigns(filters, offset)} />}
           {campaigns && campaigns.length === 0 && !listError && (
             <EmptyState icon="mega" compact title={filters.status || filters.channel || filters.q ? 'Nenhuma campanha com estes filtros' : filters.bucket === 'ended' ? 'Nenhuma campanha encerrada' : 'Nenhuma campanha ativa'}>
-              {filters.status || filters.channel || filters.q ? 'Ajuste a situação, o canal ou a busca.' : canManage && filters.bucket === 'active' ? 'Crie um rascunho vinculado a uma lista inteligente.' : undefined}
+              {filters.status || filters.channel || filters.q ? 'Ajuste a situação, o canal ou a busca.' : canManage && filters.bucket === 'active' ? (canLists ? 'Crie um rascunho vinculado a uma lista inteligente.' : 'Criar campanha exige permissão para ver as Listas Inteligentes; fale com o administrador.') : undefined}
             </EmptyState>
           )}
           {campaigns && campaigns.length > 0 && (
@@ -1468,7 +1469,7 @@ export function CentralDisparos({ me }: { me: Me }) {
 
           {!editing && !selectedId && (
             <EmptyState icon="mega" tone="idle" title="Nenhuma campanha selecionada">
-              Selecione uma campanha para ver público, agenda e situação{canManage ? ', ou crie um rascunho vinculado a uma lista' : ''}.
+              Selecione uma campanha para ver público, agenda e situação{canManage && canLists ? ', ou crie um rascunho vinculado a uma lista' : ''}.
             </EmptyState>
           )}
           {!editing && selectedId && detailError && <ErrorWithRetry message={detailError} onRetry={() => void loadDetail(selectedId)} />}

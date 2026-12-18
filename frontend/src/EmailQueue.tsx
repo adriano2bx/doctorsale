@@ -2,7 +2,7 @@
 // Contrato: docs/contracts/LOCAL-EMAIL-QUEUE.md. Os textos seguem o mockup de referência (fila e filtros).
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, api, can, type Me } from './api';
-import { EmptyState } from './shell';
+import { EmptyState, Icon } from './shell';
 import './email-queue.css';
 
 type View = 'recebidos' | 'enviados' | 'encerrados';
@@ -181,6 +181,10 @@ export function MeusEmails({ me }: { me: Me }) {
     <div className="cv email-queue">
       <section className="pnl email-list" aria-label="Fila Meus E-mails" ref={listRef} tabIndex={-1}>
         <div className="pnl-h"><h2>Meus E-mails</h2></div>
+        {/* Aviso fixo e honesto: nesta versão não há conta/caixa conectada nem recebimento ou envio real. */}
+        <p className="notice info email-local-notice" role="note">
+          Fila local: nenhuma conta ou caixa de e-mail está conectada nesta versão. Mensagens externas não chegam aqui e nada é enviado.
+        </p>
         <div className="q-tabs" role="tablist" aria-label="Filtros da fila">
           {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'qt on' : 'qt'}
@@ -208,7 +212,7 @@ export function MeusEmails({ me }: { me: Me }) {
           </label>
           <button type="button" ref={searchToggleRef} className={`ghost email-search-toggle${q ? ' on' : ''}`}
             aria-expanded={searchOpen} aria-controls={searchOpen ? 'email-search-form' : undefined} onClick={toggleSearch}>
-            <span aria-hidden="true">🔍</span> Buscar
+            <Icon name="search" size={15} /> Buscar
           </button>
         </div>
         {searchOpen && (
@@ -316,9 +320,9 @@ function emptyText(view: View, read: ReadFilter, filteredByTag: boolean, searchi
   if (filteredByTag) return 'Nenhum e-mail com esta tag nesta visão.';
   if (view === 'recebidos' && read === 'nao_lidos') return 'Nenhum e-mail não lido.';
   if (view === 'recebidos' && read === 'lidos') return 'Nenhum e-mail lido.';
-  if (view === 'recebidos') return 'Nenhum e-mail recebido.';
-  if (view === 'enviados') return 'Nenhum e-mail enviado.';
-  return 'Nenhum e-mail encerrado.';
+  if (view === 'recebidos') return 'Nenhum e-mail recebido nesta fila local.';
+  if (view === 'enviados') return 'Nenhum e-mail enviado nesta fila local.';
+  return 'Nenhum e-mail encerrado nesta fila local.';
 }
 
 const FOCUSABLE = 'select:not([disabled]), button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';

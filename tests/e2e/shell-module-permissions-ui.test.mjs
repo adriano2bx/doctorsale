@@ -34,7 +34,8 @@ after(async () => {
 const moduleTitle = `document.querySelector('h1')?.textContent ?? ''`;
 const navState = (label) => `(() => {
   const b = [...document.querySelectorAll('.nav')].find((x) => x.textContent.includes(${JSON.stringify(label)}));
-  return b ? { disabled: b.disabled, ariaLabel: b.getAttribute('aria-label'), marked: b.textContent.includes('Sem permissão') } : null;
+  // Bloqueio por aria-disabled: o item continua focável (sem disabled nativo) para leitura do motivo pelo teclado.
+  return b ? { disabled: b.getAttribute('aria-disabled') === 'true', nativeDisabled: b.disabled, ariaLabel: b.getAttribute('aria-label'), marked: b.textContent.includes('Sem permissão') } : null;
 })()`;
 
 test('sem lst.view e dsp.view: Listas e Central aparecem desabilitadas com "Sem permissão" e não abrem nem consultam a API', async () => {
@@ -48,6 +49,7 @@ test('sem lst.view e dsp.view: Listas e Central aparecem desabilitadas com "Sem 
       const s = await page.evaluate(navState(label));
       assert.ok(s, `entrada ${label} presente`);
       assert.equal(s.disabled, true, `${label} desabilitada`);
+      assert.equal(s.nativeDisabled, false, `${label} continua focável (aria-disabled, sem disabled nativo)`);
       assert.equal(s.marked, true, `${label} marcada como Sem permissão`);
       assert.match(s.ariaLabel, /sem permissão para este módulo/);
     }
@@ -97,7 +99,8 @@ const navInfo = (label) => `(() => {
   const br = b.getBoundingClientRect();
   const lr = lock ? lock.getBoundingClientRect() : null;
   return {
-    disabled: b.disabled,
+    disabled: b.getAttribute('aria-disabled') === 'true',
+    nativeDisabled: b.disabled,
     ariaLabel: b.getAttribute('aria-label'),
     title: b.getAttribute('title'),
     hasLock: !!lock,
@@ -125,6 +128,7 @@ test('expandido 1440 px: item negado mostra "Sem permissão" visível, fechadura
     for (const label of ['Listas Inteligentes', 'Central de Disparos']) {
       const s = await page.evaluate(navInfo(label));
       assert.equal(s.disabled, true, `${label} desabilitada`);
+      assert.equal(s.nativeDisabled, false, `${label}: focável pelo teclado (aria-disabled, sem disabled nativo)`);
       assert.equal(s.smallVisible, true, `${label}: texto "Sem permissão" visível no modo expandido`);
       assert.equal(s.lockVisible, true, `${label}: fechadura visível`);
       assert.equal(s.lockAriaHidden, true, `${label}: fechadura fora da árvore de acessibilidade`);

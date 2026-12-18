@@ -494,8 +494,8 @@ h2 { font-size: 18px; letter-spacing: -.01em; }
 .cfg-group-wrap { display: flex; flex-direction: column; gap: 2px; }
 .cfg-group { margin: 0; padding: 12px 12px 4px; color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .cfg-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 500; text-align: left; }
-.cfg-item:not(:disabled):hover { background: var(--surface-3); }
-.cfg-item:disabled { color: var(--muted); cursor: not-allowed; }
+.cfg-item:not([aria-disabled="true"]):hover { background: var(--surface-3); }
+.cfg-item[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }
 .cfg-item.active { background: var(--primary-soft); color: var(--primary-ink); font-weight: 600; }
 .cfg-item.active .ic { color: var(--primary); }
 .cfg-label { flex: 1; min-width: 0; text-align: left; }
@@ -584,6 +584,8 @@ h2 { font-size: 18px; letter-spacing: -.01em; }
 .emco-table-sort { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; padding: 2px 0; min-height: 24px; font: inherit; font-weight: 600; color: inherit; }
 .emco-table-sort:hover { color: var(--text); }
 .emco-table-sort-mark { font-size: 10px; color: var(--muted); }
+/* Texto do cabeçalho sem controle: usado só na tabela empilhada, onde os botões de ordenação saem da ordem de Tab. */
+.emco-table-head-text { display: none; }
 .emco-table-action-head { display: inline-block; }
 .emco-table-name { font-weight: 600; min-width: 160px; }
 .emco-table-name-btn { border: 0; background: transparent; padding: 2px 0; font: inherit; font-weight: 600; color: var(--primary-ink); text-align: left; }
@@ -610,7 +612,11 @@ h2 { font-size: 18px; letter-spacing: -.01em; }
 .emco-cards-action { margin-top: auto; width: 100%; }
 .emco-cards-empty { grid-column: 1 / -1; }
 @media (max-width: 1000px) {
+  /* Empilhada: o cabeçalho fica visualmente oculto, mas acessível (rótulos e aria-sort); os botões de ordenação
+     saem da ordem de Tab e a ordenação segue pelos selects "Ordenar por" e "Direção". */
   .emco-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .emco-table thead .emco-table-sort { display: none; }
+  .emco-table thead .emco-table-head-text { display: inline; }
   .emco-table, .emco-table tbody, .emco-table tr, .emco-table th, .emco-table td { display: block; width: 100%; }
   .emco-table-wrap { overflow: visible; }
   .emco-table tbody tr { border-bottom: 1px solid var(--border); padding: 8px 10px; }
@@ -787,6 +793,8 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
 /* Produtos e Serviços (PRD-01 a PRD-04): lista em tabela, indicadores e cadastro lateral (drawer) com os tokens existentes.
    Prefixo prd- para não colidir com outros módulos. Mockup v2.6.1: drawer de 760 px sobre a lista, rodapé com Cancelar e ação principal. */
 .prd-root { padding: 22px 26px 40px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* Cabeçalho no padrão page-header (ícone do shell + título), como Configurações, Disparos e Dashboards. */
+.prd-header { display: flex; align-items: center; gap: 10px; }
 .prd-header h1 { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
 .prd-header p { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
 .prd-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid; font-size: 13px; }
@@ -1035,12 +1043,18 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
   .sb.min .sb-head { flex-direction: column; justify-content: center; gap: 6px; height: auto; min-height: 60px; padding: 12px 0 6px; }
   .sb.min .sb-tog { display: grid; margin-left: 0; }
 }
-.sb-tip { position: fixed; left: 76px; transform: translateY(-50%); z-index: 90; pointer-events: none; padding: 5px 10px; border-radius: 8px; background: var(--text); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: var(--shadow); }
+.sb-tip { position: fixed; left: 76px; transform: translateY(-50%); z-index: 90; padding: 5px 10px; border-radius: 8px; background: var(--text); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: var(--shadow); }
 /* Itens desabilitados legíveis (sem a opacidade global de botões): o estado continua indicado por cor, cadeado e texto. */
-.nav:disabled { opacity: 1; color: var(--muted); }
-.nav:disabled .ic { opacity: .7; }
-.nav:disabled:hover { background: transparent; }
-.nav:disabled .nav-t small { color: var(--muted); }
+.nav[aria-disabled="true"] { opacity: 1; color: var(--muted); cursor: not-allowed; }
+.nav[aria-disabled="true"] .ic { opacity: .7; }
+.nav[aria-disabled="true"]:hover { background: transparent; }
+.nav[aria-disabled="true"] .nav-t small { color: var(--muted); }
+/* Faixa horizontal (≤760 px, inclui desktop com zoom alto): sem rótulo flutuante; o nome aparece junto do ícone. */
+@media (max-width: 760px) {
+  .sb-tip { display: none; }
+  .sb.min .nav-t { display: flex; }
+  .sb.min .nav { gap: 8px; }
+}
 
 /* Atendimento sem conversa selecionada: duas colunas; contexto da sessão recolhido sob o estado ocioso. */
 .cv.cv-idle { grid-template-columns: 332px minmax(0, 1fr); }
@@ -1061,7 +1075,9 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
 }
 .emco-list-pane { container-type: inline-size; }
 @container (max-width: 620px) {
-  .emco-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .emco-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .emco-table thead .emco-table-sort { display: none; }
+  .emco-table thead .emco-table-head-text { display: inline; }
   .emco-table, .emco-table tbody, .emco-table tr, .emco-table th, .emco-table td { display: block; width: 100%; }
   .emco-table tbody tr { padding: 8px 12px; border-bottom: 1px solid var(--border); }
   .emco-table th, .emco-table td { padding: 2px 0; border: 0; }
@@ -1075,12 +1091,38 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
 .cfg-status { flex: none; height: 18px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 10px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; background: var(--surface-3); color: var(--muted); }
 .cfg-status.partial { background: var(--warn-soft); color: var(--warn); }
 .cfg-status.denied { background: var(--surface-3); color: var(--text-2); }
-.cfg-item:disabled { opacity: 1; color: var(--muted); }
-.cfg-item:disabled .ic { opacity: .65; }
-.cfg-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 12px 2px; color: var(--muted); font-size: 11px; line-height: 1.6; }
-.cfg-legend .cfg-status:not(:first-child) { margin-left: 4px; }
+.cfg-status.menu { background: var(--primary-soft); color: var(--primary-ink); }
+/* Itens sem seção aqui ou sem permissão: aria-disabled (continuam focáveis para leitura do motivo). */
+.cfg-item[aria-disabled="true"] .ic { opacity: .65; }
+.cfg-item { flex-wrap: wrap; }
+.cfg-item:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+/* Detalhe do status: linha secundária visível ao focar pelo teclado, apontar, tocar ou na seção ativa. */
+.cfg-detail { display: none; flex-basis: 100%; padding-left: 24px; color: var(--muted); font-size: 11.5px; font-weight: 400; line-height: 1.4; }
+/* Sem :hover: apontar não muda a altura da lista (o title nativo cobre o ponteiro); foco, toque/clique e item ativo revelam. */
+.cfg-item:focus-visible .cfg-detail, .cfg-item.active .cfg-detail, .cfg-item.revealed .cfg-detail { display: block; }
+.cfg-item.active .cfg-detail { color: var(--primary-ink); }
+.cfg-legend { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 3px; padding: 4px 12px 6px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.cfg-legend li { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 900px) { .cfg-detail { padding-left: 0; } .cfg-legend { width: 100%; } }
 
 /* Produtos e Serviços: abas com ícones do shell. */
 .prd-tab { display: inline-flex; align-items: center; gap: 6px; }
 .prd-tab .ic { color: var(--muted); }
 .prd-tab.on .ic { color: var(--primary); }
+
+/* Contatos: "+ Novo contato" como ação primária no cabeçalho do painel; motivo visível quando desabilitado. */
+.pnl-h.ct-head { flex-wrap: wrap; }
+.ct-head-actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ct-new-reason { flex-basis: 100%; margin: 0; text-align: right; }
+
+/* Listas e Disparos sem item aberto: a coluna da lista ganha largura e o detalhe ocioso fica estreito (como Flows, Empresas e Atendimento). */
+@media (min-width: 901px) {
+  .dsp-layout.dsp-idle { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); }
+}
+
+/* Produtos: indicadores do catálogo como no mockup (ícone 15px + rótulo, valor em destaque). O simulador mantém o estilo compacto. */
+.prd-kpis-catalog .prd-kpi { border-radius: 14px; padding: 14px 16px; gap: 6px; box-shadow: var(--shadow-sm); }
+.prd-kpis-catalog .prd-kpi-label { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; min-width: 0; }
+.prd-kpis-catalog .prd-kpi-label .ic { flex: none; }
+.prd-kpis-catalog .prd-kpi b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.prd-kpis-catalog .prd-kpi.warn b { color: var(--warn); }

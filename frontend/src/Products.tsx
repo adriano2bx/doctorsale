@@ -1228,8 +1228,11 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
   return (
     <div ref={rootRef} className="prd-root">
       {!settingsOnly && <header className="prd-header">
-        <h1>Produtos e Serviços</h1>
-        <p>Catálogo, regras de pagamento e políticas de desconto usados em propostas e conversas</p>
+        <span className="cfg-page-icon" aria-hidden="true"><Icon name="box" size={20} /></span>
+        <div>
+          <h1>Produtos e Serviços</h1>
+          <p>Catálogo, regras de pagamento e políticas de desconto usados em propostas e conversas</p>
+        </div>
       </header>}
 
       {error && (
@@ -1267,13 +1270,14 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
       {/* Products & Services Tab */}
       {(tab === 'products' || tab === 'services') && !loading && (
         <section className="prd-section" aria-label={tab === 'products' ? 'Produtos' : 'Serviços'}>
-          <div className="prd-kpis">
-            <div className="prd-kpi"><span>{tab === 'products' ? 'Produtos ativos' : 'Serviços ativos'}</span><b>{stats.active}</b></div>
-            <div className="prd-kpi"><span>Categorias</span><b>{stats.categories}</b></div>
+          {/* Indicadores como no mockup: ícone discreto (decorativo, aria-hidden) antes do rótulo; textos e cálculos inalterados. */}
+          <div className="prd-kpis prd-kpis-catalog">
+            <div className="prd-kpi"><span className="prd-kpi-label"><Icon name="box" size={15} />{tab === 'products' ? 'Produtos ativos' : 'Serviços ativos'}</span><b>{stats.active}</b></div>
+            <div className="prd-kpi"><span className="prd-kpi-label"><Icon name="tag" size={15} />Categorias</span><b>{stats.categories}</b></div>
             {stockShown && (
-              <div className={`prd-kpi${stats.lowStock > 0 ? ' warn' : ''}`}><span>{tab === 'products' ? 'Estoque baixo' : 'Vagas baixas'}</span><b>{stats.lowStock}</b></div>
+              <div className={`prd-kpi${stats.lowStock > 0 ? ' warn' : ''}`}><span className="prd-kpi-label"><Icon name="alert" size={15} />{tab === 'products' ? 'Estoque baixo' : 'Vagas baixas'}</span><b>{stats.lowStock}</b></div>
             )}
-            <div className="prd-kpi"><span>Descontinuados</span><b>{stats.inactive}</b></div>
+            <div className="prd-kpi"><span className="prd-kpi-label"><Icon name="pause" size={15} />Descontinuados</span><b>{stats.inactive}</b></div>
           </div>
 
           <div className="prd-toolbar">
@@ -1831,7 +1835,8 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
       )}
 
       {/* Categories Tab */}
-      {tab === 'categories' && (
+      {/* Durante o carregamento só o indicador global aparece, sem mensagens de vazio simultâneas. */}
+      {tab === 'categories' && !loading && (
         <section className="prd-section" aria-label="Categorias e famílias">
           {hasPermission('products.categories.manage') && (
             <div className="prd-row">
@@ -1904,8 +1909,8 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
             ))}
           </div>
 
-          {/* Gestão de famílias */}
-          <div className="prd-subsection">
+          {/* Gestão de famílias: sem nenhuma categoria, o vazio acima já orienta e esta seção não repete a mensagem. */}
+          {categories.length > 0 && <div className="prd-subsection">
             <h3 className="prd-h3">Gerenciar Famílias</h3>
             <div className="prd-row">
               <select aria-label="Categoria das famílias" value={selectedCategory} onChange={e => setSelectedCategory(e.target.value)} className="prd-grow">
@@ -1984,7 +1989,7 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
                 ))}
               </div>
             )}
-          </div>
+          </div>}
         </section>
       )}
 
@@ -2281,10 +2286,21 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
                 step="0.01"
                 min="0"
                 placeholder="Informe o valor"
+                required
+                aria-required="true"
+                aria-describedby="prd-sim-total-help"
                 value={simulatorInput.totalCents === null ? '' : simulatorInput.totalCents / 100}
-                onChange={e => setSimulatorInput({ ...simulatorInput, totalCents: e.target.value === '' || Number.isNaN(parseFloat(e.target.value)) ? null : Math.round(parseFloat(e.target.value) * 100) })}
+                onChange={e => {
+                  const totalCents = e.target.value === '' || Number.isNaN(parseFloat(e.target.value)) ? null : Math.round(parseFloat(e.target.value) * 100);
+                  setSimulatorInput({ ...simulatorInput, totalCents });
+                  // Sem valor, o resultado anterior deixa de corresponder ao formulário e é limpo.
+                  if (totalCents === null) setSimulatorResult(null);
+                }}
               />
             </label>
+            <p id="prd-sim-total-help" className="prd-muted">
+              {simulatorInput.totalCents === null ? 'Campo obrigatório: informe o valor total para simular. Sem ele, “Simular” fica indisponível.' : 'Valor informado; ajuste categoria e família, se quiser, e simule.'}
+            </p>
 
             <div className="prd-grid-2">
               <label>
@@ -2309,7 +2325,7 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
             </div>
 
             <div>
-              <button type="button" className="primary prd-wide" onClick={handleRunSimulator} disabled={simulatorLoading || simulatorInput.totalCents === null}>
+              <button type="button" className="primary prd-wide" onClick={handleRunSimulator} disabled={simulatorLoading || simulatorInput.totalCents === null} aria-describedby="prd-sim-total-help">
                 {simulatorLoading ? 'Simulando...' : 'Simular'}
               </button>
             </div>

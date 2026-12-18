@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api, can, type Me } from './api';
-import { EmptyState } from './shell';
+import { EmptyState, Icon } from './shell';
 import './flows.css';
 
 /*
@@ -150,7 +150,9 @@ const fmtDate = (s: string | null | undefined) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : new Date(s).toLocaleDateString('pt-BR');
 };
-const fmtDateTime = (s: string) => new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+// Carimbos de resumo, histórico e execuções: horário local do dispositivo, rotulado para não confundir com os prazos de tarefa,
+// que seguem em UTC (contrato LOCAL-FLOWS). Só a apresentação muda; dados e API ficam iguais.
+const fmtDateTime = (s: string) => `${new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} (horário local)`;
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
 // Espelha checklistExempt() do servidor (aditivo 2026-12-09): só a interface usa isto para explicar o bloqueio.
 const checklistExempt = (kind: Kind, role: Role, closeWithPending: boolean) =>
@@ -239,7 +241,7 @@ export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlo
     return (
       <section className="card fl-denied" aria-labelledby="fl-denied-title">
         <span className="badge warn">Sem permissão</span>
-        <h2 id="fl-denied-title">Flows</h2>
+        <h1 id="fl-denied-title">Flows</h1>
         <p>Seu perfil não tem a permissão <code>flow.view</code>. Nenhum dado de Flows é carregado nesta tela.</p>
       </section>
     );
@@ -248,7 +250,7 @@ export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlo
   if (taskOnly) {
     return <div className="fl fl-task-page">
       <header className="fl-head">
-        <div><h1>Minhas Tarefas</h1><p className="muted small">Acesso rápido à mesma lista pessoal de tarefas usada em Flows.</p></div>
+        <div className="fl-title"><span className="cfg-page-icon" aria-hidden="true"><Icon name="checks" size={20} /></span><div><h1>Minhas Tarefas</h1><p className="muted small">Acesso rápido à mesma lista pessoal de tarefas usada em Flows.</p></div></div>
       </header>
       {catalogNotice && <p className="notice" role="status">{catalogNotice}</p>}
       <FlowTasks me={me} users={users} />
@@ -295,9 +297,12 @@ export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlo
   return (
     <div className="fl">
       <header className="fl-head">
-        <div>
-          <h1>Flows</h1>
-          <p className="muted small">Oportunidades e processos por etapa. Movimentações são ações explícitas, com verificação de versão.</p>
+        <div className="fl-title">
+          <span className="cfg-page-icon" aria-hidden="true"><Icon name="flows" size={20} /></span>
+          <div>
+            <h1>Flows</h1>
+            <p className="muted small">Oportunidades e processos por etapa. Movimentações são ações explícitas, com verificação de versão.</p>
+          </div>
         </div>
         <div className="fl-head-actions">
           {canConfig && <button type="button" className="ghost" aria-pressed={showConfig} onClick={() => setShowConfig((v) => !v)}>Configuração</button>}
@@ -349,12 +354,15 @@ export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlo
               </select>
             </label>
           )}
-          <label>Tag do flow
-            <select value={filters.tagId} disabled={tags.length === 0} onChange={(e) => update({ tagId: e.target.value })}>
-              <option value="">{tags.length ? 'Todas' : 'Sem catálogo'}</option>
-              {tags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          </label>
+          {/* Sem permissão de catálogo, sem tags de Flow ativas ou com falha de carga, o filtro não aparece; a falha continua no aviso de catálogo. */}
+          {tags.length > 0 && (
+            <label>Tag do flow
+              <select value={filters.tagId} onChange={(e) => update({ tagId: e.target.value })}>
+                <option value="">Todas</option>
+                {tags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </label>
+          )}
           <label>Escopo
             <select value={scope} onChange={(e) => update({ scope: e.target.value as Scope })}>
               {scopes.map((s) => <option key={s} value={s}>{SCOPE_LABEL[s]}</option>)}
@@ -1252,13 +1260,32 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
   const [dueAt, setDueAt] = useState('');
   const [flowId, setFlowId] = useState('');
   const [assignee, setAssignee] = useState(me.user.id);
+  // Só a carga mais recente altera a lista. Ao mudar filtros a lista é limpa; ao carregar mais, os itens atuais ficam na tela.
+  const loadSeq = useRef(0);
+  const filterKey = useRef('');
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const moreStatusRef = useRef<HTMLParagraphElement>(null);
+  const moreRequested = useRef(false);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    const key = `${assignment}|${status}|${bucket}`;
+    if (filterKey.current !== key) { filterKey.current = key; setItems([]); setHasMore(false); }
     setLoading(true); setError('');
-    try { const d = await api<{items:Task[];hasMore:boolean}>('GET', `/api/flow-tasks?assignment=${assignment}&status=${status}&bucket=${bucket}&limit=${limit}`); setItems(d.items); setHasMore(d.hasMore); }
-    catch(e) { setError(messageOf(e,'Não foi possível carregar tarefas.')); }
-    finally { setLoading(false); }
+    try {
+      const d = await api<{items:Task[];hasMore:boolean}>('GET', `/api/flow-tasks?assignment=${assignment}&status=${status}&bucket=${bucket}&limit=${limit}`);
+      if (seq !== loadSeq.current) return;
+      setItems(d.items); setHasMore(d.hasMore);
+    }
+    catch(e) { if (seq === loadSeq.current) setError(messageOf(e,'Não foi possível carregar tarefas.')); }
+    finally { if (seq === loadSeq.current) setLoading(false); }
   }, [assignment,status,bucket,limit]);
   useEffect(()=>{void load();},[load]);
+  // Depois de "Carregar mais": se o botão sumiu (não há mais resultados), o foco vai para o aviso de contagem, que continua visível.
+  useEffect(() => {
+    if (loading || !moreRequested.current) return;
+    moreRequested.current = false;
+    if (!moreRef.current) moreStatusRef.current?.focus();
+  }, [loading]);
   const create = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setError(''); setNotice('');
     try { await api('POST','/api/flow-tasks',{title:title.trim(),activityType:activity,dueAt:new Date(dueAt).toISOString(),...(flowId.trim()?{flowId:flowId.trim()}:{}),...(assignee!==me.user.id?{assigneeUserId:assignee}:{})}); setTitle(''); setDueAt(''); setFlowId(''); setNotice('Tarefa criada.'); await load(); }
@@ -1295,13 +1322,17 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
   }
   const calendarRowCount = Math.ceil((firstWeekday + daysInMonth) / 7);
   const utcTime = (iso: string) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(iso));
+  // Contrato LOCAL-FLOWS: janelas de vencimento em UTC enquanto o fuso da organização segue pendente. Cards, lista e calendário
+  // exibem o prazo no mesmo referencial (UTC) para que dia e hora coincidam com as janelas e o calendário.
+  const utcDateTime = (iso: string) => `${new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(iso))} UTC`;
+  const duePreview = dueAt && !Number.isNaN(new Date(dueAt).getTime()) ? utcDateTime(new Date(dueAt).toISOString()) : '';
   const actionButton = (task: Task) => {
     const allowed = canActOnTask(me, task);
     return <button type="button" className="ghost" disabled={busy || !allowed} title={allowed ? undefined : 'Exige a permissão de gestão de tarefas'} onClick={() => void change(task, task.status === 'done' ? 'reopen' : 'complete')}>
       {task.status === 'done' ? 'Reabrir' : 'Concluir'}
     </button>;
   };
-  const taskMeta = (task: Task) => `${task.activityType} · ${task.dueAt ? fmtDateTime(task.dueAt) : 'Sem prazo individual'}${task.flowTitle ? ` · ${task.flowTitle}` : ''}`;
+  const taskMeta = (task: Task) => `${task.activityType} · ${task.dueAt ? utcDateTime(task.dueAt) : 'Sem prazo individual'}${task.flowTitle ? ` · ${task.flowTitle}` : ''}`;
   const taskStatus = (task: Task) => task.status === 'done' ? 'Concluída' : (bucketLabel[task.bucket] ?? 'Em aberto');
   const calendarCells = Array.from({ length: calendarRowCount * 7 }, (_, cell) => {
     const day = cell - firstWeekday + 1;
@@ -1312,38 +1343,39 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
       <td key={cell} className={valid ? 'fl-calendar-day' : 'fl-calendar-day outside'}>
         {valid && <>
           <time dateTime={`${monthYear}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`}>{day}</time>
-          {dayTasks.length > 0 && <span className="fl-calendar-count" aria-label={`${dayTasks.length} tarefa(s) em ${dateLabel}`}>{dayTasks.length} {dayTasks.length === 1 ? 'tarefa' : 'tarefas'}</span>}
+          {dayTasks.length > 0 && <span className="fl-calendar-count">{dayTasks.length} {dayTasks.length === 1 ? 'tarefa' : 'tarefas'}<span className="sr-only"> em {dateLabel}</span></span>}
         </>}
       </td>
     );
   });
-  return <section className="fl-panel" aria-labelledby="fl-tasks-title"><div className="fl-panel-head"><h2 id="fl-tasks-title">Tarefas internas</h2><span className="muted small">Prazos informados e exibidos no horário local; janelas de vencimento e calendário calculados em UTC.</span></div>
+  return <section className="fl-panel" aria-labelledby="fl-tasks-title"><div className="fl-panel-head"><h2 id="fl-tasks-title">Tarefas internas</h2><span className="muted small">O prazo é digitado no horário local do seu dispositivo. Prazos, janelas de vencimento, filtros e calendário são exibidos em UTC, porque o fuso da organização ainda não é usado.</span></div>
     {error&&<p className="notice error" role="alert">{error}<button className="ghost" onClick={()=>void load()}>Tentar novamente</button></p>}{notice&&<p className="notice ok" role="status">{notice}</p>}
     {!can(me,'flow.task.manage')&&<p className="notice" role="status">Suas tarefas pessoais estão em modo de leitura. Itens de checklist atribuídos a você podem ser concluídos sem acesso ao restante do flow.</p>}
-    {can(me,'flow.task.manage')&&<form className="fl-form fl-form-inline" onSubmit={create}><label>Título<input minLength={3} maxLength={120} required value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Tipo<select value={activity} onChange={e=>setActivity(e.target.value)} aria-describedby="fl-task-type-help">{activityTypes.map(t=><option key={t}>{t}</option>)}</select></label><label>Prazo (data e hora local)<input required type="datetime-local" value={dueAt} onChange={e=>setDueAt(e.target.value)}/></label><span id="fl-task-type-help" className="muted small">O tipo só classifica a tarefa interna: nenhuma mensagem, ligação, e-mail ou reunião é iniciada por aqui.</span><label>Flow ID opcional<input value={flowId} onChange={e=>setFlowId(e.target.value)} aria-describedby="fl-task-flow-help"/></label><span id="fl-task-flow-help" className="muted small">Vincule um flow visível; IDs inexistentes ou fora do escopo são recusados.</span>{can(me,'flow.task.assign')&&users.length>0?<label>Atribuir a<select value={assignee} onChange={e=>setAssignee(e.target.value)}>{users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>:can(me,'flow.task.assign')&&<p className="muted small">Atribuição a outra pessoa indisponível: a lista exige contact.read.</p>}<button className="primary" disabled={busy||title.trim().length<3||!dueAt}>Criar tarefa</button></form>}
-    <div className="fl-filters"><label>Lista<select value={assignment} onChange={e=>{setAssignment(e.target.value as 'assigned'|'created');setLimit(25)}}><option value="assigned">Atribuídas a mim</option><option value="created">Criadas por mim</option></select></label><label>Status<select value={status} onChange={e=>{setStatus(e.target.value as typeof status);setLimit(25)}}><option value="open">Abertas</option><option value="done">Concluídas</option><option value="all">Todas</option></select></label><label>Vencimento (janela em UTC)<select value={bucket} onChange={e=>{setBucket(e.target.value);setLimit(25)}}>{[['all','Todas'],['overdue','Atrasadas'],['today','Hoje'],['week','Esta semana'],['next_week','Próxima semana'],['month','Este mês'],['later','Mais tarde']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
+    {can(me,'flow.task.manage')&&<form className="fl-form fl-form-inline" onSubmit={create}><label>Título<input minLength={3} maxLength={120} required value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Tipo<select value={activity} onChange={e=>setActivity(e.target.value)} aria-describedby="fl-task-type-help">{activityTypes.map(t=><option key={t}>{t}</option>)}</select></label><span id="fl-task-type-help" className="muted small">O tipo só classifica a tarefa interna: nenhuma mensagem, ligação, e-mail ou reunião é iniciada por aqui.</span><label>Prazo (digite no horário local)<input required type="datetime-local" value={dueAt} onChange={e=>setDueAt(e.target.value)} aria-describedby="fl-task-due-help"/></label><span id="fl-task-due-help" className="muted small">{duePreview ? `Será exibido como ${duePreview} na lista, nos cards e no calendário.` : 'Entrada no horário local; a exibição e os filtros de vencimento usam UTC.'}</span><label>ID do Flow (opcional)<input value={flowId} onChange={e=>setFlowId(e.target.value)} aria-describedby="fl-task-flow-help"/></label><span id="fl-task-flow-help" className="muted small">Vincule um flow visível; IDs inexistentes ou fora do escopo são recusados.</span>{can(me,'flow.task.assign')&&users.length>0?<label>Atribuir a<select value={assignee} onChange={e=>setAssignee(e.target.value)}>{users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>:can(me,'flow.task.assign')&&<p className="muted small">Atribuição a outra pessoa indisponível: a lista de responsáveis não está disponível para seu perfil.</p>}<button className="primary" disabled={busy||title.trim().length<3||!dueAt}>Criar tarefa</button></form>}
+    <div className="fl-filters"><label>Lista<select value={assignment} onChange={e=>{setAssignment(e.target.value as 'assigned'|'created');setLimit(25)}}><option value="assigned">Atribuídas a mim</option><option value="created">Criadas por mim</option></select></label><label>Status<select value={status} onChange={e=>{setStatus(e.target.value as typeof status);setLimit(25)}}><option value="open">Abertas</option><option value="done">Concluídas</option><option value="all">Todas</option></select></label><label>Vencimento (janelas em UTC)<select value={bucket} onChange={e=>{setBucket(e.target.value);setLimit(25)}}>{[['all','Todas'],['overdue','Atrasadas'],['today','Hoje'],['week','Esta semana'],['next_week','Próxima semana'],['month','Este mês'],['later','Mais tarde']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
     <div className="fl-task-views" role="group" aria-label="Modo de visualização das tarefas">
       <span className="muted small">Visualizar como</span>
       {([['cards', 'Cards'], ['list', 'Lista'], ['calendar', 'Calendário']] as const).map(([value, label]) => (
         <button key={value} type="button" className={view === value ? 'qt on' : 'qt'} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>
       ))}
     </div>
-    {loading ? <EmptyState tone="loading" compact title="Carregando tarefas…" /> : items.length === 0 ? <EmptyState icon="checks" compact title={status === 'done' ? 'Nenhuma tarefa concluída' : bucket !== 'all' ? 'Nenhuma tarefa nesta janela de vencimento' : 'Nenhuma tarefa encontrada'}>{assignment === 'created' ? 'Tarefas criadas por você aparecem aqui.' : 'Tarefas e itens de checklist atribuídos a você aparecem aqui.'}</EmptyState> : view === 'cards' ? (
-      <ul className="fl-task-cards">{items.map((task) => <li key={task.id}><article><div className="fl-task-card-head"><strong>{task.title}</strong><span className="badge">{taskStatus(task)}</span></div><p className="muted small">{taskMeta(task)}</p>{actionButton(task)}</article></li>)}</ul>
-    ) : view === 'list' ? (
-      <ul className="fl-task-list">{items.map((task) => <li key={task.id}><div><strong>{task.title}</strong><span className="muted small">{task.activityType} · {task.dueAt ? fmtDateTime(task.dueAt) : 'Sem prazo individual'}</span></div><span className="muted small">{task.flowTitle ?? 'Tarefa sem flow vinculado'}</span><span className="badge">{taskStatus(task)}</span>{actionButton(task)}</li>)}</ul>
-    ) : (
+    {loading && items.length === 0 && view !== 'calendar' ? <EmptyState tone="loading" compact title="Carregando tarefas…" /> : view === 'calendar' ? (
       <section className="fl-calendar-wrap" aria-label={`Calendário de tarefas · ${monthLabel} UTC`}>
         <div className="fl-calendar-head"><button type="button" className="ghost" aria-label="Mês anterior" onClick={() => setCalendarMonth((current) => new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() - 1, 1)))}>‹</button><h3>{monthLabel} · UTC</h3><button type="button" className="ghost" aria-label="Próximo mês" onClick={() => setCalendarMonth((current) => new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + 1, 1)))}>›</button></div>
         <p className="muted small">O calendário mostra os itens carregados pelos filtros atuais; a API não oferece consulta por intervalo de datas.</p>
         <div className="fl-calendar-scroll" tabIndex={0} aria-label="Calendário mensal, use rolagem horizontal se necessário"><table className="fl-calendar"><caption className="sr-only">Prazos das tarefas em UTC para {monthLabel}</caption><thead><tr>{['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day) => <th key={day} scope="col">{day}</th>)}</tr></thead><tbody>{Array.from({ length: calendarRowCount }, (_, row) => <tr key={row}>{calendarCells.slice(row * 7, row * 7 + 7)}</tr>)}</tbody></table></div>
-        {monthTasks.length === 0 ? <p className="muted small">Nenhuma tarefa deste mês entre os resultados carregados. Use os filtros ou carregue mais tarefas.</p> : <>
+        {loading && items.length === 0 ? <EmptyState tone="loading" compact title="Carregando tarefas…" /> : monthTasks.length === 0 ? <p className="muted small">Nenhuma tarefa deste mês entre os resultados carregados. Use os filtros ou carregue mais tarefas.</p> : <>
           <h4 className="fl-calendar-tasks-title">Tarefas com prazo em {monthLabel} · {monthTasks.length}</h4>
           <ul className="fl-task-cards">{monthTasks.map((task) => <li key={task.id}><article><div className="fl-task-card-head"><strong>{task.title}</strong><span className="badge">{taskStatus(task)}</span></div><p className="muted small">{utcTime(task.dueAt!)} UTC · {task.activityType}{task.flowTitle ? ` · ${task.flowTitle}` : ''}</p>{actionButton(task)}</article></li>)}</ul>
         </>}
       </section>
+    ) : items.length === 0 ? <EmptyState icon="checks" compact title={status === 'done' ? 'Nenhuma tarefa concluída' : bucket !== 'all' ? 'Nenhuma tarefa nesta janela de vencimento' : 'Nenhuma tarefa encontrada'}>{assignment === 'created' ? 'Tarefas criadas por você aparecem aqui.' : 'Tarefas e itens de checklist atribuídos a você aparecem aqui.'}</EmptyState> : view === 'cards' ? (
+      <ul className="fl-task-cards">{items.map((task) => <li key={task.id}><article><div className="fl-task-card-head"><strong>{task.title}</strong><span className="badge">{taskStatus(task)}</span></div><p className="muted small">{taskMeta(task)}</p>{actionButton(task)}</article></li>)}</ul>
+    ) : (
+      <ul className="fl-task-list">{items.map((task) => <li key={task.id}><div><strong>{task.title}</strong><span className="muted small">{task.activityType} · {task.dueAt ? utcDateTime(task.dueAt) : 'Sem prazo individual'}</span></div><span className="muted small">{task.flowTitle ?? 'Tarefa sem flow vinculado'}</span><span className="badge">{taskStatus(task)}</span>{actionButton(task)}</li>)}</ul>
     )}
-    {hasMore&&limit<100&&<button className="ghost fl-more" disabled={loading} onClick={()=>setLimit(v=>Math.min(100,v+25))}>Carregar mais tarefas</button>}{hasMore&&limit===100&&<p className="muted small">Há mais resultados; a API não oferece cursor além do limite 100.</p>}
+    {hasMore&&limit<100&&<button ref={moreRef} className="ghost fl-more" aria-disabled={loading || undefined} onClick={()=>{ if (loading) return; moreRequested.current = true; setLimit(v=>Math.min(100,v+25)); }}>{loading ? 'Carregando mais tarefas…' : 'Carregar mais tarefas'}</button>}{hasMore&&limit===100&&<p className="muted small">Há mais resultados; a API não oferece cursor além do limite 100.</p>}
+    <p ref={moreStatusRef} tabIndex={-1} className="muted small" role="status">{loading && items.length > 0 ? 'Atualizando tarefas…' : items.length > 0 ? `Exibindo ${items.length} ${items.length === 1 ? 'tarefa' : 'tarefas'}.` : ''}</p>
     <p className="muted small">O tipo da tarefa é apenas uma classificação. Execução da atividade pelo canal (envio de mensagem, ligação, e-mail ou agendamento de reunião) e tipos personalizados ainda não estão disponíveis nesta versão.</p>
   </section>;
 }

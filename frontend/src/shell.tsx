@@ -1,4 +1,4 @@
-import { useState, type FocusEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from 'react';
 import { can, type Me } from './api';
 import { isEvaluationBuild } from './deployment-mode';
 
@@ -41,7 +41,9 @@ export type IconName =
   | 'folder'
   | 'card'
   | 'tag'
-  | 'calc';
+  | 'calc'
+  | 'alert'
+  | 'pause';
 
 export interface ModuleDef {
   key: ModuleKey;
@@ -146,6 +148,9 @@ const ICON_CONTENT: Record<IconName, ReactNode> = {
   card: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></>,
   tag: <><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,
   calc: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" /></>,
+  // Indicadores de Produtos (mockup: warn e pause): alerta para estoque/vagas baixas e pausa para descontinuados.
+  alert: <><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></>,
+  pause: <><circle cx="12" cy="12" r="9" /><path d="M10 9v6M14 9v6" /></>,
 };
 
 export function Icon({ name, size = 19 }: { name: IconName; size?: number }) {
@@ -172,19 +177,42 @@ export function Sidebar({ active, onSelect, collapsed, onToggle, chat, can, orgT
   orgType: string;
 }) {
   // Rótulo visível do menu recolhido: aparece ao passar o mouse ou focar pelo teclado. O nome acessível continua no aria-label.
-  // Posição fixa para não ser cortado pela rolagem da lista. Itens desabilitados mantêm o title nativo como alternativa.
+  // Posição fixa para não ser cortado pela rolagem da lista. Esc dispensa o rótulo sem mover o foco, e o ponteiro pode
+  // passar do botão para o rótulo sem que ele suma (WCAG 1.4.13). No layout horizontal (≤760 px, inclusive zoom alto)
+  // não há rótulo flutuante: o texto do item aparece junto do ícone.
   const [tip, setTip] = useState<{ text: string; top: number } | null>(null);
+  const [horizontal, setHorizontal] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 760px)').matches);
+  const hideTimer = useRef<number | null>(null);
+  const cancelHide = () => { if (hideTimer.current !== null) { window.clearTimeout(hideTimer.current); hideTimer.current = null; } };
+  const hideTip = () => { cancelHide(); setTip(null); };
+  const hideTipSoon = () => { cancelHide(); hideTimer.current = window.setTimeout(() => { hideTimer.current = null; setTip(null); }, 200); };
   const showTip = (e: MouseEvent<HTMLButtonElement> | FocusEvent<HTMLButtonElement>) => {
     const text = e.currentTarget.dataset.tip;
-    if (!collapsed || !text) return;
+    if (!collapsed || horizontal || !text) return;
+    cancelHide();
     const r = e.currentTarget.getBoundingClientRect();
     setTip({ text, top: r.top + r.height / 2 });
   };
-  const hideTip = () => setTip(null);
-  const tipHandlers = { onMouseEnter: showTip, onFocus: showTip, onMouseLeave: hideTip, onBlur: hideTip };
+  const tipHandlers = { onMouseEnter: showTip, onFocus: showTip, onMouseLeave: hideTipSoon, onBlur: hideTip };
+  useEffect(() => {
+    const mq = window.matchMedia?.('(max-width: 760px)');
+    if (!mq) return;
+    const onChange = () => { setHorizontal(mq.matches); if (mq.matches) setTip(null); };
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+  useEffect(() => {
+    if (!tip) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') hideTip(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [tip]);
+  useEffect(() => () => cancelHide(), []);
+  const showFloatingTip = collapsed && !horizontal && tip;
   return (
     <aside className={collapsed ? 'sb min' : 'sb'} aria-label="Menu lateral">
-      {collapsed && tip && <span className="sb-tip" aria-hidden="true" style={{ top: tip.top }}>{tip.text}</span>}
+      {showFloatingTip && <span className="sb-tip" aria-hidden="true" style={{ top: showFloatingTip.top }}
+        onMouseEnter={cancelHide} onMouseLeave={hideTip}>{showFloatingTip.text}</span>}
       <div className="sb-head">
         <div className="logo" aria-hidden="true">D</div>
         <span className="brand">doctor<b>sale</b></span>
@@ -200,7 +228,10 @@ export function Sidebar({ active, onSelect, collapsed, onToggle, chat, can, orgT
           const cls = ['nav', isActive ? 'active' : '', m.implemented ? '' : 'soon'].filter(Boolean).join(' ');
           if (blocked) {
             return (
-              <button key={m.key} className={cls} disabled aria-disabled="true" data-tip={`${m.label} · sem permissão`} {...tipHandlers}
+              // aria-disabled (sem disabled nativo): o item continua focável, com nome, title e rótulo flutuante legíveis pelo teclado.
+              // O clique é bloqueado aqui e a navegação também é recusada em App (onSelect) sem a permissão.
+              <button key={m.key} type="button" className={cls} aria-disabled="true" data-tip={`${m.label} · sem permissão`} {...tipHandlers}
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
                 title={`${m.label} (sem permissão para este módulo)`}
                 aria-label={`${m.label} (sem permissão para este módulo)`}>
                 <span className="nav-ic">

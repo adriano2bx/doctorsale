@@ -40,3 +40,6 @@
 .email-search-field { display: grid; gap: 4px; flex: 1 1 220px; min-width: 0; }
 .email-search-field input[type="search"] { width: 100%; min-width: 0; box-sizing: border-box; }
 .email-search-msg { flex: 1 1 100%; margin: 0; overflow-wrap: anywhere; }
+/* Aviso de fila local sem conta conectada; ícone de busca do shell alinhado ao texto do botão. */
+.email-queue .email-local-notice { margin-top: 10px; font-size: 12.5px; line-height: 1.45; }
+.email-search-toggle { display: inline-flex; align-items: center; gap: 6px; }
