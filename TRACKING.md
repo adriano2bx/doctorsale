@@ -1,3 +1,10 @@
+## Smoke test de produção pelo navegador · 2026-12-18
+
+- Sessão já autenticada no Orca; smoke de leitura em `https://doctorsale.com.br/`. Shell e módulos consultados abriram; console sem erros; GETs e assets observados responderam HTTP 200, sem 4xx/5xx no conjunto capturado. `/api/me` retornou `simulatedChannel=false`.
+- Conversas: nenhuma na fila observada; sem canal/fila no escopo do Master. Produtos, contatos, Flows, tarefas, Central de Disparos e Configurações abriram; nenhum registro de cliente foi copiado para o relatório.
+- A própria interface lista várias lacunas: Primeiros passos pendente; Usuários e Acesso parcial; templates, agenda, Copilot/IA, integrações e segurança/auditoria em construção; Flows parcial; configuração de disparos e gates de provedores pendentes. Tarefas informam que atividades por canal, envio externo, reuniões e tarefas personalizadas não estão disponíveis; tags de Flow indisponíveis.
+- Conclusão: alcançável e smoke técnico básico aprovado, mas não 100% pronta para operação em produção. Nenhum cadastro, servidor, banco, volume ou deploy foi alterado. Evidência sem dados pessoais em `docs/qa/PRODUCTION-BROWSER-SMOKE-20261218.md`; mutações, envios externos, demais perfis, integrações e recuperação não foram exercitados.
+
 ## Auditoria estática Customer · dados sintéticos · 2026-12-17
 - [x] Inventariar busca por registros fictícios, fixtures, fallback de amostra, simulação, bootstrap, migrations e configuração Compose nos arquivos runtime versionados.
 - [x] Não encontrados registros comerciais sintéticos embutidos na UI Customer ou seed no caminho Compose customer. Fixtures identificáveis permanecem em `backend/src/seed.ts`, com NODE_ENV production/customer guard e opt-in; bootstrap evaluation é separado e Customer requer informações explícitas.
