@@ -129,6 +129,10 @@ function handleApi(method, url, body, reqLog) {
   if (method === 'GET' && p === '/api/settings/tags') return ok({ items: [] });
   if (method === 'GET' && p === '/api/access/groups') return ok({ items: GROUPS });
   if (method === 'GET' && p === '/api/contact-assignment-options') return ok({ items: [{ id: ME_ID, name: USERS[ME_ID] }, { id: OTHER_ID, name: USERS[OTHER_ID] }] });
+  // Rotas laterais já consumidas pela aplicação (Atendimento e sino de notificações): respostas vazias sintéticas,
+  // para que o 404 de "rota inexistente" não seja confundido com a negação de Flows. Não passam pela guarda de /api/flows.
+  if (method === 'GET' && p === '/api/conversation-tags') return ok({ items: [] });
+  if (method === 'GET' && p === '/api/flow-checklist-notifications') return ok({ unreadCount: 0, items: [] });
   if (method === 'GET' && p === '/api/flow-tasks') return hasPerm('flow.view') ? ok({ items: [], hasMore: false }) : err(403, 'forbidden', 'Permissão ausente.');
 
   if (!p.startsWith('/api/flows')) return err(404, 'not_found', 'Rota não existe no fixture.');

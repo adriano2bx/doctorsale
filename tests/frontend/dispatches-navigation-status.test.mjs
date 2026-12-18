@@ -24,8 +24,8 @@ test('item de Configurações de Disparos não usa o rótulo Em construção', (
   assert.ok(l, 'entrada disparos ausente em App.tsx');
   assert.doesNotMatch(l, /Em construção/);
   assert.match(l, /stateLabel: '[^']*configurações de disparo pendentes'/);
-  // O gate de progresso da configuração continua pendente: a seção de configuração ainda não existe.
-  assert.match(l, /progress: 'pending'/);
+  // A tela de disparos já existe no menu; só as configurações de disparo continuam pendentes.
+  assert.match(l, /progress: 'in-progress'/);
 });
 
 test('renderização do módulo disparos aponta para CentralDisparos', () => {
