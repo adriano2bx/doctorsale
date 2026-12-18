@@ -422,7 +422,7 @@ test('desktop: Escape e ✕ fecham o cadastro sem gravar; edição preserva cate
 test('desktop: serviço usa o mesmo cadastro lateral, com capacidade e sem estoque', async () => {
   const { page, unmatched } = await openProducts(DESKTOP);
   try {
-    await page.click('button', '🛠️ Serviços', { exact: false });
+    await page.click('button', 'Serviços', { exact: false });
     await page.waitFor('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "+ Novo Serviço")', { label: 'Novo Serviço' });
     await page.click('button', '+ Novo Serviço');
     await page.waitFor(`!!${DRAWER}`, { label: 'cadastro de serviço' });

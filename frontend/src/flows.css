@@ -3,6 +3,9 @@
 .fl h1 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .fl-head { display: flex; align-items: flex-start; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
 .fl-head p { margin-top: 4px; }
+/* Título com ícone do shell, no mesmo padrão de page-header de Configurações, Disparos e Dashboards. */
+.fl-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+@media (max-width: 760px) { .fl-title { align-items: flex-start; } }
 .fl-head-actions { display: flex; gap: 8px; align-items: center; }
 .fl-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .fl-tabs .qt { border-color: var(--border); background: var(--surface); }
@@ -13,13 +16,14 @@
 .fl-filters button { align-self: end; }
 
 .fl-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 14px; align-items: start; min-height: 0; }
+.fl-split.fl-split-idle { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); }
 .fl-main, .fl-side { min-width: 0; }
 .fl-side { position: sticky; top: 0; }
 .fl-empty-side, .fl-detail, .fl-denied, .fl-config, .fl-panel, .fl-board-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
 .fl-empty-side { padding: 18px; display: flex; flex-direction: column; gap: 8px; }
 .fl-empty-side h2 { font-size: 15px; font-weight: 700; }
 .fl-denied { padding: 18px; display: flex; flex-direction: column; gap: 8px; max-width: 720px; }
-.fl-denied h2 { font-size: 18px; font-weight: 700; }
+.fl-denied h1, .fl-denied h2 { margin: 0; font-size: 18px; font-weight: 700; }
 .fl-panel, .fl-board-wrap { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .fl-panel-head { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
 .fl-panel-head h2 { font-size: 14px; font-weight: 700; }
@@ -136,7 +140,7 @@
 
 /* Responsividade: abaixo de 980 px o detalhe desce abaixo da lista; no celular, filtros em coluna. */
 @media (max-width: 980px) {
-  .fl-split { grid-template-columns: minmax(0, 1fr); }
+  .fl-split, .fl-split.fl-split-idle { grid-template-columns: minmax(0, 1fr); }
   .fl-side { position: static; }
   .fl-detail { max-height: none; overflow: visible; }
 }

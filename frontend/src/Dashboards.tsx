@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, api, can, type Me } from './api';
+import { Icon } from './shell';
 import './dashboards.css';
 
 type MetricValue = { value: number; displayFormat: string; observations: number } | { status: 'unavailable'; reason: string; observations?: number };
@@ -292,7 +293,7 @@ export function Dashboards({ me }: { me: Me }) {
 
   return <div className="dashboard-page">
     <header className="dashboard-heading">
-      <span className="dashboard-mark" aria-hidden="true">▥</span>
+      <span className="cfg-page-icon" aria-hidden="true"><Icon name="chart" size={20} /></span>
       <div><h1>Dashboards</h1><p>Indicadores do atendimento e conversão <span className="dashboard-zone">· UTC</span></p></div>
       <div className="dashboard-heading-actions">
         <button type="button" className={period === 'today' ? 'dashboard-pill selected' : 'dashboard-pill'} onClick={() => applyPreset('today')}>Hoje</button>

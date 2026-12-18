@@ -34,7 +34,8 @@ after(async () => {
 const moduleTitle = `document.querySelector('h1')?.textContent ?? ''`;
 const navState = (label) => `(() => {
   const b = [...document.querySelectorAll('.nav')].find((x) => x.textContent.includes(${JSON.stringify(label)}));
-  return b ? { disabled: b.disabled, ariaLabel: b.getAttribute('aria-label'), marked: b.textContent.includes('Sem permissão') } : null;
+  // Bloqueio por aria-disabled: o item continua focável (sem disabled nativo) para leitura do motivo pelo teclado.
+  return b ? { disabled: b.getAttribute('aria-disabled') === 'true', nativeDisabled: b.disabled, ariaLabel: b.getAttribute('aria-label'), marked: b.textContent.includes('Sem permissão') } : null;
 })()`;
 
 test('sem lst.view e dsp.view: Listas e Central aparecem desabilitadas com "Sem permissão" e não abrem nem consultam a API', async () => {
@@ -48,6 +49,7 @@ test('sem lst.view e dsp.view: Listas e Central aparecem desabilitadas com "Sem 
       const s = await page.evaluate(navState(label));
       assert.ok(s, `entrada ${label} presente`);
       assert.equal(s.disabled, true, `${label} desabilitada`);
+      assert.equal(s.nativeDisabled, false, `${label} continua focável (aria-disabled, sem disabled nativo)`);
       assert.equal(s.marked, true, `${label} marcada como Sem permissão`);
       assert.match(s.ariaLabel, /sem permissão para este módulo/);
     }
@@ -86,7 +88,7 @@ test('com lst.view e dsp.view: Listas e Central ficam habilitadas e abrem o mód
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 // ---- Estado compacto e expandido: indicador de bloqueio visível e sem texto duplicado para leitor de tela ----
-// Fixture: a fechadura (.nav-lock) é o único indicador no modo compacto (≤ 1099 px, 68 px ou faixa horizontal ≤ 760 px),
+// Fixture: a fechadura (.nav-lock) é o único indicador no modo compacto (menu de 68 px, padrão abaixo de 1600 px, ou faixa horizontal ≤ 760 px),
 // onde o texto "Sem permissão" fica oculto pela CSS. O nome acessível do botão continua sendo o aria-label.
 const navInfo = (label) => `(() => {
   const b = [...document.querySelectorAll('.nav')].find((x) => x.textContent.includes(${JSON.stringify(label)}) || (x.getAttribute('aria-label') ?? '').startsWith(${JSON.stringify(label)}));
@@ -97,7 +99,8 @@ const navInfo = (label) => `(() => {
   const br = b.getBoundingClientRect();
   const lr = lock ? lock.getBoundingClientRect() : null;
   return {
-    disabled: b.disabled,
+    disabled: b.getAttribute('aria-disabled') === 'true',
+    nativeDisabled: b.disabled,
     ariaLabel: b.getAttribute('aria-label'),
     title: b.getAttribute('title'),
     hasLock: !!lock,
@@ -122,9 +125,15 @@ async function openShellAt(permissions, width) {
 test('expandido 1440 px: item negado mostra "Sem permissão" visível, fechadura e nome acessível com o módulo', async () => {
   const page = await openShellAt([], 1440);
   try {
+    // Contrato (PROJECT_STATE): abaixo de 1600 px o menu inicia compacto; a expansão manual continua disponível.
+    assert.equal(await page.evaluate(`document.querySelector('.sb')?.classList.contains('min') ?? null`), true, 'menu inicia compacto em 1440 px');
+    await page.evaluate(`(() => { const t = document.querySelector('.sb-tog[aria-label="Expandir menu"]'); if (!t) return false; t.click(); return true; })()`);
+    await page.waitFor(`document.querySelector('.sb') && !document.querySelector('.sb').classList.contains('min')`, { label: 'menu expandido' });
+    await sleep(300);
     for (const label of ['Listas Inteligentes', 'Central de Disparos']) {
       const s = await page.evaluate(navInfo(label));
       assert.equal(s.disabled, true, `${label} desabilitada`);
+      assert.equal(s.nativeDisabled, false, `${label}: focável pelo teclado (aria-disabled, sem disabled nativo)`);
       assert.equal(s.smallVisible, true, `${label}: texto "Sem permissão" visível no modo expandido`);
       assert.equal(s.lockVisible, true, `${label}: fechadura visível`);
       assert.equal(s.lockAriaHidden, true, `${label}: fechadura fora da árvore de acessibilidade`);

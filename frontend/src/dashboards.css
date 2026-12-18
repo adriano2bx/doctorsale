@@ -1,6 +1,5 @@
 .dashboard-page { min-height: 100%; max-width: 1500px; margin: 0 auto; padding: 22px 26px 40px; display: flex; flex-direction: column; gap: 15px; }
 .dashboard-heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.dashboard-mark { width: 38px; height: 38px; display: grid; place-items: center; flex: none; border-radius: 11px; background: var(--primary-soft); color: var(--primary); font-size: 22px; }
 .dashboard-heading h1 { font-size: 21px; line-height: 1.2; }
 .dashboard-heading p { margin-top: 4px; color: var(--muted); font-size: 12px; }
 .dashboard-zone { color: var(--text-2); font-weight: 600; }

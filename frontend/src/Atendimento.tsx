@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent as ReactFormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ApiError, api, can, type Me } from './api';
 import { isEvaluationBuild } from './deployment-mode';
-import { ScopeInfo } from './shell';
+import { EmptyState, ScopeInfo } from './shell';
 import { ProfessionalTags } from './ProfessionalTags';
 import { PendentesPanel, PendencyBar, SendToPendingControl, type PendencyInfo } from './ConvPendentes';
 
@@ -66,6 +66,8 @@ function fmt(iso: string) {
 export function Atendimento({ me, initialConversationId=null, onInitialConversationOpened=()=>{}, onOpenFlow }: { me: Me; initialConversationId?:string|null; onInitialConversationOpened?:()=>void; onOpenFlow?: (flowId: string) => void }) {
   const [view, setView] = useState<View>('entrada');
   const [items, setItems] = useState<ListItem[]>([]);
+  // Apresentação: distingue "carregando" de "fila vazia" na primeira carga de cada visão.
+  const [listLoading, setListLoading] = useState(true);
   const [bulkIds, setBulkIds] = useState<string[]>([]);
   const [bulkCloseOpen, setBulkCloseOpen] = useState(false);
   const [bulkQueueId, setBulkQueueId] = useState('');
@@ -95,18 +97,33 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
       .catch(() => setAvailableConversationTags([]));
   }, []);
 
+  // Cada carga recebe um número; só a resposta da carga mais recente altera a lista (respostas antigas são descartadas).
+  // Ao trocar de aba ou de tag, a lista anterior é limpa na hora para não exibir conversas de outra visão enquanto carrega.
+  const loadSeq = useRef(0);
+  const itemsKey = useRef('');
+  // Falha da própria carga da fila (GET /api/conversations), separada do aviso global de ações (message).
+  const [listError, setListError] = useState<string | null>(null);
   const load = useCallback(() => {
+    const seq = ++loadSeq.current;
     // A aba Pendentes carrega a própria lista (PendentesPanel).
-    if (view === 'pendentes') return;
+    if (view === 'pendentes') { itemsKey.current = ''; setItems([]); setListError(null); setListLoading(false); return; }
+    const key = `${view}|${tagFilter}`;
+    if (itemsKey.current !== key) { itemsKey.current = key; setItems([]); }
+    setListError(null);
+    setListLoading(true);
     api<{ items: ListItem[] }>('GET', `/api/conversations?view=${view}${tagFilter ? `&tagId=${encodeURIComponent(tagFilter)}` : ''}`)
-      .then((r) => setItems(r.items))
-      .catch((e) => setMessage({ kind: 'error', text: e instanceof ApiError ? e.message : 'Falha ao carregar a fila.' }));
+      .then((r) => { if (seq === loadSeq.current) setItems(r.items); })
+      .catch((e) => { if (seq === loadSeq.current) setListError(e instanceof ApiError ? e.message : 'Falha ao carregar a fila.'); })
+      .finally(() => { if (seq === loadSeq.current) setListLoading(false); });
   }, [view, tagFilter]);
 
   useEffect(() => { load(); }, [load, refresh]);
   useEffect(() => { setBulkIds([]); setBulkQueueId(''); }, [view, items]);
   const bulkQueues = Array.from(new Map(items.map((it) => [it.queue.id,it.queue.name])).entries());
   const visibleItems = view === 'entrada' && bulkQueueId ? items.filter((it) => it.queue.id === bulkQueueId) : items;
+  // Sem canal e sem fila no escopo, nenhuma conversa chega ao usuário: o vazio explica a causa em vez de sugerir espera.
+  // Perfis com visão "all" veem a organização inteira e não dependem de canal ou fila no escopo.
+  const noScope = me.conversationView !== 'all' && me.scope.channels.length === 0 && me.scope.queues.length === 0;
 
   // CONV-39: encerramento sem aceitar, pela Entrada. Sucesso só com resposta 200; 404/409 fecham o modal com erro e atualizam a fila.
   const [closingInQueue, setClosingInQueue] = useState<ListItem | null>(null);
@@ -136,7 +153,7 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
   };
 
   return (
-    <div className="cv">
+    <div className={selected ? 'cv' : 'cv cv-idle'}>
       <section className="pnl" aria-label="Filas de atendimento">
         <div className="pnl-h"><h2>Filas de atendimento</h2></div>
         <div className="q-tabs" role="tablist">
@@ -168,7 +185,22 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
           <small>Escolha uma fila. Até 100 conversas carregadas; o encerramento em lote não envia mensagem.</small>
         </div>}
         <ul className="q-list">
-          {visibleItems.length === 0 && <li className="muted empty">Nenhuma conversa nesta visão.</li>}
+          {listError && !listLoading && (
+            <li className="notice error" role="alert">
+              <p>Não foi possível carregar a fila: {listError}</p>
+              {items.length > 0 && <p>A lista abaixo é a da última carga bem-sucedida e pode estar desatualizada.</p>}
+              <button type="button" className="ghost" onClick={load}>Tentar novamente</button>
+            </li>
+          )}
+          {visibleItems.length === 0 && !(listError && !listLoading) && (listLoading
+            ? <li><EmptyState tone="loading" compact title="Carregando conversas…" /></li>
+            : noScope
+              ? <li><EmptyState icon="msgs" compact title="Nenhum canal ou fila no seu escopo">
+                  Sem canal e sem fila vinculados ao seu usuário, nenhuma conversa chega a esta lista. Peça ao administrador da organização para revisar a configuração de canais e filas e as permissões do seu perfil.
+                </EmptyState></li>
+              : <li><EmptyState icon="msgs" compact title="Nenhuma conversa nesta visão">
+                {view === 'entrada' ? 'Novas conversas dos canais no seu escopo aparecem aqui.' : 'Troque de aba ou ajuste o filtro de tag.'}
+              </EmptyState></li>)}
           {visibleItems.map((it) => (
             <li key={it.id} className="q-item">
               {view === 'entrada' && can(me, 'conv.close.bulk') && <label className="bulk-select"><input type="checkbox" aria-label={`Selecionar conversa de ${it.contact.name}`}
@@ -204,15 +236,17 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
           focus={focus && focus.conversationId === selected ? focus : null} onOpenMatch={openHistoryMatch} onOpenConversation={openConversationFromIndex}
           tabRequest={tabRequest && tabRequest.conversationId === selected ? tabRequest : null} onOpenFlow={onOpenFlow} />
       ) : (
-        <>
-          <section className="cv-chat blank" aria-label="Conversa">
-            <p className="muted">Selecione uma conversa.</p>
-          </section>
-          <section className="pnl dpanel" aria-label="Contexto e permissões">
-            <div className="dt-h"><b>Contexto e permissões</b></div>
-            <div className="dt-b"><ScopeInfo me={me} moduleKey="atendimento" /></div>
-          </section>
-        </>
+        <section className="cv-chat blank" aria-label="Conversa">
+          <div className="cv-idle-body">
+            <EmptyState icon="msgs" tone="idle" title="Nenhuma conversa selecionada">
+              Escolha uma conversa na lista para ver as mensagens, o contato e a requisição.
+            </EmptyState>
+            <details className="cv-idle-scope" open={noScope || undefined}>
+              <summary>Contexto e permissões da sessão</summary>
+              <ScopeInfo me={me} moduleKey="atendimento" />
+            </details>
+          </div>
+        </section>
       )}
       {closingInQueue && <CloseInQueueModal item={closingInQueue} onCancel={() => setClosingInQueue(null)} onDone={closeInQueueDone} />}
       {bulkCloseOpen && <BulkCloseModal items={items.filter((it) => bulkIds.includes(it.id))} onCancel={() => setBulkCloseOpen(false)} onDone={(count) => {

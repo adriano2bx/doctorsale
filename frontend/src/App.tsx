@@ -305,6 +305,9 @@ export function App() {
       <Sidebar
         active={chatVisible ? null : moduleKey}
         onSelect={(key) => {
+          // Guarda extra: módulo com permissão exigida e ausente nunca é aberto, mesmo que o menu chame onSelect.
+          const target = moduleByKey(key);
+          if (target.requires && !can(me, target.requires)) return;
           setChatOpen(false);
           setModuleKey(key);
         }}
@@ -317,6 +320,7 @@ export function App() {
       {/* Área principal: topbar própria ao lado do menu, como na referência. */}
       <div className="main">
         <header className="topbar">
+          {/* Como no mockup, a barra superior mostra o nome do módulo em todas as telas, mesmo quando a página tem H1 próprio. */}
           <span className="crumb">{chatVisible ? 'Chat interno' : current.label}</span>
           {isEvaluationBuild && <span className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</span>}
           <div className="grow" />
@@ -406,6 +410,8 @@ interface ConfigNavItem {
   label: string;
   icon: IconName;
   section?: ConfigSection;
+  /** Item sem seção em Configurações, mas com tela funcional no menu principal (mesma permissão do menu em `requires`). */
+  mainMenu?: boolean;
   progress: 'in-progress' | 'pending';
   stateLabel: string;
   requires?: string;
@@ -419,23 +425,23 @@ const CONFIG_GROUPS: Array<{ label: string; items: ConfigNavItem[] }> = [
   ] },
     { label: 'Canais e atendimento', items: [
     { id: 'canais', label: 'Canais', icon: 'mail', section: 'canais', progress: 'in-progress', stateLabel: 'Configuração local simulada; provedores externos desconectados' },
-    { id: 'atendimento', label: 'Atendimento', icon: 'msgs', progress: 'in-progress', stateLabel: 'Filas, distribuição e horários da organização' },
+    { id: 'atendimento', label: 'Atendimento', icon: 'msgs', mainMenu: true, progress: 'in-progress', stateLabel: 'Tela de atendimento disponível no menu principal; configuração de filas, distribuição e horários ainda sem seção aqui' },
     { id: 'closeReasons', label: 'Motivos de encerramento', icon: 'msgs', section: 'closeReasons', progress: 'in-progress', stateLabel: 'Catálogo da organização' },
     { id: 'templates', label: 'Templates e mensagens', icon: 'mail', progress: 'pending', stateLabel: 'Em construção' },
     { id: 'tags', label: 'Tags', icon: 'spark', section: 'tags', progress: 'in-progress', stateLabel: 'Catálogo da organização; aplicação por tipo pendente' },
   ] },
   { label: 'Cadastros', items: [
     { id: 'contactLists', label: 'Listas de contatos', icon: 'contact', section: 'contactLists', progress: 'in-progress', stateLabel: 'Listas por organização; prazo automático de status pendente' },
-    { id: 'contatos', label: 'Contatos e Empresas', icon: 'contact', progress: 'pending', stateLabel: 'Em construção' },
+    { id: 'contatos', label: 'Contatos e Empresas', icon: 'contact', mainMenu: true, progress: 'in-progress', stateLabel: 'Tela disponível no menu principal; configurações de cadastro ainda sem seção aqui' },
     { id: 'produtosEstoque', label: 'Produtos e Serviços', icon: 'box', section: 'produtosEstoque', progress: 'in-progress', stateLabel: 'Estoque e vagas configuráveis; baixa automática por pedido e ERP pendentes' },
     { id: 'paymentRules', label: 'Regras de pagamento', icon: 'box', section: 'paymentRules', requires: 'products.payment.manage', progress: 'in-progress', stateLabel: 'Regras internas; sem cobrança ou integração externa' },
     { id: 'activityTypes', label: 'Atividades', icon: 'flows', section: 'activityTypes', progress: 'in-progress', stateLabel: 'Catálogo da organização; execução e agenda em construção' },
     { id: 'requisicao', label: 'Requisição e Orçamento', icon: 'chart', section: 'requisicao', requires: 'flow.config.manage', progress: 'in-progress', stateLabel: 'Categorias cadastradas; criação e envio de orçamento pendentes' },
   ] },
   { label: 'Vendas e agenda', items: [
-    { id: 'flows', label: 'Flows', icon: 'flows', progress: 'in-progress', stateLabel: 'Parcial; lacunas documentadas' },
+    { id: 'flows', label: 'Flows', icon: 'flows', mainMenu: true, requires: 'flow.view', progress: 'in-progress', stateLabel: 'Tela disponível no menu principal, com lacunas documentadas; configurações de Flow ainda sem seção aqui' },
     { id: 'agendas', label: 'Agendas', icon: 'cal', progress: 'pending', stateLabel: 'Em construção' },
-    { id: 'disparos', label: 'Central de Disparos', icon: 'mega', progress: 'pending', stateLabel: 'Tela disponível no menu principal; configurações de disparo pendentes' },
+    { id: 'disparos', label: 'Central de Disparos', icon: 'mega', mainMenu: true, requires: 'dsp.view', progress: 'in-progress', stateLabel: 'Tela disponível no menu principal; configurações de disparo pendentes' },
   ] },
   { label: 'Avançado', items: [
     { id: 'copilot', label: 'Copilot e IA', icon: 'spark', progress: 'pending', stateLabel: 'Em construção' },
@@ -444,12 +450,28 @@ const CONFIG_GROUPS: Array<{ label: string; items: ConfigNavItem[] }> = [
   ] },
 ];
 
+type ConfigStatus = 'partial' | 'menu' | 'soon' | 'denied';
+// Texto do selo e significado, usados no selo, na legenda e no nome acessível de cada item.
+const CONFIG_STATUS: Record<ConfigStatus, { chip: string; meaning: string }> = {
+  partial: { chip: 'Parcial', meaning: 'seção disponível aqui, com pendências' },
+  menu: { chip: 'Menu principal', meaning: 'tela disponível no menu principal, sem seção nesta página' },
+  soon: { chip: 'Em breve', meaning: 'sem tela nesta versão' },
+  denied: { chip: 'Sem acesso', meaning: 'depende de permissão do seu perfil' },
+};
+
 /** Configurações: telas locais disponíveis incluem Empresa, Acesso, Canais e catálogos; módulos sem seção continuam em construção. */
 function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise<void> }) {
   const [section, setSection] = useState<ConfigSection>('empresa');
+  // Item cujo detalhe foi revelado por clique/toque (itens sem seção). Foco e ponteiro revelam pelo CSS.
+  const [revealed, setRevealed] = useState<string | null>(null);
   return (
     <div className="cfg">
       <nav className="cfg-nav" aria-label="Seções de Configurações">
+        <ul className="cfg-legend" aria-label="Legenda dos status">
+          {(Object.keys(CONFIG_STATUS) as ConfigStatus[]).map((key) => (
+            <li key={key}><span className={`cfg-status ${key}`}>{CONFIG_STATUS[key].chip}</span> {CONFIG_STATUS[key].meaning}</li>
+          ))}
+        </ul>
         {CONFIG_GROUPS.map((group) => (
           <div className="cfg-group-wrap" key={group.label}>
             <h2 className="cfg-group">{group.label}</h2>
@@ -457,14 +479,34 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
               const stateLabel = item.id === 'canais' && !isEvaluationBuild
                 ? 'Consulte o status dos provedores nesta seção'
                 : item.stateLabel;
+              // Quatro estados: sem permissão do perfil (avaliado primeiro, inclusive para itens do menu principal),
+              // seção disponível com pendências, tela no menu principal e sem tela nesta versão.
+              const status: ConfigStatus = item.requires && !can(me, item.requires)
+                ? 'denied'
+                : !item.section ? (item.mainMenu ? 'menu' : 'soon') : 'partial';
+              const blocked = status !== 'partial';
+              // Sem acesso, o detalhe não afirma que a tela está disponível para o usuário.
+              const detail = status === 'denied'
+                ? (item.mainMenu ? 'Seu perfil não tem permissão para abrir esta tela no menu principal.' : 'Seu perfil não tem permissão para abrir esta seção.')
+                : stateLabel;
+              const active = section === item.section;
+              const detailId = `cfg-detail-${item.id}`;
+              const cls = ['cfg-item', active ? 'active' : '', revealed === item.id ? 'revealed' : ''].filter(Boolean).join(' ');
+              // Itens bloqueados continuam focáveis (aria-disabled) para que o detalhe seja lido por teclado e leitor de tela; o clique só revela o motivo.
               return (
-              <button key={item.id} className={section === item.section ? 'cfg-item active' : 'cfg-item'}
-                aria-current={section === item.section ? 'page' : undefined}
-                aria-label={`${item.label} · ${stateLabel}`} title={stateLabel}
-                disabled={!item.section || (!!item.requires && !can(me, item.requires))} onClick={() => item.section && setSection(item.section)}>
+              <button key={item.id} type="button" className={cls}
+                aria-current={active ? 'page' : undefined}
+                aria-disabled={blocked || undefined}
+                aria-label={`${item.label} · ${CONFIG_STATUS[status].chip}`} aria-describedby={detailId} title={detail}
+                onClick={() => {
+                  if (blocked || !item.section) { setRevealed((v) => (v === item.id ? null : item.id)); return; }
+                  setRevealed(null);
+                  setSection(item.section);
+                }}>
                 <Icon name={item.icon} size={16} />
                 <span className="cfg-label">{item.label}</span>
-                <span className={`cfg-dot ${item.progress}`} aria-hidden="true" />
+                <span className={`cfg-status ${status}`} aria-hidden="true">{CONFIG_STATUS[status].chip}</span>
+                <span className="cfg-detail" id={detailId}>{CONFIG_STATUS[status].meaning[0].toUpperCase() + CONFIG_STATUS[status].meaning.slice(1)}. {detail}</span>
               </button>
               );
             })}
@@ -476,7 +518,7 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
           <span className="cfg-page-icon"><Icon name="gear" size={20} /></span>
           <div>
             <h1>Configurações</h1>
-            <p>As seções seguem a ordem do produto. Itens desabilitados ainda estão em construção.</p>
+            <p>As seções seguem a ordem de implantação. Ao focar, apontar ou tocar em um item, o menu mostra o status e o que está pendente.</p>
           </div>
         </header>
         {section === 'empresa' && <SobreEmpresa me={me} onMeChanged={onMeChanged} />}

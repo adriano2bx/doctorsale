@@ -148,7 +148,7 @@ const SET_VALUE = (sel, value, kind = 'input') => `(()=>{const el=${sel}; if(!el
   el.dispatchEvent(new Event('${kind === 'select' ? 'change' : 'input'}',{bubbles:true})); return 'ok';})()`;
 const CLICK_ROW = (title) => `(()=>{const r=[...document.querySelectorAll('button.fl-row')].find(b=>b.textContent.includes(${JSON.stringify(title)})); if(!r) return 'NO_ROW'; r.click(); return 'ok';})()`;
 const CLICK_BTN = (labelRe) => `(()=>{const b=[...document.querySelectorAll('button')].find(x=>${labelRe}.test(x.getAttribute('aria-label')||x.textContent.trim())); if(!b) return 'NO_BTN'; b.click(); return 'ok';})()`;
-const NAV_FLOWS = `(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim().startsWith('Flows')); if(!b) return 'NO_NAV'; if(b.disabled) return 'DISABLED'; b.click(); return 'ok';})()`;
+const NAV_FLOWS = `(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim().startsWith('Flows')); if(!b) return 'NO_NAV'; if(b.getAttribute('aria-disabled')==='true'){ b.click(); return 'BLOCKED'; } b.click(); return 'ok';})()`;
 
 // ---------- execução ----------
 async function main() {
@@ -182,13 +182,13 @@ async function main() {
       const STATE = `(()=>{const nav=[...document.querySelectorAll('button.nav')]; const f=nav.find(b=>(b.getAttribute('aria-label')||'').startsWith('Flows')); const cur=nav.find(b=>b.getAttribute('aria-current')==='page'); const err=[...document.querySelectorAll('body *')].find(e=>e.children.length===0 && /Rota não existe/.test(e.textContent)); return {flowsDisabled: !!f?.disabled, flowsAriaDisabled: f?.getAttribute('aria-disabled') ?? null, flowsAriaLabel: f?.getAttribute('aria-label') ?? null, flowsText: f?.textContent.trim() ?? null, flowsHtml: f?.outerHTML.slice(0,300) ?? null, secaoAtiva: cur?.textContent.trim() ?? null, temTelaFlows: document.querySelector('.fl, .fl-denied') !== null, temFlowsNaPagina: /Oportunidade sintética|Venda Padrão QA/.test(document.body.innerText), temValorNaPagina: document.body.innerText.includes('R$'), bannerErro: err?.textContent ?? null};})()`;
 
       const nav = await evalJson(desk, STATE);
-      check(rec, 'Item Flows da sidebar desabilitado (disabled e aria-disabled="true") sem flow.view', nav.flowsDisabled === true && nav.flowsAriaDisabled === 'true', nav.flowsHtml);
+      check(rec, 'Item Flows da sidebar bloqueado (aria-disabled="true", sem disabled nativo para manter o foco) sem flow.view', nav.flowsDisabled === false && nav.flowsAriaDisabled === 'true', nav.flowsHtml);
       check(rec, 'Rótulo visível "Sem permissão" no item Flows', /Sem permissão/.test(nav.flowsText ?? ''), nav.flowsText);
       check(rec, 'Nome acessível explica o bloqueio ("sem permissão para este módulo")', /sem permissão para este módulo/.test(nav.flowsAriaLabel ?? ''), nav.flowsAriaLabel);
       check(rec, 'Antes da tentativa: seção ativa é Conversas', /^Conversas/.test(nav.secaoAtiva ?? ''), nav.secaoAtiva);
 
       const attempt = await evalJs(desk, NAV_FLOWS);
-      check(rec, 'Tentativa de clique em Flows é impedida pela sidebar (retorno DISABLED, nenhum clique disparado)', attempt === 'DISABLED', attempt);
+      check(rec, 'Clique em Flows bloqueado (aria-disabled) é disparado e não navega (retorno BLOCKED)', attempt === 'BLOCKED', attempt);
       await sleep(1500);
 
       const after = await evalJson(desk, STATE);
