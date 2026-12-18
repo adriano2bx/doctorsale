@@ -1009,3 +1009,78 @@ th[aria-sort="descending"] .ct-sort-btn::after { content: " ▼"; color: var(--p
 .professional-tag-swatch { display:inline-block; width:10px; height:10px; border-radius:50%; background:#7c3aed; }
 .professional-tags.compact { margin:2px 0 0; }
 .professional-tags.compact .professional-tag { font-size:11px; padding:1px 7px; }
+
+/* ==== Refinamento visual 2026-12-18 · estados vazios, menu recolhido, layouts ociosos e status de Configurações ==== */
+/* Estado vazio/ocioso/carregando padronizado (EmptyState em shell.tsx). */
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 28px 20px; text-align: center; color: var(--text-2); }
+.empty-state.compact { padding: 18px 12px; gap: 4px; }
+.empty-state-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--primary-soft); color: var(--primary); margin-bottom: 4px; }
+.empty-state.compact .empty-state-ic { width: 36px; height: 36px; border-radius: 11px; }
+.empty-state.idle .empty-state-ic { background: var(--surface-3); color: var(--muted); }
+.empty-state-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.empty-state.compact .empty-state-title { font-size: 13px; }
+.empty-state-text { max-width: 380px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.empty-state-action { margin-top: 6px; }
+.empty-state.loading .empty-state-title { font-weight: 500; color: var(--muted); }
+.empty-state-spin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border-2); border-top-color: var(--primary); animation: empty-state-spin .8s linear infinite; margin-bottom: 4px; }
+@keyframes empty-state-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .empty-state-spin { animation: none; border-top-color: var(--border-2); } }
+.prd-empty > .empty-state { padding: 4px 0; }
+.empty-state .empty-state-title.empty { padding: 0; }
+.emco-table-empty td { padding: 0; }
+.emco-cards-empty { grid-column: 1 / -1; list-style: none; }
+
+/* Menu lateral recolhido: controle de expandir visível abaixo do logo e rótulo flutuante ao focar/passar o mouse. */
+@media (min-width: 761px) {
+  .sb.min .sb-head { flex-direction: column; justify-content: center; gap: 6px; height: auto; min-height: 60px; padding: 12px 0 6px; }
+  .sb.min .sb-tog { display: grid; margin-left: 0; }
+}
+.sb-tip { position: fixed; left: 76px; transform: translateY(-50%); z-index: 90; pointer-events: none; padding: 5px 10px; border-radius: 8px; background: var(--text); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: var(--shadow); }
+/* Itens desabilitados legíveis (sem a opacidade global de botões): o estado continua indicado por cor, cadeado e texto. */
+.nav:disabled { opacity: 1; color: var(--muted); }
+.nav:disabled .ic { opacity: .7; }
+.nav:disabled:hover { background: transparent; }
+.nav:disabled .nav-t small { color: var(--muted); }
+
+/* Atendimento sem conversa selecionada: duas colunas; contexto da sessão recolhido sob o estado ocioso. */
+.cv.cv-idle { grid-template-columns: 332px minmax(0, 1fr); }
+.cv-idle-body { width: min(440px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 24px; }
+.cv-idle-scope { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0; }
+.cv-idle-scope > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 12.5px; color: var(--text-2); }
+.cv-idle-scope > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 12px; }
+.cv-idle-scope[open] > summary { border-bottom: 1px solid var(--border); }
+.cv-idle-scope .scope-info { padding: 12px 14px 14px; }
+@media (max-width: 1280px) { .cv.cv-idle { grid-template-columns: 290px minmax(0, 1fr); } }
+@media (max-width: 1000px) { .cv.cv-idle { grid-template-columns: 260px minmax(0, 1fr); } }
+@media (max-width: 760px) { .cv.cv-idle { grid-template-columns: minmax(0, 1fr); } }
+
+/* Empresas: a lista ganha largura; sem empresa aberta o painel de cadastro fica estreito. Em painel estreito a tabela vira linhas empilhadas. */
+@media (min-width: 1001px) {
+  .ct.emco-layout { grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr); }
+  .ct.emco-layout.emco-idle { grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); }
+}
+.emco-list-pane { container-type: inline-size; }
+@container (max-width: 620px) {
+  .emco-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .emco-table, .emco-table tbody, .emco-table tr, .emco-table th, .emco-table td { display: block; width: 100%; }
+  .emco-table tbody tr { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .emco-table th, .emco-table td { padding: 2px 0; border: 0; }
+  .emco-table td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: 11.5px; }
+  .emco-table-name { min-width: 0; }
+  .emco-table-action { text-align: left; width: auto; padding-top: 6px; }
+  .emco-action-pair { justify-content: flex-start; }
+}
+
+/* Configurações: status em texto curto no lugar de pontos coloridos sem legenda; itens desabilitados legíveis. */
+.cfg-status { flex: none; height: 18px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 10px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; background: var(--surface-3); color: var(--muted); }
+.cfg-status.partial { background: var(--warn-soft); color: var(--warn); }
+.cfg-status.denied { background: var(--surface-3); color: var(--text-2); }
+.cfg-item:disabled { opacity: 1; color: var(--muted); }
+.cfg-item:disabled .ic { opacity: .65; }
+.cfg-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 12px 2px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.cfg-legend .cfg-status:not(:first-child) { margin-left: 4px; }
+
+/* Produtos e Serviços: abas com ícones do shell. */
+.prd-tab { display: inline-flex; align-items: center; gap: 6px; }
+.prd-tab .ic { color: var(--muted); }
+.prd-tab.on .ic { color: var(--primary); }

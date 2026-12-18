@@ -27,6 +27,8 @@ const MeusEmails = lazy(() => import('./EmailQueue').then((m) => ({ default: m.M
 
 // A navegação inicia compacta no viewport de referência; o usuário pode expandi-la pelo controle existente.
 const COLLAPSE_BELOW_PX = 1600;
+// Módulos que já exibem o próprio título (h1) no topo da página: a barra superior não repete o nome.
+const MODULES_WITH_PAGE_TITLE: ModuleKey[] = ['produtos', 'listas', 'flows', 'tasks', 'disparos', 'dashboards', 'config'];
 const appPathname = () => window.location.pathname.replace(/\/+$/, '') || '/';
 // O token no fragment não é enviado em requisições HTTP; removemos o fragmento do histórico ao carregar o app.
 const INVITATION_TOKEN = (() => {
@@ -317,7 +319,7 @@ export function App() {
       {/* Área principal: topbar própria ao lado do menu, como na referência. */}
       <div className="main">
         <header className="topbar">
-          <span className="crumb">{chatVisible ? 'Chat interno' : current.label}</span>
+          {(chatVisible || !MODULES_WITH_PAGE_TITLE.includes(moduleKey)) && <span className="crumb">{chatVisible ? 'Chat interno' : current.label}</span>}
           {isEvaluationBuild && <span className="env-badge">AMBIENTE DE AVALIAÇÃO · DADOS FICTÍCIOS</span>}
           <div className="grow" />
           <span className="muted small org-name">{me.org.name}</span>
@@ -450,6 +452,10 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
   return (
     <div className="cfg">
       <nav className="cfg-nav" aria-label="Seções de Configurações">
+        <p className="cfg-legend" aria-hidden="true">
+          <span className="cfg-status partial">Parcial</span> disponível, com pendências
+          <span className="cfg-status soon">Em breve</span> sem tela nesta versão
+        </p>
         {CONFIG_GROUPS.map((group) => (
           <div className="cfg-group-wrap" key={group.label}>
             <h2 className="cfg-group">{group.label}</h2>
@@ -457,14 +463,18 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
               const stateLabel = item.id === 'canais' && !isEvaluationBuild
                 ? 'Consulte o status dos provedores nesta seção'
                 : item.stateLabel;
+              // Três estados distintos: sem tela nesta versão, sem permissão do perfil e disponível com pendências (parcial).
+              const unavailable = !item.section;
+              const denied = !unavailable && !!item.requires && !can(me, item.requires);
+              const status = unavailable ? 'Em breve' : denied ? 'Sem acesso' : 'Parcial';
               return (
               <button key={item.id} className={section === item.section ? 'cfg-item active' : 'cfg-item'}
                 aria-current={section === item.section ? 'page' : undefined}
-                aria-label={`${item.label} · ${stateLabel}`} title={stateLabel}
-                disabled={!item.section || (!!item.requires && !can(me, item.requires))} onClick={() => item.section && setSection(item.section)}>
+                aria-label={`${item.label} · ${denied ? 'Sem permissão no seu perfil' : stateLabel}`} title={denied ? 'Sem permissão no seu perfil' : stateLabel}
+                disabled={unavailable || denied} onClick={() => item.section && setSection(item.section)}>
                 <Icon name={item.icon} size={16} />
                 <span className="cfg-label">{item.label}</span>
-                <span className={`cfg-dot ${item.progress}`} aria-hidden="true" />
+                <span className={`cfg-status ${unavailable ? 'soon' : denied ? 'denied' : 'partial'}`} aria-hidden="true">{status}</span>
               </button>
               );
             })}
@@ -476,7 +486,7 @@ function Configuracoes({ me, onMeChanged }: { me: Me; onMeChanged: () => Promise
           <span className="cfg-page-icon"><Icon name="gear" size={20} /></span>
           <div>
             <h1>Configurações</h1>
-            <p>As seções seguem a ordem do produto. Itens desabilitados ainda estão em construção.</p>
+            <p>As seções seguem a ordem de implantação. Itens “Em breve” ainda não têm tela nesta versão; “Sem acesso” depende de permissão do seu perfil. Passe o mouse sobre um item para ver o que está pendente.</p>
           </div>
         </header>
         {section === 'empresa' && <SobreEmpresa me={me} onMeChanged={onMeChanged} />}

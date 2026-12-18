@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api, can, type Me } from './api';
+import { EmptyState } from './shell';
 import './flows.css';
 
 /*
@@ -284,8 +285,10 @@ export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlo
     />
   ) : (
     <div className="fl-empty-side">
-      <h2>Detalhe do flow</h2>
-      <p className="muted small">Selecione um flow na lista ou no quadro para ver o checklist, a linha do tempo e as ações permitidas.</p>
+      <h2 className="sr-only">Detalhe do flow</h2>
+      <EmptyState icon="flows" tone="idle" compact title="Nenhum flow selecionado">
+        Selecione um flow na lista ou no quadro para ver o checklist, a linha do tempo e as ações permitidas.
+      </EmptyState>
     </div>
   );
 
@@ -368,7 +371,7 @@ export function Flows({ me, taskOnly = false, initialFlowId = null, onInitialFlo
         <FlowConfigPanel config={config} reload={loadConfig} users={users} groups={groups} />
         </div>
       ) : tab === 'tarefas' ? <FlowTasks me={me} users={users} /> : (
-        <div className="fl-split">
+        <div className={creating || selectedId ? 'fl-split' : 'fl-split fl-split-idle'}>
           <section className="fl-main" aria-label={view === 'lista' ? 'Lista de flows' : 'Quadro por etapas'}>
             {view === 'lista' ? (
               <FlowList f={effective} refreshTick={refreshTick} selectedId={selectedId} onSelect={select} canValue={canValue} />
@@ -429,7 +432,7 @@ function FlowList({ f, refreshTick, selectedId, onSelect, canValue }: {
         </p>
       )}
       {!error && !loading && items.length === 0 && (
-        <p className="fl-empty muted">Nenhum flow encontrado com estes filtros e escopo. Ajuste os filtros ou crie um novo flow.</p>
+        <EmptyState icon="flows" title="Nenhum flow encontrado">Ajuste os filtros e o escopo ou crie um novo flow.</EmptyState>
       )}
       {items.length > 0 && (
         <ul className="fl-list" aria-label="Flows listados">
@@ -639,7 +642,7 @@ function FlowDetail({ me, flowId, config, users, groups, tags, onChanged, onClos
     }
   };
 
-  if (loading && !card) return <div className="fl-detail"><p className="muted" role="status">Carregando flow…</p></div>;
+  if (loading && !card) return <div className="fl-detail"><EmptyState tone="loading" compact title="Carregando flow…" /></div>;
   if (!card) {
     return (
       <div className="fl-detail">
@@ -1314,18 +1317,18 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
       </td>
     );
   });
-  return <section className="fl-panel" aria-labelledby="fl-tasks-title"><div className="fl-panel-head"><h2 id="fl-tasks-title">Tarefas internas</h2><span className="muted small">Classificação de vencimento em UTC.</span></div>
+  return <section className="fl-panel" aria-labelledby="fl-tasks-title"><div className="fl-panel-head"><h2 id="fl-tasks-title">Tarefas internas</h2><span className="muted small">Prazos informados e exibidos no horário local; janelas de vencimento e calendário calculados em UTC.</span></div>
     {error&&<p className="notice error" role="alert">{error}<button className="ghost" onClick={()=>void load()}>Tentar novamente</button></p>}{notice&&<p className="notice ok" role="status">{notice}</p>}
     {!can(me,'flow.task.manage')&&<p className="notice" role="status">Suas tarefas pessoais estão em modo de leitura. Itens de checklist atribuídos a você podem ser concluídos sem acesso ao restante do flow.</p>}
-    {can(me,'flow.task.manage')&&<form className="fl-form fl-form-inline" onSubmit={create}><label>Título<input minLength={3} maxLength={120} required value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Tipo<select value={activity} onChange={e=>setActivity(e.target.value)}>{activityTypes.map(t=><option key={t}>{t}</option>)}</select></label><label>Prazo (data e hora local)<input required type="datetime-local" value={dueAt} onChange={e=>setDueAt(e.target.value)}/></label><label>Flow ID opcional<input value={flowId} onChange={e=>setFlowId(e.target.value)} aria-describedby="fl-task-flow-help"/></label><span id="fl-task-flow-help" className="muted small">Vincule um flow visível; IDs inexistentes ou fora do escopo são recusados.</span>{can(me,'flow.task.assign')&&users.length>0?<label>Atribuir a<select value={assignee} onChange={e=>setAssignee(e.target.value)}>{users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>:can(me,'flow.task.assign')&&<p className="muted small">Atribuição a outra pessoa indisponível: a lista exige contact.read.</p>}<button className="primary" disabled={busy||title.trim().length<3||!dueAt}>Criar tarefa</button></form>}
-    <div className="fl-filters"><label>Lista<select value={assignment} onChange={e=>{setAssignment(e.target.value as 'assigned'|'created');setLimit(25)}}><option value="assigned">Atribuídas a mim</option><option value="created">Criadas por mim</option></select></label><label>Status<select value={status} onChange={e=>{setStatus(e.target.value as typeof status);setLimit(25)}}><option value="open">Abertas</option><option value="done">Concluídas</option><option value="all">Todas</option></select></label><label>Janela UTC<select value={bucket} onChange={e=>{setBucket(e.target.value);setLimit(25)}}>{[['all','Todas'],['overdue','Atrasadas'],['today','Hoje'],['week','Esta semana'],['next_week','Próxima semana'],['month','Este mês'],['later','Mais tarde']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
+    {can(me,'flow.task.manage')&&<form className="fl-form fl-form-inline" onSubmit={create}><label>Título<input minLength={3} maxLength={120} required value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Tipo<select value={activity} onChange={e=>setActivity(e.target.value)} aria-describedby="fl-task-type-help">{activityTypes.map(t=><option key={t}>{t}</option>)}</select></label><label>Prazo (data e hora local)<input required type="datetime-local" value={dueAt} onChange={e=>setDueAt(e.target.value)}/></label><span id="fl-task-type-help" className="muted small">O tipo só classifica a tarefa interna: nenhuma mensagem, ligação, e-mail ou reunião é iniciada por aqui.</span><label>Flow ID opcional<input value={flowId} onChange={e=>setFlowId(e.target.value)} aria-describedby="fl-task-flow-help"/></label><span id="fl-task-flow-help" className="muted small">Vincule um flow visível; IDs inexistentes ou fora do escopo são recusados.</span>{can(me,'flow.task.assign')&&users.length>0?<label>Atribuir a<select value={assignee} onChange={e=>setAssignee(e.target.value)}>{users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>:can(me,'flow.task.assign')&&<p className="muted small">Atribuição a outra pessoa indisponível: a lista exige contact.read.</p>}<button className="primary" disabled={busy||title.trim().length<3||!dueAt}>Criar tarefa</button></form>}
+    <div className="fl-filters"><label>Lista<select value={assignment} onChange={e=>{setAssignment(e.target.value as 'assigned'|'created');setLimit(25)}}><option value="assigned">Atribuídas a mim</option><option value="created">Criadas por mim</option></select></label><label>Status<select value={status} onChange={e=>{setStatus(e.target.value as typeof status);setLimit(25)}}><option value="open">Abertas</option><option value="done">Concluídas</option><option value="all">Todas</option></select></label><label>Vencimento (janela em UTC)<select value={bucket} onChange={e=>{setBucket(e.target.value);setLimit(25)}}>{[['all','Todas'],['overdue','Atrasadas'],['today','Hoje'],['week','Esta semana'],['next_week','Próxima semana'],['month','Este mês'],['later','Mais tarde']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
     <div className="fl-task-views" role="group" aria-label="Modo de visualização das tarefas">
       <span className="muted small">Visualizar como</span>
       {([['cards', 'Cards'], ['list', 'Lista'], ['calendar', 'Calendário']] as const).map(([value, label]) => (
         <button key={value} type="button" className={view === value ? 'qt on' : 'qt'} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>
       ))}
     </div>
-    {loading ? <p role="status" className="muted">Carregando tarefas…</p> : items.length === 0 ? <p className="muted">Nenhuma tarefa encontrada.</p> : view === 'cards' ? (
+    {loading ? <EmptyState tone="loading" compact title="Carregando tarefas…" /> : items.length === 0 ? <EmptyState icon="checks" compact title={status === 'done' ? 'Nenhuma tarefa concluída' : bucket !== 'all' ? 'Nenhuma tarefa nesta janela de vencimento' : 'Nenhuma tarefa encontrada'}>{assignment === 'created' ? 'Tarefas criadas por você aparecem aqui.' : 'Tarefas e itens de checklist atribuídos a você aparecem aqui.'}</EmptyState> : view === 'cards' ? (
       <ul className="fl-task-cards">{items.map((task) => <li key={task.id}><article><div className="fl-task-card-head"><strong>{task.title}</strong><span className="badge">{taskStatus(task)}</span></div><p className="muted small">{taskMeta(task)}</p>{actionButton(task)}</article></li>)}</ul>
     ) : view === 'list' ? (
       <ul className="fl-task-list">{items.map((task) => <li key={task.id}><div><strong>{task.title}</strong><span className="muted small">{task.activityType} · {task.dueAt ? fmtDateTime(task.dueAt) : 'Sem prazo individual'}</span></div><span className="muted small">{task.flowTitle ?? 'Tarefa sem flow vinculado'}</span><span className="badge">{taskStatus(task)}</span>{actionButton(task)}</li>)}</ul>
@@ -1341,7 +1344,7 @@ function FlowTasks({ me, users }: { me: Me; users: Option[] }) {
       </section>
     )}
     {hasMore&&limit<100&&<button className="ghost fl-more" disabled={loading} onClick={()=>setLimit(v=>Math.min(100,v+25))}>Carregar mais tarefas</button>}{hasMore&&limit===100&&<p className="muted small">Há mais resultados; a API não oferece cursor além do limite 100.</p>}
-    <p className="muted small">Atividades por canal, envio externo, reunião e tarefas personalizadas ainda não estão disponíveis nesta versão.</p>
+    <p className="muted small">O tipo da tarefa é apenas uma classificação. Execução da atividade pelo canal (envio de mensagem, ligação, e-mail ou agendamento de reunião) e tipos personalizados ainda não estão disponíveis nesta versão.</p>
   </section>;
 }
 

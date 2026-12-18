@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError, api, authFetch, can, type Me } from './api';
-import { Icon } from './shell';
+import { EmptyState, Icon } from './shell';
 import { optionChoices, type ContactOptionData, type ContactOptionLists } from './contactOptions';
 import { Empresas } from './Empresas';
 import { ContactActivities } from './ContactActivities';
@@ -617,7 +617,12 @@ export function Contatos({ me, onOpenConversation=()=>{} }: { me: Me; onOpenConv
           <ContactOperations me={me} filters={filters} searchTerm={q} selectedIds={[...selectedContactIds]} onChanged={()=>{setSelectedContactIds(new Set());setSearchRev(x=>x+1)}} />
           {error && <p className="error" role="alert">{error}</p>}
           {flowNotice && <p className="notice ok" role="status">{flowNotice}</p>}
-          {searching &&  <p className="muted small" role="status">Buscando contatos…</p>}
+          {searching && (items ? <p className="muted small" role="status">Atualizando resultados…</p> : <EmptyState tone="loading" compact title="Buscando contatos…" />)}
+          {!items && !searching && !error && !shortTerm && (
+            <EmptyState icon="search" tone="idle" title="Busque um contato">
+              Digite pelo menos 3 caracteres do nome, CPF, celular ou e-mail, ou aplique um filtro para listar contatos.
+            </EmptyState>
+          )}
           {items && (
             <>
               <div className="ct-results-bar">
@@ -633,7 +638,7 @@ export function Contatos({ me, onOpenConversation=()=>{} }: { me: Me; onOpenConv
                   <button type="button" aria-pressed={view === 'cards'} onClick={() => setView('cards')}>Cards</button>
                 </div>
               </div>
-              {items.length === 0 ? <p className="muted empty">Nenhum contato encontrado.</p>
+              {items.length === 0 ? <EmptyState icon="contact" title="Nenhum contato encontrado." titleClassName="empty">Revise o termo buscado ou limpe os filtros.</EmptyState>
                 : view === 'list' ? <ContactTable items={items} selectedId={card?.id ?? null} showConvenio={showConvenio} sort={sort} onSort={toggleSort} onOpen={openFromList} canCreateFlow={canCreateFlow} flowBusy={flowDialog || flowLoading || flowSaving} onCreateFlow={(item, opener) => void openCreateFlow({ kind: 'contact', id: item.id, fullName: item.fullName, source: 'list' }, opener)} canSelect={canSelectContacts} selectedIds={selectedContactIds} onToggle={toggleContactSelection} />
                 : <ContactCards items={items} selectedId={card?.id ?? null} showConvenio={showConvenio} onOpen={openFromList} canSelect={canSelectContacts} selectedIds={selectedContactIds} onToggle={toggleContactSelection} />}
               {nextCursor && (

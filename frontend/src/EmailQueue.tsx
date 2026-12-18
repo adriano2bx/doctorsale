@@ -2,6 +2,7 @@
 // Contrato: docs/contracts/LOCAL-EMAIL-QUEUE.md. Os textos seguem o mockup de referência (fila e filtros).
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, api, can, type Me } from './api';
+import { EmptyState } from './shell';
 import './email-queue.css';
 
 type View = 'recebidos' | 'enviados' | 'encerrados';
@@ -233,7 +234,7 @@ export function MeusEmails({ me }: { me: Me }) {
           <p className="notice error" role="alert">{catalogError} <button className="ghost" onClick={loadCatalog}>Tentar de novo</button></p>
         )}
         {notice && <p className={`notice ${notice.kind === 'ok' ? 'ok' : 'error'}`} role="status">{notice.text}</p>}
-        {loading && !data && <p className="muted" role="status">Carregando e-mails…</p>}
+        {loading && !data && <EmptyState tone="loading" compact title="Carregando e-mails…" />}
         {listError && (
           <div className="notice error" role="alert">
             <p>{listError}</p>
@@ -241,7 +242,7 @@ export function MeusEmails({ me }: { me: Me }) {
           </div>
         )}
         {!loading && !listError && items.length === 0 && (
-          <p className="muted email-empty">{emptyText(view, read, tagId !== '', q !== '')}</p>
+          <EmptyState icon="mail" compact title={emptyText(view, read, tagId !== '', q !== '')} />
         )}
         {items.length > 0 && (
           <ul className="email-items" aria-label={`${VIEW_LABEL[view]}: ${items.length} e-mails`}>
@@ -261,9 +262,13 @@ export function MeusEmails({ me }: { me: Me }) {
       </section>
 
       <section className="pnl email-detail" aria-label="E-mail selecionado">
-        {!selectedId && <p className="muted">Selecione um e-mail para ler.</p>}
+        {!selectedId && (
+          <EmptyState icon="mail" tone="idle" title="Nenhum e-mail selecionado">
+            Escolha um e-mail na lista para ler o conteúdo e ver as ações disponíveis.
+          </EmptyState>
+        )}
         {selectedId && detailError && <p className="notice error" role="alert">{detailError}</p>}
-        {selectedId && !detail && !detailError && <p className="muted" role="status">Carregando e-mail…</p>}
+        {selectedId && !detail && !detailError && <EmptyState tone="loading" compact title="Carregando e-mail…" />}
         {detail && (
           <article>
             <header className="email-detail-head">

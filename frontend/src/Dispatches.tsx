@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, api, can, type Me } from './api';
 import { isEvaluationBuild } from './deployment-mode';
-import { Icon, type IconName } from './shell';
+import { EmptyState, Icon, type IconName } from './shell';
 
 /*
  * Listas Inteligentes (LST) e Central de Disparos (DSP), fatia local sem provedor.
@@ -738,9 +738,13 @@ export function ListasInteligentes({ me }: { me: Me }) {
             <button className="ghost" type="submit">Buscar</button>
           </form>
 
-          {listsBusy && <p className="muted small" role="status">{lists ? 'Atualizando…' : 'Carregando listas…'}</p>}
+          {listsBusy && (lists ? <p className="muted small" role="status">Atualizando…</p> : <EmptyState tone="loading" compact title="Carregando listas…" />)}
           {listsError && <ErrorWithRetry message={listsError} onRetry={() => void loadLists(filters, offset)} />}
-          {lists && lists.length === 0 && !listsError && <p className="muted">Nenhuma lista encontrada com estes filtros.</p>}
+          {lists && lists.length === 0 && !listsError && (
+            <EmptyState icon="spark" compact title={filters.status || filters.channel || filters.q ? 'Nenhuma lista com estes filtros' : 'Nenhuma lista cadastrada'}>
+              {filters.status || filters.channel || filters.q ? 'Ajuste a situação, o canal ou a busca.' : canManage ? 'Use “Nova lista” para criar o primeiro rascunho.' : 'As listas criadas pela sua equipe aparecem aqui.'}
+            </EmptyState>
+          )}
           {lists && lists.length > 0 && (
             <ul className="dsp-list" aria-label="Listas inteligentes">
               {lists.map((l) => (
@@ -861,9 +865,13 @@ export function ListasInteligentes({ me }: { me: Me }) {
             </form>
           )}
 
-          {!editing && !selectedId && <p className="muted">Selecione uma lista ou crie um rascunho.</p>}
+          {!editing && !selectedId && (
+            <EmptyState icon="spark" tone="idle" title="Nenhuma lista selecionada">
+              Selecione uma lista para ver itens, validade e prévia de público{canManage ? ', ou crie um rascunho' : ''}.
+            </EmptyState>
+          )}
           {!editing && selectedId && detailError && <ErrorWithRetry message={detailError} onRetry={() => void loadDetail(selectedId)} />}
-          {!editing && selectedId && !detail && !detailError && <p className="muted" role="status">Carregando lista…</p>}
+          {!editing && selectedId && !detail && !detailError && <EmptyState tone="loading" compact title="Carregando lista…" />}
 
           {!editing && detail && (
             <div className="dsp-section">
@@ -1387,9 +1395,13 @@ export function CentralDisparos({ me }: { me: Me }) {
             </label>
           </form>
 
-          {listBusy && <p className="muted small" role="status">{campaigns ? 'Atualizando…' : 'Carregando campanhas…'}</p>}
+          {listBusy && (campaigns ? <p className="muted small" role="status">Atualizando…</p> : <EmptyState tone="loading" compact title="Carregando campanhas…" />)}
           {listError && <ErrorWithRetry message={listError} onRetry={() => void loadCampaigns(filters, offset)} />}
-          {campaigns && campaigns.length === 0 && !listError && <p className="muted">Nenhuma campanha encontrada com estes filtros.</p>}
+          {campaigns && campaigns.length === 0 && !listError && (
+            <EmptyState icon="mega" compact title={filters.status || filters.channel || filters.q ? 'Nenhuma campanha com estes filtros' : filters.bucket === 'ended' ? 'Nenhuma campanha encerrada' : 'Nenhuma campanha ativa'}>
+              {filters.status || filters.channel || filters.q ? 'Ajuste a situação, o canal ou a busca.' : canManage && filters.bucket === 'active' ? 'Crie um rascunho vinculado a uma lista inteligente.' : undefined}
+            </EmptyState>
+          )}
           {campaigns && campaigns.length > 0 && (
             <ul className="dsp-list" aria-label="Campanhas">
               {campaigns.map((c) => (
@@ -1454,9 +1466,13 @@ export function CentralDisparos({ me }: { me: Me }) {
             </form>
           )}
 
-          {!editing && !selectedId && <p className="muted">Selecione uma campanha ou crie um rascunho vinculado a uma lista.</p>}
+          {!editing && !selectedId && (
+            <EmptyState icon="mega" tone="idle" title="Nenhuma campanha selecionada">
+              Selecione uma campanha para ver público, agenda e situação{canManage ? ', ou crie um rascunho vinculado a uma lista' : ''}.
+            </EmptyState>
+          )}
           {!editing && selectedId && detailError && <ErrorWithRetry message={detailError} onRetry={() => void loadDetail(selectedId)} />}
-          {!editing && selectedId && !detail && !detailError && <p className="muted" role="status">Carregando campanha…</p>}
+          {!editing && selectedId && !detail && !detailError && <EmptyState tone="loading" compact title="Carregando campanha…" />}
 
           {!editing && detail && (
             <div className="dsp-section">

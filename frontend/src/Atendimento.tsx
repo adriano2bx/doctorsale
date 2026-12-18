@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent as ReactFormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ApiError, api, can, type Me } from './api';
 import { isEvaluationBuild } from './deployment-mode';
-import { ScopeInfo } from './shell';
+import { EmptyState, ScopeInfo } from './shell';
 import { ProfessionalTags } from './ProfessionalTags';
 import { PendentesPanel, PendencyBar, SendToPendingControl, type PendencyInfo } from './ConvPendentes';
 
@@ -66,6 +66,8 @@ function fmt(iso: string) {
 export function Atendimento({ me, initialConversationId=null, onInitialConversationOpened=()=>{}, onOpenFlow }: { me: Me; initialConversationId?:string|null; onInitialConversationOpened?:()=>void; onOpenFlow?: (flowId: string) => void }) {
   const [view, setView] = useState<View>('entrada');
   const [items, setItems] = useState<ListItem[]>([]);
+  // Apresentação: distingue "carregando" de "fila vazia" na primeira carga de cada visão.
+  const [listLoading, setListLoading] = useState(true);
   const [bulkIds, setBulkIds] = useState<string[]>([]);
   const [bulkCloseOpen, setBulkCloseOpen] = useState(false);
   const [bulkQueueId, setBulkQueueId] = useState('');
@@ -98,9 +100,11 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
   const load = useCallback(() => {
     // A aba Pendentes carrega a própria lista (PendentesPanel).
     if (view === 'pendentes') return;
+    setListLoading(true);
     api<{ items: ListItem[] }>('GET', `/api/conversations?view=${view}${tagFilter ? `&tagId=${encodeURIComponent(tagFilter)}` : ''}`)
       .then((r) => setItems(r.items))
-      .catch((e) => setMessage({ kind: 'error', text: e instanceof ApiError ? e.message : 'Falha ao carregar a fila.' }));
+      .catch((e) => setMessage({ kind: 'error', text: e instanceof ApiError ? e.message : 'Falha ao carregar a fila.' }))
+      .finally(() => setListLoading(false));
   }, [view, tagFilter]);
 
   useEffect(() => { load(); }, [load, refresh]);
@@ -136,7 +140,7 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
   };
 
   return (
-    <div className="cv">
+    <div className={selected ? 'cv' : 'cv cv-idle'}>
       <section className="pnl" aria-label="Filas de atendimento">
         <div className="pnl-h"><h2>Filas de atendimento</h2></div>
         <div className="q-tabs" role="tablist">
@@ -168,7 +172,11 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
           <small>Escolha uma fila. Até 100 conversas carregadas; o encerramento em lote não envia mensagem.</small>
         </div>}
         <ul className="q-list">
-          {visibleItems.length === 0 && <li className="muted empty">Nenhuma conversa nesta visão.</li>}
+          {visibleItems.length === 0 && (listLoading
+            ? <li><EmptyState tone="loading" compact title="Carregando conversas…" /></li>
+            : <li><EmptyState icon="msgs" compact title="Nenhuma conversa nesta visão">
+                {view === 'entrada' ? 'Novas conversas dos canais no seu escopo aparecem aqui.' : 'Troque de aba ou ajuste o filtro de tag.'}
+              </EmptyState></li>)}
           {visibleItems.map((it) => (
             <li key={it.id} className="q-item">
               {view === 'entrada' && can(me, 'conv.close.bulk') && <label className="bulk-select"><input type="checkbox" aria-label={`Selecionar conversa de ${it.contact.name}`}
@@ -204,15 +212,17 @@ export function Atendimento({ me, initialConversationId=null, onInitialConversat
           focus={focus && focus.conversationId === selected ? focus : null} onOpenMatch={openHistoryMatch} onOpenConversation={openConversationFromIndex}
           tabRequest={tabRequest && tabRequest.conversationId === selected ? tabRequest : null} onOpenFlow={onOpenFlow} />
       ) : (
-        <>
-          <section className="cv-chat blank" aria-label="Conversa">
-            <p className="muted">Selecione uma conversa.</p>
-          </section>
-          <section className="pnl dpanel" aria-label="Contexto e permissões">
-            <div className="dt-h"><b>Contexto e permissões</b></div>
-            <div className="dt-b"><ScopeInfo me={me} moduleKey="atendimento" /></div>
-          </section>
-        </>
+        <section className="cv-chat blank" aria-label="Conversa">
+          <div className="cv-idle-body">
+            <EmptyState icon="msgs" tone="idle" title="Nenhuma conversa selecionada">
+              Escolha uma conversa na lista para ver as mensagens, o contato e a requisição.
+            </EmptyState>
+            <details className="cv-idle-scope">
+              <summary>Contexto e permissões da sessão</summary>
+              <ScopeInfo me={me} moduleKey="atendimento" />
+            </details>
+          </div>
+        </section>
       )}
       {closingInQueue && <CloseInQueueModal item={closingInQueue} onCancel={() => setClosingInQueue(null)} onDone={closeInQueueDone} />}
       {bulkCloseOpen && <BulkCloseModal items={items.filter((it) => bulkIds.includes(it.id))} onCancel={() => setBulkCloseOpen(false)} onDone={(count) => {

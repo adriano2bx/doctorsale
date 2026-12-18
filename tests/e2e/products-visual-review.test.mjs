@@ -178,8 +178,8 @@ test('app (frontend/dist): abas Produtos, Serviços, Categorias, Pagamento, Desc
     const { page, unmatched } = await openApp(viewport);
     try {
       for (const [key, label] of [
-        ['products', '📦 Produtos'], ['services', '🛠️ Serviços'], ['categories', '📂 Categorias'],
-        ['payment', '💳 Pagamento'], ['discount', '🏷️ Descontos'], ['simulator', '📊 Simulador'],
+        ['products', 'Produtos'], ['services', 'Serviços'], ['categories', 'Categorias'],
+        ['payment', 'Pagamento'], ['discount', 'Descontos'], ['simulator', 'Simulador'],
       ]) {
         if (key !== 'products') await page.click('button', label, { exact: false });
         await settle(120);
@@ -188,7 +188,7 @@ test('app (frontend/dist): abas Produtos, Serviços, Categorias, Pagamento, Desc
         measurements[`app-tab-${key}-${size}`] = { metrics, pageErrors: page.pageErrors, unmatchedApi: unmatched };
         assert.deepEqual(page.pageErrors, [], `erros JS na aba ${key} (${size})`);
       }
-      await page.click('button', '📦 Produtos', { exact: false });
+      await page.click('button', 'Produtos', { exact: false });
       await page.click('button', '🔗 Cross-sell', { exact: false });
       await page.waitFor('!!document.querySelector(".prd-modal[role=dialog][aria-modal=true]")', { label: 'diálogo Cross-sell' });
       await shot(page, `app-cross-sell-${size}.png`);
@@ -243,7 +243,7 @@ test('app (frontend/dist): edição de produto e formulário de serviço, 1440×
     }
     const svc = await openApp(viewport);
     try {
-      await svc.page.click('button', '🛠️ Serviços', { exact: false });
+      await svc.page.click('button', 'Serviços', { exact: false });
       await svc.page.waitFor('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "+ Novo Serviço")', { label: 'botão Novo Serviço' });
       await svc.page.click('button', '+ Novo Serviço');
       await svc.page.waitFor(`!!${APP_FORM}`, { label: 'formulário de novo serviço' });

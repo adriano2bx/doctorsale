@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { authFetch } from './api';
+import { EmptyState, Icon, type IconName } from './shell';
 
 interface Product {
   id: string;
@@ -105,6 +106,9 @@ interface CrossSelling {
 }
 
 type Tab = 'products' | 'services' | 'categories' | 'payment' | 'discount' | 'simulator';
+// Abas com os ícones do shell (mesmo conjunto do menu lateral), sem emojis.
+const PRD_TAB_LABEL: Record<Tab, string> = { products: 'Produtos', services: 'Serviços', categories: 'Categorias', payment: 'Pagamento', discount: 'Descontos', simulator: 'Simulador' };
+const PRD_TAB_ICON: Record<Tab, IconName> = { products: 'box', services: 'tool', categories: 'folder', payment: 'card', discount: 'tag', simulator: 'calc' };
 
 const SKU_PATTERN = /^[A-Z0-9_.-]{1,50}$/;
 
@@ -233,8 +237,9 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
     discountAmount: 0,
   });
 
+  // Valor total começa em branco: nenhum valor de exemplo é presumido.
   const [simulatorInput, setSimulatorInput] = useState({
-    totalCents: 100000,
+    totalCents: null as number | null,
     categoryId: '',
     familyId: '',
   });
@@ -1249,18 +1254,14 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
             onClick={() => { setTab(t); setSearch(''); setSelectedCategory(''); setShowProductForm(false); }}
             className={`prd-tab${tab === t ? ' on' : ''}`}
           >
-            {t === 'products' && '📦 Produtos'}
-            {t === 'services' && '🛠️ Serviços'}
-            {t === 'categories' && '📂 Categorias'}
-            {t === 'payment' && '💳 Pagamento'}
-            {t === 'discount' && '🏷️ Descontos'}
-            {t === 'simulator' && '📊 Simulador'}
+            <Icon name={PRD_TAB_ICON[t]} size={16} />
+            {PRD_TAB_LABEL[t]}
           </button>
         ))}
       </nav>}
 
       {loading && tab !== 'simulator' && (
-        <div className="prd-empty">Carregando...</div>
+        <EmptyState tone="loading" title="Carregando catálogo…" />
       )}
 
       {/* Products & Services Tab */}
@@ -1349,7 +1350,11 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
           {/* Lista (PRD-01): foto, SKU, nome, categoria, família, descrição, Valor Padrão, estoque/vagas, status e ações */}
           {filteredProducts.length === 0 ? (
             <div className="prd-empty">
-              {search || selectedCategory || selectedFamily ? 'Nenhum item encontrado' : 'Nenhum item cadastrado'}
+              {search || selectedCategory || selectedFamily
+                ? <EmptyState icon={PRD_TAB_ICON[tab]} compact title="Nenhum item encontrado">Revise a busca ou os filtros de categoria e família.</EmptyState>
+                : <EmptyState icon={PRD_TAB_ICON[tab]} compact title={tab === 'products' ? 'Nenhum produto cadastrado' : 'Nenhum serviço cadastrado'}>
+                    {hasPermission('products.create') ? `Use “${tab === 'products' ? 'Novo Produto' : 'Novo Serviço'}” para cadastrar o primeiro.` : 'Itens cadastrados pela sua equipe aparecem aqui.'}
+                  </EmptyState>}
             </div>
           ) : (
             <div className="prd-table-wrap">
@@ -1865,6 +1870,13 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
             </div>
           )}
 
+          {categories.length === 0 && !showCategoryForm && !loading && (
+            <div className="prd-empty">
+              <EmptyState icon="folder" compact title="Nenhuma categoria cadastrada">
+                Categorias e famílias organizam o catálogo e são usadas por regras de pagamento e políticas de desconto.
+              </EmptyState>
+            </div>
+          )}
           <div className="prd-list">
             {categories.map(cat => (
               <div key={cat.id} className="prd-card">
@@ -1939,6 +1951,12 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
               </div>
             )}
 
+            {!selectedCategory && (
+              <p className="prd-muted">{categories.some(c => c.active) ? 'Selecione uma categoria para ver e gerenciar as famílias dela.' : 'Cadastre uma categoria ativa para criar famílias.'}</p>
+            )}
+            {selectedCategory && families.every(f => f.categoryId !== selectedCategory) && !showFamilyForm && (
+              <p className="prd-muted">Nenhuma família nesta categoria.</p>
+            )}
             {selectedCategory && (
               <div className="prd-list">
                 {families.filter(f => f.categoryId === selectedCategory).map(fam => (
@@ -2074,6 +2092,13 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
             </div>
           )}
 
+          {paymentRules.length === 0 && !showPaymentRuleForm && !loading && (
+            <div className="prd-empty">
+              <EmptyState icon="card" compact title="Nenhuma regra de pagamento cadastrada">
+                Regras definem formas de pagamento aceitas, faixas de valor, parcelamento, juros e taxas.
+              </EmptyState>
+            </div>
+          )}
           <div className="prd-list">
             {paymentRules.map(rule => (
               <div key={rule.id} className="prd-card">
@@ -2191,6 +2216,13 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
             </div>
           )}
 
+          {discountPolicies.length === 0 && !showDiscountPolicyForm && !loading && (
+            <div className="prd-empty">
+              <EmptyState icon="tag" compact title="Nenhuma política de desconto cadastrada">
+                Políticas definem descontos por faixa de valor, categoria ou família.
+              </EmptyState>
+            </div>
+          )}
           <div className="prd-list">
             {discountPolicies.map(policy => (
               <div key={policy.id} className="prd-card">
@@ -2248,8 +2280,9 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
                 type="number"
                 step="0.01"
                 min="0"
-                value={simulatorInput.totalCents / 100}
-                onChange={e => setSimulatorInput({ ...simulatorInput, totalCents: Math.round(parseFloat(e.target.value) * 100) })}
+                placeholder="Informe o valor"
+                value={simulatorInput.totalCents === null ? '' : simulatorInput.totalCents / 100}
+                onChange={e => setSimulatorInput({ ...simulatorInput, totalCents: e.target.value === '' || Number.isNaN(parseFloat(e.target.value)) ? null : Math.round(parseFloat(e.target.value) * 100) })}
               />
             </label>
 
@@ -2276,7 +2309,7 @@ export default function Products({ settingsOnly = false }: { settingsOnly?: bool
             </div>
 
             <div>
-              <button type="button" className="primary prd-wide" onClick={handleRunSimulator} disabled={simulatorLoading}>
+              <button type="button" className="primary prd-wide" onClick={handleRunSimulator} disabled={simulatorLoading || simulatorInput.totalCents === null}>
                 {simulatorLoading ? 'Simulando...' : 'Simular'}
               </button>
             </div>
