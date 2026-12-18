@@ -8,6 +8,8 @@ const BASELINE_TABLES = new Set([
   'organizations', 'users', 'sessions', 'audit_events',
   'access_profiles', 'access_profile_permissions',
   'document_types', 'activity_types', 'activity_type_aliases', 'contact_qualification_options',
+  // Runtime status created by login/presence. Sessions are revoked on promotion, so it is reset offline below.
+  'agent_presence',
 ]);
 
 export class CustomerPromotionError extends Error {}
@@ -132,6 +134,11 @@ export async function promoteEvaluationTenant(
     if (emailConflict.rowCount) throw new CustomerPromotionError('E-mail do administrador Customer já está em uso');
 
     const revoked = await client.query('DELETE FROM public.sessions WHERE organization_id = $1', [orgId]);
+    await client.query(
+      `UPDATE public.agent_presence
+          SET availability = 'offline', pause_reason = NULL, pause_started_at = NULL, updated_at = now()
+        WHERE organization_id = $1`, [orgId],
+    );
     await client.query(
       'UPDATE public.organizations SET slug = $1, name = $2 WHERE id = $3', [input.slug, input.name, orgId],
     );

@@ -2885,3 +2885,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 - [x] PR #1 integrada; merge `93581024b218bd85fa3071cb85d5d001094e132b` confirmado em `origin/main`.
 - [x] CI push/PR `50150891659`/`50150912444`: 5/5 jobs em cada workflow.
 - [ ] Deploy e validação de produção continuam sob responsabilidade do usuário; não foram executados. Primeiro cliente NÃO LIBERADO até conclusão dos gates documentados em `PROJECT_STATE.md`.
+## Promoção in-place · estado transitório de presença · 2026-12-18
+- [x] Diagnóstico do bloqueio: `agent_presence:1` é estado operacional criado por login, não dado de negócio.
+- [x] A conversão agora aceita a tabela de presença e a redefine para offline ao revogar sessões, na mesma transação; a recusa para dados operacionais permanece ativa e não apaga registros.
+- [x] Guia EasyPanel atualizado para descrever a regra.
+- [ ] CI e read-back do GitHub pendentes. Nenhum teste local executado; nenhum servidor, banco, volume ou deploy alterado.
