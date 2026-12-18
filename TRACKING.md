@@ -2874,3 +2874,8 @@ Run 49317956361 success no HEAD b7a388d, todos os cinco jobs verdes (backend 960
 ## Read-back CI CSP · 2026-12-17
 - [x] Commit `f1fb04c` passou 5/5 jobs no push (`50150225669`) e no PR (`50150240153`).
 - [ ] Deploy Customer, divergência de CSP/HSTS pública, GATE-03/04 e demais gates seguem abertos; host não alterado.
+
+## Merge na main · 2026-12-18
+- [x] PR #1 integrada; merge `93581024b218bd85fa3071cb85d5d001094e132b` confirmado em `origin/main`.
+- [x] CI push/PR `50150891659`/`50150912444`: 5/5 jobs em cada workflow.
+- [ ] Deploy e validação de produção continuam sob responsabilidade do usuário; não foram executados. Primeiro cliente NÃO LIBERADO até conclusão dos gates documentados em `PROJECT_STATE.md`.

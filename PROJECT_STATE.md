@@ -2281,3 +2281,9 @@ O Docker local já possuía containers ativos e volume para o projeto padrão `d
 
 - O commit `f1fb04c` reforçou asserções de CSP do Nginx; CI push `50150225669` e PR `50150240153` passaram 5/5 jobs cada, incluindo backend/PostgreSQL, frontend, Compose, secret scan e imagens/SBOM.
 - O smoke valida o container candidato. Produção ainda serve Evaluation e CSP antiga; exige novo read-back edge/origin após o deploy. Sem execução de testes local ou alteração remota.
+
+## Merge da candidata de prontidão na main · 2026-12-18
+
+- PR #1 foi integrada à `main` por merge commit `93581024b218bd85fa3071cb85d5d001094e132b`; read-back confirma o commit como HEAD de `origin/main`. CI de push `50150891659` e PR `50150912444` passou 5/5 jobs cada.
+- Este merge atualiza o código-fonte e a documentação da candidata; não executa deploy nem altera servidor, EasyPanel, DNS, banco, volumes ou serviços existentes. A última leitura pública disponível (2026-12-17) ainda mostrava Evaluation/schema `0058`; estado de produção após este merge não foi verificado e não se presume atualizado.
+- Primeiro cliente continua NÃO LIBERADO até deploy pelo responsável, read-back de artefato/schema/cabeçalhos, GATE-03/04, auditoria semântica global, privacidade/retenção, integrações e aceite. Credenciais, backup externo e owner humano permanecem dispensados por decisão da direção.
